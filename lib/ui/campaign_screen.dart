@@ -5,15 +5,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/dice.dart';
 import '../core/l10n.dart';
-import '../core/platform.dart';
 import '../games/game_system.dart';
+import '../rules/character.dart';
+import '../rules/rules_engine.dart';
 import '../saves/save_repository.dart';
+import 'sheet/character_sheet.dart';
 import 'theme.dart';
 import 'widgets/hub_widgets.dart';
+import 'widgets/rule_term.dart';
 
-/// Tela da campanha. Nesta etapa mostra as regras carregadas do JSON,
-/// um rolador de dados e o autosave de 5 em 5 minutos. A mesa virtual
-/// (mapa, tokens, fichas, combate) entra na próxima etapa.
+/// Tela da campanha: fichas automatizadas, modo da mesa, regras do sistema
+/// e rolador de dados, com autosave a cada 5 minutos. A mesa virtual
+/// (mapa, tokens, fog of war) entra na etapa 3.
 class CampaignScreen extends StatefulWidget {
   const CampaignScreen({
     super.key,
@@ -32,17 +35,33 @@ class CampaignScreen extends StatefulWidget {
 
 class _CampaignScreenState extends State<CampaignScreen> {
   late final Autosave _autosave = Autosave(() => _save(silent: true));
+  late final RulesEngine _engine = RulesEngine(widget.system);
   final _roller = DiceRoller();
   final _diceController = TextEditingController(text: '1d20');
+  late final List<Character> _characters;
+  String? _selectedId;
+  late TableMode _mode;
   DateTime? _lastSaved;
 
+  Map<String, dynamic> get _campaign => widget.save.campaign;
+
   List<dynamic> get _rollLog =>
-      (widget.save.campaign['rollLog'] as List?) ??
-      (widget.save.campaign['rollLog'] = <dynamic>[]);
+      (_campaign['rollLog'] as List?) ?? (_campaign['rollLog'] = <dynamic>[]);
+
+  Character? get _selected =>
+      _characters.where((c) => c.id == _selectedId).firstOrNull ?? _characters.firstOrNull;
 
   @override
   void initState() {
     super.initState();
+    _characters = ((_campaign['characters'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((m) => Character.fromJson(Map<String, dynamic>.from(m)))
+        .toList();
+    _mode = TableMode.values.firstWhere(
+      (m) => m.name == _campaign['tableMode'],
+      orElse: () => TableMode.exploration,
+    );
     _lastSaved = widget.save.updatedAt;
     _autosave.start();
   }
@@ -50,12 +69,22 @@ class _CampaignScreenState extends State<CampaignScreen> {
   @override
   void dispose() {
     _autosave.stop();
-    _save(silent: true);
+    _sync();
+    widget.saves.save(widget.save);
     _diceController.dispose();
     super.dispose();
   }
 
+  /// Copia o estado da tela para o save (fichas e modo da mesa).
+  void _sync() {
+    _campaign['characters'] = _characters.map((c) => c.toJson()).toList();
+    _campaign['tableMode'] = _mode.name;
+  }
+
+  void _changed() => setState(_sync);
+
   Future<void> _save({bool silent = false}) async {
+    _sync();
     await widget.saves.save(widget.save);
     _lastSaved = widget.save.updatedAt;
     if (!mounted) return;
@@ -66,55 +95,188 @@ class _CampaignScreenState extends State<CampaignScreen> {
     }
   }
 
-  void _roll(String expr) {
+  // ---------------------------------------------------------------- Dados
+
+  void _log(Map<String, dynamic> entry) {
+    setState(() {
+      _rollLog.insert(0, {...entry, 'at': DateTime.now().toIso8601String()});
+      if (_rollLog.length > 100) _rollLog.removeRange(100, _rollLog.length);
+    });
+  }
+
+  void _roll(String expr, {String? label}) {
     try {
       final r = _roller.roll(expr);
-      setState(() {
-        _rollLog.insert(0, {
-          'expr': expr,
-          'total': r.total,
-          'detail': r.breakdown,
-          'crit': r.isNatural20 ? 'nat20' : (r.isNatural1 ? 'nat1' : null),
-          'at': DateTime.now().toIso8601String(),
-        });
-        if (_rollLog.length > 100) _rollLog.removeRange(100, _rollLog.length);
+      _log({
+        'label': ?label,
+        'expr': expr,
+        'total': r.total,
+        'detail': r.breakdown,
+        'crit': r.isNatural20 ? 'nat20' : (r.isNatural1 ? 'nat1' : null),
       });
     } on FormatException catch (e) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.message)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
-  Future<void> _host() async {
+  void _rollLine(Character c, String label, StatLine line) {
+    final s = context.strings;
+    final who = '${c.name} · $label';
+    if (line.autoFail != null) {
+      _log({
+        'label': who,
+        'expr': s.t('sheet.autoFail', {'cond': s.pick(_engine.conditionDef(line.autoFail!)?['name'])}),
+        'total': '✕',
+        'detail': '',
+        'crit': 'nat1',
+      });
+      return;
+    }
+    var expr = line.rollExpression(_engine.checkDice);
+    // Rolagem com d20 único: detecta crítico/falha natural mesmo com modificador.
+    final r = _roller.roll(expr);
+    final natural = r.groups.isNotEmpty && r.groups.first.sides == 20 && r.groups.first.kept.length == 1
+        ? r.groups.first.kept.first
+        : null;
+    final modeText = switch (line.mode) {
+      RollMode.advantage => ' (${s.t('roll.advantage')})',
+      RollMode.disadvantage => ' (${s.t('roll.disadvantage')})',
+      RollMode.normal => '',
+    };
+    expr = '$expr$modeText';
+    _log({
+      'label': who,
+      'expr': expr,
+      'total': r.total,
+      'detail': r.breakdown,
+      'crit': natural == 20 ? 'nat20' : (natural == 1 ? 'nat1' : null),
+    });
+  }
+
+  // ---------------------------------------------------------------- Personagens
+
+  Future<void> _newCharacter() async {
+    final created = await showDialog<Character>(
+      context: context,
+      builder: (_) => _NewCharacterDialog(engine: _engine),
+    );
+    if (created == null) return;
+    _characters.add(created);
+    _selectedId = created.id;
+    _changed();
+  }
+
+  Future<void> _deleteCharacter(Character c) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(ctx.tr('sheet.deleteConfirm', {'name': c.name})),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('common.cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.tr('saves.delete'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    _characters.remove(c);
+    _changed();
+  }
+
+  /// Oferece o level up ao jogador. Em modo por turnos ou combate, só avisa
+  /// e a oferta volta quando a mesa retornar à exploração.
+  Future<void> _offerLevelUp(Character c) async {
+    if (!_engine.levelUpAvailable(c) || !mounted) return;
+    final s = context.strings;
+    if (_engine.levelUpBlocked(_mode)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(s.t('sheet.levelUpLater', {'name': c.name}))));
+      return;
+    }
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t('sheet.levelUp')),
+        content: Text(s.t('sheet.levelUpAsk', {'name': c.name, 'level': '${c.level + 1}'})),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('sheet.later'))),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.upgrade),
+            label: Text(s.t('sheet.now')),
+          ),
+        ],
+      ),
+    );
+    if (go != true || !mounted) return;
+    final result = _engine.levelUp(c, _mode);
+    _changed();
     await showDialog<void>(
       context: context,
-      builder: (_) => const _HostDialog(),
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t('sheet.levelUpDone',
+            {'name': c.name, 'level': '${result.newLevel}', 'hp': '${result.hpGained}'})),
+        content: result.features.isEmpty
+            ? null
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final f in result.features)
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.auto_awesome, color: HubColors.gold),
+                      title: Text(s.pick(f)),
+                    ),
+                ],
+              ),
+        actions: [
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close'))),
+        ],
+      ),
     );
+    // Pode haver mais de um nível pendente (ex.: muito XP de uma vez).
+    if (_engine.levelUpAvailable(c)) await _offerLevelUp(c);
   }
+
+  Future<void> _setMode(TableMode mode) async {
+    setState(() => _mode = mode);
+    _sync();
+    if (mode == TableMode.exploration) {
+      for (final c in List.of(_characters)) {
+        await _offerLevelUp(c);
+      }
+    }
+  }
+
+  Future<void> _host() => showDialog<void>(context: context, builder: (_) => const _HostDialog());
+
+  // ---------------------------------------------------------------- Layout
 
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
     final sys = widget.system;
-    final wide = MediaQuery.sizeOf(context).width > 900;
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = width > 1000;
     final t = _lastSaved;
     final savedLabel = t == null
         ? ''
         : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
+    final sheets = _buildSheets(context, wide);
     final rules = _RulesView(system: sys);
     final dice = _DicePanel(
       system: sys,
       controller: _diceController,
       log: _rollLog,
-      onRoll: _roll,
+      onRoll: (e) => _roll(e),
     );
 
     return DefaultTabController(
-      length: 2,
+      length: wide ? 2 : 3,
       child: HubScaffold(
         title: '${widget.save.campaignName} · ${sys.shortName}',
-        maxWidth: 1300,
+        maxWidth: 1600,
         actions: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -127,49 +289,44 @@ class _CampaignScreenState extends State<CampaignScreen> {
               ]),
             ),
           ),
+          IconButton(tooltip: s.t('common.save'), onPressed: _save, icon: const Icon(Icons.save)),
           IconButton(
-            tooltip: s.t('common.save'),
-            onPressed: _save,
-            icon: const Icon(Icons.save),
-          ),
-          IconButton(
-            tooltip: s.t('campaign.host'),
-            onPressed: _host,
-            icon: const Icon(Icons.wifi_tethering),
-          ),
+              tooltip: s.t('campaign.host'),
+              onPressed: _host,
+              icon: const Icon(Icons.wifi_tethering)),
           const SizedBox(width: 8),
         ],
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           child: Column(
             children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(children: [
-                    const Icon(Icons.map_outlined, color: HubColors.gold),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text(s.t('campaign.tablePreview'))),
-                  ]),
-                ),
-              ),
-              const SizedBox(height: 8),
+              _ModeBar(mode: _mode, onChanged: _setMode),
+              const SizedBox(height: 6),
               Expanded(
                 child: wide
                     ? Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(flex: 3, child: rules),
+                          Expanded(
+                            child: Column(children: [
+                              TabBar(tabs: [
+                                Tab(text: s.t('campaign.sheets')),
+                                Tab(text: s.t('campaign.rules')),
+                              ]),
+                              Expanded(child: TabBarView(children: [sheets, rules])),
+                            ]),
+                          ),
                           const SizedBox(width: 12),
-                          SizedBox(width: 360, child: dice),
+                          SizedBox(width: 330, child: dice),
                         ],
                       )
                     : Column(children: [
                         TabBar(tabs: [
+                          Tab(text: s.t('campaign.sheets')),
                           Tab(text: s.t('campaign.rules')),
                           Tab(text: s.t('campaign.dice')),
                         ]),
-                        Expanded(child: TabBarView(children: [rules, dice])),
+                        Expanded(child: TabBarView(children: [sheets, rules, dice])),
                       ]),
               ),
             ],
@@ -178,42 +335,279 @@ class _CampaignScreenState extends State<CampaignScreen> {
       ),
     );
   }
+
+  Widget _buildSheets(BuildContext context, bool wide) {
+    final s = context.strings;
+    final c = _selected;
+    final sheet = c == null
+        ? Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(s.t('sheet.none')),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: _newCharacter,
+                icon: const Icon(Icons.person_add),
+                label: Text(s.t('sheet.new')),
+              ),
+            ]),
+          )
+        : CharacterSheet(
+            key: ValueKey(c.id),
+            engine: _engine,
+            character: c,
+            mode: _mode,
+            onChanged: _changed,
+            onRoll: (label, line) => _rollLine(c, label, line),
+            onLevelUp: () => _offerLevelUp(c),
+            onDelete: () => _deleteCharacter(c),
+          );
+
+    if (!wide) {
+      return Column(children: [
+        SizedBox(
+          height: 52,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            children: [
+              for (final ch in _characters)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    selected: ch.id == c?.id,
+                    label: Text(_engine.levelUpAvailable(ch) ? '${ch.name} ⬆' : ch.name),
+                    onSelected: (_) => setState(() => _selectedId = ch.id),
+                  ),
+                ),
+              ActionChip(
+                avatar: const Icon(Icons.person_add, size: 18),
+                label: Text(s.t('sheet.new')),
+                onPressed: _newCharacter,
+              ),
+            ],
+          ),
+        ),
+        Expanded(child: sheet),
+      ]);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 230,
+            child: Card(
+              child: ListView(
+                padding: const EdgeInsets.all(8),
+                children: [
+                  for (final ch in _characters) _CharacterTile(
+                    engine: _engine,
+                    character: ch,
+                    selected: ch.id == c?.id,
+                    onTap: () => setState(() => _selectedId = ch.id),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _newCharacter,
+                    icon: const Icon(Icons.person_add),
+                    label: Text(s.t('sheet.new')),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(child: sheet),
+        ],
+      ),
+    );
+  }
 }
 
-/// Um termo de regra com explicação: no desktop aparece ao passar o mouse
-/// (após ~1 s); no celular aparece ao tocar.
-class RuleTerm extends StatelessWidget {
-  const RuleTerm({super.key, required this.label, required this.explanation, this.leading});
+// ---------------------------------------------------------------- Peças da tela
 
-  final String label;
-  final String explanation;
-  final Widget? leading;
+class _ModeBar extends StatelessWidget {
+  const _ModeBar({required this.mode, required this.onChanged});
+  final TableMode mode;
+  final ValueChanged<TableMode> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final chip = Chip(
-      avatar: leading,
-      label: Text(label),
-      side: BorderSide(
-        color: explanation.isEmpty
-            ? Colors.transparent
-            : HubColors.gold.withValues(alpha: 0.4),
+    final s = context.strings;
+    IconData icon(TableMode m) => switch (m) {
+          TableMode.exploration => Icons.explore,
+          TableMode.turns => Icons.hourglass_bottom,
+          TableMode.combat => Icons.sports_kabaddi,
+        };
+    return Row(children: [
+      Text(s.t('mode.title'), style: const TextStyle(color: HubColors.textMuted)),
+      const SizedBox(width: 12),
+      Flexible(
+        child: SegmentedButton<TableMode>(
+          showSelectedIcon: false,
+          segments: [
+            for (final m in TableMode.values)
+              ButtonSegment(value: m, icon: Icon(icon(m)), label: Text(s.t('mode.${m.name}'))),
+          ],
+          selected: {mode},
+          onSelectionChanged: (v) => onChanged(v.first),
+        ),
+      ),
+    ]);
+  }
+}
+
+class _CharacterTile extends StatelessWidget {
+  const _CharacterTile({
+    required this.engine,
+    required this.character,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final RulesEngine engine;
+  final Character character;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final c = character;
+    final max = engine.maxHp(c);
+    final cls = engine.classOf(c);
+    return Card(
+      color: selected ? HubColors.panelLight : HubColors.panel,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(
+                child: Text(c.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+              if (engine.levelUpAvailable(c))
+                const Icon(Icons.upgrade, size: 18, color: HubColors.gold),
+            ]),
+            Text(
+              '${cls == null ? '' : '${s.pick(cls['name'])} · '}${s.t('sheet.level', {'n': '${c.level}'})}',
+              style: const TextStyle(fontSize: 12, color: HubColors.textMuted),
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: (c.hp / max).clamp(0.0, 1.0),
+                minHeight: 5,
+                color: Color.lerp(HubColors.ember, const Color(0xFF4CAF50), c.hp / max),
+              ),
+            ),
+            if (c.conditions.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  c.conditions.map((a) => s.pick(engine.conditionDef(a.id)?['name'])).join(', '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11, color: HubColors.ember),
+                ),
+              ),
+          ]),
+        ),
       ),
     );
-    if (explanation.isEmpty) return chip;
-    return Tooltip(
-      triggerMode: isMobile ? TooltipTriggerMode.tap : null,
-      showDuration: isMobile ? const Duration(seconds: 6) : null,
-      constraints: const BoxConstraints(maxWidth: 360),
-      padding: const EdgeInsets.all(12),
-      richMessage: TextSpan(children: [
-        TextSpan(
-          text: '$label\n',
-          style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold),
+  }
+}
+
+class _NewCharacterDialog extends StatefulWidget {
+  const _NewCharacterDialog({required this.engine});
+  final RulesEngine engine;
+
+  @override
+  State<_NewCharacterDialog> createState() => _NewCharacterDialogState();
+}
+
+class _NewCharacterDialogState extends State<_NewCharacterDialog> {
+  final _name = TextEditingController();
+  final _owner = TextEditingController(text: 'DM');
+  String? _classId;
+  String? _ancestryId;
+
+  void _create() {
+    final name = _name.text.trim();
+    if (name.isEmpty) return;
+    Navigator.pop(
+      context,
+      widget.engine.createCharacter(
+        name: name,
+        owner: _owner.text.trim().isEmpty ? 'DM' : _owner.text.trim(),
+        classId: _classId,
+        ancestryId: _ancestryId,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final e = widget.engine;
+    DropdownButtonFormField<String?> dropdown(
+            String label, String? value, List<Map<String, dynamic>> items, ValueChanged<String?> on) =>
+        DropdownButtonFormField<String?>(
+          initialValue: value,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: label),
+          items: [
+            const DropdownMenuItem(value: null, child: Text('—')),
+            for (final i in items)
+              DropdownMenuItem(value: i['id'] as String, child: Text(s.pick(i['name']))),
+          ],
+          onChanged: on,
+        );
+
+    return AlertDialog(
+      title: Text(s.t('sheet.new')),
+      content: SizedBox(
+        width: 400,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+            controller: _name,
+            autofocus: true,
+            maxLength: 40,
+            decoration: InputDecoration(labelText: s.t('sheet.name')),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _create(),
+          ),
+          if (e.classes.isNotEmpty) ...[
+            dropdown(s.t('sheet.class'), _classId, e.classes, (v) => setState(() => _classId = v)),
+            const SizedBox(height: 12),
+          ],
+          if (e.ancestries.isNotEmpty) ...[
+            dropdown(s.t('sheet.ancestry'), _ancestryId, e.ancestries,
+                (v) => setState(() => _ancestryId = v)),
+            const SizedBox(height: 12),
+          ],
+          TextField(
+            controller: _owner,
+            maxLength: 24,
+            decoration: InputDecoration(labelText: s.t('sheet.owner')),
+          ),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(s.t('common.cancel'))),
+        FilledButton(
+          onPressed: _name.text.trim().isEmpty ? null : _create,
+          child: Text(s.t('common.confirm')),
         ),
-        TextSpan(text: explanation),
-      ]),
-      child: chip,
+      ],
     );
   }
 }
@@ -237,6 +631,7 @@ class _RulesView extends StatelessWidget {
     }
 
     return Card(
+      margin: const EdgeInsets.only(top: 8),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
         children: [
@@ -272,7 +667,9 @@ class _RulesView extends StatelessWidget {
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (final r in ranks)
                 RuleTerm(
-                  label: '${s.pick(r['name'])} (+${r['bonus']}${r['addLevel'] == true ? ' + nv' : ''})',
+                  label: r['multiplier'] != null
+                      ? '${s.pick(r['name'])} (×${r['multiplier']})'
+                      : '${s.pick(r['name'])} (+${r['bonus']}${r['addLevel'] == true ? ' + nv' : ''})',
                   explanation: s.pick(r['description']),
                 ),
             ]),
@@ -297,7 +694,7 @@ class _RulesView extends StatelessWidget {
             SectionTitle(s.t('campaign.progression')),
             Text(
               '${s.t('campaign.maxLevel')}: ${prog['maxLevel'] ?? '-'} · '
-              '${((prog['modes'] as List?) ?? const []).map((m) => m == 'xp' ? 'XP' : (s.language == AppLanguage.pt ? 'Marcos' : 'Milestones')).join(' / ')}',
+              '${((prog['modes'] as List?) ?? const []).map((m) => m == 'xp' ? 'XP' : s.t('sheet.milestone')).join(' / ')}',
             ),
           ],
           if (system.conditions.isNotEmpty) ...[
@@ -346,10 +743,12 @@ class _DicePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
-    final types = ((system.dice['types'] as List?) ?? const ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'])
+    final types = ((system.dice['types'] as List?) ??
+            const ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'])
         .map((e) => e.toString())
         .toList();
     return Card(
+      margin: const EdgeInsets.only(top: 8),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -372,18 +771,12 @@ class _DicePanel extends StatelessWidget {
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'[0-9dDkKhHlL+\-% ]')),
                   ],
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: s.t('campaign.rollHint'),
-                  ),
+                  decoration: InputDecoration(isDense: true, hintText: s.t('campaign.rollHint')),
                   onSubmitted: onRoll,
                 ),
               ),
               const SizedBox(width: 8),
-              FilledButton(
-                onPressed: () => onRoll(controller.text),
-                child: Text(s.t('campaign.roll')),
-              ),
+              FilledButton(onPressed: () => onRoll(controller.text), child: Text(s.t('campaign.roll'))),
             ]),
             const SizedBox(height: 12),
             Expanded(
@@ -397,18 +790,21 @@ class _DicePanel extends StatelessWidget {
                       : crit == 'nat1'
                           ? HubColors.ember
                           : HubColors.text;
-                  return AnimatedOpacity(
-                    opacity: max(0.35, 1 - i * 0.08),
-                    duration: const Duration(milliseconds: 200),
+                  return Opacity(
+                    opacity: max(0.4, 1 - i * 0.07),
                     child: ListTile(
                       dense: true,
-                      leading: Text('${e['total']}',
-                          style: TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800,
-                              color: color)),
-                      title: Text('${e['expr']}'),
-                      subtitle: Text('${e['detail']}'),
+                      leading: SizedBox(
+                        width: 44,
+                        child: Text('${e['total']}',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: color)),
+                      ),
+                      title: Text(e['label'] as String? ?? '${e['expr']}'),
+                      subtitle: Text([
+                        if (e['label'] != null) '${e['expr']}',
+                        if ('${e['detail']}'.isNotEmpty) '${e['detail']}',
+                      ].join('  ')),
                     ),
                   );
                 },
@@ -430,8 +826,8 @@ class _HostDialog extends StatefulWidget {
 
 class _HostDialogState extends State<_HostDialog> {
   static const _alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  late final String _code = List.generate(
-      8, (_) => _alphabet[Random.secure().nextInt(_alphabet.length)]).join();
+  late final String _code =
+      List.generate(8, (_) => _alphabet[Random.secure().nextInt(_alphabet.length)]).join();
   final _password = TextEditingController();
   bool _opened = false;
 
@@ -446,15 +842,11 @@ class _HostDialogState extends State<_HostDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(context.tr('host.code'),
-                style: const TextStyle(color: HubColors.textMuted)),
+            Text(context.tr('host.code'), style: const TextStyle(color: HubColors.textMuted)),
             Row(children: [
               SelectableText(_code,
                   style: const TextStyle(
-                      fontFamily: headingFont,
-                      fontSize: 34,
-                      letterSpacing: 6,
-                      color: HubColors.gold)),
+                      fontFamily: headingFont, fontSize: 34, letterSpacing: 6, color: HubColors.gold)),
               IconButton(
                 icon: const Icon(Icons.copy),
                 onPressed: () => Clipboard.setData(ClipboardData(text: _code)),
@@ -475,9 +867,7 @@ class _HostDialogState extends State<_HostDialog> {
         ),
       ),
       actions: [
-        TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(context.tr('common.close'))),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(context.tr('common.close'))),
         FilledButton(
           onPressed: valid && !_opened ? () => setState(() => _opened = true) : null,
           child: Text(_opened ? 'DM ✓' : context.tr('host.start')),

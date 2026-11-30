@@ -1,0 +1,866 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/l10n.dart';
+import '../../rules/character.dart';
+import '../../rules/rules_engine.dart';
+import '../theme.dart';
+import '../widgets/hub_widgets.dart';
+import '../widgets/rule_term.dart';
+
+/// Pedido de rolagem vindo da ficha.
+typedef RollRequest = void Function(String label, StatLine line);
+
+/// Ficha automatizada: tudo é recalculado pelo [RulesEngine] a cada mudança.
+class CharacterSheet extends StatelessWidget {
+  const CharacterSheet({
+    super.key,
+    required this.engine,
+    required this.character,
+    required this.mode,
+    required this.onChanged,
+    required this.onRoll,
+    required this.onLevelUp,
+    required this.onDelete,
+  });
+
+  final RulesEngine engine;
+  final Character character;
+  final TableMode mode;
+  final VoidCallback onChanged;
+  final RollRequest onRoll;
+  final VoidCallback onLevelUp;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final c = character;
+    final derived = engine.derived(c);
+    final wide = MediaQuery.sizeOf(context).width > 1100;
+
+    final left = [
+      _Header(sheet: this),
+      _HpCard(sheet: this, maxHp: engine.maxHp(c)),
+      SectionTitle(s.t('sheet.attributes')),
+      _Attributes(sheet: this),
+      SectionTitle(s.t('sheet.stats')),
+      _Derived(sheet: this, values: derived),
+      SectionTitle(s.t('sheet.conditions')),
+      _Conditions(sheet: this),
+    ];
+    final right = [
+      SectionTitle(s.t('sheet.saves')),
+      _RankedList(sheet: this, defs: [...engine.saves, ...engine.otherChecks], isSave: true),
+      SectionTitle(s.t('sheet.skills')),
+      _RankedList(sheet: this, defs: engine.system.skills, isSave: false),
+      SectionTitle(s.t('sheet.equipment')),
+      _Inputs(sheet: this),
+      SectionTitle(s.t('sheet.notes')),
+      _Notes(sheet: this),
+      const SizedBox(height: 12),
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton.icon(
+          onPressed: onDelete,
+          icon: const Icon(Icons.delete_outline, color: HubColors.ember),
+          label: Text(s.t('sheet.delete'), style: const TextStyle(color: HubColors.ember)),
+        ),
+      ),
+    ];
+
+    return Card(
+      child: wide
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: ListView(padding: const EdgeInsets.all(16), children: left)),
+                Expanded(child: ListView(padding: const EdgeInsets.all(16), children: right)),
+              ],
+            )
+          : ListView(padding: const EdgeInsets.all(16), children: [...left, ...right]),
+    );
+  }
+
+  // ---------- Ajudantes compartilhados ----------
+
+  String attrAbbr(AppStrings s, String? id) {
+    if (id == null) return '';
+    final a = engine.system.attributes.where((a) => a['id'] == id).firstOrNull;
+    return a == null ? id : s.pick(a['abbr']);
+  }
+
+  /// Texto "FOR +3 · Prof. +2 · Amedrontado 2 −2" para explicar um valor.
+  String breakdown(AppStrings s, StatLine line) {
+    String label(Part p) {
+      if (p.label.startsWith('cond:')) {
+        final bits = p.label.split(':');
+        final def = engine.conditionDef(bits[1]);
+        final name = s.pick(def?['name']);
+        return def != null && engine.isValued(def) ? '$name ${bits[2]}' : name;
+      }
+      if (p.label == 'prof') return s.t('sheet.prof');
+      if (p.label == 'base') return s.t('sheet.base');
+      return attrAbbr(s, p.label);
+    }
+
+    final parts = line.parts.map((p) => '${label(p)} ${signed(p.amount)}').toList();
+    if (line.mode == RollMode.advantage) parts.add(s.t('roll.advantage'));
+    if (line.mode == RollMode.disadvantage) parts.add(s.t('roll.disadvantage'));
+    if (line.autoFail != null) {
+      parts.add(s.t('sheet.autoFail',
+          {'cond': s.pick(engine.conditionDef(line.autoFail!)?['name'])}));
+    }
+    return parts.join('  ·  ');
+  }
+}
+
+String signed(num v) {
+  final n = v is double && v == v.roundToDouble() ? v.toInt() : v;
+  return n >= 0 ? '+$n' : '−${-n}';
+}
+
+Future<int?> askNumber(BuildContext context, String title, {int initial = 0}) {
+  final controller = TextEditingController(text: initial == 0 ? '' : '$initial');
+  return showDialog<int>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        keyboardType: const TextInputType.numberWithOptions(signed: true),
+        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^-?\d{0,6}'))],
+        onSubmitted: (v) => Navigator.pop(ctx, int.tryParse(v)),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('common.cancel'))),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, int.tryParse(controller.text)),
+          child: Text(ctx.tr('common.confirm')),
+        ),
+      ],
+    ),
+  );
+}
+
+// ---------------------------------------------------------------- Cabeçalho
+
+class _Header extends StatelessWidget {
+  const _Header({required this.sheet});
+  final CharacterSheet sheet;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final e = sheet.engine;
+    final c = sheet.character;
+    final next = e.xpForNextLevel(c);
+    final start = e.xpLevelStart(c);
+    final available = e.levelUpAvailable(c);
+    final blocked = e.levelUpBlocked(sheet.mode);
+
+    Widget dropdown(String label, String? value, List<Map<String, dynamic>> items,
+            ValueChanged<String?> onChanged) =>
+        SizedBox(
+          width: 200,
+          child: DropdownButtonFormField<String?>(
+            key: ValueKey('$label-${c.id}-$value'),
+            initialValue: value,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: label, isDense: true),
+            items: [
+              const DropdownMenuItem(value: null, child: Text('—')),
+              for (final i in items)
+                DropdownMenuItem(value: i['id'] as String, child: Text(s.pick(i['name']))),
+            ],
+            onChanged: onChanged,
+          ),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                c.name,
+                style: const TextStyle(
+                    fontFamily: headingFont, fontSize: 28, fontWeight: FontWeight.w700),
+              ),
+            ),
+            IconButton(
+              tooltip: s.t('sheet.rename'),
+              icon: const Icon(Icons.edit, size: 20),
+              onPressed: () async {
+                final name = await _askText(context, s.t('sheet.name'), c.name);
+                if (name != null && name.trim().isNotEmpty) {
+                  c.name = name.trim();
+                  sheet.onChanged();
+                }
+              },
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: HubColors.goldDeep,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(s.t('sheet.level', {'n': '${c.level}'}),
+                  style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Wrap(spacing: 12, runSpacing: 12, children: [
+          if (e.classes.isNotEmpty)
+            dropdown(s.t('sheet.class'), c.classId, e.classes, (v) {
+              _changeKeepingHp(() => c.classId = v);
+            }),
+          if (e.ancestries.isNotEmpty)
+            dropdown(s.t('sheet.ancestry'), c.ancestryId, e.ancestries, (v) {
+              _changeKeepingHp(() => c.ancestryId = v);
+            }),
+          SizedBox(
+            width: 160,
+            child: TextFormField(
+              key: ValueKey('${c.id}-owner'),
+              initialValue: c.owner,
+              decoration: InputDecoration(labelText: s.t('sheet.owner'), isDense: true),
+              onChanged: (v) {
+                c.owner = v.trim().isEmpty ? 'DM' : v.trim();
+                sheet.onChanged();
+              },
+            ),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        if (next != null)
+          Row(children: [
+            Text('XP ${c.xp} / $next', style: const TextStyle(color: HubColors.textMuted)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  minHeight: 8,
+                  value: next <= start ? 1 : ((c.xp - start) / (next - start)).clamp(0.0, 1.0),
+                ),
+              ),
+            ),
+          ]),
+        Wrap(alignment: WrapAlignment.end, children: [
+          if (next != null)
+            TextButton(
+              onPressed: () async {
+                final xp = await askNumber(context, s.t('sheet.xpAmount'));
+                if (xp != null && xp != 0) {
+                  c.xp = (c.xp + xp).clamp(0, 99999999);
+                  sheet.onChanged();
+                  if (e.levelUpAvailable(c)) sheet.onLevelUp();
+                }
+              },
+              child: Text(s.t('sheet.addXp')),
+            ),
+          if (e.progressionModes.contains('milestone') && c.level < e.maxLevel)
+            Tooltip(
+              message: s.t('sheet.milestoneHint'),
+              child: TextButton.icon(
+                icon: const Icon(Icons.flag, size: 18),
+                label: Text(c.pendingMilestones > 0
+                    ? '${s.t('sheet.milestone')} (${c.pendingMilestones})'
+                    : s.t('sheet.milestone')),
+                onPressed: () {
+                  c.pendingMilestones++;
+                  sheet.onChanged();
+                  sheet.onLevelUp();
+                },
+              ),
+            ),
+        ]),
+        if (available)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Tooltip(
+              message: blocked ? s.t('sheet.levelUpBlocked') : '',
+              child: FilledButton.icon(
+                onPressed: blocked ? null : sheet.onLevelUp,
+                icon: const Icon(Icons.upgrade),
+                label: Text('${s.t('sheet.levelUp')} → ${c.level + 1}'),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Muda classe/ancestralidade mantendo o dano sofrido.
+  void _changeKeepingHp(VoidCallback change) {
+    final e = sheet.engine;
+    final c = sheet.character;
+    final lost = e.maxHp(c) - c.hp;
+    change();
+    c.hp = (e.maxHp(c) - lost).clamp(0, e.maxHp(c));
+    sheet.onChanged();
+  }
+}
+
+Future<String?> _askText(BuildContext context, String title, String initial) {
+  final controller = TextEditingController(text: initial);
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        maxLength: 40,
+        onSubmitted: (v) => Navigator.pop(ctx, v),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('common.cancel'))),
+        FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text),
+            child: Text(ctx.tr('common.confirm'))),
+      ],
+    ),
+  );
+}
+
+// ---------------------------------------------------------------- PV
+
+class _HpCard extends StatelessWidget {
+  const _HpCard({required this.sheet, required this.maxHp});
+  final CharacterSheet sheet;
+  final int maxHp;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final c = sheet.character;
+    final e = sheet.engine;
+    final ratio = (c.hp / maxHp).clamp(0.0, 1.0);
+    final color = Color.lerp(HubColors.ember, const Color(0xFF4CAF50), ratio)!;
+
+    Future<void> apply(String key, void Function(int) fn) async {
+      final v = await askNumber(context, s.t(key));
+      if (v != null && v > 0) {
+        fn(v);
+        sheet.onChanged();
+      }
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: HubColors.panelLight.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.6)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Icon(Icons.favorite, color: color),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(s.t('sheet.hp'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: HubColors.textMuted)),
+            ),
+            if (c.tempHp > 0)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Text('+${c.tempHp} ${s.t('sheet.temp')}',
+                    style: const TextStyle(color: HubColors.gold, fontWeight: FontWeight.w700)),
+              ),
+            Text('${c.hp}',
+                style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: color)),
+            Text(' / $maxHp', style: const TextStyle(fontSize: 18)),
+          ]),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(value: ratio, minHeight: 8, color: color),
+          ),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton.icon(
+              icon: const Icon(Icons.remove_circle_outline, color: HubColors.ember),
+              label: Text(s.t('sheet.damage')),
+              onPressed: () => apply('sheet.damage', (v) => e.damage(c, v)),
+            ),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.add_circle_outline, color: Color(0xFF4CAF50)),
+              label: Text(s.t('sheet.heal')),
+              onPressed: () => apply('sheet.heal', (v) => e.heal(c, v)),
+            ),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.shield_outlined),
+              label: Text(s.t('sheet.setTemp')),
+              onPressed: () async {
+                final v = await askNumber(context, s.t('sheet.setTemp'), initial: c.tempHp);
+                if (v != null && v >= 0) {
+                  c.tempHp = v;
+                  sheet.onChanged();
+                }
+              },
+            ),
+          ]),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Atributos
+
+class _Attributes extends StatelessWidget {
+  const _Attributes({required this.sheet});
+  final CharacterSheet sheet;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final e = sheet.engine;
+    final c = sheet.character;
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        for (final a in e.system.attributes)
+          Builder(builder: (context) {
+            final id = a['id'] as String;
+            final line = e.attributeCheck(c, id);
+            final score = c.scores[id] ?? e.scoreDefault;
+            void change(int d) {
+              c.scores[id] = (score + d).clamp(e.scoreMin, e.scoreMax);
+              final lost = e.maxHp(c) - c.hp;
+              c.hp = (e.maxHp(c) - lost).clamp(0, e.maxHp(c));
+              sheet.onChanged();
+            }
+
+            return Container(
+              width: 104,
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              decoration: BoxDecoration(
+                color: HubColors.panelLight.withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: line.affectedByCondition
+                      ? HubColors.ember
+                      : HubColors.gold.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Column(children: [
+                RuleTooltip(
+                  title: s.pick(a['name']),
+                  explanation: s.pick(a['description']),
+                  child: Text(s.pick(a['abbr']),
+                      style: const TextStyle(
+                          letterSpacing: 2, color: HubColors.gold, fontWeight: FontWeight.w700)),
+                ),
+                Tooltip(
+                  message: '${s.t('sheet.clickToRoll')}\n${sheet.breakdown(s, line)}',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => sheet.onRoll(s.pick(a['name']), line),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Text(signed(line.total),
+                          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                ),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  _TinyButton(icon: Icons.remove, onTap: () => change(-1)),
+                  if (!e.scoresAreModifiers)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text('$score', style: const TextStyle(color: HubColors.textMuted)),
+                    ),
+                  _TinyButton(icon: Icons.add, onTap: () => change(1)),
+                ]),
+              ]),
+            );
+          }),
+      ],
+    );
+  }
+}
+
+class _TinyButton extends StatelessWidget {
+  const _TinyButton({required this.icon, required this.onTap});
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Icon(icon, size: 16, color: HubColors.textMuted),
+        ),
+      );
+}
+
+// ---------------------------------------------------------------- Derivados
+
+class _Derived extends StatelessWidget {
+  const _Derived({required this.sheet, required this.values});
+  final CharacterSheet sheet;
+  final Map<String, num> values;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final e = sheet.engine;
+    final c = sheet.character;
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        for (final d in e.derivedDefs.where((d) => d['id'] != 'hp_max'))
+          Builder(builder: (context) {
+            final line = e.derivedLine(c, d, values);
+            final rollable = d['rollable'] == true;
+            final unit = d['unit'] as String?;
+            final v = line.total;
+            final text = d['signed'] == true || rollable
+                ? signed(v)
+                : unit != null
+                    ? '${_fmt(values[d['id']] ?? 0)} $unit'
+                    : '$v';
+            final tile = Container(
+              width: 150,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: HubColors.panelLight.withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: line.affectedByCondition
+                      ? HubColors.ember
+                      : HubColors.gold.withValues(alpha: 0.25),
+                ),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(s.pick(d['name']),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+                Row(children: [
+                  Text(text, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                  if (rollable) ...[
+                    const Spacer(),
+                    const Icon(Icons.casino, size: 18, color: HubColors.gold),
+                  ],
+                ]),
+              ]),
+            );
+            final explanation = [
+              s.pick(d['description']),
+              if (line.affectedByCondition) sheet.breakdown(s, line),
+            ].where((t) => t.isNotEmpty).join('\n');
+            return RuleTooltip(
+              title: s.pick(d['name']),
+              explanation: explanation,
+              child: rollable
+                  ? InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => sheet.onRoll(s.pick(d['name']), line),
+                      child: tile,
+                    )
+                  : tile,
+            );
+          }),
+      ],
+    );
+  }
+
+  static String _fmt(num v) => v == v.roundToDouble() ? '${v.toInt()}' : v.toStringAsFixed(1);
+}
+
+// ---------------------------------------------------------------- Perícias / salvaguardas
+
+class _RankedList extends StatelessWidget {
+  const _RankedList({required this.sheet, required this.defs, required this.isSave});
+  final CharacterSheet sheet;
+  final List<Map<String, dynamic>> defs;
+  final bool isSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final e = sheet.engine;
+    final c = sheet.character;
+    final ranks = e.ranks;
+    final sorted = [...defs];
+    if (!isSave) sorted.sort((a, b) => s.pick(a['name']).compareTo(s.pick(b['name'])));
+
+    return Column(
+      children: [
+        for (final d in sorted)
+          Builder(builder: (context) {
+            final id = d['id'] as String;
+            final line = isSave ? e.save(c, d) : e.skill(c, d);
+            final map = isSave ? c.saveRanks : c.skillRanks;
+            final rank = map[id] ?? 0;
+            final hot = line.affectedByCondition;
+            return InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => sheet.onRoll(s.pick(d['name']), line),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+                child: Row(children: [
+                  // Seletor de grau: clique alterna, menu escolhe direto.
+                  PopupMenuButton<int>(
+                    tooltip: ranks.isEmpty ? '' : s.pick(ranks[rank.clamp(0, ranks.length - 1)].name),
+                    initialValue: rank,
+                    onSelected: (v) {
+                      map[id] = v;
+                      sheet.onChanged();
+                    },
+                    itemBuilder: (_) => [
+                      for (var i = 0; i < ranks.length; i++)
+                        PopupMenuItem(value: i, child: Text(s.pick(ranks[i].name))),
+                    ],
+                    child: _RankPips(rank: rank, max: ranks.length - 1),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: RuleTooltip(
+                      title: s.pick(d['name']),
+                      explanation: s.pick(d['description']),
+                      child: Text(s.pick(d['name']),
+                          style: TextStyle(color: hot ? HubColors.ember : HubColors.text)),
+                    ),
+                  ),
+                  Text(sheet.attrAbbr(s, d['attribute'] as String?),
+                      style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+                  const SizedBox(width: 10),
+                  Tooltip(
+                    message: sheet.breakdown(s, line),
+                    child: SizedBox(
+                      width: 52,
+                      child: Text(
+                        line.autoFail != null ? '✕' : signed(line.total),
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                          color: hot ? HubColors.ember : HubColors.text,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (line.mode != RollMode.normal)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: Icon(
+                        line.mode == RollMode.advantage ? Icons.arrow_upward : Icons.arrow_downward,
+                        size: 14,
+                        color: line.mode == RollMode.advantage ? HubColors.gold : HubColors.ember,
+                      ),
+                    )
+                  else
+                    const SizedBox(width: 18),
+                ]),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+}
+
+class _RankPips extends StatelessWidget {
+  const _RankPips({required this.rank, required this.max});
+  final int rank;
+  final int max;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 1; i <= (max < 1 ? 1 : max); i++)
+            Container(
+              width: 9,
+              height: 9,
+              margin: const EdgeInsets.only(right: 3),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: i <= rank ? HubColors.gold : Colors.transparent,
+                border: Border.all(color: HubColors.gold.withValues(alpha: 0.6)),
+              ),
+            ),
+        ],
+      );
+}
+
+// ---------------------------------------------------------------- Condições
+
+class _Conditions extends StatelessWidget {
+  const _Conditions({required this.sheet});
+  final CharacterSheet sheet;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final e = sheet.engine;
+    final c = sheet.character;
+    final available =
+        e.system.conditions.where((d) => c.condition(d['id'] as String) == null).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (c.conditions.isEmpty)
+          Text(s.t('sheet.noConditions'), style: const TextStyle(color: HubColors.textMuted)),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final active in c.conditions)
+            Builder(builder: (context) {
+              final def = e.conditionDef(active.id);
+              if (def == null) return const SizedBox.shrink();
+              final valued = e.isValued(def);
+              return RuleTooltip(
+                title: s.pick(def['name']),
+                explanation: s.pick(def['description']),
+                child: InputChip(
+                  avatar: def['source'] == 'bg3'
+                      ? const Icon(Icons.star, size: 16, color: HubColors.ember)
+                      : null,
+                  label: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(s.pick(def['name'])),
+                    if (valued) ...[
+                      const SizedBox(width: 6),
+                      _TinyButton(
+                          icon: Icons.remove,
+                          onTap: () {
+                            e.setConditionValue(c, active.id, active.value - 1);
+                            sheet.onChanged();
+                          }),
+                      Text('${active.value}',
+                          style: const TextStyle(fontWeight: FontWeight.w800)),
+                      _TinyButton(
+                          icon: Icons.add,
+                          onTap: () {
+                            e.setConditionValue(c, active.id, active.value + 1);
+                            sheet.onChanged();
+                          }),
+                    ],
+                  ]),
+                  onDeleted: () {
+                    e.setConditionValue(c, active.id, 0);
+                    sheet.onChanged();
+                  },
+                ),
+              );
+            }),
+          PopupMenuButton<String>(
+            tooltip: s.t('sheet.addCondition'),
+            onSelected: (id) {
+              e.addCondition(c, id);
+              sheet.onChanged();
+            },
+            itemBuilder: (_) => [
+              for (final d in available)
+                PopupMenuItem(
+                  value: d['id'] as String,
+                  child: Row(children: [
+                    if (d['source'] == 'bg3')
+                      const Padding(
+                        padding: EdgeInsets.only(right: 6),
+                        child: Icon(Icons.star, size: 14, color: HubColors.ember),
+                      ),
+                    Text(s.pick(d['name'])),
+                  ]),
+                ),
+            ],
+            child: Chip(
+              avatar: const Icon(Icons.add, size: 18),
+              label: Text(s.t('sheet.addCondition')),
+            ),
+          ),
+        ]),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Ajustes
+
+class _Inputs extends StatelessWidget {
+  const _Inputs({required this.sheet});
+  final CharacterSheet sheet;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final e = sheet.engine;
+    final c = sheet.character;
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        for (final i in e.inputs)
+          SizedBox(
+            width: 190,
+            child: RuleTooltip(
+              title: s.pick(i['name']),
+              explanation: s.pick(i['description']),
+              child: i['type'] == 'rank'
+                  ? DropdownButtonFormField<int>(
+                      key: ValueKey('${c.id}-${i['id']}'),
+                      initialValue: (c.inputs[i['id']] ?? i['default'] ?? 0).toInt(),
+                      isExpanded: true,
+                      decoration: InputDecoration(labelText: s.pick(i['name']), isDense: true),
+                      items: [
+                        for (var r = 0; r < e.ranks.length; r++)
+                          DropdownMenuItem(value: r, child: Text(s.pick(e.ranks[r].name))),
+                      ],
+                      onChanged: (v) {
+                        c.inputs[i['id'] as String] = v ?? 0;
+                        sheet.onChanged();
+                      },
+                    )
+                  : TextFormField(
+                      key: ValueKey('${c.id}-${i['id']}'),
+                      initialValue: '${c.inputs[i['id']] ?? i['default'] ?? 0}',
+                      decoration: InputDecoration(labelText: s.pick(i['name']), isDense: true),
+                      keyboardType: const TextInputType.numberWithOptions(signed: true, decimal: true),
+                      onChanged: (v) {
+                        final n = num.tryParse(v.replaceAll(',', '.'));
+                        if (n == null) return;
+                        final lost = e.maxHp(c) - c.hp;
+                        c.inputs[i['id'] as String] = n;
+                        c.hp = (e.maxHp(c) - lost).clamp(0, e.maxHp(c));
+                        sheet.onChanged();
+                      },
+                    ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Notes extends StatelessWidget {
+  const _Notes({required this.sheet});
+  final CharacterSheet sheet;
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+        key: ValueKey('${sheet.character.id}-notes'),
+        initialValue: sheet.character.notes,
+        minLines: 3,
+        maxLines: 8,
+        onChanged: (v) {
+          sheet.character.notes = v;
+          sheet.onChanged();
+        },
+      );
+}

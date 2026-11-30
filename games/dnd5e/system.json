@@ -4,99 +4,1269 @@
   "type": "rpg",
   "shortName": "D&D 5e",
   "version": "1.0",
-  "name": { "pt": "Dungeons & Dragons 5ª Edição", "en": "Dungeons & Dragons 5th Edition" },
+  "name": {
+    "pt": "Dungeons & Dragons 5ª Edição",
+    "en": "Dungeons & Dragons 5th Edition"
+  },
   "description": {
     "pt": "Fantasia heroica com d20, vantagem/desvantagem e bônus de proficiência. Inclui condições extras inspiradas em Baldur's Gate 3.",
     "en": "Heroic fantasy with d20, advantage/disadvantage and proficiency bonus. Includes extra conditions inspired by Baldur's Gate 3."
   },
   "publisher": "Wizards of the Coast",
   "license": "Regras básicas baseadas no SRD 5.1 (CC-BY-4.0, Wizards of the Coast). Textos resumidos com palavras próprias. Condições marcadas com ★ são adaptações inspiradas em Baldur's Gate 3 (Larian Studios).",
-  "theme": { "color": "#C0392B", "icon": "d20" },
-
+  "theme": {
+    "color": "#C0392B",
+    "icon": "d20"
+  },
   "dice": {
     "default": "d20",
-    "types": ["d4", "d6", "d8", "d10", "d12", "d20", "d100"],
+    "types": [
+      "d4",
+      "d6",
+      "d8",
+      "d10",
+      "d12",
+      "d20",
+      "d100"
+    ],
     "check": "1d20",
     "advantage": "2d20kh1",
     "disadvantage": "2d20kl1",
-    "critical": { "natural": 20, "fumble": 1, "damage": "doubleDice" }
+    "critical": {
+      "natural": 20,
+      "fumble": 1,
+      "damage": "doubleDice"
+    }
   },
-
   "attributes": [
-    { "id": "str", "abbr": { "pt": "FOR", "en": "STR" }, "name": { "pt": "Força", "en": "Strength" }, "description": { "pt": "Potência física: atletismo, carga e ataques corpo a corpo.", "en": "Physical power: athletics, carrying and melee attacks." } },
-    { "id": "dex", "abbr": { "pt": "DES", "en": "DEX" }, "name": { "pt": "Destreza", "en": "Dexterity" }, "description": { "pt": "Agilidade e reflexos: CA, iniciativa e ataques à distância.", "en": "Agility and reflexes: AC, initiative and ranged attacks." } },
-    { "id": "con", "abbr": { "pt": "CON", "en": "CON" }, "name": { "pt": "Constituição", "en": "Constitution" }, "description": { "pt": "Vigor e saúde: pontos de vida e concentração.", "en": "Stamina and health: hit points and concentration." } },
-    { "id": "int", "abbr": { "pt": "INT", "en": "INT" }, "name": { "pt": "Inteligência", "en": "Intelligence" }, "description": { "pt": "Raciocínio e memória: conhecimento e magia arcana de magos.", "en": "Reasoning and memory: knowledge and wizard arcane magic." } },
-    { "id": "wis", "abbr": { "pt": "SAB", "en": "WIS" }, "name": { "pt": "Sabedoria", "en": "Wisdom" }, "description": { "pt": "Percepção e intuição: atenção ao redor e magia divina.", "en": "Perception and insight: awareness and divine magic." } },
-    { "id": "cha", "abbr": { "pt": "CAR", "en": "CHA" }, "name": { "pt": "Carisma", "en": "Charisma" }, "description": { "pt": "Força de personalidade: interação social e magia de bardos e feiticeiros.", "en": "Force of personality: social interaction and bard/sorcerer magic." } }
+    {
+      "id": "str",
+      "abbr": {
+        "pt": "FOR",
+        "en": "STR"
+      },
+      "name": {
+        "pt": "Força",
+        "en": "Strength"
+      },
+      "description": {
+        "pt": "Potência física: atletismo, carga e ataques corpo a corpo.",
+        "en": "Physical power: athletics, carrying and melee attacks."
+      }
+    },
+    {
+      "id": "dex",
+      "abbr": {
+        "pt": "DES",
+        "en": "DEX"
+      },
+      "name": {
+        "pt": "Destreza",
+        "en": "Dexterity"
+      },
+      "description": {
+        "pt": "Agilidade e reflexos: CA, iniciativa e ataques à distância.",
+        "en": "Agility and reflexes: AC, initiative and ranged attacks."
+      }
+    },
+    {
+      "id": "con",
+      "abbr": {
+        "pt": "CON",
+        "en": "CON"
+      },
+      "name": {
+        "pt": "Constituição",
+        "en": "Constitution"
+      },
+      "description": {
+        "pt": "Vigor e saúde: pontos de vida e concentração.",
+        "en": "Stamina and health: hit points and concentration."
+      }
+    },
+    {
+      "id": "int",
+      "abbr": {
+        "pt": "INT",
+        "en": "INT"
+      },
+      "name": {
+        "pt": "Inteligência",
+        "en": "Intelligence"
+      },
+      "description": {
+        "pt": "Raciocínio e memória: conhecimento e magia arcana de magos.",
+        "en": "Reasoning and memory: knowledge and wizard arcane magic."
+      }
+    },
+    {
+      "id": "wis",
+      "abbr": {
+        "pt": "SAB",
+        "en": "WIS"
+      },
+      "name": {
+        "pt": "Sabedoria",
+        "en": "Wisdom"
+      },
+      "description": {
+        "pt": "Percepção e intuição: atenção ao redor e magia divina.",
+        "en": "Perception and insight: awareness and divine magic."
+      }
+    },
+    {
+      "id": "cha",
+      "abbr": {
+        "pt": "CAR",
+        "en": "CHA"
+      },
+      "name": {
+        "pt": "Carisma",
+        "en": "Charisma"
+      },
+      "description": {
+        "pt": "Força de personalidade: interação social e magia de bardos e feiticeiros.",
+        "en": "Force of personality: social interaction and bard/sorcerer magic."
+      }
+    }
   ],
-  "attributeScore": { "min": 1, "max": 30, "default": 10, "modifier": "floor((score - 10) / 2)" },
-
+  "attributeScore": {
+    "min": 1,
+    "max": 30,
+    "default": 10,
+    "modifier": "floor((score - 10) / 2)"
+  },
   "skills": [
-    { "id": "acrobatics", "attribute": "dex", "name": { "pt": "Acrobacia", "en": "Acrobatics" } },
-    { "id": "animal_handling", "attribute": "wis", "name": { "pt": "Adestrar Animais", "en": "Animal Handling" } },
-    { "id": "arcana", "attribute": "int", "name": { "pt": "Arcanismo", "en": "Arcana" } },
-    { "id": "athletics", "attribute": "str", "name": { "pt": "Atletismo", "en": "Athletics" } },
-    { "id": "deception", "attribute": "cha", "name": { "pt": "Enganação", "en": "Deception" } },
-    { "id": "history", "attribute": "int", "name": { "pt": "História", "en": "History" } },
-    { "id": "insight", "attribute": "wis", "name": { "pt": "Intuição", "en": "Insight" } },
-    { "id": "intimidation", "attribute": "cha", "name": { "pt": "Intimidação", "en": "Intimidation" } },
-    { "id": "investigation", "attribute": "int", "name": { "pt": "Investigação", "en": "Investigation" } },
-    { "id": "medicine", "attribute": "wis", "name": { "pt": "Medicina", "en": "Medicine" } },
-    { "id": "nature", "attribute": "int", "name": { "pt": "Natureza", "en": "Nature" } },
-    { "id": "perception", "attribute": "wis", "name": { "pt": "Percepção", "en": "Perception" } },
-    { "id": "performance", "attribute": "cha", "name": { "pt": "Atuação", "en": "Performance" } },
-    { "id": "persuasion", "attribute": "cha", "name": { "pt": "Persuasão", "en": "Persuasion" } },
-    { "id": "religion", "attribute": "int", "name": { "pt": "Religião", "en": "Religion" } },
-    { "id": "sleight_of_hand", "attribute": "dex", "name": { "pt": "Prestidigitação", "en": "Sleight of Hand" } },
-    { "id": "stealth", "attribute": "dex", "name": { "pt": "Furtividade", "en": "Stealth" } },
-    { "id": "survival", "attribute": "wis", "name": { "pt": "Sobrevivência", "en": "Survival" } }
+    {
+      "id": "acrobatics",
+      "attribute": "dex",
+      "name": {
+        "pt": "Acrobacia",
+        "en": "Acrobatics"
+      }
+    },
+    {
+      "id": "animal_handling",
+      "attribute": "wis",
+      "name": {
+        "pt": "Adestrar Animais",
+        "en": "Animal Handling"
+      }
+    },
+    {
+      "id": "arcana",
+      "attribute": "int",
+      "name": {
+        "pt": "Arcanismo",
+        "en": "Arcana"
+      }
+    },
+    {
+      "id": "athletics",
+      "attribute": "str",
+      "name": {
+        "pt": "Atletismo",
+        "en": "Athletics"
+      }
+    },
+    {
+      "id": "deception",
+      "attribute": "cha",
+      "name": {
+        "pt": "Enganação",
+        "en": "Deception"
+      }
+    },
+    {
+      "id": "history",
+      "attribute": "int",
+      "name": {
+        "pt": "História",
+        "en": "History"
+      }
+    },
+    {
+      "id": "insight",
+      "attribute": "wis",
+      "name": {
+        "pt": "Intuição",
+        "en": "Insight"
+      }
+    },
+    {
+      "id": "intimidation",
+      "attribute": "cha",
+      "name": {
+        "pt": "Intimidação",
+        "en": "Intimidation"
+      }
+    },
+    {
+      "id": "investigation",
+      "attribute": "int",
+      "name": {
+        "pt": "Investigação",
+        "en": "Investigation"
+      }
+    },
+    {
+      "id": "medicine",
+      "attribute": "wis",
+      "name": {
+        "pt": "Medicina",
+        "en": "Medicine"
+      }
+    },
+    {
+      "id": "nature",
+      "attribute": "int",
+      "name": {
+        "pt": "Natureza",
+        "en": "Nature"
+      }
+    },
+    {
+      "id": "perception",
+      "attribute": "wis",
+      "name": {
+        "pt": "Percepção",
+        "en": "Perception"
+      }
+    },
+    {
+      "id": "performance",
+      "attribute": "cha",
+      "name": {
+        "pt": "Atuação",
+        "en": "Performance"
+      }
+    },
+    {
+      "id": "persuasion",
+      "attribute": "cha",
+      "name": {
+        "pt": "Persuasão",
+        "en": "Persuasion"
+      }
+    },
+    {
+      "id": "religion",
+      "attribute": "int",
+      "name": {
+        "pt": "Religião",
+        "en": "Religion"
+      }
+    },
+    {
+      "id": "sleight_of_hand",
+      "attribute": "dex",
+      "name": {
+        "pt": "Prestidigitação",
+        "en": "Sleight of Hand"
+      }
+    },
+    {
+      "id": "stealth",
+      "attribute": "dex",
+      "name": {
+        "pt": "Furtividade",
+        "en": "Stealth"
+      }
+    },
+    {
+      "id": "survival",
+      "attribute": "wis",
+      "name": {
+        "pt": "Sobrevivência",
+        "en": "Survival"
+      }
+    }
   ],
-
   "proficiency": {
     "type": "bonusByLevel",
-    "byLevel": [2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6]
-  },
-
-  "progression": {
-    "modes": ["xp", "milestone"],
-    "maxLevel": 20,
-    "xpTable": [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000],
-    "levelUpBlockedDuring": ["combat", "turnMode"]
-  },
-
-  "combat": {
-    "initiative": { "roll": "1d20+dex", "description": { "pt": "Cada combatente rola 1d20 + modificador de Destreza; a ordem vai do maior ao menor.", "en": "Each combatant rolls 1d20 + Dexterity modifier; order goes from highest to lowest." } },
-    "actions": [
-      { "id": "action", "perTurn": 1, "name": { "pt": "Ação", "en": "Action" }, "description": { "pt": "Atacar, conjurar, Disparada, Desengajar, Esquivar, Ajudar, Esconder, Preparar, Procurar ou Usar Objeto.", "en": "Attack, Cast a Spell, Dash, Disengage, Dodge, Help, Hide, Ready, Search or Use an Object." } },
-      { "id": "bonus", "perTurn": 1, "name": { "pt": "Ação Bônus", "en": "Bonus Action" }, "description": { "pt": "Só existe quando uma habilidade ou magia diz que usa ação bônus.", "en": "Only available when a feature or spell says it uses a bonus action." } },
-      { "id": "reaction", "perTurn": 1, "name": { "pt": "Reação", "en": "Reaction" }, "description": { "pt": "Resposta instantânea a um gatilho, como um ataque de oportunidade. Recupera no início do seu turno.", "en": "Instant response to a trigger, like an opportunity attack. Recovers at the start of your turn." } },
-      { "id": "movement", "name": { "pt": "Movimento", "en": "Movement" }, "description": { "pt": "Mover até o seu deslocamento (normalmente 9 m), podendo dividir antes e depois da ação.", "en": "Move up to your speed (usually 30 ft), and you may split it around your action." } }
+    "byLevel": [
+      2,
+      2,
+      2,
+      2,
+      3,
+      3,
+      3,
+      3,
+      4,
+      4,
+      4,
+      4,
+      5,
+      5,
+      5,
+      5,
+      6,
+      6,
+      6,
+      6
+    ],
+    "ranks": [
+      {
+        "id": "none",
+        "multiplier": 0,
+        "name": {
+          "pt": "Sem proficiência",
+          "en": "Not proficient"
+        }
+      },
+      {
+        "id": "proficient",
+        "multiplier": 1,
+        "name": {
+          "pt": "Proficiente",
+          "en": "Proficient"
+        }
+      },
+      {
+        "id": "expertise",
+        "multiplier": 2,
+        "name": {
+          "pt": "Especialização",
+          "en": "Expertise"
+        }
+      }
     ]
   },
-
-  "movement": { "defaultSpeed": 9, "unit": "m", "gridSquare": 1.5, "gridSquareFeet": 5 },
-
+  "progression": {
+    "modes": [
+      "xp",
+      "milestone"
+    ],
+    "maxLevel": 20,
+    "xpTable": [
+      0,
+      300,
+      900,
+      2700,
+      6500,
+      14000,
+      23000,
+      34000,
+      48000,
+      64000,
+      85000,
+      100000,
+      120000,
+      140000,
+      165000,
+      195000,
+      225000,
+      265000,
+      305000,
+      355000
+    ],
+    "levelUpBlockedDuring": [
+      "combat",
+      "turnMode"
+    ]
+  },
+  "combat": {
+    "initiative": {
+      "roll": "1d20+dex",
+      "description": {
+        "pt": "Cada combatente rola 1d20 + modificador de Destreza; a ordem vai do maior ao menor.",
+        "en": "Each combatant rolls 1d20 + Dexterity modifier; order goes from highest to lowest."
+      }
+    },
+    "actions": [
+      {
+        "id": "action",
+        "perTurn": 1,
+        "name": {
+          "pt": "Ação",
+          "en": "Action"
+        },
+        "description": {
+          "pt": "Atacar, conjurar, Disparada, Desengajar, Esquivar, Ajudar, Esconder, Preparar, Procurar ou Usar Objeto.",
+          "en": "Attack, Cast a Spell, Dash, Disengage, Dodge, Help, Hide, Ready, Search or Use an Object."
+        }
+      },
+      {
+        "id": "bonus",
+        "perTurn": 1,
+        "name": {
+          "pt": "Ação Bônus",
+          "en": "Bonus Action"
+        },
+        "description": {
+          "pt": "Só existe quando uma habilidade ou magia diz que usa ação bônus.",
+          "en": "Only available when a feature or spell says it uses a bonus action."
+        }
+      },
+      {
+        "id": "reaction",
+        "perTurn": 1,
+        "name": {
+          "pt": "Reação",
+          "en": "Reaction"
+        },
+        "description": {
+          "pt": "Resposta instantânea a um gatilho, como um ataque de oportunidade. Recupera no início do seu turno.",
+          "en": "Instant response to a trigger, like an opportunity attack. Recovers at the start of your turn."
+        }
+      },
+      {
+        "id": "movement",
+        "name": {
+          "pt": "Movimento",
+          "en": "Movement"
+        },
+        "description": {
+          "pt": "Mover até o seu deslocamento (normalmente 9 m), podendo dividir antes e depois da ação.",
+          "en": "Move up to your speed (usually 30 ft), and you may split it around your action."
+        }
+      }
+    ]
+  },
+  "movement": {
+    "defaultSpeed": 9,
+    "unit": "m",
+    "gridSquare": 1.5,
+    "gridSquareFeet": 5
+  },
   "conditions": [
-    { "id": "blinded", "name": { "pt": "Cego", "en": "Blinded" }, "description": { "pt": "Não enxerga e falha em testes que dependem de visão. Ataques contra ele têm vantagem; os dele têm desvantagem.", "en": "Can't see and fails sight-based checks. Attacks against it have advantage; its attacks have disadvantage." } },
-    { "id": "charmed", "name": { "pt": "Enfeitiçado", "en": "Charmed" }, "description": { "pt": "Não pode atacar quem o enfeitiçou, que tem vantagem em testes sociais contra ele.", "en": "Can't attack the charmer, who has advantage on social checks against it." } },
-    { "id": "deafened", "name": { "pt": "Surdo", "en": "Deafened" }, "description": { "pt": "Não ouve e falha em testes que dependem de audição.", "en": "Can't hear and fails hearing-based checks." } },
-    { "id": "exhaustion", "name": { "pt": "Exaustão", "en": "Exhaustion" }, "levels": 6, "description": { "pt": "Medida em níveis cumulativos (1 a 6) com penalidades crescentes; no nível 6 a criatura morre. Um descanso longo remove um nível.", "en": "Measured in cumulative levels (1 to 6) with growing penalties; at level 6 the creature dies. A long rest removes one level." } },
-    { "id": "frightened", "name": { "pt": "Amedrontado", "en": "Frightened" }, "description": { "pt": "Desvantagem em testes e ataques enquanto vê a fonte do medo, e não pode se aproximar dela.", "en": "Disadvantage on checks and attacks while the source of fear is in sight, and can't move closer to it." } },
-    { "id": "grappled", "name": { "pt": "Agarrado", "en": "Grappled" }, "description": { "pt": "Deslocamento vira 0 enquanto estiver agarrado.", "en": "Speed becomes 0 while grappled." } },
-    { "id": "incapacitated", "name": { "pt": "Incapacitado", "en": "Incapacitated" }, "description": { "pt": "Não pode realizar ações nem reações.", "en": "Can't take actions or reactions." } },
-    { "id": "invisible", "name": { "pt": "Invisível", "en": "Invisible" }, "description": { "pt": "Não pode ser visto sem ajuda mágica. Seus ataques têm vantagem; ataques contra ele têm desvantagem.", "en": "Can't be seen without magic. Its attacks have advantage; attacks against it have disadvantage." } },
-    { "id": "paralyzed", "name": { "pt": "Paralisado", "en": "Paralyzed" }, "description": { "pt": "Incapacitado e imóvel; falha em salvaguardas de FOR e DES. Acertos a até 1,5 m são críticos.", "en": "Incapacitated and can't move; fails STR and DEX saves. Hits from within 5 ft are critical." } },
-    { "id": "petrified", "name": { "pt": "Petrificado", "en": "Petrified" }, "description": { "pt": "Transformado em pedra: incapacitado, resistente a todo dano e imune a veneno e doença.", "en": "Turned to stone: incapacitated, resistant to all damage and immune to poison and disease." } },
-    { "id": "poisoned", "name": { "pt": "Envenenado", "en": "Poisoned" }, "description": { "pt": "Desvantagem em jogadas de ataque e testes de atributo.", "en": "Disadvantage on attack rolls and ability checks." } },
-    { "id": "prone", "name": { "pt": "Caído", "en": "Prone" }, "description": { "pt": "Só rasteja; levantar custa metade do deslocamento. Ataques corpo a corpo contra ele têm vantagem, à distância têm desvantagem.", "en": "Can only crawl; standing costs half your speed. Melee attacks against it have advantage, ranged ones disadvantage." } },
-    { "id": "restrained", "name": { "pt": "Impedido", "en": "Restrained" }, "description": { "pt": "Deslocamento 0, desvantagem em ataques e em salvaguardas de DES; ataques contra ele têm vantagem.", "en": "Speed 0, disadvantage on attacks and DEX saves; attacks against it have advantage." } },
-    { "id": "stunned", "name": { "pt": "Atordoado", "en": "Stunned" }, "description": { "pt": "Incapacitado, mal consegue falar e falha em salvaguardas de FOR e DES.", "en": "Incapacitated, can barely speak and fails STR and DEX saves." } },
-    { "id": "unconscious", "name": { "pt": "Inconsciente", "en": "Unconscious" }, "description": { "pt": "Incapacitado, cai e larga o que segura. Acertos a até 1,5 m são críticos.", "en": "Incapacitated, falls prone and drops what it holds. Hits from within 5 ft are critical." } },
-
-    { "id": "reverberation", "source": "bg3", "stacks": 5, "name": { "pt": "Reverberação", "en": "Reverberation" }, "description": { "pt": "★ Acumula até 5. Cada acúmulo dá −1 em testes e salvaguardas de FOR, DES e CON. Ao chegar a 5, a criatura sofre dano trovejante e cai. (Valores ajustáveis neste JSON.)", "en": "★ Stacks up to 5. Each stack gives −1 to STR, DEX and CON checks and saves. At 5 stacks the creature takes thunder damage and falls prone. (Values adjustable in this JSON.)" }, "effects": { "perStack": { "checks": { "str": -1, "dex": -1, "con": -1 }, "saves": { "str": -1, "dex": -1, "con": -1 } }, "atMaxStacks": { "damage": "1d4", "damageType": "thunder", "applyCondition": "prone" } } },
-    { "id": "burning", "source": "bg3", "name": { "pt": "Queimando", "en": "Burning" }, "description": { "pt": "★ Sofre dano de fogo no início de cada turno até apagar as chamas (por exemplo, com água ou uma ação).", "en": "★ Takes fire damage at the start of each turn until the flames are put out (e.g. with water or an action)." }, "effects": { "startOfTurn": { "damage": "1d4", "damageType": "fire" } } },
-    { "id": "bleeding", "source": "bg3", "name": { "pt": "Sangrando", "en": "Bleeding" }, "description": { "pt": "★ Sofre dano a cada turno e tem desvantagem em salvaguardas de CON até ser curado.", "en": "★ Takes damage every turn and has disadvantage on CON saves until healed." }, "effects": { "startOfTurn": { "damage": "1d4", "damageType": "slashing" }, "saves": { "con": "disadvantage" } } },
-    { "id": "wet", "source": "bg3", "name": { "pt": "Molhado", "en": "Wet" }, "description": { "pt": "★ Resistência a fogo, mas vulnerável a frio e elétrico. Apaga o efeito Queimando.", "en": "★ Resistant to fire but vulnerable to cold and lightning. Removes Burning." }, "effects": { "resist": ["fire"], "vulnerable": ["cold", "lightning"], "removes": ["burning"] } }
+    {
+      "id": "blinded",
+      "name": {
+        "pt": "Cego",
+        "en": "Blinded"
+      },
+      "description": {
+        "pt": "Não enxerga e falha em testes que dependem de visão. Ataques contra ele têm vantagem; os dele têm desvantagem.",
+        "en": "Can't see and fails sight-based checks. Attacks against it have advantage; its attacks have disadvantage."
+      },
+      "effects": {
+        "rollMode": [
+          {
+            "to": [
+              "attacks"
+            ],
+            "mode": "disadvantage"
+          }
+        ]
+      }
+    },
+    {
+      "id": "charmed",
+      "name": {
+        "pt": "Enfeitiçado",
+        "en": "Charmed"
+      },
+      "description": {
+        "pt": "Não pode atacar quem o enfeitiçou, que tem vantagem em testes sociais contra ele.",
+        "en": "Can't attack the charmer, who has advantage on social checks against it."
+      }
+    },
+    {
+      "id": "deafened",
+      "name": {
+        "pt": "Surdo",
+        "en": "Deafened"
+      },
+      "description": {
+        "pt": "Não ouve e falha em testes que dependem de audição.",
+        "en": "Can't hear and fails hearing-based checks."
+      }
+    },
+    {
+      "id": "exhaustion",
+      "name": {
+        "pt": "Exaustão",
+        "en": "Exhaustion"
+      },
+      "levels": 6,
+      "description": {
+        "pt": "Medida em níveis cumulativos (1 a 6) com penalidades crescentes; no nível 6 a criatura morre. Um descanso longo remove um nível.",
+        "en": "Measured in cumulative levels (1 to 6) with growing penalties; at level 6 the creature dies. A long rest removes one level."
+      },
+      "effects": {
+        "rollMode": [
+          {
+            "to": [
+              "checks"
+            ],
+            "mode": "disadvantage",
+            "minValue": 1
+          },
+          {
+            "to": [
+              "attacks",
+              "saves"
+            ],
+            "mode": "disadvantage",
+            "minValue": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "frightened",
+      "name": {
+        "pt": "Amedrontado",
+        "en": "Frightened"
+      },
+      "description": {
+        "pt": "Desvantagem em testes e ataques enquanto vê a fonte do medo, e não pode se aproximar dela.",
+        "en": "Disadvantage on checks and attacks while the source of fear is in sight, and can't move closer to it."
+      },
+      "effects": {
+        "rollMode": [
+          {
+            "to": [
+              "checks",
+              "attacks"
+            ],
+            "mode": "disadvantage"
+          }
+        ]
+      }
+    },
+    {
+      "id": "grappled",
+      "name": {
+        "pt": "Agarrado",
+        "en": "Grappled"
+      },
+      "description": {
+        "pt": "Deslocamento vira 0 enquanto estiver agarrado.",
+        "en": "Speed becomes 0 while grappled."
+      }
+    },
+    {
+      "id": "incapacitated",
+      "name": {
+        "pt": "Incapacitado",
+        "en": "Incapacitated"
+      },
+      "description": {
+        "pt": "Não pode realizar ações nem reações.",
+        "en": "Can't take actions or reactions."
+      }
+    },
+    {
+      "id": "invisible",
+      "name": {
+        "pt": "Invisível",
+        "en": "Invisible"
+      },
+      "description": {
+        "pt": "Não pode ser visto sem ajuda mágica. Seus ataques têm vantagem; ataques contra ele têm desvantagem.",
+        "en": "Can't be seen without magic. Its attacks have advantage; attacks against it have disadvantage."
+      },
+      "effects": {
+        "rollMode": [
+          {
+            "to": [
+              "attacks"
+            ],
+            "mode": "advantage"
+          }
+        ]
+      }
+    },
+    {
+      "id": "paralyzed",
+      "name": {
+        "pt": "Paralisado",
+        "en": "Paralyzed"
+      },
+      "description": {
+        "pt": "Incapacitado e imóvel; falha em salvaguardas de FOR e DES. Acertos a até 1,5 m são críticos.",
+        "en": "Incapacitated and can't move; fails STR and DEX saves. Hits from within 5 ft are critical."
+      },
+      "effects": {
+        "autoFail": [
+          {
+            "to": [
+              "saves"
+            ],
+            "attributes": [
+              "str",
+              "dex"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "petrified",
+      "name": {
+        "pt": "Petrificado",
+        "en": "Petrified"
+      },
+      "description": {
+        "pt": "Transformado em pedra: incapacitado, resistente a todo dano e imune a veneno e doença.",
+        "en": "Turned to stone: incapacitated, resistant to all damage and immune to poison and disease."
+      },
+      "effects": {
+        "autoFail": [
+          {
+            "to": [
+              "saves"
+            ],
+            "attributes": [
+              "str",
+              "dex"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "poisoned",
+      "name": {
+        "pt": "Envenenado",
+        "en": "Poisoned"
+      },
+      "description": {
+        "pt": "Desvantagem em jogadas de ataque e testes de atributo.",
+        "en": "Disadvantage on attack rolls and ability checks."
+      },
+      "effects": {
+        "rollMode": [
+          {
+            "to": [
+              "checks",
+              "attacks"
+            ],
+            "mode": "disadvantage"
+          }
+        ]
+      }
+    },
+    {
+      "id": "prone",
+      "name": {
+        "pt": "Caído",
+        "en": "Prone"
+      },
+      "description": {
+        "pt": "Só rasteja; levantar custa metade do deslocamento. Ataques corpo a corpo contra ele têm vantagem, à distância têm desvantagem.",
+        "en": "Can only crawl; standing costs half your speed. Melee attacks against it have advantage, ranged ones disadvantage."
+      },
+      "effects": {
+        "rollMode": [
+          {
+            "to": [
+              "attacks"
+            ],
+            "mode": "disadvantage"
+          }
+        ]
+      }
+    },
+    {
+      "id": "restrained",
+      "name": {
+        "pt": "Impedido",
+        "en": "Restrained"
+      },
+      "description": {
+        "pt": "Deslocamento 0, desvantagem em ataques e em salvaguardas de DES; ataques contra ele têm vantagem.",
+        "en": "Speed 0, disadvantage on attacks and DEX saves; attacks against it have advantage."
+      },
+      "effects": {
+        "rollMode": [
+          {
+            "to": [
+              "attacks"
+            ],
+            "mode": "disadvantage"
+          },
+          {
+            "to": [
+              "saves"
+            ],
+            "mode": "disadvantage",
+            "attributes": [
+              "dex"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "stunned",
+      "name": {
+        "pt": "Atordoado",
+        "en": "Stunned"
+      },
+      "description": {
+        "pt": "Incapacitado, mal consegue falar e falha em salvaguardas de FOR e DES.",
+        "en": "Incapacitated, can barely speak and fails STR and DEX saves."
+      },
+      "effects": {
+        "autoFail": [
+          {
+            "to": [
+              "saves"
+            ],
+            "attributes": [
+              "str",
+              "dex"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "unconscious",
+      "name": {
+        "pt": "Inconsciente",
+        "en": "Unconscious"
+      },
+      "description": {
+        "pt": "Incapacitado, cai e larga o que segura. Acertos a até 1,5 m são críticos.",
+        "en": "Incapacitated, falls prone and drops what it holds. Hits from within 5 ft are critical."
+      },
+      "effects": {
+        "autoFail": [
+          {
+            "to": [
+              "saves"
+            ],
+            "attributes": [
+              "str",
+              "dex"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "reverberation",
+      "source": "bg3",
+      "stacks": 5,
+      "name": {
+        "pt": "Reverberação",
+        "en": "Reverberation"
+      },
+      "description": {
+        "pt": "★ Acumula até 5. Cada acúmulo dá −1 em testes e salvaguardas de FOR, DES e CON. Ao chegar a 5, a criatura sofre dano trovejante e cai. (Valores ajustáveis neste JSON.)",
+        "en": "★ Stacks up to 5. Each stack gives −1 to STR, DEX and CON checks and saves. At 5 stacks the creature takes thunder damage and falls prone. (Values adjustable in this JSON.)"
+      },
+      "effects": {
+        "modifiers": [
+          {
+            "to": [
+              "checks",
+              "saves"
+            ],
+            "amount": -1,
+            "attributes": [
+              "str",
+              "dex",
+              "con"
+            ],
+            "per": "stack"
+          }
+        ],
+        "atMaxStacks": {
+          "damage": "1d4",
+          "damageType": "thunder",
+          "applyCondition": "prone"
+        }
+      }
+    },
+    {
+      "id": "burning",
+      "source": "bg3",
+      "name": {
+        "pt": "Queimando",
+        "en": "Burning"
+      },
+      "description": {
+        "pt": "★ Sofre dano de fogo no início de cada turno até apagar as chamas (por exemplo, com água ou uma ação).",
+        "en": "★ Takes fire damage at the start of each turn until the flames are put out (e.g. with water or an action)."
+      },
+      "effects": {
+        "startOfTurn": {
+          "damage": "1d4",
+          "damageType": "fire"
+        }
+      }
+    },
+    {
+      "id": "bleeding",
+      "source": "bg3",
+      "name": {
+        "pt": "Sangrando",
+        "en": "Bleeding"
+      },
+      "description": {
+        "pt": "★ Sofre dano a cada turno e tem desvantagem em salvaguardas de CON até ser curado.",
+        "en": "★ Takes damage every turn and has disadvantage on CON saves until healed."
+      },
+      "effects": {
+        "startOfTurn": {
+          "damage": "1d4",
+          "damageType": "slashing"
+        },
+        "rollMode": [
+          {
+            "to": [
+              "saves"
+            ],
+            "mode": "disadvantage",
+            "attributes": [
+              "con"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wet",
+      "source": "bg3",
+      "name": {
+        "pt": "Molhado",
+        "en": "Wet"
+      },
+      "description": {
+        "pt": "★ Resistência a fogo, mas vulnerável a frio e elétrico. Apaga o efeito Queimando.",
+        "en": "★ Resistant to fire but vulnerable to cold and lightning. Removes Burning."
+      },
+      "effects": {
+        "resist": [
+          "fire"
+        ],
+        "vulnerable": [
+          "cold",
+          "lightning"
+        ],
+        "removes": [
+          "burning"
+        ]
+      }
+    }
+  ],
+  "classes": [
+    {
+      "id": "barbarian",
+      "name": {
+        "pt": "Bárbaro",
+        "en": "Barbarian"
+      },
+      "fields": {
+        "hitDie": 12
+      },
+      "saveRanks": {
+        "str": 1,
+        "con": 1
+      }
+    },
+    {
+      "id": "bard",
+      "name": {
+        "pt": "Bardo",
+        "en": "Bard"
+      },
+      "fields": {
+        "hitDie": 8
+      },
+      "saveRanks": {
+        "dex": 1,
+        "cha": 1
+      }
+    },
+    {
+      "id": "cleric",
+      "name": {
+        "pt": "Clérigo",
+        "en": "Cleric"
+      },
+      "fields": {
+        "hitDie": 8
+      },
+      "saveRanks": {
+        "wis": 1,
+        "cha": 1
+      }
+    },
+    {
+      "id": "druid",
+      "name": {
+        "pt": "Druida",
+        "en": "Druid"
+      },
+      "fields": {
+        "hitDie": 8
+      },
+      "saveRanks": {
+        "int": 1,
+        "wis": 1
+      }
+    },
+    {
+      "id": "fighter",
+      "name": {
+        "pt": "Guerreiro",
+        "en": "Fighter"
+      },
+      "fields": {
+        "hitDie": 10
+      },
+      "saveRanks": {
+        "str": 1,
+        "con": 1
+      }
+    },
+    {
+      "id": "monk",
+      "name": {
+        "pt": "Monge",
+        "en": "Monk"
+      },
+      "fields": {
+        "hitDie": 8
+      },
+      "saveRanks": {
+        "str": 1,
+        "dex": 1
+      }
+    },
+    {
+      "id": "paladin",
+      "name": {
+        "pt": "Paladino",
+        "en": "Paladin"
+      },
+      "fields": {
+        "hitDie": 10
+      },
+      "saveRanks": {
+        "wis": 1,
+        "cha": 1
+      }
+    },
+    {
+      "id": "ranger",
+      "name": {
+        "pt": "Patrulheiro",
+        "en": "Ranger"
+      },
+      "fields": {
+        "hitDie": 10
+      },
+      "saveRanks": {
+        "str": 1,
+        "dex": 1
+      }
+    },
+    {
+      "id": "rogue",
+      "name": {
+        "pt": "Ladino",
+        "en": "Rogue"
+      },
+      "fields": {
+        "hitDie": 8
+      },
+      "saveRanks": {
+        "dex": 1,
+        "int": 1
+      }
+    },
+    {
+      "id": "sorcerer",
+      "name": {
+        "pt": "Feiticeiro",
+        "en": "Sorcerer"
+      },
+      "fields": {
+        "hitDie": 6
+      },
+      "saveRanks": {
+        "con": 1,
+        "cha": 1
+      }
+    },
+    {
+      "id": "warlock",
+      "name": {
+        "pt": "Bruxo",
+        "en": "Warlock"
+      },
+      "fields": {
+        "hitDie": 8
+      },
+      "saveRanks": {
+        "wis": 1,
+        "cha": 1
+      }
+    },
+    {
+      "id": "wizard",
+      "name": {
+        "pt": "Mago",
+        "en": "Wizard"
+      },
+      "fields": {
+        "hitDie": 6
+      },
+      "saveRanks": {
+        "int": 1,
+        "wis": 1
+      }
+    }
+  ],
+  "classDefaults": {
+    "hitDie": 8
+  },
+  "ancestries": [
+    {
+      "id": "human",
+      "name": {
+        "pt": "Humano",
+        "en": "Human"
+      },
+      "fields": {
+        "speed": 9
+      }
+    },
+    {
+      "id": "elf",
+      "name": {
+        "pt": "Elfo",
+        "en": "Elf"
+      },
+      "fields": {
+        "speed": 9
+      }
+    },
+    {
+      "id": "dwarf",
+      "name": {
+        "pt": "Anão",
+        "en": "Dwarf"
+      },
+      "fields": {
+        "speed": 7.5
+      }
+    },
+    {
+      "id": "halfling",
+      "name": {
+        "pt": "Halfling",
+        "en": "Halfling"
+      },
+      "fields": {
+        "speed": 7.5
+      }
+    },
+    {
+      "id": "dragonborn",
+      "name": {
+        "pt": "Draconato",
+        "en": "Dragonborn"
+      },
+      "fields": {
+        "speed": 9
+      }
+    },
+    {
+      "id": "gnome",
+      "name": {
+        "pt": "Gnomo",
+        "en": "Gnome"
+      },
+      "fields": {
+        "speed": 7.5
+      }
+    },
+    {
+      "id": "half_elf",
+      "name": {
+        "pt": "Meio-elfo",
+        "en": "Half-Elf"
+      },
+      "fields": {
+        "speed": 9
+      }
+    },
+    {
+      "id": "half_orc",
+      "name": {
+        "pt": "Meio-orc",
+        "en": "Half-Orc"
+      },
+      "fields": {
+        "speed": 9
+      }
+    },
+    {
+      "id": "tiefling",
+      "name": {
+        "pt": "Tiefling",
+        "en": "Tiefling"
+      },
+      "fields": {
+        "speed": 9
+      }
+    }
+  ],
+  "ancestryDefaults": {
+    "speed": 9
+  },
+  "inputs": [
+    {
+      "id": "armorBase",
+      "default": 10,
+      "name": {
+        "pt": "CA base da armadura",
+        "en": "Armor base AC"
+      },
+      "description": {
+        "pt": "10 sem armadura; use o valor da armadura vestida.",
+        "en": "10 unarmored; use your worn armor's value."
+      }
+    },
+    {
+      "id": "dexCap",
+      "default": 99,
+      "name": {
+        "pt": "Limite de DES na CA",
+        "en": "DEX cap on AC"
+      },
+      "description": {
+        "pt": "Armadura média: 2; pesada: 0; leve ou nenhuma: 99.",
+        "en": "Medium armor: 2; heavy: 0; light or none: 99."
+      }
+    },
+    {
+      "id": "shield",
+      "default": 0,
+      "name": {
+        "pt": "Escudo",
+        "en": "Shield"
+      }
+    },
+    {
+      "id": "acBonus",
+      "default": 0,
+      "name": {
+        "pt": "Outros bônus de CA",
+        "en": "Other AC bonuses"
+      }
+    },
+    {
+      "id": "hpBonus",
+      "default": 0,
+      "name": {
+        "pt": "PV extras",
+        "en": "Extra HP"
+      }
+    },
+    {
+      "id": "speedBonus",
+      "default": 0,
+      "name": {
+        "pt": "Deslocamento extra (m)",
+        "en": "Extra speed (m)"
+      }
+    }
+  ],
+  "derived": [
+    {
+      "id": "hp_max",
+      "name": {
+        "pt": "PV máximos",
+        "en": "Max HP"
+      },
+      "formula": "class.hitDie + mod.con + (level - 1) * (floor(class.hitDie / 2) + 1 + mod.con) + hpBonus",
+      "description": {
+        "pt": "Nível 1: dado de vida cheio + CON. Depois, a média do dado + CON por nível.",
+        "en": "Level 1: full hit die + CON. After that, the die's average + CON per level."
+      }
+    },
+    {
+      "id": "ac",
+      "name": {
+        "pt": "Classe de Armadura",
+        "en": "Armor Class"
+      },
+      "affectedAs": "ac",
+      "attribute": "dex",
+      "formula": "armorBase + min(mod.dex, dexCap) + shield + acBonus"
+    },
+    {
+      "id": "initiative",
+      "name": {
+        "pt": "Iniciativa",
+        "en": "Initiative"
+      },
+      "affectedAs": "initiative",
+      "attribute": "dex",
+      "formula": "mod.dex",
+      "rollable": true
+    },
+    {
+      "id": "speed",
+      "name": {
+        "pt": "Deslocamento",
+        "en": "Speed"
+      },
+      "unit": "m",
+      "formula": "ancestry.speed + speedBonus"
+    },
+    {
+      "id": "prof",
+      "name": {
+        "pt": "Bônus de proficiência",
+        "en": "Proficiency bonus"
+      },
+      "formula": "profBonus",
+      "signed": true
+    },
+    {
+      "id": "passive_perception",
+      "name": {
+        "pt": "Percepção passiva",
+        "en": "Passive Perception"
+      },
+      "formula": "10 + skill.perception"
+    }
+  ],
+  "levelFeatures": [
+    {
+      "levels": [
+        4,
+        8,
+        12,
+        16,
+        19
+      ],
+      "text": {
+        "pt": "Aumento de valor de atributo (+2 em um ou +1 em dois) ou um talento. Guerreiros e ladinos ganham alguns extras.",
+        "en": "Ability Score Improvement (+2 to one or +1 to two) or a feat. Fighters and rogues get a few extra."
+      }
+    },
+    {
+      "levels": [
+        5,
+        9,
+        13,
+        17
+      ],
+      "text": {
+        "pt": "Seu bônus de proficiência aumenta.",
+        "en": "Your proficiency bonus increases."
+      }
+    },
+    {
+      "levels": [
+        3
+      ],
+      "text": {
+        "pt": "A maioria das classes escolhe a subclasse até aqui.",
+        "en": "Most classes choose their subclass by now."
+      }
+    }
   ]
 }

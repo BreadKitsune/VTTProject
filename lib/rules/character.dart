@@ -1,0 +1,123 @@
+import 'dart:math';
+
+/// Uma condição ativa num personagem. [value] guarda o valor
+/// (PF2e: Amedrontado 2), os acúmulos (Reverberação 3) ou o nível (Exaustão).
+class ActiveCondition {
+  ActiveCondition(this.id, [this.value = 1]);
+
+  final String id;
+  int value;
+
+  Map<String, dynamic> toJson() => {'id': id, 'value': value};
+  factory ActiveCondition.fromJson(Map<String, dynamic> j) =>
+      ActiveCondition(j['id'] as String, (j['value'] as num?)?.toInt() ?? 1);
+}
+
+/// Ficha de personagem genérica. O que cada número significa é definido
+/// pelo JSON do sistema e calculado pelo [RulesEngine].
+class Character {
+  Character({
+    required this.id,
+    required this.name,
+    this.owner = 'DM',
+    this.classId,
+    this.ancestryId,
+    this.level = 1,
+    this.xp = 0,
+    this.pendingMilestones = 0,
+    Map<String, int>? scores,
+    Map<String, int>? skillRanks,
+    Map<String, int>? saveRanks,
+    Map<String, num>? inputs,
+    this.hp = 0,
+    this.tempHp = 0,
+    List<ActiveCondition>? conditions,
+    this.notes = '',
+  })  : scores = scores ?? {},
+        skillRanks = skillRanks ?? {},
+        saveRanks = saveRanks ?? {},
+        inputs = inputs ?? {},
+        conditions = conditions ?? [];
+
+  final String id;
+  String name;
+
+  /// Quem controla a ficha: "DM" ou o nome de um jogador.
+  String owner;
+  String? classId;
+  String? ancestryId;
+  int level;
+  int xp;
+
+  /// Níveis concedidos por marco pelo DM e ainda não aplicados.
+  int pendingMilestones;
+
+  /// Valor de cada atributo (5e: 1–30; PF2e/SF2e: o próprio modificador).
+  final Map<String, int> scores;
+
+  /// Grau de proficiência por perícia/salvaguarda (índice em `proficiency.ranks`).
+  final Map<String, int> skillRanks;
+  final Map<String, int> saveRanks;
+
+  /// Campos livres definidos em `inputs` no JSON (armadura, escudo...).
+  final Map<String, num> inputs;
+  int hp;
+  int tempHp;
+  final List<ActiveCondition> conditions;
+  String notes;
+
+  static String newId() =>
+      '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${Random().nextInt(1 << 16).toRadixString(36)}';
+
+  ActiveCondition? condition(String id) =>
+      conditions.where((c) => c.id == id).firstOrNull;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'owner': owner,
+        'classId': classId,
+        'ancestryId': ancestryId,
+        'level': level,
+        'xp': xp,
+        'pendingMilestones': pendingMilestones,
+        'scores': scores,
+        'skillRanks': skillRanks,
+        'saveRanks': saveRanks,
+        'inputs': inputs,
+        'hp': hp,
+        'tempHp': tempHp,
+        'conditions': conditions.map((c) => c.toJson()).toList(),
+        'notes': notes,
+      };
+
+  factory Character.fromJson(Map<String, dynamic> j) {
+    Map<String, int> ints(Object? m) => {
+          for (final e in ((m as Map?) ?? const {}).entries)
+            e.key.toString(): (e.value as num).toInt(),
+        };
+    return Character(
+      id: j['id'] as String,
+      name: j['name'] as String? ?? '?',
+      owner: j['owner'] as String? ?? 'DM',
+      classId: j['classId'] as String?,
+      ancestryId: j['ancestryId'] as String?,
+      level: (j['level'] as num?)?.toInt() ?? 1,
+      xp: (j['xp'] as num?)?.toInt() ?? 0,
+      pendingMilestones: (j['pendingMilestones'] as num?)?.toInt() ?? 0,
+      scores: ints(j['scores']),
+      skillRanks: ints(j['skillRanks']),
+      saveRanks: ints(j['saveRanks']),
+      inputs: {
+        for (final e in ((j['inputs'] as Map?) ?? const {}).entries)
+          e.key.toString(): e.value as num,
+      },
+      hp: (j['hp'] as num?)?.toInt() ?? 0,
+      tempHp: (j['tempHp'] as num?)?.toInt() ?? 0,
+      conditions: ((j['conditions'] as List?) ?? const [])
+          .map((c) => ActiveCondition.fromJson(Map<String, dynamic>.from(c as Map)))
+          .toList(),
+      notes: j['notes'] as String? ?? '',
+    );
+  }
+}

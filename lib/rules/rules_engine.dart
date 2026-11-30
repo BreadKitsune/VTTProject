@@ -1,0 +1,483 @@
+import '../games/game_system.dart';
+import 'character.dart';
+import 'formula.dart';
+
+/// Modos da mesa. Level up só é permitido em [exploration].
+enum TableMode { exploration, turns, combat }
+
+/// Tipos de rolagem/valor que condições podem afetar.
+enum RollKind { check, save, attack, ac, dc, initiative }
+
+enum RollMode { normal, advantage, disadvantage }
+
+/// Uma parcela de um valor calculado, para mostrar "de onde veio" cada número.
+class Part {
+  const Part(this.label, this.amount, {this.fromCondition = false});
+  final String label;
+  final num amount;
+  final bool fromCondition;
+}
+
+class StatLine {
+  StatLine(this.parts, {this.mode = RollMode.normal, this.rankIndex, this.autoFail});
+
+  final List<Part> parts;
+  final RollMode mode;
+  final int? rankIndex;
+
+  /// Id da condição que faz esta rolagem falhar automaticamente.
+  final String? autoFail;
+
+  int get total => parts.fold<num>(0, (a, p) => a + p.amount).round();
+  bool get affectedByCondition =>
+      parts.any((p) => p.fromCondition) || mode != RollMode.normal || autoFail != null;
+
+  /// Expressão de dados para rolar este valor com o d20 do sistema.
+  String rollExpression(String check) {
+    final base = switch (mode) {
+      RollMode.advantage => '2d20kh1',
+      RollMode.disadvantage => '2d20kl1',
+      RollMode.normal => check,
+    };
+    final t = total;
+    return t == 0 ? base : (t > 0 ? '$base+$t' : '$base$t');
+  }
+}
+
+class Rank {
+  Rank(this.raw);
+  final Map<String, dynamic> raw;
+  String get id => raw['id'] as String;
+  Object? get name => raw['name'];
+  num get multiplier => (raw['multiplier'] as num?) ?? 0;
+  num get bonus => (raw['bonus'] as num?) ?? 0;
+  bool get addLevel => raw['addLevel'] == true;
+}
+
+class LevelUpResult {
+  LevelUpResult(this.newLevel, this.hpGained, this.features);
+  final int newLevel;
+  final int hpGained;
+  final List<Object?> features;
+}
+
+/// Calcula a ficha a partir do JSON do sistema: modificadores, proficiência,
+/// perícias, salvaguardas, valores derivados (fórmulas), efeitos de condições
+/// e progressão de nível. Nada aqui é específico de D&D ou Pathfinder.
+class RulesEngine {
+  RulesEngine(this.system);
+
+  final GameSystem system;
+
+  // ---------- Dados do JSON ----------
+
+  Map<String, dynamic> get _scoreCfg => system.mapOf('attributeScore');
+  int get scoreDefault => (_scoreCfg['default'] as num?)?.toInt() ?? 10;
+  int get scoreMin => (_scoreCfg['min'] as num?)?.toInt() ?? 1;
+  int get scoreMax => (_scoreCfg['max'] as num?)?.toInt() ?? 30;
+  bool get scoresAreModifiers => _scoreCfg['style'] == 'modifier';
+  String get checkDice => (system.dice['check'] as String?) ?? '1d20';
+
+  List<Rank> get ranks => ((system.proficiency['ranks'] as List?) ?? const [])
+      .whereType<Map>()
+      .map((r) => Rank(Map<String, dynamic>.from(r)))
+      .toList();
+
+  /// Salvaguardas: lista explícita no JSON ou uma por atributo.
+  List<Map<String, dynamic>> get saves {
+    final explicit = system.listOf('saves');
+    if (explicit.isNotEmpty) return explicit;
+    return [
+      for (final a in system.attributes)
+        {'id': a['id'], 'attribute': a['id'], 'name': a['name'], 'abbr': a['abbr']},
+    ];
+  }
+
+  /// Testes com grau de proficiência que não são perícias (ex.: Percepção no PF2e).
+  List<Map<String, dynamic>> get otherChecks => system.listOf('otherChecks');
+  List<Map<String, dynamic>> get classes => system.listOf('classes');
+  List<Map<String, dynamic>> get ancestries => system.listOf('ancestries');
+  List<Map<String, dynamic>> get inputs => system.listOf('inputs');
+  List<Map<String, dynamic>> get derivedDefs => system.listOf('derived');
+
+  Map<String, dynamic>? classOf(Character c) =>
+      classes.where((k) => k['id'] == c.classId).firstOrNull;
+  Map<String, dynamic>? ancestryOf(Character c) =>
+      ancestries.where((k) => k['id'] == c.ancestryId).firstOrNull;
+
+  Map<String, dynamic>? conditionDef(String id) =>
+      system.conditions.where((k) => k['id'] == id).firstOrNull;
+
+  // ---------- Criação ----------
+
+  Character createCharacter({
+    required String name,
+    String owner = 'DM',
+    String? classId,
+    String? ancestryId,
+  }) {
+    final c = Character(
+      id: Character.newId(),
+      name: name,
+      owner: owner,
+      classId: classId,
+      ancestryId: ancestryId,
+      scores: {for (final a in system.attributes) a['id'] as String: scoreDefault},
+      inputs: {
+        for (final i in inputs) i['id'] as String: (i['default'] as num?) ?? 0,
+      },
+    );
+    // Proficiências iniciais da classe (ex.: salvaguardas da 5e).
+    final cls = classOf(c);
+    for (final e in ((cls?['saveRanks'] as Map?) ?? const {}).entries) {
+      c.saveRanks[e.key.toString()] = (e.value as num).toInt();
+    }
+    for (final e in ((cls?['otherRanks'] as Map?) ?? const {}).entries) {
+      c.saveRanks[e.key.toString()] = (e.value as num).toInt();
+    }
+    c.hp = maxHp(c);
+    return c;
+  }
+
+  // ---------- Cálculos básicos ----------
+
+  int modifier(Character c, String attributeId) {
+    final score = c.scores[attributeId] ?? scoreDefault;
+    final f = _scoreCfg['modifier'] as String?;
+    if (f == null || scoresAreModifiers) return score;
+    return Formula.eval(f, {'score': score}).floor();
+  }
+
+  /// Bônus de proficiência "puro" da 5e para o nível atual.
+  int profBonus(Character c) {
+    final by = (system.proficiency['byLevel'] as List?)?.cast<num>();
+    if (by == null || by.isEmpty) return 0;
+    return by[(c.level - 1).clamp(0, by.length - 1)].toInt();
+  }
+
+  int profFor(Character c, int rankIndex) {
+    final rs = ranks;
+    if (rs.isEmpty || rankIndex <= 0) return 0;
+    final r = rs[rankIndex.clamp(0, rs.length - 1)];
+    if (system.proficiency['type'] == 'bonusByLevel') {
+      return (r.multiplier * profBonus(c)).floor();
+    }
+    return (r.bonus + (r.addLevel ? c.level : 0)).round();
+  }
+
+  /// Variáveis disponíveis para as fórmulas do JSON.
+  Map<String, num> variables(Character c) {
+    final v = <String, num>{
+      'level': c.level,
+      'profBonus': profBonus(c),
+    };
+    for (final a in system.attributes) {
+      final id = a['id'] as String;
+      v['score.$id'] = c.scores[id] ?? scoreDefault;
+      v['mod.$id'] = modifier(c, id);
+    }
+    final rs = ranks;
+    for (var i = 0; i < rs.length; i++) {
+      v['prof.${rs[i].id}'] = profFor(c, i);
+    }
+    for (final i in inputs) {
+      final id = i['id'] as String;
+      final raw = c.inputs[id] ?? (i['default'] as num?) ?? 0;
+      // Campos do tipo "rank" viram o bônus de proficiência daquele grau.
+      v[id] = i['type'] == 'rank' ? profFor(c, raw.toInt()) : raw;
+    }
+    for (final s in system.skills) {
+      final id = s['id'] as String;
+      v['skill.$id'] = _rankedBase(c, s, c.skillRanks[id] ?? 0);
+    }
+    void fields(String prefix, List<Map<String, dynamic>> list, Map<String, dynamic>? chosen,
+        String defaultsKey) {
+      final defaults = system.mapOf(defaultsKey);
+      for (final k in list) {
+        for (final f in ((k['fields'] as Map?) ?? const {}).keys) {
+          v['$prefix.$f'] = (defaults[f] as num?) ?? 0;
+        }
+      }
+      defaults.forEach((f, val) => v['$prefix.$f'] = val as num);
+      ((chosen?['fields'] as Map?) ?? const {})
+          .forEach((f, val) => v['$prefix.$f'] = val as num);
+    }
+
+    fields('class', classes, classOf(c), 'classDefaults');
+    fields('ancestry', ancestries, ancestryOf(c), 'ancestryDefaults');
+    // Salvaguardas e testes extras viram variáveis (ex.: "perception").
+    for (final s in [...saves, ...otherChecks]) {
+      final id = s['id'] as String;
+      v['save.$id'] = _rankedBase(c, s, c.saveRanks[id] ?? 0);
+    }
+    return v;
+  }
+
+  int _rankedBase(Character c, Map<String, dynamic> def, int rank) {
+    final attr = def['attribute'] as String?;
+    return (attr == null ? 0 : modifier(c, attr)) + profFor(c, rank);
+  }
+
+  /// Valores derivados do JSON, na ordem em que aparecem (um pode usar o anterior).
+  Map<String, num> derived(Character c) {
+    final vars = variables(c);
+    final out = <String, num>{};
+    for (final d in derivedDefs) {
+      final id = d['id'] as String;
+      try {
+        final value = Formula.eval(d['formula'] as String, vars);
+        out[id] = value;
+        vars[id] = value;
+      } on FormulaException {
+        out[id] = 0;
+        vars[id] = 0;
+      }
+    }
+    return out;
+  }
+
+  int maxHp(Character c) => (derived(c)['hp_max'] ?? 0).round().clamp(1, 99999);
+
+  // ---------- Linhas de ficha (com condições) ----------
+
+  StatLine skill(Character c, Map<String, dynamic> def) =>
+      _ranked(c, def, c.skillRanks[def['id']] ?? 0, RollKind.check);
+
+  /// Salvaguarda, ou teste extra como Percepção (que conta como teste).
+  StatLine save(Character c, Map<String, dynamic> def) {
+    final isCheck = otherChecks.any((o) => o['id'] == def['id']);
+    return _ranked(c, def, c.saveRanks[def['id']] ?? 0,
+        isCheck ? RollKind.check : RollKind.save);
+  }
+
+  StatLine attributeCheck(Character c, String attributeId) {
+    final parts = <Part>[Part(attributeId, modifier(c, attributeId))];
+    return _withConditions(c, parts, RollKind.check, attributeId);
+  }
+
+  StatLine _ranked(Character c, Map<String, dynamic> def, int rank, RollKind kind) {
+    final attr = def['attribute'] as String?;
+    final parts = <Part>[
+      if (attr != null) Part(attr, modifier(c, attr)),
+      if (rank > 0) Part('prof', profFor(c, rank)),
+    ];
+    return _withConditions(c, parts, kind, attr, rankIndex: rank);
+  }
+
+  /// Valor derivado com condições aplicadas (ex.: CA com Desprevenido).
+  StatLine derivedLine(Character c, Map<String, dynamic> def, Map<String, num> values) {
+    final parts = [Part('base', values[def['id']] ?? 0)];
+    final kind = switch (def['affectedAs']) {
+      'ac' => RollKind.ac,
+      'initiative' => RollKind.initiative,
+      'check' => RollKind.check,
+      'dc' => RollKind.dc,
+      _ => null,
+    };
+    if (kind == null) return StatLine(parts);
+    return _withConditions(c, parts, kind, def['attribute'] as String?);
+  }
+
+  StatLine _withConditions(Character c, List<Part> parts, RollKind kind, String? attribute,
+      {int? rankIndex}) {
+    final mods = conditionModifiers(c, kind, attribute);
+    return StatLine([...parts, ...mods.$1],
+        mode: mods.$2, rankIndex: rankIndex, autoFail: autoFailBy(c, kind, attribute));
+  }
+
+  /// Soma os efeitos das condições ativas para uma rolagem.
+  ///
+  /// Modificadores com `type` igual não se acumulam: vale o pior (penalidade)
+  /// e o melhor (bônus), como as penalidades de status do PF2e. Sem `type`,
+  /// tudo se acumula. Vantagem e desvantagem se anulam.
+  (List<Part>, RollMode) conditionModifiers(Character c, RollKind kind, String? attribute) {
+    final typedPenalty = <String, Part>{};
+    final typedBonus = <String, Part>{};
+    final untyped = <Part>[];
+    var adv = false, dis = false;
+
+    bool matches(Map e, int value) {
+      if (value < ((e['minValue'] as num?) ?? 0)) return false;
+      final to = ((e['to'] as List?) ?? const ['all']).cast<String>();
+      final ok = to.contains('all') || to.contains(_kindKey(kind)) ||
+          (kind == RollKind.initiative && to.contains('checks'));
+      if (!ok) return false;
+      final attrs = (e['attributes'] as List?)?.cast<String>();
+      return attrs == null || (attribute != null && attrs.contains(attribute));
+    }
+
+    for (final active in c.conditions) {
+      final def = conditionDef(active.id);
+      if (def == null) continue;
+      final effects = (def['effects'] as Map?) ?? const {};
+      for (final m in ((effects['modifiers'] as List?) ?? const []).whereType<Map>()) {
+        if (!matches(m, active.value)) continue;
+        final per = m['per'];
+        final amount = ((m['amount'] as num?) ?? 0) *
+            (per == 'value' || per == 'stack' ? active.value : 1);
+        if (amount == 0) continue;
+        final part = Part('cond:${def['id']}:${active.value}', amount, fromCondition: true);
+        final type = m['type'] as String?;
+        if (type == null) {
+          untyped.add(part);
+        } else if (amount < 0) {
+          if ((typedPenalty[type]?.amount ?? 0) > amount) typedPenalty[type] = part;
+        } else {
+          if ((typedBonus[type]?.amount ?? 0) < amount) typedBonus[type] = part;
+        }
+      }
+      for (final r in ((effects['rollMode'] as List?) ?? const []).whereType<Map>()) {
+        if (!matches(r, active.value)) continue;
+        if (r['mode'] == 'advantage') adv = true;
+        if (r['mode'] == 'disadvantage') dis = true;
+      }
+    }
+    final mode = adv == dis
+        ? RollMode.normal
+        : (adv ? RollMode.advantage : RollMode.disadvantage);
+    return ([...untyped, ...typedPenalty.values, ...typedBonus.values], mode);
+  }
+
+  /// Condição que faz falhar automaticamente (ex.: Paralisado em salvaguardas
+  /// de FOR/DES na 5e). Devolve o id da condição, ou null.
+  String? autoFailBy(Character c, RollKind kind, String? attribute) {
+    for (final active in c.conditions) {
+      final def = conditionDef(active.id);
+      final list = ((def?['effects'] as Map?)?['autoFail'] as List?) ?? const [];
+      for (final e in list.whereType<Map>()) {
+        final to = ((e['to'] as List?) ?? const []).cast<String>();
+        final attrs = (e['attributes'] as List?)?.cast<String>();
+        if (to.contains(_kindKey(kind)) &&
+            (attrs == null || (attribute != null && attrs.contains(attribute)))) {
+          return active.id;
+        }
+      }
+    }
+    return null;
+  }
+
+  static String _kindKey(RollKind k) => switch (k) {
+        RollKind.check => 'checks',
+        RollKind.save => 'saves',
+        RollKind.attack => 'attacks',
+        RollKind.ac => 'ac',
+        RollKind.dc => 'dcs',
+        RollKind.initiative => 'initiative',
+      };
+
+  // ---------- Condições ----------
+
+  int maxValue(Map<String, dynamic> def) =>
+      ((def['stacks'] ?? def['levels'] ?? def['maxValue']) as num?)?.toInt() ??
+      (def['valued'] == true ? 9 : 1);
+
+  bool isValued(Map<String, dynamic> def) =>
+      def['valued'] == true || def['stacks'] != null || def['levels'] != null;
+
+  void addCondition(Character c, String id, {int value = 1}) {
+    final def = conditionDef(id);
+    if (def == null) return;
+    final existing = c.condition(id);
+    final max = maxValue(def);
+    if (existing != null) {
+      existing.value = (existing.value + (isValued(def) ? value : 0)).clamp(1, max);
+    } else {
+      c.conditions.add(ActiveCondition(id, value.clamp(1, max)));
+    }
+    // Condições que removem outras (ex.: Molhado apaga Queimando).
+    final removes = ((def['effects'] as Map?)?['removes'] as List?)?.cast<String>() ?? const [];
+    c.conditions.removeWhere((x) => removes.contains(x.id));
+  }
+
+  void setConditionValue(Character c, String id, int value) {
+    final def = conditionDef(id);
+    if (def == null) return;
+    if (value <= 0) {
+      c.conditions.removeWhere((x) => x.id == id);
+    } else {
+      final existing = c.condition(id);
+      if (existing == null) {
+        addCondition(c, id, value: value);
+      } else {
+        existing.value = value.clamp(1, maxValue(def));
+      }
+    }
+  }
+
+  // ---------- Progressão ----------
+
+  Map<String, dynamic> get _prog => system.progression;
+  int get maxLevel => (_prog['maxLevel'] as num?)?.toInt() ?? 20;
+  List<String> get progressionModes =>
+      ((_prog['modes'] as List?) ?? const ['xp', 'milestone']).cast<String>();
+
+  /// XP necessário para o próximo nível (null no nível máximo ou sem XP).
+  int? xpForNextLevel(Character c) {
+    if (c.level >= maxLevel || !progressionModes.contains('xp')) return null;
+    final table = (_prog['xpTable'] as List?)?.cast<num>();
+    if (table != null && c.level < table.length) return table[c.level].toInt();
+    final per = (_prog['xpPerLevel'] as num?)?.toInt();
+    return per;
+  }
+
+  /// XP no início do nível atual (para barras de progresso).
+  int xpLevelStart(Character c) {
+    final table = (_prog['xpTable'] as List?)?.cast<num>();
+    if (table != null && c.level - 1 < table.length) return table[c.level - 1].toInt();
+    return 0;
+  }
+
+  bool levelUpAvailable(Character c) {
+    if (c.level >= maxLevel) return false;
+    if (c.pendingMilestones > 0) return true;
+    final need = xpForNextLevel(c);
+    return need != null && c.xp >= need;
+  }
+
+  /// Modos em que o level up fica bloqueado (por padrão: por turnos e combate).
+  bool levelUpBlocked(TableMode mode) {
+    final blocked = ((_prog['levelUpBlockedDuring'] as List?) ?? const ['combat', 'turnMode'])
+        .cast<String>();
+    return switch (mode) {
+      TableMode.exploration => false,
+      TableMode.turns => blocked.contains('turnMode'),
+      TableMode.combat => blocked.contains('combat'),
+    };
+  }
+
+  /// Sobe um nível. Lança [StateError] se não houver level up disponível
+  /// ou se a mesa estiver num modo que bloqueia.
+  LevelUpResult levelUp(Character c, TableMode mode) {
+    if (levelUpBlocked(mode)) throw StateError('level up bloqueado no modo ${mode.name}');
+    if (!levelUpAvailable(c)) throw StateError('sem level up disponível');
+    final before = maxHp(c);
+    if (c.pendingMilestones > 0) {
+      c.pendingMilestones--;
+    } else if (_prog['xpTable'] == null && _prog['xpPerLevel'] != null) {
+      c.xp -= (_prog['xpPerLevel'] as num).toInt(); // PF2e: XP volta a contar do zero
+    }
+    c.level++;
+    final gained = maxHp(c) - before;
+    c.hp += gained;
+    final features = system
+        .listOf('levelFeatures')
+        .where((f) => ((f['levels'] as List?) ?? const []).contains(c.level))
+        .map((f) => f['text'])
+        .toList();
+    return LevelUpResult(c.level, gained, features);
+  }
+
+  // ---------- PV ----------
+
+  void damage(Character c, int amount) {
+    var rest = amount;
+    if (c.tempHp > 0) {
+      final absorbed = rest.clamp(0, c.tempHp);
+      c.tempHp -= absorbed;
+      rest -= absorbed;
+    }
+    c.hp = (c.hp - rest).clamp(0, maxHp(c));
+  }
+
+  void heal(Character c, int amount) => c.hp = (c.hp + amount).clamp(0, maxHp(c));
+}

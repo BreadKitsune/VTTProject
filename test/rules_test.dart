@@ -1,0 +1,211 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hub_augusto_vtt/games/game_system.dart';
+import 'package:hub_augusto_vtt/rules/character.dart';
+import 'package:hub_augusto_vtt/rules/formula.dart';
+import 'package:hub_augusto_vtt/rules/rules_engine.dart';
+
+GameSystem loadSystem(String id) => GameSystem.fromJson(
+      jsonDecode(File('games/$id/system.json').readAsStringSync()) as Map<String, dynamic>,
+      source: GameSource.bundled,
+      origin: id,
+    );
+
+Map<String, dynamic> byId(List<Map<String, dynamic>> list, String id) =>
+    list.firstWhere((e) => e['id'] == id);
+
+void main() {
+  group('Formula', () {
+    test('aritmética, funções e variáveis', () {
+      expect(Formula.eval('floor((score - 10) / 2)', {'score': 15}), 2);
+      expect(Formula.eval('floor((score - 10) / 2)', {'score': 9}), -1);
+      expect(Formula.eval('10 + min(mod.dex, dexCap)', {'mod.dex': 4, 'dexCap': 2}), 12);
+      expect(Formula.eval('max(1, 5, 3) * -2', {}), -10);
+    });
+
+    test('erros claros', () {
+      expect(() => Formula.eval('2 +', {}), throwsA(isA<FormulaException>()));
+      expect(() => Formula.eval('x + 1', {}), throwsA(isA<FormulaException>()));
+      expect(() => Formula.eval('pow(2)', {}), throwsA(isA<FormulaException>()));
+    });
+  });
+
+  group('D&D 5e', () {
+    final sys = loadSystem('dnd5e');
+    final e = RulesEngine(sys);
+
+    Character fighter() {
+      final c = e.createCharacter(name: 'Tora', classId: 'fighter', ancestryId: 'dwarf');
+      c.scores.addAll({'str': 16, 'dex': 14, 'con': 14, 'wis': 12});
+      c.hp = e.maxHp(c);
+      return c;
+    }
+
+    test('modificadores, PV, CA e deslocamento', () {
+      final c = fighter();
+      expect(e.modifier(c, 'str'), 3);
+      expect(e.modifier(c, 'wis'), 1);
+      expect(e.maxHp(c), 12); // d10 + CON 2
+      final d = e.derived(c);
+      expect(d['ac'], 12); // 10 + DES 2
+      expect(d['speed'], 7.5); // anão
+      expect(d['initiative'], 2);
+    });
+
+    test('salvaguardas da classe e perícias com especialização', () {
+      final c = fighter();
+      expect(e.save(c, byId(e.saves, 'str')).total, 5); // 3 + prof 2
+      expect(e.save(c, byId(e.saves, 'dex')).total, 2);
+      c.skillRanks['athletics'] = 2;
+      expect(e.skill(c, byId(sys.skills, 'athletics')).total, 7); // 3 + 2×2
+      c.skillRanks['perception'] = 1;
+      expect(e.derived(c)['passive_perception'], 13);
+    });
+
+    test('envenenado dá desvantagem em perícias, não em salvaguardas', () {
+      final c = fighter();
+      e.addCondition(c, 'poisoned');
+      final athletics = e.skill(c, byId(sys.skills, 'athletics'));
+      expect(athletics.mode, RollMode.disadvantage);
+      expect(athletics.rollExpression('1d20'), '2d20kl1+3');
+      expect(e.save(c, byId(e.saves, 'str')).mode, RollMode.normal);
+    });
+
+    test('Reverberação acumula −1 por acúmulo em FOR/DES/CON, até 5', () {
+      final c = fighter();
+      e.addCondition(c, 'reverberation', value: 3);
+      expect(e.save(c, byId(e.saves, 'str')).total, 2); // 5 − 3
+      expect(e.save(c, byId(e.saves, 'wis')).total, 1); // não afetada
+      e.addCondition(c, 'reverberation', value: 9);
+      expect(c.condition('reverberation')!.value, 5);
+    });
+
+    test('Exaustão por nível e paralisia com falha automática', () {
+      final c = fighter();
+      e.setConditionValue(c, 'exhaustion', 1);
+      expect(e.skill(c, byId(sys.skills, 'athletics')).mode, RollMode.disadvantage);
+      expect(e.save(c, byId(e.saves, 'con')).mode, RollMode.normal);
+      e.setConditionValue(c, 'exhaustion', 3);
+      expect(e.save(c, byId(e.saves, 'con')).mode, RollMode.disadvantage);
+      e.addCondition(c, 'paralyzed');
+      expect(e.save(c, byId(e.saves, 'dex')).autoFail, 'paralyzed');
+      expect(e.save(c, byId(e.saves, 'wis')).autoFail, isNull);
+    });
+
+    test('Molhado apaga Queimando', () {
+      final c = fighter();
+      e.addCondition(c, 'burning');
+      e.addCondition(c, 'wet');
+      expect(c.condition('burning'), isNull);
+    });
+
+    test('level up por XP sobe PV e é bloqueado em combate', () {
+      final c = fighter();
+      c.xp = 300;
+      expect(e.levelUpAvailable(c), isTrue);
+      expect(() => e.levelUp(c, TableMode.combat), throwsStateError);
+      expect(() => e.levelUp(c, TableMode.turns), throwsStateError);
+      final r = e.levelUp(c, TableMode.exploration);
+      expect(r.newLevel, 2);
+      expect(r.hpGained, 8); // média d10 (6) + CON 2
+      expect(c.hp, 20);
+      expect(e.levelUpAvailable(c), isFalse);
+      c.xp = 2700;
+      e.levelUp(c, TableMode.exploration);
+      final r4 = (c..xp = 6500, e.levelUp(c, TableMode.exploration)).$2;
+      expect(r4.newLevel, 4);
+      expect(r4.features, isNotEmpty); // aumento de atributo
+    });
+
+    test('level up por marco', () {
+      final c = fighter();
+      c.pendingMilestones = 1;
+      expect(e.levelUpAvailable(c), isTrue);
+      e.levelUp(c, TableMode.exploration);
+      expect(c.level, 2);
+      expect(c.pendingMilestones, 0);
+    });
+
+    test('proficiência sobe no nível 5', () {
+      final c = fighter()..level = 5;
+      expect(e.profBonus(c), 3);
+      expect(e.save(c, byId(e.saves, 'str')).total, 6);
+    });
+  });
+
+  group('Pathfinder 2e', () {
+    final sys = loadSystem('pf2e');
+    final e = RulesEngine(sys);
+
+    Character fighter() {
+      final c = e.createCharacter(name: 'Valeros', classId: 'fighter', ancestryId: 'human');
+      c.scores.addAll({'str': 4, 'dex': 2, 'con': 2, 'wis': 1});
+      c.saveRanks['perception'] = 2; // especialista
+      c.hp = e.maxHp(c);
+      return c;
+    }
+
+    test('PV, proficiência com nível e CA', () {
+      final c = fighter();
+      expect(e.maxHp(c), 20); // 8 + (10 + 2)
+      c.skillRanks['athletics'] = 1;
+      expect(e.skill(c, byId(sys.skills, 'athletics')).total, 7); // 4 + 2 + nível 1
+      expect(e.derived(c)['ac'], 15); // 10 + 2 + treinado (3)
+      expect(e.derived(c)['initiative'], 6); // SAB 1 + especialista (4 + 1)
+      c.level = 3;
+      expect(e.maxHp(c), 44);
+    });
+
+    test('Amedrontado e Enjoado não se somam (penalidade de status)', () {
+      final c = fighter();
+      c.skillRanks['athletics'] = 1;
+      e.addCondition(c, 'frightened', value: 2);
+      e.addCondition(c, 'sickened', value: 1);
+      expect(e.skill(c, byId(sys.skills, 'athletics')).total, 5); // 7 − 2
+      final ac = byId(e.derivedDefs, 'ac');
+      expect(e.derivedLine(c, ac, e.derived(c)).total, 13);
+    });
+
+    test('Desprevenido (circunstância) soma com Amedrontado (status) na CA', () {
+      final c = fighter();
+      e.addCondition(c, 'frightened', value: 1);
+      e.addCondition(c, 'off_guard');
+      final ac = byId(e.derivedDefs, 'ac');
+      expect(e.derivedLine(c, ac, e.derived(c)).total, 12); // 15 − 1 − 2
+    });
+
+    test('Desajeitado só afeta o que usa Destreza', () {
+      final c = fighter();
+      e.addCondition(c, 'clumsy', value: 2);
+      expect(e.save(c, byId(e.saves, 'reflex')).affectedByCondition, isTrue);
+      expect(e.save(c, byId(e.saves, 'will')).affectedByCondition, isFalse);
+    });
+
+    test('XP zera a cada nível (1000 por nível)', () {
+      final c = fighter()..xp = 1150;
+      e.levelUp(c, TableMode.exploration);
+      expect(c.level, 2);
+      expect(c.xp, 150);
+    });
+  });
+
+  test('SF2e: soldado vesk', () {
+    final e = RulesEngine(loadSystem('sf2e'));
+    final c = e.createCharacter(name: 'Krol', classId: 'soldier', ancestryId: 'vesk');
+    c.scores['con'] = 3;
+    expect(e.maxHp(c), 23); // 10 + (10 + 3)
+    expect(e.derived(c)['speed'], 6);
+  });
+
+  test('Character salva e carrega', () {
+    final e = RulesEngine(loadSystem('dnd5e'));
+    final c = e.createCharacter(name: 'X', classId: 'wizard');
+    e.addCondition(c, 'reverberation', value: 2);
+    final back = Character.fromJson(jsonDecode(jsonEncode(c.toJson())) as Map<String, dynamic>);
+    expect(back.condition('reverberation')!.value, 2);
+    expect(back.saveRanks['int'], 1);
+    expect(back.hp, c.hp);
+  });
+}

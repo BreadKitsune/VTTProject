@@ -430,8 +430,8 @@
         "en": "Blinded"
       },
       "description": {
-        "pt": "Não enxerga: tudo está oculto para você e você fica desprevenido.",
-        "en": "Can't see: everything is hidden to you and you're off-guard."
+        "pt": "Não enxerga: tudo está oculto para você e falha em testes de Percepção que dependem só de visão.",
+        "en": "Can't see: everything is hidden to you and you fail Perception checks that rely only on sight."
       }
     },
     {
@@ -444,6 +444,25 @@
       "description": {
         "pt": "Penalidade igual ao valor em testes e CDs baseados em Destreza.",
         "en": "Penalty equal to the value on Dexterity-based checks and DCs."
+      },
+      "effects": {
+        "modifiers": [
+          {
+            "to": [
+              "checks",
+              "saves",
+              "attacks",
+              "ac",
+              "dcs"
+            ],
+            "amount": -1,
+            "attributes": [
+              "dex"
+            ],
+            "per": "value",
+            "type": "status"
+          }
+        ]
       }
     },
     {
@@ -501,6 +520,22 @@
       "description": {
         "pt": "Penalidade em testes de Constituição e perde PV máximos por nível.",
         "en": "Penalty to Constitution-based checks and lose max HP per level."
+      },
+      "effects": {
+        "modifiers": [
+          {
+            "to": [
+              "checks",
+              "saves"
+            ],
+            "amount": -1,
+            "attributes": [
+              "con"
+            ],
+            "per": "value",
+            "type": "status"
+          }
+        ]
       }
     },
     {
@@ -525,6 +560,22 @@
       "description": {
         "pt": "Penalidade igual ao valor em testes e dano baseados em Força.",
         "en": "Penalty equal to the value on Strength-based checks and damage."
+      },
+      "effects": {
+        "modifiers": [
+          {
+            "to": [
+              "checks",
+              "attacks"
+            ],
+            "amount": -1,
+            "attributes": [
+              "str"
+            ],
+            "per": "value",
+            "type": "status"
+          }
+        ]
       }
     },
     {
@@ -537,6 +588,23 @@
       "description": {
         "pt": "Penalidade em todos os testes e CDs; diminui 1 ao fim do seu turno.",
         "en": "Penalty to all checks and DCs; drops by 1 at the end of your turn."
+      },
+      "effects": {
+        "modifiers": [
+          {
+            "to": [
+              "checks",
+              "saves",
+              "attacks",
+              "ac",
+              "dcs",
+              "initiative"
+            ],
+            "amount": -1,
+            "per": "value",
+            "type": "status"
+          }
+        ]
       }
     },
     {
@@ -548,6 +616,17 @@
       "description": {
         "pt": "Imobilizado e desprevenido; manipular exige teste simples.",
         "en": "Immobilized and off-guard; manipulate actions need a flat check."
+      },
+      "effects": {
+        "modifiers": [
+          {
+            "to": [
+              "ac"
+            ],
+            "amount": -2,
+            "type": "circumstance"
+          }
+        ]
       }
     },
     {
@@ -559,6 +638,17 @@
       "description": {
         "pt": "−2 de penalidade de circunstância na CA.",
         "en": "−2 circumstance penalty to AC."
+      },
+      "effects": {
+        "modifiers": [
+          {
+            "to": [
+              "ac"
+            ],
+            "amount": -2,
+            "type": "circumstance"
+          }
+        ]
       }
     },
     {
@@ -570,6 +660,24 @@
       "description": {
         "pt": "Desprevenido e −2 em ataques; só pode Rastejar ou Levantar.",
         "en": "Off-guard and −2 to attacks; can only Crawl or Stand."
+      },
+      "effects": {
+        "modifiers": [
+          {
+            "to": [
+              "ac"
+            ],
+            "amount": -2,
+            "type": "circumstance"
+          },
+          {
+            "to": [
+              "attacks"
+            ],
+            "amount": -2,
+            "type": "circumstance"
+          }
+        ]
       }
     },
     {
@@ -593,6 +701,23 @@
       "description": {
         "pt": "Penalidade em todos os testes e CDs; não pode ingerir nada.",
         "en": "Penalty to all checks and DCs; can't ingest anything."
+      },
+      "effects": {
+        "modifiers": [
+          {
+            "to": [
+              "checks",
+              "saves",
+              "attacks",
+              "ac",
+              "dcs",
+              "initiative"
+            ],
+            "amount": -1,
+            "per": "value",
+            "type": "status"
+          }
+        ]
       }
     },
     {
@@ -629,6 +754,26 @@
       "description": {
         "pt": "Penalidade em testes mentais e risco de falhar ao conjurar.",
         "en": "Penalty to mental checks and a chance to lose spells."
+      },
+      "effects": {
+        "modifiers": [
+          {
+            "to": [
+              "checks",
+              "saves",
+              "attacks",
+              "dcs"
+            ],
+            "amount": -1,
+            "attributes": [
+              "int",
+              "wis",
+              "cha"
+            ],
+            "per": "value",
+            "type": "status"
+          }
+        ]
       }
     },
     {
@@ -640,6 +785,27 @@
       "description": {
         "pt": "Sem agir, −4 na CA, Percepção e Reflexos, e fica caído.",
         "en": "Can't act, −4 to AC, Perception and Reflex, and prone."
+      },
+      "effects": {
+        "modifiers": [
+          {
+            "to": [
+              "ac"
+            ],
+            "amount": -4,
+            "type": "status"
+          },
+          {
+            "to": [
+              "saves"
+            ],
+            "amount": -4,
+            "attributes": [
+              "dex"
+            ],
+            "type": "status"
+          }
+        ]
       }
     },
     {
@@ -652,6 +818,443 @@
       "description": {
         "pt": "Ao ficar morrendo de novo, soma este valor.",
         "en": "Add this value when you gain dying again."
+      }
+    }
+  ],
+  "saves": [
+    {
+      "id": "fortitude",
+      "attribute": "con",
+      "name": {
+        "pt": "Fortitude",
+        "en": "Fortitude"
+      },
+      "abbr": {
+        "pt": "FORT",
+        "en": "FORT"
+      }
+    },
+    {
+      "id": "reflex",
+      "attribute": "dex",
+      "name": {
+        "pt": "Reflexos",
+        "en": "Reflex"
+      },
+      "abbr": {
+        "pt": "REF",
+        "en": "REF"
+      }
+    },
+    {
+      "id": "will",
+      "attribute": "wis",
+      "name": {
+        "pt": "Vontade",
+        "en": "Will"
+      },
+      "abbr": {
+        "pt": "VON",
+        "en": "WILL"
+      }
+    }
+  ],
+  "otherChecks": [
+    {
+      "id": "perception",
+      "attribute": "wis",
+      "name": {
+        "pt": "Percepção",
+        "en": "Perception"
+      },
+      "description": {
+        "pt": "Notar coisas; normalmente também é a rolagem de iniciativa.",
+        "en": "Noticing things; usually also your initiative roll."
+      }
+    }
+  ],
+  "classes": [
+    {
+      "id": "envoy",
+      "name": {
+        "pt": "Enviado",
+        "en": "Envoy"
+      },
+      "fields": {
+        "hp": 8
+      },
+      "keyAttribute": "cha"
+    },
+    {
+      "id": "mystic",
+      "name": {
+        "pt": "Místico",
+        "en": "Mystic"
+      },
+      "fields": {
+        "hp": 6
+      },
+      "keyAttribute": "wis"
+    },
+    {
+      "id": "operative",
+      "name": {
+        "pt": "Operativo",
+        "en": "Operative"
+      },
+      "fields": {
+        "hp": 8
+      },
+      "keyAttribute": "dex"
+    },
+    {
+      "id": "solarian",
+      "name": {
+        "pt": "Solariano",
+        "en": "Solarian"
+      },
+      "fields": {
+        "hp": 10
+      },
+      "keyAttribute": "str"
+    },
+    {
+      "id": "soldier",
+      "name": {
+        "pt": "Soldado",
+        "en": "Soldier"
+      },
+      "fields": {
+        "hp": 10
+      },
+      "keyAttribute": "con"
+    },
+    {
+      "id": "witchwarper",
+      "name": {
+        "pt": "Distorcedor",
+        "en": "Witchwarper"
+      },
+      "fields": {
+        "hp": 8
+      },
+      "keyAttribute": "int"
+    }
+  ],
+  "classDefaults": {
+    "hp": 8
+  },
+  "ancestries": [
+    {
+      "id": "android",
+      "name": {
+        "pt": "Androide",
+        "en": "Android"
+      },
+      "fields": {
+        "hp": 8,
+        "speed": 7.5
+      }
+    },
+    {
+      "id": "barathu",
+      "name": {
+        "pt": "Barathu",
+        "en": "Barathu"
+      },
+      "fields": {
+        "hp": 8,
+        "speed": 1.5
+      }
+    },
+    {
+      "id": "human",
+      "name": {
+        "pt": "Humano",
+        "en": "Human"
+      },
+      "fields": {
+        "hp": 8,
+        "speed": 7.5
+      }
+    },
+    {
+      "id": "kasatha",
+      "name": {
+        "pt": "Kasatha",
+        "en": "Kasatha"
+      },
+      "fields": {
+        "hp": 8,
+        "speed": 7.5
+      }
+    },
+    {
+      "id": "lashunta",
+      "name": {
+        "pt": "Lashunta",
+        "en": "Lashunta"
+      },
+      "fields": {
+        "hp": 6,
+        "speed": 7.5
+      }
+    },
+    {
+      "id": "pahtra",
+      "name": {
+        "pt": "Pahtra",
+        "en": "Pahtra"
+      },
+      "fields": {
+        "hp": 8,
+        "speed": 7.5
+      }
+    },
+    {
+      "id": "shirren",
+      "name": {
+        "pt": "Shirren",
+        "en": "Shirren"
+      },
+      "fields": {
+        "hp": 10,
+        "speed": 7.5
+      }
+    },
+    {
+      "id": "skittermander",
+      "name": {
+        "pt": "Skittermander",
+        "en": "Skittermander"
+      },
+      "fields": {
+        "hp": 6,
+        "speed": 7.5
+      }
+    },
+    {
+      "id": "vesk",
+      "name": {
+        "pt": "Vesk",
+        "en": "Vesk"
+      },
+      "fields": {
+        "hp": 10,
+        "speed": 6
+      }
+    },
+    {
+      "id": "ysoki",
+      "name": {
+        "pt": "Ysoki",
+        "en": "Ysoki"
+      },
+      "fields": {
+        "hp": 6,
+        "speed": 7.5
+      }
+    }
+  ],
+  "ancestryDefaults": {
+    "hp": 8,
+    "speed": 7.5
+  },
+  "inputs": [
+    {
+      "id": "armorRank",
+      "type": "rank",
+      "default": 1,
+      "name": {
+        "pt": "Proficiência em armadura",
+        "en": "Armor proficiency"
+      },
+      "description": {
+        "pt": "Grau de proficiência na armadura vestida (ou sem armadura).",
+        "en": "Proficiency rank in your worn armor (or unarmored)."
+      }
+    },
+    {
+      "id": "armorItem",
+      "default": 0,
+      "name": {
+        "pt": "Bônus de item da armadura",
+        "en": "Armor item bonus"
+      }
+    },
+    {
+      "id": "dexCap",
+      "default": 99,
+      "name": {
+        "pt": "Limite de DES",
+        "en": "Dex cap"
+      }
+    },
+    {
+      "id": "shield",
+      "default": 0,
+      "name": {
+        "pt": "Escudo erguido",
+        "en": "Raised shield"
+      },
+      "description": {
+        "pt": "Bônus de circunstância enquanto o escudo está erguido.",
+        "en": "Circumstance bonus while the shield is raised."
+      }
+    },
+    {
+      "id": "acBonus",
+      "default": 0,
+      "name": {
+        "pt": "Outros bônus de CA",
+        "en": "Other AC bonuses"
+      }
+    },
+    {
+      "id": "hpBonus",
+      "default": 0,
+      "name": {
+        "pt": "PV extras",
+        "en": "Extra HP"
+      }
+    },
+    {
+      "id": "speedBonus",
+      "default": 0,
+      "name": {
+        "pt": "Deslocamento extra (m)",
+        "en": "Extra speed (m)"
+      }
+    }
+  ],
+  "derived": [
+    {
+      "id": "hp_max",
+      "name": {
+        "pt": "PV máximos",
+        "en": "Max HP"
+      },
+      "formula": "ancestry.hp + level * (class.hp + mod.con) + hpBonus",
+      "description": {
+        "pt": "PV da ancestralidade + (PV da classe + CON) por nível.",
+        "en": "Ancestry HP + (class HP + CON) per level."
+      }
+    },
+    {
+      "id": "ac",
+      "name": {
+        "pt": "Classe de Armadura",
+        "en": "Armor Class"
+      },
+      "affectedAs": "ac",
+      "attribute": "dex",
+      "formula": "10 + min(mod.dex, dexCap) + armorRank + armorItem + shield + acBonus"
+    },
+    {
+      "id": "initiative",
+      "name": {
+        "pt": "Iniciativa (Percepção)",
+        "en": "Initiative (Perception)"
+      },
+      "affectedAs": "initiative",
+      "attribute": "wis",
+      "formula": "save.perception",
+      "rollable": true
+    },
+    {
+      "id": "speed",
+      "name": {
+        "pt": "Deslocamento",
+        "en": "Speed"
+      },
+      "unit": "m",
+      "formula": "ancestry.speed + speedBonus"
+    },
+    {
+      "id": "class_dc",
+      "name": {
+        "pt": "CD de classe",
+        "en": "Class DC"
+      },
+      "affectedAs": "dc",
+      "formula": "10 + max(mod.str, mod.dex, mod.con, mod.int, mod.wis, mod.cha) + prof.trained",
+      "description": {
+        "pt": "Aproximação: usa seu maior atributo e Treinado. Ajuste quando a ficha tiver atributo-chave.",
+        "en": "Approximation: uses your highest attribute and Trained."
+      }
+    }
+  ],
+  "levelFeatures": [
+    {
+      "levels": [
+        5,
+        10,
+        15,
+        20
+      ],
+      "text": {
+        "pt": "Quatro aumentos de atributo (+1 em cada, ou +½ acima de +4).",
+        "en": "Four attribute boosts (+1 each, or a partial boost above +4)."
+      }
+    },
+    {
+      "levels": [
+        3,
+        5,
+        7,
+        9,
+        11,
+        13,
+        15,
+        17,
+        19
+      ],
+      "text": {
+        "pt": "Aumento de perícia.",
+        "en": "Skill increase."
+      }
+    },
+    {
+      "levels": [
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14,
+        16,
+        18,
+        20
+      ],
+      "text": {
+        "pt": "Talento de classe e talento de perícia.",
+        "en": "Class feat and skill feat."
+      }
+    },
+    {
+      "levels": [
+        3,
+        7,
+        11,
+        15,
+        19
+      ],
+      "text": {
+        "pt": "Talento geral.",
+        "en": "General feat."
+      }
+    },
+    {
+      "levels": [
+        5,
+        9,
+        13,
+        17
+      ],
+      "text": {
+        "pt": "Talento de ancestralidade.",
+        "en": "Ancestry feat."
       }
     }
   ]

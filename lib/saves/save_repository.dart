@@ -1,0 +1,150 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import '../games/game_system.dart';
+
+/// Um jogo salvo. Guarda uma cópia do JSON do sistema ([systemSnapshot])
+/// para que itens, inimigos e regras personalizados fiquem presos àquela
+/// campanha, mesmo que o sistema original mude ou seja apagado.
+class SaveGame {
+  SaveGame({
+    required this.id,
+    required this.campaignName,
+    required this.systemId,
+    required this.systemSnapshot,
+    required this.createdAt,
+    required this.updatedAt,
+    Map<String, dynamic>? campaign,
+  }) : campaign = campaign ?? _emptyCampaign();
+
+  static const saveVersion = 1;
+
+  final String id;
+  String campaignName;
+  final String systemId;
+  Map<String, dynamic> systemSnapshot;
+  final DateTime createdAt;
+  DateTime updatedAt;
+
+  /// Estado da campanha: personagens, mapas, itens e inimigos
+  /// personalizados, log de rolagens etc.
+  Map<String, dynamic> campaign;
+
+  static Map<String, dynamic> _emptyCampaign() => {
+        'characters': <dynamic>[],
+        'maps': <dynamic>[],
+        'customItems': <dynamic>[],
+        'customEnemies': <dynamic>[],
+        'rollLog': <dynamic>[],
+        'settings': {'distanceUnit': 'm'},
+      };
+
+  factory SaveGame.create(GameSystem system, String campaignName) {
+    final now = DateTime.now();
+    return SaveGame(
+      id: '${now.millisecondsSinceEpoch}_${Random().nextInt(1 << 20).toRadixString(36)}',
+      campaignName: campaignName,
+      systemId: system.id,
+      systemSnapshot: jsonDecode(jsonEncode(system.raw)) as Map<String, dynamic>,
+      createdAt: now,
+      updatedAt: now,
+    );
+  }
+
+  factory SaveGame.fromJson(Map<String, dynamic> json) => SaveGame(
+        id: json['id'] as String,
+        campaignName: json['campaignName'] as String,
+        systemId: json['systemId'] as String,
+        systemSnapshot: Map<String, dynamic>.from(json['systemSnapshot'] as Map),
+        createdAt: DateTime.parse(json['createdAt'] as String),
+        updatedAt: DateTime.parse(json['updatedAt'] as String),
+        campaign: Map<String, dynamic>.from((json['campaign'] as Map?) ?? {}),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'saveVersion': saveVersion,
+        'id': id,
+        'campaignName': campaignName,
+        'systemId': systemId,
+        'createdAt': createdAt.toIso8601String(),
+        'updatedAt': updatedAt.toIso8601String(),
+        'systemSnapshot': systemSnapshot,
+        'campaign': campaign,
+      };
+
+  GameSystem snapshotSystem() => GameSystem.fromJson(systemSnapshot,
+      source: GameSource.userFolder, origin: 'save:$id');
+}
+
+/// Lê e grava jogos salvos em `Documentos/HubAugusto/saves/<id>.json`.
+class SaveRepository {
+  // ignore: prefer_initializing_formals
+  SaveRepository({Directory? folder}) : _folder = folder;
+
+  Directory? _folder;
+
+  Future<Directory> folder() async {
+    if (_folder != null) return _folder!;
+    final docs = await getApplicationDocumentsDirectory();
+    final dir = Directory(p.join(docs.path, 'HubAugusto', 'saves'));
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return _folder = dir;
+  }
+
+  Future<List<SaveGame>> list() async {
+    final dir = await folder();
+    final saves = <SaveGame>[];
+    await for (final e in dir.list()) {
+      if (e is! File || !e.path.endsWith('.json')) continue;
+      try {
+        saves.add(SaveGame.fromJson(
+            jsonDecode(await e.readAsString()) as Map<String, dynamic>));
+      } catch (_) {
+        // Save corrompido: ignorado na lista (o arquivo continua no disco).
+      }
+    }
+    saves.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return saves;
+  }
+
+  /// Grava de forma segura: escreve num .tmp e depois renomeia,
+  /// para não corromper o save se o app fechar no meio.
+  Future<void> save(SaveGame game) async {
+    game.updatedAt = DateTime.now();
+    final dir = await folder();
+    final target = File(p.join(dir.path, '${game.id}.json'));
+    final tmp = File('${target.path}.tmp');
+    await tmp.writeAsString(
+        const JsonEncoder.withIndent('  ').convert(game.toJson()),
+        flush: true);
+    if (await target.exists()) await target.delete();
+    await tmp.rename(target.path);
+  }
+
+  Future<void> delete(SaveGame game) async {
+    final dir = await folder();
+    final f = File(p.join(dir.path, '${game.id}.json'));
+    if (await f.exists()) await f.delete();
+  }
+}
+
+/// Salva o jogo automaticamente a cada [interval] (padrão: 5 minutos).
+class Autosave {
+  Autosave(this.onSave, {this.interval = const Duration(minutes: 5)});
+
+  final Future<void> Function() onSave;
+  final Duration interval;
+  Timer? _timer;
+
+  void start() {
+    _timer?.cancel();
+    _timer = Timer.periodic(interval, (_) => onSave());
+  }
+
+  void stop() => _timer?.cancel();
+}

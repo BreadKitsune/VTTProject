@@ -1,0 +1,658 @@
+{
+  "schemaVersion": 1,
+  "id": "sf2e",
+  "type": "rpg",
+  "shortName": "Starfinder 2e",
+  "version": "1.0",
+  "name": {
+    "pt": "Starfinder 2ª Edição",
+    "en": "Starfinder Second Edition"
+  },
+  "description": {
+    "pt": "Ficção científica-fantasia com o motor do Pathfinder 2e: três ações, graus de sucesso, armas de fogo, Computadores e Pilotagem.",
+    "en": "Science-fantasy on the Pathfinder 2e engine: three actions, degrees of success, guns, Computers and Piloting."
+  },
+  "publisher": "Paizo Inc.",
+  "license": "Regras básicas compatíveis com Starfinder 2e sob a ORC License (Paizo). Textos resumidos com palavras próprias. Este app não é afiliado à Paizo.",
+  "theme": {
+    "color": "#7B4DFF",
+    "icon": "d20"
+  },
+  "dice": {
+    "default": "d20",
+    "types": [
+      "d4",
+      "d6",
+      "d8",
+      "d10",
+      "d12",
+      "d20",
+      "d100"
+    ],
+    "check": "1d20",
+    "degreesOfSuccess": {
+      "criticalSuccess": "total >= dc + 10 || natural == 20 (sobe um grau)",
+      "success": "total >= dc",
+      "failure": "total < dc",
+      "criticalFailure": "total <= dc - 10 || natural == 1 (desce um grau)"
+    }
+  },
+  "attributes": [
+    {
+      "id": "str",
+      "abbr": {
+        "pt": "FOR",
+        "en": "STR"
+      },
+      "name": {
+        "pt": "Força",
+        "en": "Strength"
+      },
+      "description": {
+        "pt": "Dano e ataques corpo a corpo, Atletismo e carga.",
+        "en": "Melee attacks and damage, Athletics and Bulk."
+      }
+    },
+    {
+      "id": "dex",
+      "abbr": {
+        "pt": "DES",
+        "en": "DEX"
+      },
+      "name": {
+        "pt": "Destreza",
+        "en": "Dexterity"
+      },
+      "description": {
+        "pt": "CA, Reflexos, ataques à distância e com armas ágeis.",
+        "en": "AC, Reflex, ranged and finesse attacks."
+      }
+    },
+    {
+      "id": "con",
+      "abbr": {
+        "pt": "CON",
+        "en": "CON"
+      },
+      "name": {
+        "pt": "Constituição",
+        "en": "Constitution"
+      },
+      "description": {
+        "pt": "Pontos de vida e salvamento de Fortitude.",
+        "en": "Hit Points and Fortitude saves."
+      }
+    },
+    {
+      "id": "int",
+      "abbr": {
+        "pt": "INT",
+        "en": "INT"
+      },
+      "name": {
+        "pt": "Inteligência",
+        "en": "Intelligence"
+      },
+      "description": {
+        "pt": "Perícias treinadas extras, idiomas e conhecimento.",
+        "en": "Extra trained skills, languages and knowledge."
+      }
+    },
+    {
+      "id": "wis",
+      "abbr": {
+        "pt": "SAB",
+        "en": "WIS"
+      },
+      "name": {
+        "pt": "Sabedoria",
+        "en": "Wisdom"
+      },
+      "description": {
+        "pt": "Percepção e salvamento de Vontade.",
+        "en": "Perception and Will saves."
+      }
+    },
+    {
+      "id": "cha",
+      "abbr": {
+        "pt": "CAR",
+        "en": "CHA"
+      },
+      "name": {
+        "pt": "Carisma",
+        "en": "Charisma"
+      },
+      "description": {
+        "pt": "Influência social e alguns tipos de magia.",
+        "en": "Social influence and some kinds of magic."
+      }
+    }
+  ],
+  "attributeScore": {
+    "style": "modifier",
+    "min": -5,
+    "max": 7,
+    "default": 0,
+    "boostsAtLevels": [
+      1,
+      5,
+      10,
+      15,
+      20
+    ]
+  },
+  "skills": [
+    {
+      "id": "acrobatics",
+      "attribute": "dex",
+      "name": {
+        "pt": "Acrobatismo",
+        "en": "Acrobatics"
+      }
+    },
+    {
+      "id": "arcana",
+      "attribute": "int",
+      "name": {
+        "pt": "Arcanismo",
+        "en": "Arcana"
+      }
+    },
+    {
+      "id": "athletics",
+      "attribute": "str",
+      "name": {
+        "pt": "Atletismo",
+        "en": "Athletics"
+      }
+    },
+    {
+      "id": "computers",
+      "attribute": "int",
+      "name": {
+        "pt": "Computadores",
+        "en": "Computers"
+      }
+    },
+    {
+      "id": "crafting",
+      "attribute": "int",
+      "name": {
+        "pt": "Manufatura",
+        "en": "Crafting"
+      }
+    },
+    {
+      "id": "deception",
+      "attribute": "cha",
+      "name": {
+        "pt": "Dissimulação",
+        "en": "Deception"
+      }
+    },
+    {
+      "id": "diplomacy",
+      "attribute": "cha",
+      "name": {
+        "pt": "Diplomacia",
+        "en": "Diplomacy"
+      }
+    },
+    {
+      "id": "intimidation",
+      "attribute": "cha",
+      "name": {
+        "pt": "Intimidação",
+        "en": "Intimidation"
+      }
+    },
+    {
+      "id": "lore",
+      "attribute": "int",
+      "name": {
+        "pt": "Conhecimento",
+        "en": "Lore"
+      }
+    },
+    {
+      "id": "medicine",
+      "attribute": "wis",
+      "name": {
+        "pt": "Medicina",
+        "en": "Medicine"
+      }
+    },
+    {
+      "id": "nature",
+      "attribute": "wis",
+      "name": {
+        "pt": "Natureza",
+        "en": "Nature"
+      }
+    },
+    {
+      "id": "occultism",
+      "attribute": "int",
+      "name": {
+        "pt": "Ocultismo",
+        "en": "Occultism"
+      }
+    },
+    {
+      "id": "performance",
+      "attribute": "cha",
+      "name": {
+        "pt": "Atuação",
+        "en": "Performance"
+      }
+    },
+    {
+      "id": "piloting",
+      "attribute": "dex",
+      "name": {
+        "pt": "Pilotagem",
+        "en": "Piloting"
+      }
+    },
+    {
+      "id": "religion",
+      "attribute": "wis",
+      "name": {
+        "pt": "Religião",
+        "en": "Religion"
+      }
+    },
+    {
+      "id": "society",
+      "attribute": "int",
+      "name": {
+        "pt": "Sociedade",
+        "en": "Society"
+      }
+    },
+    {
+      "id": "stealth",
+      "attribute": "dex",
+      "name": {
+        "pt": "Furtividade",
+        "en": "Stealth"
+      }
+    },
+    {
+      "id": "survival",
+      "attribute": "wis",
+      "name": {
+        "pt": "Sobrevivência",
+        "en": "Survival"
+      }
+    },
+    {
+      "id": "thievery",
+      "attribute": "dex",
+      "name": {
+        "pt": "Ladroagem",
+        "en": "Thievery"
+      }
+    }
+  ],
+  "proficiency": {
+    "type": "ranks",
+    "ranks": [
+      {
+        "id": "untrained",
+        "bonus": 0,
+        "addLevel": false,
+        "name": {
+          "pt": "Destreinado",
+          "en": "Untrained"
+        }
+      },
+      {
+        "id": "trained",
+        "bonus": 2,
+        "addLevel": true,
+        "name": {
+          "pt": "Treinado",
+          "en": "Trained"
+        }
+      },
+      {
+        "id": "expert",
+        "bonus": 4,
+        "addLevel": true,
+        "name": {
+          "pt": "Especialista",
+          "en": "Expert"
+        }
+      },
+      {
+        "id": "master",
+        "bonus": 6,
+        "addLevel": true,
+        "name": {
+          "pt": "Mestre",
+          "en": "Master"
+        }
+      },
+      {
+        "id": "legendary",
+        "bonus": 8,
+        "addLevel": true,
+        "name": {
+          "pt": "Lendário",
+          "en": "Legendary"
+        }
+      }
+    ]
+  },
+  "progression": {
+    "modes": [
+      "xp",
+      "milestone"
+    ],
+    "maxLevel": 20,
+    "xpPerLevel": 1000,
+    "levelUpBlockedDuring": [
+      "combat",
+      "turnMode"
+    ]
+  },
+  "combat": {
+    "initiative": {
+      "roll": "1d20+perception",
+      "description": {
+        "pt": "Em geral rola-se Percepção; Furtividade ou outra perícia pode ser usada conforme a situação.",
+        "en": "Usually a Perception roll; Stealth or another skill may be used depending on the situation."
+      }
+    },
+    "actions": [
+      {
+        "id": "action",
+        "perTurn": 3,
+        "name": {
+          "pt": "Ações",
+          "en": "Actions"
+        },
+        "description": {
+          "pt": "Três ações por turno: Passada, Golpe, Erguer Escudo, conjurar (geralmente 2) etc.",
+          "en": "Three actions per turn: Stride, Strike, Raise a Shield, cast a spell (usually 2) etc."
+        }
+      },
+      {
+        "id": "reaction",
+        "perTurn": 1,
+        "name": {
+          "pt": "Reação",
+          "en": "Reaction"
+        },
+        "description": {
+          "pt": "Uma por rodada, disparada por um gatilho específico.",
+          "en": "One per round, triggered by a specific event."
+        }
+      },
+      {
+        "id": "free",
+        "name": {
+          "pt": "Ação Livre",
+          "en": "Free Action"
+        },
+        "description": {
+          "pt": "Não gasta ações; algumas têm gatilho.",
+          "en": "Costs no actions; some have a trigger."
+        }
+      },
+      {
+        "id": "map",
+        "name": {
+          "pt": "Penalidade de Ataques Múltiplos",
+          "en": "Multiple Attack Penalty"
+        },
+        "description": {
+          "pt": "2º ataque no turno −5, 3º em diante −10 (−4/−8 com armas ágeis).",
+          "en": "2nd attack in a turn −5, 3rd and later −10 (−4/−8 with agile weapons)."
+        }
+      }
+    ]
+  },
+  "movement": {
+    "defaultSpeed": 7.5,
+    "unit": "m",
+    "gridSquare": 1.5,
+    "gridSquareFeet": 5,
+    "diagonal": "alternate5-10"
+  },
+  "conditions": [
+    {
+      "id": "blinded",
+      "name": {
+        "pt": "Cego",
+        "en": "Blinded"
+      },
+      "description": {
+        "pt": "Não enxerga: tudo está oculto para você e você fica desprevenido.",
+        "en": "Can't see: everything is hidden to you and you're off-guard."
+      }
+    },
+    {
+      "id": "clumsy",
+      "valued": true,
+      "name": {
+        "pt": "Desajeitado",
+        "en": "Clumsy"
+      },
+      "description": {
+        "pt": "Penalidade igual ao valor em testes e CDs baseados em Destreza.",
+        "en": "Penalty equal to the value on Dexterity-based checks and DCs."
+      }
+    },
+    {
+      "id": "concealed",
+      "name": {
+        "pt": "Ocultado",
+        "en": "Concealed"
+      },
+      "description": {
+        "pt": "Quem te ataca precisa passar num teste simples CD 5.",
+        "en": "Attackers must succeed at a DC 5 flat check."
+      }
+    },
+    {
+      "id": "confused",
+      "name": {
+        "pt": "Confuso",
+        "en": "Confused"
+      },
+      "description": {
+        "pt": "Ataca alvos aleatórios e não distingue aliados de inimigos.",
+        "en": "Attacks random targets and can't tell friend from foe."
+      }
+    },
+    {
+      "id": "dazzled",
+      "name": {
+        "pt": "Ofuscado",
+        "en": "Dazzled"
+      },
+      "description": {
+        "pt": "Tudo fica ocultado para você.",
+        "en": "Everything is concealed to you."
+      }
+    },
+    {
+      "id": "doomed",
+      "valued": true,
+      "name": {
+        "pt": "Condenado",
+        "en": "Doomed"
+      },
+      "description": {
+        "pt": "Você morre com um valor de morrendo menor (4 − condenado).",
+        "en": "You die at a lower dying value (4 − doomed)."
+      }
+    },
+    {
+      "id": "drained",
+      "valued": true,
+      "name": {
+        "pt": "Drenado",
+        "en": "Drained"
+      },
+      "description": {
+        "pt": "Penalidade em testes de Constituição e perde PV máximos por nível.",
+        "en": "Penalty to Constitution-based checks and lose max HP per level."
+      }
+    },
+    {
+      "id": "dying",
+      "valued": true,
+      "name": {
+        "pt": "Morrendo",
+        "en": "Dying"
+      },
+      "description": {
+        "pt": "Inconsciente e à beira da morte; no valor 4 você morre.",
+        "en": "Unconscious and near death; at value 4 you die."
+      }
+    },
+    {
+      "id": "enfeebled",
+      "valued": true,
+      "name": {
+        "pt": "Debilitado",
+        "en": "Enfeebled"
+      },
+      "description": {
+        "pt": "Penalidade igual ao valor em testes e dano baseados em Força.",
+        "en": "Penalty equal to the value on Strength-based checks and damage."
+      }
+    },
+    {
+      "id": "frightened",
+      "valued": true,
+      "name": {
+        "pt": "Amedrontado",
+        "en": "Frightened"
+      },
+      "description": {
+        "pt": "Penalidade em todos os testes e CDs; diminui 1 ao fim do seu turno.",
+        "en": "Penalty to all checks and DCs; drops by 1 at the end of your turn."
+      }
+    },
+    {
+      "id": "grabbed",
+      "name": {
+        "pt": "Agarrado",
+        "en": "Grabbed"
+      },
+      "description": {
+        "pt": "Imobilizado e desprevenido; manipular exige teste simples.",
+        "en": "Immobilized and off-guard; manipulate actions need a flat check."
+      }
+    },
+    {
+      "id": "off_guard",
+      "name": {
+        "pt": "Desprevenido",
+        "en": "Off-Guard"
+      },
+      "description": {
+        "pt": "−2 de penalidade de circunstância na CA.",
+        "en": "−2 circumstance penalty to AC."
+      }
+    },
+    {
+      "id": "prone",
+      "name": {
+        "pt": "Caído",
+        "en": "Prone"
+      },
+      "description": {
+        "pt": "Desprevenido e −2 em ataques; só pode Rastejar ou Levantar.",
+        "en": "Off-guard and −2 to attacks; can only Crawl or Stand."
+      }
+    },
+    {
+      "id": "quickened",
+      "name": {
+        "pt": "Acelerado",
+        "en": "Quickened"
+      },
+      "description": {
+        "pt": "Ganha uma ação extra por turno, com uso limitado.",
+        "en": "Gain an extra action each turn, with limited uses."
+      }
+    },
+    {
+      "id": "sickened",
+      "valued": true,
+      "name": {
+        "pt": "Enjoado",
+        "en": "Sickened"
+      },
+      "description": {
+        "pt": "Penalidade em todos os testes e CDs; não pode ingerir nada.",
+        "en": "Penalty to all checks and DCs; can't ingest anything."
+      }
+    },
+    {
+      "id": "slowed",
+      "valued": true,
+      "name": {
+        "pt": "Lento",
+        "en": "Slowed"
+      },
+      "description": {
+        "pt": "Perde ações igual ao valor no início do turno.",
+        "en": "Lose actions equal to the value at the start of your turn."
+      }
+    },
+    {
+      "id": "stunned",
+      "valued": true,
+      "name": {
+        "pt": "Atordoado",
+        "en": "Stunned"
+      },
+      "description": {
+        "pt": "Perde ações conforme o valor; não pode agir.",
+        "en": "Lose actions based on the value; can't act."
+      }
+    },
+    {
+      "id": "stupefied",
+      "valued": true,
+      "name": {
+        "pt": "Estupefato",
+        "en": "Stupefied"
+      },
+      "description": {
+        "pt": "Penalidade em testes mentais e risco de falhar ao conjurar.",
+        "en": "Penalty to mental checks and a chance to lose spells."
+      }
+    },
+    {
+      "id": "unconscious",
+      "name": {
+        "pt": "Inconsciente",
+        "en": "Unconscious"
+      },
+      "description": {
+        "pt": "Sem agir, −4 na CA, Percepção e Reflexos, e fica caído.",
+        "en": "Can't act, −4 to AC, Perception and Reflex, and prone."
+      }
+    },
+    {
+      "id": "wounded",
+      "valued": true,
+      "name": {
+        "pt": "Ferido",
+        "en": "Wounded"
+      },
+      "description": {
+        "pt": "Ao ficar morrendo de novo, soma este valor.",
+        "en": "Add this value when you gain dying again."
+      }
+    }
+  ]
+}

@@ -1,0 +1,160 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/l10n.dart';
+import '../core/platform.dart';
+import '../core/settings.dart';
+import 'credits_screen.dart';
+import 'theme.dart';
+import 'widgets/hub_widgets.dart';
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppSettingsScope.of(context);
+    return HubScaffold(
+      title: context.tr('settings.title'),
+      maxWidth: 640,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+        children: [
+          if (isDesktop) ...[
+            SectionTitle(context.tr('settings.display')),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(context.tr('settings.windowMode')),
+                    const SizedBox(height: 8),
+                    SegmentedButton<WindowMode>(
+                      showSelectedIcon: false,
+                      segments: [
+                        for (final m in WindowMode.values)
+                          ButtonSegment(
+                            value: m,
+                            label: Text(context.tr('settings.mode.${m.name}')),
+                          ),
+                      ],
+                      selected: {s.windowMode},
+                      onSelectionChanged: (v) => s.setWindowMode(v.first),
+                    ),
+                    if (s.windowMode == WindowMode.windowed) ...[
+                      const SizedBox(height: 16),
+                      Text(context.tr('settings.resolution')),
+                      const SizedBox(height: 8),
+                      DropdownButton<int>(
+                        value: s.windowSizeIndex,
+                        isExpanded: true,
+                        items: [
+                          for (var i = 0; i < windowSizes.length; i++)
+                            DropdownMenuItem(
+                              value: i,
+                              child: Text(
+                                  '${windowSizes[i].width.toInt()} × ${windowSizes[i].height.toInt()}'),
+                            ),
+                        ],
+                        onChanged: (i) {
+                          if (i != null) s.setWindowSizeIndex(i);
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+          SectionTitle(context.tr('settings.audio')),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Column(
+                children: [
+                  _VolumeSlider(
+                    icon: Icons.volume_up,
+                    label: context.tr('settings.masterVolume'),
+                    value: s.masterVolume,
+                    onChanged: (v) => s.masterVolume = v,
+                  ),
+                  _VolumeSlider(
+                    icon: Icons.music_note,
+                    label: context.tr('settings.menuVolume'),
+                    value: s.menuVolume,
+                    onChanged: (v) => s.menuVolume = v,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SectionTitle(context.tr('settings.language')),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: SegmentedButton<AppLanguage>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: AppLanguage.pt, label: Text('Português')),
+                  ButtonSegment(value: AppLanguage.en, label: Text('English')),
+                ],
+                selected: {s.language},
+                onSelectionChanged: (v) => s.language = v.first,
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          FilledButton.tonalIcon(
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 18),
+            ),
+            onPressed: () =>
+                Navigator.push(context, fadeRoute(const CreditsScreen())),
+            icon: const Icon(Icons.auto_awesome),
+            label: Text(
+              context.tr('settings.credits'),
+              style: const TextStyle(fontFamily: headingFont, fontSize: 18),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VolumeSlider extends StatelessWidget {
+  const _VolumeSlider({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String label;
+  final double value;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, color: HubColors.gold),
+        const SizedBox(width: 12),
+        SizedBox(width: 130, child: Text(label)),
+        Expanded(
+          child: Slider(
+            value: value,
+            onChanged: onChanged,
+            divisions: 20,
+            label: '${(value * 100).round()}%',
+          ),
+        ),
+        SizedBox(
+          width: 44,
+          child: Text('${(value * 100).round()}%', textAlign: TextAlign.end),
+        ),
+      ],
+    );
+  }
+}

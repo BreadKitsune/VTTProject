@@ -191,6 +191,9 @@ class RulesEngine {
       v['skill.$id'] = _rankedBase(c, s, c.skillRanks[id] ?? 0);
     }
     if (hasArmorRules) _armorVariables(c, v);
+    // Bônus de itens equipados (ex.: anel de proteção) e carga carregada.
+    v['items.acBonus'] = c.equippedItems.fold<num>(0, (a, i) => a + ((i['acBonus'] as num?) ?? 0));
+    v['items.load'] = carriedLoad(c);
     void fields(String prefix, List<Map<String, dynamic>> list, Map<String, dynamic>? chosen,
         String defaultsKey) {
       final defaults = system.mapOf(defaultsKey);
@@ -306,6 +309,9 @@ class RulesEngine {
       if (!ok) return false;
       final skills = (e['skills'] as List?)?.cast<String>();
       if (skills != null && (skillId == null || !skills.contains(skillId))) return false;
+      if (e['skillsOnly'] == true && skillId == null) return false;
+      final except = (e['exceptSkills'] as List?)?.cast<String>();
+      if (except != null && skillId != null && except.contains(skillId)) return false;
       final attrs = (e['attributes'] as List?)?.cast<String>();
       return attrs == null || (attribute != null && attrs.contains(attribute));
     }
@@ -489,19 +495,24 @@ class RulesEngine {
   Map<String, dynamic>? armorOf(Character c) =>
       armorItems.where((a) => a['id'] == c.armorId).firstOrNull;
 
+  /// Modelo de CA: "5e" (CA base da armadura) ou "pf2e" (bônus de item +
+  /// proficiência, penalidade de teste e de deslocamento).
+  bool get pfArmorModel => armorCfg['model'] == 'pf2e';
+
   /// Proficiência da classe numa categoria ("light", "medium", "heavy", "shield").
-  /// Sem classe escolhida, assume proficiência.
+  /// Sem classe escolhida, ou classe sem a lista, assume proficiência.
   bool proficientIn(Character c, String? category) {
     if (category == null) return true;
-    final cls = classOf(c);
-    if (cls == null) return true;
-    return ((cls['armorProficiencies'] as List?) ?? const []).contains(category);
+    final list = classOf(c)?['armorProficiencies'] as List?;
+    return list == null || list.contains(category);
   }
 
-  /// FOR abaixo do requisito da armadura pesada.
+  /// Não atinge a Força exigida pela armadura (5e: valor; PF2e: modificador).
   bool lacksStrengthFor(Character c) {
     final req = (armorOf(c)?['strength'] as num?)?.toInt();
-    return req != null && (c.scores['str'] ?? scoreDefault) < req;
+    if (req == null) return false;
+    final have = pfArmorModel ? modifier(c, 'str') : (c.scores['str'] ?? scoreDefault);
+    return have < req;
   }
 
   void _armorVariables(Character c, Map<String, num> v) {
@@ -509,6 +520,14 @@ class RulesEngine {
     final dex = v['mod.dex'] ?? 0;
     final shieldBonus = c.shield ? ((armorCfg['shield'] as Map?)?['bonus'] as num? ?? 2) : 0;
     v['shield.bonus'] = shieldBonus;
+    if (pfArmorModel) {
+      v['armor.itemBonus'] = (armor?['acBonus'] as num?) ?? 0;
+      v['armor.dexCap'] = (armor?['dexCap'] as num?) ?? 99;
+      final penalty = (armor?['speedPenalty'] as num?) ?? 0;
+      final reduced = lacksStrengthFor(c) ? penalty : penalty - 1.5;
+      v['armor.speedPenalty'] = reduced < 0 ? 0 : reduced;
+      return;
+    }
     if (armor != null) {
       final cap = (armor['dexCap'] as num?) ?? 99;
       v['armor.ac'] = ((armor['ac'] as num?) ?? 10) + (dex < cap ? dex : cap);
@@ -529,11 +548,13 @@ class RulesEngine {
     if (!hasArmorRules) return const [];
     final out = <(String, Map)>[];
     final armor = armorOf(c);
+    final traits = ((armor?['traits'] as List?) ?? const []).cast<String>();
     final nonProf = (armorCfg['nonProficientEffects'] as Map?) ?? const {};
-    if (armor != null && !proficientIn(c, armor['category'] as String?)) {
-      out.add(('nonprof', nonProf));
-    } else if (c.shield && !proficientIn(c, 'shield')) {
-      out.add(('nonprof', nonProf));
+    if (nonProf.isNotEmpty) {
+      if (armor != null && !proficientIn(c, armor['category'] as String?) ||
+          c.shield && !proficientIn(c, 'shield')) {
+        out.add(('nonprof', nonProf));
+      }
     }
     if (armor?['stealthDisadvantage'] == true) {
       out.add(('stealth', {
@@ -542,7 +563,77 @@ class RulesEngine {
         ],
       }));
     }
+    // PF2e: penalidade de teste em perícias de FOR/DES sem a Força exigida;
+    // "flexível" poupa Acrobatismo/Atletismo; "barulhenta" mantém em Furtividade.
+    final check = (armor?['checkPenalty'] as num?) ?? 0;
+    if (pfArmorModel && check < 0) {
+      if (lacksStrengthFor(c)) {
+        out.add(('checkPenalty', {
+          'modifiers': [
+            {
+              'to': ['checks'],
+              'attributes': ['str', 'dex'],
+              'amount': check,
+              'skillsOnly': true,
+              if (traits.contains('flexible')) 'exceptSkills': ['acrobatics', 'athletics'],
+            },
+          ],
+        }));
+      } else if (traits.contains('noisy')) {
+        out.add(('checkPenalty', {
+          'modifiers': [
+            {'to': ['checks'], 'skills': ['stealth'], 'amount': check},
+          ],
+        }));
+      }
+    }
     return out;
+  }
+
+  // ---------- Inventário (`inventory` no JSON) ----------
+
+  Map<String, dynamic> get inventoryCfg => system.mapOf('inventory');
+  List<Map<String, dynamic>> get equipmentSlots => ((inventoryCfg['slots'] as List?) ?? const [])
+      .whereType<Map>()
+      .map((e) => Map<String, dynamic>.from(e))
+      .toList();
+
+  /// Soma de peso (ou Volume, no PF2e) do inventário.
+  num carriedLoad(Character c) => c.inventory.fold<num>(
+      0, (a, i) => a + ((i['weight'] as num?) ?? 0) * ((i['qty'] as num?) ?? 1));
+
+  /// Capacidade de carga e limite de sobrecarga, se o JSON tiver as fórmulas.
+  (num?, num?) capacity(Character c) {
+    final cfg = (inventoryCfg['capacity'] as Map?) ?? const {};
+    num? eval(String key) {
+      final f = cfg[key] as String?;
+      if (f == null) return null;
+      try {
+        return Formula.eval(f, variables(c));
+      } on FormulaException {
+        return null;
+      }
+    }
+
+    return (eval('encumbered'), eval('max'));
+  }
+
+  int get maxInvested => (inventoryCfg['maxInvested'] as num?)?.toInt() ?? 0;
+  int investedCount(Character c) => c.inventory.where((i) => i['invested'] == true).length;
+
+  /// Equipa [itemId] em [slotId] (tirando-o de outro espaço, se estava).
+  void equip(Character c, String slotId, String? itemId) {
+    c.equipped.removeWhere((_, v) => v == itemId);
+    if (itemId == null) {
+      c.equipped.remove(slotId);
+    } else {
+      c.equipped[slotId] = itemId;
+    }
+  }
+
+  void removeItem(Character c, String itemId) {
+    c.inventory.removeWhere((i) => i['id'] == itemId);
+    c.equipped.removeWhere((_, v) => v == itemId);
   }
 
   // ---------- Geração de atributos (`abilityGeneration` no JSON) ----------

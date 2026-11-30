@@ -1148,7 +1148,7 @@
       },
       "affectedAs": "ac",
       "attribute": "dex",
-      "formula": "10 + min(mod.dex, dexCap) + armorRank + armorItem + shield + acBonus"
+      "formula": "10 + min(mod.dex, dexCap) + armorRank + armorItem + shield + acBonus + items.acBonus"
     },
     {
       "id": "initiative",
@@ -1257,5 +1257,109 @@
         "en": "Ancestry feat."
       }
     }
-  ]
+  ],
+  "inventory": {
+    "slots": [
+      {
+        "id": "head",
+        "name": {
+          "pt": "Cabeça (chapéu, elmo)",
+          "en": "Head (hat, helm)"
+        },
+        "icon": "head"
+      },
+      {
+        "id": "neck",
+        "name": {
+          "pt": "Pescoço (amuleto)",
+          "en": "Neck (amulet)"
+        },
+        "icon": "neck"
+      },
+      {
+        "id": "cloak",
+        "name": {
+          "pt": "Capa",
+          "en": "Cloak"
+        },
+        "icon": "cloak"
+      },
+      {
+        "id": "armor",
+        "name": {
+          "pt": "Armadura",
+          "en": "Armor"
+        },
+        "icon": "armor",
+        "special": "armor"
+      },
+      {
+        "id": "hands",
+        "name": {
+          "pt": "Mãos (luvas, manoplas)",
+          "en": "Hands (gloves, gauntlets)"
+        },
+        "icon": "hands"
+      },
+      {
+        "id": "feet",
+        "name": {
+          "pt": "Pés (botas)",
+          "en": "Feet (boots)"
+        },
+        "icon": "feet"
+      },
+      {
+        "id": "belt",
+        "name": {
+          "pt": "Cinto",
+          "en": "Belt"
+        },
+        "icon": "belt"
+      },
+      {
+        "id": "ring1",
+        "name": {
+          "pt": "Anel",
+          "en": "Ring"
+        },
+        "icon": "ring"
+      },
+      {
+        "id": "ring2",
+        "name": {
+          "pt": "Anel",
+          "en": "Ring"
+        },
+        "icon": "ring"
+      },
+      {
+        "id": "mainHand",
+        "name": {
+          "pt": "Mão principal",
+          "en": "Main hand"
+        },
+        "icon": "mainHand"
+      },
+      {
+        "id": "offHand",
+        "name": {
+          "pt": "Mão secundária",
+          "en": "Off hand"
+        },
+        "icon": "offHand"
+      }
+    ],
+    "weightUnit": "Volume",
+    "weightUnitEn": "Bulk",
+    "capacity": {
+      "encumbered": "5 + mod.str",
+      "max": "10 + mod.str"
+    },
+    "maxInvested": 10,
+    "rules": {
+      "pt": "Sobrecarregado acima de 5 + FOR de Volume; máximo 10 + FOR. Até 10 itens investidos.",
+      "en": "Encumbered above 5 + STR Bulk; maximum 10 + STR. Up to 10 invested items."
+    }
+  }
 }

@@ -240,6 +240,41 @@ void main() {
       expect(e.save(c, byId(e.saves, 'will')).affectedByCondition, isFalse);
     });
 
+    test('armadura PF2e: limite de DES, item e penalidades pela FOR', () {
+      final c = fighter()..ancestryId = 'human';
+      c.scores['dex'] = 3;
+      c.skillRanks['acrobatics'] = 1;
+      c.skillRanks['thievery'] = 1;
+      c.armorId = 'full_plate'; // +6, DES 0, teste −3, −3 m, FOR +4
+      expect(e.derived(c)['ac'], 19); // 10 + 0 + 3 + 6
+      expect(e.lacksStrengthFor(c), isFalse); // guerreiro com FOR +4 atinge o requisito
+      c.scores['str'] = 3;
+      expect(e.lacksStrengthFor(c), isTrue);
+      expect(e.derived(c)['speed'], closeTo(4.5, 0.01)); // 7,5 − 3
+      expect(e.skill(c, byId(sys.skills, 'thievery')).total, 3); // 3 + 3 − 3
+      expect(e.skill(c, byId(sys.skills, 'acrobatics')).total, 3);
+      c.scores['str'] = 4;
+      expect(e.derived(c)['speed'], closeTo(6, 0.01)); // penalidade reduzida em 1,5 m
+      expect(e.skill(c, byId(sys.skills, 'thievery')).total, 6);
+    });
+
+    test('flexível poupa Acrobatismo; barulhenta pune Furtividade', () {
+      final c = fighter()..scores['str'] = 0;
+      c.scores['dex'] = 2;
+      for (final s in ['acrobatics', 'stealth', 'thievery']) {
+        c.skillRanks[s] = 1;
+      }
+      c.armorId = 'chain_shirt'; // teste −1, FOR +1, flexível e barulhenta
+      expect(e.skill(c, byId(sys.skills, 'acrobatics')).total, 5); // sem penalidade
+      expect(e.skill(c, byId(sys.skills, 'thievery')).total, 4);
+      c.scores['str'] = 1;
+      expect(e.skill(c, byId(sys.skills, 'thievery')).total, 5);
+      expect(e.skill(c, byId(sys.skills, 'stealth')).total, 4); // barulhenta
+      expect(e.derived(c)['ac'], 17); // 10 + 2 + 3 + 2
+      c.shield = true;
+      expect(e.derived(c)['ac'], 19);
+    });
+
     test('XP zera a cada nível (1000 por nível)', () {
       final c = fighter()..xp = 1150;
       e.levelUp(c, TableMode.exploration);
@@ -254,6 +289,30 @@ void main() {
     c.scores['con'] = 3;
     expect(e.maxHp(c), 23); // 10 + (10 + 3)
     expect(e.derived(c)['speed'], 6);
+  });
+
+  test('inventário: equipar, bônus de CA, carga e investidos', () {
+    final e = RulesEngine(loadSystem('pf2e'));
+    final c = e.createCharacter(name: 'Inv', classId: 'fighter');
+    c.scores['str'] = 2;
+    expect(e.equipmentSlots.map((s) => s['id']), containsAll(['head', 'cloak', 'hands', 'feet', 'armor']));
+    c.inventory.addAll([
+      {'id': 'r', 'name': 'Anel', 'qty': 1, 'acBonus': 1, 'weight': 0},
+      {'id': 'b', 'name': 'Botas', 'qty': 1, 'weight': 1, 'invested': true},
+      {'id': 'c', 'name': 'Corda', 'qty': 3, 'weight': 1},
+    ]);
+    final before = e.derived(c)['ac']!;
+    e.equip(c, 'ring1', 'r');
+    expect(e.derived(c)['ac'], before + 1);
+    e.equip(c, 'ring2', 'r'); // mudar de espaço não duplica
+    expect(c.equipped.keys, ['ring2']);
+    expect(e.carriedLoad(c), 4);
+    expect(e.capacity(c), (7, 12)); // 5 + FOR, 10 + FOR
+    expect(e.investedCount(c), 1);
+    e.removeItem(c, 'r');
+    expect(c.equipped, isEmpty);
+    final back = Character.fromJson(jsonDecode(jsonEncode(c.toJson())) as Map<String, dynamic>);
+    expect(back.inventory.length, 2);
   });
 
   test('Character salva e carrega', () {

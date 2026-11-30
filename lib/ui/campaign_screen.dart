@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/dice.dart';
 import '../core/l10n.dart';
+import '../core/platform.dart';
 import '../games/game_system.dart';
 import '../rules/character.dart';
 import '../rules/rules_engine.dart';
 import '../saves/save_repository.dart';
+import 'sheet/action_bar.dart';
 import 'sheet/character_sheet.dart';
 import 'sheet/new_character_dialog.dart';
 import 'theme.dart';
@@ -363,6 +365,18 @@ class _CampaignScreenState extends State<CampaignScreen> {
             onDelete: () => _deleteCharacter(c),
           );
 
+    final bar = c == null
+        ? const SizedBox.shrink()
+        : ActionBar(
+            key: ValueKey('bar-${c.id}'),
+            engine: _engine,
+            character: c,
+            mode: _mode,
+            onRoll: (label, line) => _rollLine(c, label, line),
+            onChanged: _changed,
+            collapsible: isMobile || !wide,
+          );
+
     if (!wide) {
       return Column(children: [
         SizedBox(
@@ -389,6 +403,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
           ),
         ),
         Expanded(child: sheet),
+        bar,
       ]);
     }
 
@@ -420,7 +435,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          Expanded(child: sheet),
+          Expanded(child: Column(children: [Expanded(child: sheet), bar])),
         ],
       ),
     );

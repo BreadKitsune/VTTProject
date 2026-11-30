@@ -7,6 +7,8 @@ import '../../rules/rules_engine.dart';
 import '../theme.dart';
 import '../widgets/hub_widgets.dart';
 import '../widgets/rule_term.dart';
+import 'action_bar.dart';
+import 'inventory_panel.dart';
 
 /// Pedido de rolagem vindo da ficha.
 typedef RollRequest = void Function(String label, StatLine line);
@@ -57,6 +59,10 @@ class CharacterSheet extends StatelessWidget {
       SectionTitle(s.t('sheet.equipment')),
       if (engine.hasArmorRules) _Armor(sheet: this),
       _Inputs(sheet: this),
+      if (engine.equipmentSlots.isNotEmpty) ...[
+        SectionTitle(s.t('inv.title')),
+        InventoryPanel(engine: engine, character: character, onChanged: onChanged),
+      ],
       SectionTitle(s.t('sheet.notes')),
       _Notes(sheet: this),
       const SizedBox(height: 12),
@@ -469,7 +475,14 @@ class _Attributes extends StatelessWidget {
                   message: '${s.t('sheet.clickToRoll')}\n${sheet.breakdown(s, line)}',
                   child: InkWell(
                     borderRadius: BorderRadius.circular(8),
-                    onTap: () => sheet.onRoll(s.pick(a['name']), line),
+                    onTap: () => showAttributeMenu(
+                      context,
+                      engine: e,
+                      character: c,
+                      attributeId: id,
+                      onRoll: sheet.onRoll,
+                      onChanged: sheet.onChanged,
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       child: Text(signed(line.total),
@@ -811,6 +824,19 @@ class _Armor extends StatelessWidget {
     final vars = e.variables(c);
 
     String describe(Map a) {
+      if (e.pfArmorModel) {
+        final traitNames = (cfg['traitNames'] as Map?) ?? const {};
+        final speed = (a['speedPenalty'] as num?) ?? 0;
+        return [
+          s.t('armor.pfBonus', {'n': '${a['acBonus']}'}),
+          if (a['dexCap'] != null) s.t('armor.pfCap', {'n': '${a['dexCap']}'}),
+          if (a['checkPenalty'] != null) s.t('armor.pfCheck', {'n': signed(a['checkPenalty'] as num)}),
+          if (speed > 0) '−${speed.toStringAsFixed(1).replaceAll('.0', '')} m',
+          if (a['strength'] != null && a['strength'] != 0)
+            s.t('armor.strength', {'n': signed(a['strength'] as num)}),
+          for (final t in ((a['traits'] as List?) ?? const [])) s.pick(traitNames[t] ?? t),
+        ].join(' · ');
+      }
       final ac = '${a['ac']}';
       final cap = a['dexCap'] as num?;
       final parts = [
@@ -834,7 +860,10 @@ class _Armor extends StatelessWidget {
       if (armor != null && !e.proficientIn(c, armor['category'] as String?) ||
           c.shield && !e.proficientIn(c, 'shield'))
         s.t('armor.warnNonProf'),
-      if (e.lacksStrengthFor(c)) s.t('armor.warnStrength', {'n': '${armor!['strength']}'}),
+      if (e.lacksStrengthFor(c))
+        e.pfArmorModel
+            ? s.t('armor.warnPfStrength', {'n': signed(armor!['strength'] as num)})
+            : s.t('armor.warnStrength', {'n': '${armor!['strength']}'}),
     ];
 
     return Column(

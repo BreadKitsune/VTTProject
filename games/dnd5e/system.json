@@ -1208,7 +1208,7 @@
       },
       "affectedAs": "ac",
       "attribute": "dex",
-      "formula": "max(armor.ac, unarmored.ac) + shield.bonus + acBonus",
+      "formula": "max(armor.ac, unarmored.ac) + shield.bonus + acBonus + items.acBonus",
       "description": {
         "pt": "Sem armadura: 10 + DES. Leve: CA da armadura + DES. Média: CA + DES (máx. +2). Pesada: CA fixa, sem DES; sem a FOR exigida, o deslocamento cai 3 m. Escudo: +2. Sem proficiência: desvantagem em testes, salvaguardas e ataques de FOR e DES, e não é possível conjurar magias. Bárbaro (10 + DES + CON) e monge (10 + DES + SAB, sem escudo) têm Defesa sem Armadura.",
         "en": "Unarmored: 10 + DEX. Light: armor AC + DEX. Medium: AC + DEX (max +2). Heavy: flat AC, no DEX; without the required STR, speed drops by 10 ft. Shield: +2. Not proficient: disadvantage on STR and DEX checks, saves and attacks, and no spellcasting. Barbarian (10 + DEX + CON) and monk (10 + DEX + WIS, no shield) have Unarmored Defense."
@@ -1509,5 +1509,98 @@
       2,
       1
     ]
+  },
+  "inventory": {
+    "slots": [
+      {
+        "id": "head",
+        "name": {
+          "pt": "Cabeça (chapéu, elmo)",
+          "en": "Head (hat, helm)"
+        },
+        "icon": "head"
+      },
+      {
+        "id": "neck",
+        "name": {
+          "pt": "Pescoço (amuleto)",
+          "en": "Neck (amulet)"
+        },
+        "icon": "neck"
+      },
+      {
+        "id": "cloak",
+        "name": {
+          "pt": "Capa",
+          "en": "Cloak"
+        },
+        "icon": "cloak"
+      },
+      {
+        "id": "armor",
+        "name": {
+          "pt": "Armadura",
+          "en": "Armor"
+        },
+        "icon": "armor",
+        "special": "armor"
+      },
+      {
+        "id": "hands",
+        "name": {
+          "pt": "Mãos (luvas, manoplas)",
+          "en": "Hands (gloves, gauntlets)"
+        },
+        "icon": "hands"
+      },
+      {
+        "id": "feet",
+        "name": {
+          "pt": "Pés (botas)",
+          "en": "Feet (boots)"
+        },
+        "icon": "feet"
+      },
+      {
+        "id": "ring1",
+        "name": {
+          "pt": "Anel",
+          "en": "Ring"
+        },
+        "icon": "ring"
+      },
+      {
+        "id": "ring2",
+        "name": {
+          "pt": "Anel",
+          "en": "Ring"
+        },
+        "icon": "ring"
+      },
+      {
+        "id": "mainHand",
+        "name": {
+          "pt": "Mão principal",
+          "en": "Main hand"
+        },
+        "icon": "mainHand"
+      },
+      {
+        "id": "offHand",
+        "name": {
+          "pt": "Mão secundária",
+          "en": "Off hand"
+        },
+        "icon": "offHand"
+      }
+    ],
+    "weightUnit": "kg",
+    "capacity": {
+      "max": "score.str * 6.8"
+    },
+    "rules": {
+      "pt": "Capacidade de carga: FOR × 15 lb (≈ FOR × 6,8 kg).",
+      "en": "Carrying capacity: STR × 15 lb."
+    }
   }
 }

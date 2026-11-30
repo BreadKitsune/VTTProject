@@ -1147,34 +1147,6 @@
       }
     },
     {
-      "id": "armorItem",
-      "default": 0,
-      "name": {
-        "pt": "Bônus de item da armadura",
-        "en": "Armor item bonus"
-      }
-    },
-    {
-      "id": "dexCap",
-      "default": 99,
-      "name": {
-        "pt": "Limite de DES",
-        "en": "Dex cap"
-      }
-    },
-    {
-      "id": "shield",
-      "default": 0,
-      "name": {
-        "pt": "Escudo erguido",
-        "en": "Raised shield"
-      },
-      "description": {
-        "pt": "Bônus de circunstância enquanto o escudo está erguido.",
-        "en": "Circumstance bonus while the shield is raised."
-      }
-    },
-    {
       "id": "acBonus",
       "default": 0,
       "name": {
@@ -1220,7 +1192,11 @@
       },
       "affectedAs": "ac",
       "attribute": "dex",
-      "formula": "10 + min(mod.dex, dexCap) + armorRank + armorItem + shield + acBonus"
+      "formula": "10 + min(mod.dex, armor.dexCap) + armorRank + armor.itemBonus + shield.bonus + acBonus + items.acBonus",
+      "description": {
+        "pt": "CA = 10 + DES (até o limite da armadura) + proficiência na categoria + bônus de item + escudo erguido. Se seu modificador de FOR for menor que o exigido, a penalidade de teste vale para perícias de FOR e DES e o deslocamento cai o valor cheio; atingindo a FOR, a penalidade some e o deslocamento perde 1,5 m a menos. Flexível: sem penalidade em Acrobatismo e Atletismo. Barulhenta: a penalidade vale em Furtividade mesmo com a FOR.",
+        "en": "AC = 10 + DEX (up to the armor's cap) + proficiency in the category + item bonus + raised shield. If your STR modifier is below the requirement, the check penalty applies to STR and DEX skills and you take the full Speed penalty; meeting it removes the check penalty and reduces the Speed penalty by 5 ft. Flexible: no penalty on Acrobatics and Athletics. Noisy: the penalty applies to Stealth even with the STR."
+      }
     },
     {
       "id": "initiative",
@@ -1240,7 +1216,7 @@
         "en": "Speed"
       },
       "unit": "m",
-      "formula": "ancestry.speed + speedBonus"
+      "formula": "ancestry.speed + speedBonus - armor.speedPenalty"
     },
     {
       "id": "class_dc",
@@ -1329,5 +1305,338 @@
         "en": "Ancestry feat."
       }
     }
-  ]
+  ],
+  "armor": {
+    "model": "pf2e",
+    "categories": [
+      {
+        "id": "unarmored",
+        "name": {
+          "pt": "Sem armadura",
+          "en": "Unarmored"
+        }
+      },
+      {
+        "id": "light",
+        "name": {
+          "pt": "Leve",
+          "en": "Light"
+        }
+      },
+      {
+        "id": "medium",
+        "name": {
+          "pt": "Média",
+          "en": "Medium"
+        }
+      },
+      {
+        "id": "heavy",
+        "name": {
+          "pt": "Pesada",
+          "en": "Heavy"
+        }
+      }
+    ],
+    "items": [
+      {
+        "id": "explorers_clothing",
+        "name": {
+          "pt": "Roupas de explorador",
+          "en": "Explorer's clothing"
+        },
+        "category": "unarmored",
+        "acBonus": 0,
+        "dexCap": 5,
+        "traits": [
+          "comfort"
+        ]
+      },
+      {
+        "id": "padded",
+        "name": {
+          "pt": "Armadura acolchoada",
+          "en": "Padded armor"
+        },
+        "category": "light",
+        "acBonus": 1,
+        "dexCap": 3,
+        "strength": 0,
+        "traits": [
+          "comfort"
+        ]
+      },
+      {
+        "id": "leather",
+        "name": {
+          "pt": "Armadura de couro",
+          "en": "Leather armor"
+        },
+        "category": "light",
+        "acBonus": 1,
+        "dexCap": 4,
+        "checkPenalty": -1,
+        "strength": 0
+      },
+      {
+        "id": "studded_leather",
+        "name": {
+          "pt": "Couro batido",
+          "en": "Studded leather armor"
+        },
+        "category": "light",
+        "acBonus": 2,
+        "dexCap": 3,
+        "checkPenalty": -1,
+        "strength": 1
+      },
+      {
+        "id": "chain_shirt",
+        "name": {
+          "pt": "Camisão de malha",
+          "en": "Chain shirt"
+        },
+        "category": "light",
+        "acBonus": 2,
+        "dexCap": 3,
+        "checkPenalty": -1,
+        "strength": 1,
+        "traits": [
+          "flexible",
+          "noisy"
+        ]
+      },
+      {
+        "id": "hide",
+        "name": {
+          "pt": "Armadura de peles",
+          "en": "Hide armor"
+        },
+        "category": "medium",
+        "acBonus": 3,
+        "dexCap": 2,
+        "checkPenalty": -2,
+        "speedPenalty": 1.5,
+        "strength": 2
+      },
+      {
+        "id": "scale_mail",
+        "name": {
+          "pt": "Brunea",
+          "en": "Scale mail"
+        },
+        "category": "medium",
+        "acBonus": 3,
+        "dexCap": 2,
+        "checkPenalty": -2,
+        "speedPenalty": 1.5,
+        "strength": 2
+      },
+      {
+        "id": "chain_mail",
+        "name": {
+          "pt": "Cota de malha",
+          "en": "Chain mail"
+        },
+        "category": "medium",
+        "acBonus": 4,
+        "dexCap": 1,
+        "checkPenalty": -2,
+        "speedPenalty": 1.5,
+        "strength": 3,
+        "traits": [
+          "flexible",
+          "noisy"
+        ]
+      },
+      {
+        "id": "breastplate",
+        "name": {
+          "pt": "Peitoral",
+          "en": "Breastplate"
+        },
+        "category": "medium",
+        "acBonus": 4,
+        "dexCap": 1,
+        "checkPenalty": -2,
+        "speedPenalty": 1.5,
+        "strength": 3
+      },
+      {
+        "id": "splint_mail",
+        "name": {
+          "pt": "Cota de talas",
+          "en": "Splint mail"
+        },
+        "category": "heavy",
+        "acBonus": 5,
+        "dexCap": 1,
+        "checkPenalty": -3,
+        "speedPenalty": 3.0,
+        "strength": 3
+      },
+      {
+        "id": "half_plate",
+        "name": {
+          "pt": "Meia-armadura",
+          "en": "Half plate"
+        },
+        "category": "heavy",
+        "acBonus": 5,
+        "dexCap": 1,
+        "checkPenalty": -3,
+        "speedPenalty": 3.0,
+        "strength": 3
+      },
+      {
+        "id": "full_plate",
+        "name": {
+          "pt": "Armadura completa",
+          "en": "Full plate"
+        },
+        "category": "heavy",
+        "acBonus": 6,
+        "dexCap": 0,
+        "checkPenalty": -3,
+        "speedPenalty": 3.0,
+        "strength": 4,
+        "traits": [
+          "bulwark"
+        ]
+      }
+    ],
+    "shield": {
+      "bonus": 2,
+      "name": {
+        "pt": "Escudo erguido",
+        "en": "Raised shield"
+      }
+    },
+    "traitNames": {
+      "flexible": {
+        "pt": "flexível",
+        "en": "flexible"
+      },
+      "noisy": {
+        "pt": "barulhenta",
+        "en": "noisy"
+      },
+      "comfort": {
+        "pt": "confortável",
+        "en": "comfort"
+      },
+      "bulwark": {
+        "pt": "baluarte",
+        "en": "bulwark"
+      }
+    },
+    "rules": {
+      "pt": "CA = 10 + DES (até o limite da armadura) + proficiência na categoria + bônus de item + escudo erguido. Se seu modificador de FOR for menor que o exigido, a penalidade de teste vale para perícias de FOR e DES e o deslocamento cai o valor cheio; atingindo a FOR, a penalidade some e o deslocamento perde 1,5 m a menos. Flexível: sem penalidade em Acrobatismo e Atletismo. Barulhenta: a penalidade vale em Furtividade mesmo com a FOR.",
+      "en": "AC = 10 + DEX (up to the armor's cap) + proficiency in the category + item bonus + raised shield. If your STR modifier is below the requirement, the check penalty applies to STR and DEX skills and you take the full Speed penalty; meeting it removes the check penalty and reduces the Speed penalty by 5 ft. Flexible: no penalty on Acrobatics and Athletics. Noisy: the penalty applies to Stealth even with the STR."
+    }
+  },
+  "inventory": {
+    "slots": [
+      {
+        "id": "head",
+        "name": {
+          "pt": "Cabeça (chapéu, elmo)",
+          "en": "Head (hat, helm)"
+        },
+        "icon": "head"
+      },
+      {
+        "id": "neck",
+        "name": {
+          "pt": "Pescoço (amuleto)",
+          "en": "Neck (amulet)"
+        },
+        "icon": "neck"
+      },
+      {
+        "id": "cloak",
+        "name": {
+          "pt": "Capa",
+          "en": "Cloak"
+        },
+        "icon": "cloak"
+      },
+      {
+        "id": "armor",
+        "name": {
+          "pt": "Armadura",
+          "en": "Armor"
+        },
+        "icon": "armor",
+        "special": "armor"
+      },
+      {
+        "id": "hands",
+        "name": {
+          "pt": "Mãos (luvas, manoplas)",
+          "en": "Hands (gloves, gauntlets)"
+        },
+        "icon": "hands"
+      },
+      {
+        "id": "feet",
+        "name": {
+          "pt": "Pés (botas)",
+          "en": "Feet (boots)"
+        },
+        "icon": "feet"
+      },
+      {
+        "id": "belt",
+        "name": {
+          "pt": "Cinto",
+          "en": "Belt"
+        },
+        "icon": "belt"
+      },
+      {
+        "id": "ring1",
+        "name": {
+          "pt": "Anel",
+          "en": "Ring"
+        },
+        "icon": "ring"
+      },
+      {
+        "id": "ring2",
+        "name": {
+          "pt": "Anel",
+          "en": "Ring"
+        },
+        "icon": "ring"
+      },
+      {
+        "id": "mainHand",
+        "name": {
+          "pt": "Mão principal",
+          "en": "Main hand"
+        },
+        "icon": "mainHand"
+      },
+      {
+        "id": "offHand",
+        "name": {
+          "pt": "Mão secundária",
+          "en": "Off hand"
+        },
+        "icon": "offHand"
+      }
+    ],
+    "weightUnit": "Volume",
+    "weightUnitEn": "Bulk",
+    "capacity": {
+      "encumbered": "5 + mod.str",
+      "max": "10 + mod.str"
+    },
+    "maxInvested": 10,
+    "rules": {
+      "pt": "Sobrecarregado acima de 5 + FOR de Volume; máximo 10 + FOR. Até 10 itens investidos.",
+      "en": "Encumbered above 5 + STR Bulk; maximum 10 + STR. Up to 10 invested items."
+    }
+  }
 }

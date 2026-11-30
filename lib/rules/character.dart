@@ -67,6 +67,16 @@ class Character {
   /// Armadura vestida (id em `armor.items` do JSON) e se usa escudo.
   String? armorId;
   bool shield;
+
+  /// Ações gastas no turno atual (id da ação em `combat.actions` → quantidade).
+  final Map<String, int> actionsUsed = {};
+
+  /// Inventário: cada item é um mapa livre com ao menos `id`, `name` e `qty`
+  /// (opcionais: `weight`, `slot`, `acBonus`, `invested`, `notes`).
+  final List<Map<String, dynamic>> inventory = [];
+
+  /// Espaço de equipamento (id em `inventory.slots` do JSON) → id do item.
+  final Map<String, String> equipped = {};
   int hp;
   int tempHp;
   final List<ActiveCondition> conditions;
@@ -74,6 +84,13 @@ class Character {
 
   static String newId() =>
       '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${Random().nextInt(1 << 16).toRadixString(36)}';
+
+  Map<String, dynamic>? item(String? id) =>
+      id == null ? null : inventory.where((i) => i['id'] == id).firstOrNull;
+
+  /// Itens equipados em algum espaço.
+  Iterable<Map<String, dynamic>> get equippedItems =>
+      equipped.values.map(item).whereType<Map<String, dynamic>>();
 
   ActiveCondition? condition(String id) =>
       conditions.where((c) => c.id == id).firstOrNull;
@@ -93,6 +110,9 @@ class Character {
         'inputs': inputs,
         'armorId': armorId,
         'shield': shield,
+        'actionsUsed': actionsUsed,
+        'inventory': inventory,
+        'equipped': equipped,
         'hp': hp,
         'tempHp': tempHp,
         'conditions': conditions.map((c) => c.toJson()).toList(),
@@ -104,7 +124,7 @@ class Character {
           for (final e in ((m as Map?) ?? const {}).entries)
             e.key.toString(): (e.value as num).toInt(),
         };
-    return Character(
+    final c = Character(
       id: j['id'] as String,
       name: j['name'] as String? ?? '?',
       owner: j['owner'] as String? ?? 'DM',
@@ -129,5 +149,12 @@ class Character {
           .toList(),
       notes: j['notes'] as String? ?? '',
     );
+    c.actionsUsed.addAll(ints(j['actionsUsed']));
+    c.inventory.addAll(((j['inventory'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((m) => Map<String, dynamic>.from(m)));
+    ((j['equipped'] as Map?) ?? const {})
+        .forEach((k, v) => c.equipped[k.toString()] = v.toString());
+    return c;
   }
 }

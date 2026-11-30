@@ -128,6 +128,63 @@ void main() {
       expect(c.pendingMilestones, 0);
     });
 
+    test('armaduras: leve, média (DES máx. 2), pesada e escudo', () {
+      final c = fighter()..scores['dex'] = 18; // DES +4
+      expect(e.derived(c)['ac'], 14); // sem armadura: 10 + 4
+      c.armorId = 'studded_leather';
+      expect(e.derived(c)['ac'], 16); // 12 + 4
+      c.armorId = 'half_plate';
+      expect(e.derived(c)['ac'], 17); // 15 + 2 (máx.)
+      c.armorId = 'plate';
+      c.scores['str'] = 15;
+      expect(e.derived(c)['ac'], 18); // pesada ignora DES
+      c.shield = true;
+      expect(e.derived(c)['ac'], 20);
+    });
+
+    test('pesada sem FOR reduz deslocamento; furtividade com desvantagem', () {
+      final c = fighter()..ancestryId = 'human';
+      c.armorId = 'plate';
+      c.scores['str'] = 13;
+      expect(e.lacksStrengthFor(c), isTrue);
+      expect(e.derived(c)['speed'], 6); // 9 − 3
+      final stealth = e.skill(c, byId(sys.skills, 'stealth'));
+      expect(stealth.mode, RollMode.disadvantage);
+      expect(e.skill(c, byId(sys.skills, 'acrobatics')).mode, RollMode.normal);
+    });
+
+    test('armadura sem proficiência dá desvantagem em FOR/DES', () {
+      final c = e.createCharacter(name: 'Mago', classId: 'wizard');
+      c.armorId = 'chain_shirt';
+      expect(e.save(c, byId(e.saves, 'dex')).mode, RollMode.disadvantage);
+      expect(e.save(c, byId(e.saves, 'int')).mode, RollMode.normal);
+      c.armorId = null;
+      expect(e.save(c, byId(e.saves, 'dex')).mode, RollMode.normal);
+    });
+
+    test('Defesa sem Armadura de bárbaro e monge', () {
+      final b = e.createCharacter(name: 'B', classId: 'barbarian');
+      b.scores.addAll({'dex': 14, 'con': 16});
+      expect(e.derived(b)['ac'], 15); // 10 + 2 + 3
+      b.shield = true;
+      expect(e.derived(b)['ac'], 17); // bárbaro pode usar escudo
+      b.armorId = 'hide';
+      expect(e.derived(b)['ac'], 16); // 12 + 2 + escudo; Defesa sem Armadura não vale
+      final m = e.createCharacter(name: 'M', classId: 'monk');
+      m.scores.addAll({'dex': 16, 'wis': 14});
+      expect(e.derived(m)['ac'], 15); // 10 + 3 + 2
+      m.shield = true;
+      expect(e.derived(m)['ac'], 15); // monge com escudo perde a defesa: 10 + 3 + 2 (escudo)
+    });
+
+    test('compra de pontos estilo BG3', () {
+      expect(e.pointBuyCost({'str': 15, 'dex': 15, 'con': 15, 'int': 8, 'wis': 8, 'cha': 8}), 27);
+      expect(e.pointBuyCost({'str': 14, 'dex': 14, 'con': 13, 'int': 12, 'wis': 10, 'cha': 8}), 25);
+      expect(e.pointBuyCost({'str': 16, 'dex': 8, 'con': 8, 'int': 8, 'wis': 8, 'cha': 8}), isNull);
+      expect(e.generationMethods, containsAll(['pointBuy', 'random', 'standardArray', 'manual']));
+      expect(e.standardArray, [15, 14, 13, 12, 10, 8]);
+    });
+
     test('proficiência sobe no nível 5', () {
       final c = fighter()..level = 5;
       expect(e.profBonus(c), 3);

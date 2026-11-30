@@ -29,6 +29,8 @@ class Character {
     Map<String, int>? skillRanks,
     Map<String, int>? saveRanks,
     Map<String, num>? inputs,
+    this.armorId,
+    this.shield = false,
     this.hp = 0,
     this.tempHp = 0,
     List<ActiveCondition>? conditions,
@@ -61,6 +63,10 @@ class Character {
 
   /// Campos livres definidos em `inputs` no JSON (armadura, escudo...).
   final Map<String, num> inputs;
+
+  /// Armadura vestida (id em `armor.items` do JSON) e se usa escudo.
+  String? armorId;
+  bool shield;
   int hp;
   int tempHp;
   final List<ActiveCondition> conditions;
@@ -85,6 +91,8 @@ class Character {
         'skillRanks': skillRanks,
         'saveRanks': saveRanks,
         'inputs': inputs,
+        'armorId': armorId,
+        'shield': shield,
         'hp': hp,
         'tempHp': tempHp,
         'conditions': conditions.map((c) => c.toJson()).toList(),
@@ -112,6 +120,8 @@ class Character {
         for (final e in ((j['inputs'] as Map?) ?? const {}).entries)
           e.key.toString(): e.value as num,
       },
+      armorId: j['armorId'] as String?,
+      shield: j['shield'] == true,
       hp: (j['hp'] as num?)?.toInt() ?? 0,
       tempHp: (j['tempHp'] as num?)?.toInt() ?? 0,
       conditions: ((j['conditions'] as List?) ?? const [])

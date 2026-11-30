@@ -10,6 +10,7 @@ import '../rules/character.dart';
 import '../rules/rules_engine.dart';
 import '../saves/save_repository.dart';
 import 'sheet/character_sheet.dart';
+import 'sheet/new_character_dialog.dart';
 import 'theme.dart';
 import 'widgets/hub_widgets.dart';
 import 'widgets/rule_term.dart';
@@ -158,7 +159,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
   Future<void> _newCharacter() async {
     final created = await showDialog<Character>(
       context: context,
-      builder: (_) => _NewCharacterDialog(engine: _engine),
+      builder: (_) => NewCharacterDialog(engine: _engine),
     );
     if (created == null) return;
     _characters.add(created);
@@ -522,92 +523,6 @@ class _CharacterTile extends StatelessWidget {
           ]),
         ),
       ),
-    );
-  }
-}
-
-class _NewCharacterDialog extends StatefulWidget {
-  const _NewCharacterDialog({required this.engine});
-  final RulesEngine engine;
-
-  @override
-  State<_NewCharacterDialog> createState() => _NewCharacterDialogState();
-}
-
-class _NewCharacterDialogState extends State<_NewCharacterDialog> {
-  final _name = TextEditingController();
-  final _owner = TextEditingController(text: 'DM');
-  String? _classId;
-  String? _ancestryId;
-
-  void _create() {
-    final name = _name.text.trim();
-    if (name.isEmpty) return;
-    Navigator.pop(
-      context,
-      widget.engine.createCharacter(
-        name: name,
-        owner: _owner.text.trim().isEmpty ? 'DM' : _owner.text.trim(),
-        classId: _classId,
-        ancestryId: _ancestryId,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.strings;
-    final e = widget.engine;
-    DropdownButtonFormField<String?> dropdown(
-            String label, String? value, List<Map<String, dynamic>> items, ValueChanged<String?> on) =>
-        DropdownButtonFormField<String?>(
-          initialValue: value,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: label),
-          items: [
-            const DropdownMenuItem(value: null, child: Text('—')),
-            for (final i in items)
-              DropdownMenuItem(value: i['id'] as String, child: Text(s.pick(i['name']))),
-          ],
-          onChanged: on,
-        );
-
-    return AlertDialog(
-      title: Text(s.t('sheet.new')),
-      content: SizedBox(
-        width: 400,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-            controller: _name,
-            autofocus: true,
-            maxLength: 40,
-            decoration: InputDecoration(labelText: s.t('sheet.name')),
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) => _create(),
-          ),
-          if (e.classes.isNotEmpty) ...[
-            dropdown(s.t('sheet.class'), _classId, e.classes, (v) => setState(() => _classId = v)),
-            const SizedBox(height: 12),
-          ],
-          if (e.ancestries.isNotEmpty) ...[
-            dropdown(s.t('sheet.ancestry'), _ancestryId, e.ancestries,
-                (v) => setState(() => _ancestryId = v)),
-            const SizedBox(height: 12),
-          ],
-          TextField(
-            controller: _owner,
-            maxLength: 24,
-            decoration: InputDecoration(labelText: s.t('sheet.owner')),
-          ),
-        ]),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(s.t('common.cancel'))),
-        FilledButton(
-          onPressed: _name.text.trim().isEmpty ? null : _create,
-          child: Text(s.t('common.confirm')),
-        ),
-      ],
     );
   }
 }

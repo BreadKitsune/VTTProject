@@ -55,6 +55,7 @@ class CharacterSheet extends StatelessWidget {
       SectionTitle(s.t('sheet.skills')),
       _RankedList(sheet: this, defs: engine.system.skills, isSave: false),
       SectionTitle(s.t('sheet.equipment')),
+      if (engine.hasArmorRules) _Armor(sheet: this),
       _Inputs(sheet: this),
       SectionTitle(s.t('sheet.notes')),
       _Notes(sheet: this),
@@ -99,6 +100,7 @@ class CharacterSheet extends StatelessWidget {
         final name = s.pick(def?['name']);
         return def != null && engine.isValued(def) ? '$name ${bits[2]}' : name;
       }
+      if (p.label.startsWith('equip:')) return s.t('equip.${p.label.substring(6)}');
       if (p.label == 'prof') return s.t('sheet.prof');
       if (p.label == 'base') return s.t('sheet.base');
       return attrAbbr(s, p.label);
@@ -786,6 +788,108 @@ class _Conditions extends StatelessWidget {
             ),
           ),
         ]),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Armadura (5e)
+
+class _Armor extends StatelessWidget {
+  const _Armor({required this.sheet});
+  final CharacterSheet sheet;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final e = sheet.engine;
+    final c = sheet.character;
+    final cfg = e.armorCfg;
+    final categories = ((cfg['categories'] as List?) ?? const []).whereType<Map>().toList();
+    final armor = e.armorOf(c);
+    final shieldBonus = ((cfg['shield'] as Map?)?['bonus'] as num?) ?? 2;
+    final vars = e.variables(c);
+
+    String describe(Map a) {
+      final ac = '${a['ac']}';
+      final cap = a['dexCap'] as num?;
+      final parts = [
+        cap == null
+            ? s.t('armor.dexFull', {'ac': ac})
+            : cap == 0
+                ? s.t('armor.noDex', {'ac': ac})
+                : s.t('armor.dexCap', {'ac': ac, 'cap': '$cap'}),
+        if (a['strength'] != null) s.t('armor.strength', {'n': '${a['strength']}'}),
+        if (a['stealthDisadvantage'] == true) s.t('armor.stealth'),
+      ];
+      return parts.join(' · ');
+    }
+
+    void keepHp(VoidCallback change) {
+      change();
+      sheet.onChanged();
+    }
+
+    final warnings = <String>[
+      if (armor != null && !e.proficientIn(c, armor['category'] as String?) ||
+          c.shield && !e.proficientIn(c, 'shield'))
+        s.t('armor.warnNonProf'),
+      if (e.lacksStrengthFor(c)) s.t('armor.warnStrength', {'n': '${armor!['strength']}'}),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        RuleTooltip(
+          title: s.t('armor.title'),
+          explanation: s.pick(cfg['rules']),
+          child: DropdownButtonFormField<String?>(
+            key: ValueKey('${c.id}-armor-${c.armorId}'),
+            initialValue: c.armorId,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: s.t('armor.title'), isDense: true),
+            items: [
+              DropdownMenuItem(value: null, child: Text(s.t('armor.none'))),
+              for (final cat in categories)
+                for (final a in e.armorItems.where((a) => a['category'] == cat['id']))
+                  DropdownMenuItem(
+                    value: a['id'] as String,
+                    child: Text(
+                      '${s.pick(cat['name'])}: ${s.pick(a['name'])}  —  ${describe(a)}',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: e.proficientIn(c, a['category'] as String?)
+                            ? HubColors.text
+                            : HubColors.ember,
+                      ),
+                    ),
+                  ),
+            ],
+            onChanged: (v) => keepHp(() => c.armorId = v),
+          ),
+        ),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          value: c.shield,
+          title: Text(s.t('armor.shield', {'n': '$shieldBonus'}),
+              style: TextStyle(
+                  color: e.proficientIn(c, 'shield') ? HubColors.text : HubColors.ember)),
+          onChanged: (v) => keepHp(() => c.shield = v ?? false),
+        ),
+        if ((vars['unarmored.ac'] ?? 0) > (vars['armor.ac'] ?? 0))
+          Text(s.t('armor.unarmored'), style: const TextStyle(color: HubColors.gold, fontSize: 12)),
+        for (final w in warnings)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.warning_amber, size: 16, color: HubColors.ember),
+              const SizedBox(width: 6),
+              Expanded(
+                  child: Text(w, style: const TextStyle(color: HubColors.ember, fontSize: 12))),
+            ]),
+          ),
+        const SizedBox(height: 10),
       ],
     );
   }

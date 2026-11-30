@@ -859,7 +859,13 @@
       "saveRanks": {
         "str": 1,
         "con": 1
-      }
+      },
+      "armorProficiencies": [
+        "light",
+        "medium",
+        "shield"
+      ],
+      "unarmoredDefense": "10 + mod.dex + mod.con"
     },
     {
       "id": "bard",
@@ -873,7 +879,10 @@
       "saveRanks": {
         "dex": 1,
         "cha": 1
-      }
+      },
+      "armorProficiencies": [
+        "light"
+      ]
     },
     {
       "id": "cleric",
@@ -887,7 +896,12 @@
       "saveRanks": {
         "wis": 1,
         "cha": 1
-      }
+      },
+      "armorProficiencies": [
+        "light",
+        "medium",
+        "shield"
+      ]
     },
     {
       "id": "druid",
@@ -901,7 +915,12 @@
       "saveRanks": {
         "int": 1,
         "wis": 1
-      }
+      },
+      "armorProficiencies": [
+        "light",
+        "medium",
+        "shield"
+      ]
     },
     {
       "id": "fighter",
@@ -915,7 +934,13 @@
       "saveRanks": {
         "str": 1,
         "con": 1
-      }
+      },
+      "armorProficiencies": [
+        "light",
+        "medium",
+        "heavy",
+        "shield"
+      ]
     },
     {
       "id": "monk",
@@ -929,7 +954,10 @@
       "saveRanks": {
         "str": 1,
         "dex": 1
-      }
+      },
+      "armorProficiencies": [],
+      "unarmoredDefense": "10 + mod.dex + mod.wis",
+      "unarmoredNoShield": true
     },
     {
       "id": "paladin",
@@ -943,7 +971,13 @@
       "saveRanks": {
         "wis": 1,
         "cha": 1
-      }
+      },
+      "armorProficiencies": [
+        "light",
+        "medium",
+        "heavy",
+        "shield"
+      ]
     },
     {
       "id": "ranger",
@@ -957,7 +991,12 @@
       "saveRanks": {
         "str": 1,
         "dex": 1
-      }
+      },
+      "armorProficiencies": [
+        "light",
+        "medium",
+        "shield"
+      ]
     },
     {
       "id": "rogue",
@@ -971,7 +1010,10 @@
       "saveRanks": {
         "dex": 1,
         "int": 1
-      }
+      },
+      "armorProficiencies": [
+        "light"
+      ]
     },
     {
       "id": "sorcerer",
@@ -985,7 +1027,8 @@
       "saveRanks": {
         "con": 1,
         "cha": 1
-      }
+      },
+      "armorProficiencies": []
     },
     {
       "id": "warlock",
@@ -999,7 +1042,10 @@
       "saveRanks": {
         "wis": 1,
         "cha": 1
-      }
+      },
+      "armorProficiencies": [
+        "light"
+      ]
     },
     {
       "id": "wizard",
@@ -1013,7 +1059,8 @@
       "saveRanks": {
         "int": 1,
         "wis": 1
-      }
+      },
+      "armorProficiencies": []
     }
   ],
   "classDefaults": {
@@ -1116,38 +1163,6 @@
   },
   "inputs": [
     {
-      "id": "armorBase",
-      "default": 10,
-      "name": {
-        "pt": "CA base da armadura",
-        "en": "Armor base AC"
-      },
-      "description": {
-        "pt": "10 sem armadura; use o valor da armadura vestida.",
-        "en": "10 unarmored; use your worn armor's value."
-      }
-    },
-    {
-      "id": "dexCap",
-      "default": 99,
-      "name": {
-        "pt": "Limite de DES na CA",
-        "en": "DEX cap on AC"
-      },
-      "description": {
-        "pt": "Armadura média: 2; pesada: 0; leve ou nenhuma: 99.",
-        "en": "Medium armor: 2; heavy: 0; light or none: 99."
-      }
-    },
-    {
-      "id": "shield",
-      "default": 0,
-      "name": {
-        "pt": "Escudo",
-        "en": "Shield"
-      }
-    },
-    {
       "id": "acBonus",
       "default": 0,
       "name": {
@@ -1193,7 +1208,11 @@
       },
       "affectedAs": "ac",
       "attribute": "dex",
-      "formula": "armorBase + min(mod.dex, dexCap) + shield + acBonus"
+      "formula": "max(armor.ac, unarmored.ac) + shield.bonus + acBonus",
+      "description": {
+        "pt": "Sem armadura: 10 + DES. Leve: CA da armadura + DES. Média: CA + DES (máx. +2). Pesada: CA fixa, sem DES; sem a FOR exigida, o deslocamento cai 3 m. Escudo: +2. Sem proficiência: desvantagem em testes, salvaguardas e ataques de FOR e DES, e não é possível conjurar magias. Bárbaro (10 + DES + CON) e monge (10 + DES + SAB, sem escudo) têm Defesa sem Armadura.",
+        "en": "Unarmored: 10 + DEX. Light: armor AC + DEX. Medium: AC + DEX (max +2). Heavy: flat AC, no DEX; without the required STR, speed drops by 10 ft. Shield: +2. Not proficient: disadvantage on STR and DEX checks, saves and attacks, and no spellcasting. Barbarian (10 + DEX + CON) and monk (10 + DEX + WIS, no shield) have Unarmored Defense."
+      }
     },
     {
       "id": "initiative",
@@ -1213,7 +1232,7 @@
         "en": "Speed"
       },
       "unit": "m",
-      "formula": "ancestry.speed + speedBonus"
+      "formula": "ancestry.speed + speedBonus - armor.speedPenalty"
     },
     {
       "id": "prof",
@@ -1268,5 +1287,227 @@
         "en": "Most classes choose their subclass by now."
       }
     }
-  ]
+  ],
+  "armor": {
+    "unarmoredBase": 10,
+    "categories": [
+      {
+        "id": "light",
+        "name": {
+          "pt": "Leve",
+          "en": "Light"
+        }
+      },
+      {
+        "id": "medium",
+        "name": {
+          "pt": "Média",
+          "en": "Medium"
+        }
+      },
+      {
+        "id": "heavy",
+        "name": {
+          "pt": "Pesada",
+          "en": "Heavy"
+        }
+      }
+    ],
+    "items": [
+      {
+        "id": "padded",
+        "name": {
+          "pt": "Acolchoada",
+          "en": "Padded"
+        },
+        "category": "light",
+        "ac": 11,
+        "stealthDisadvantage": true
+      },
+      {
+        "id": "leather",
+        "name": {
+          "pt": "Couro",
+          "en": "Leather"
+        },
+        "category": "light",
+        "ac": 11
+      },
+      {
+        "id": "studded_leather",
+        "name": {
+          "pt": "Couro batido",
+          "en": "Studded leather"
+        },
+        "category": "light",
+        "ac": 12
+      },
+      {
+        "id": "hide",
+        "name": {
+          "pt": "Gibão de peles",
+          "en": "Hide"
+        },
+        "category": "medium",
+        "ac": 12,
+        "dexCap": 2
+      },
+      {
+        "id": "chain_shirt",
+        "name": {
+          "pt": "Camisão de malha",
+          "en": "Chain shirt"
+        },
+        "category": "medium",
+        "ac": 13,
+        "dexCap": 2
+      },
+      {
+        "id": "scale_mail",
+        "name": {
+          "pt": "Brunea",
+          "en": "Scale mail"
+        },
+        "category": "medium",
+        "ac": 14,
+        "dexCap": 2,
+        "stealthDisadvantage": true
+      },
+      {
+        "id": "breastplate",
+        "name": {
+          "pt": "Peitoral",
+          "en": "Breastplate"
+        },
+        "category": "medium",
+        "ac": 14,
+        "dexCap": 2
+      },
+      {
+        "id": "half_plate",
+        "name": {
+          "pt": "Meia-armadura",
+          "en": "Half plate"
+        },
+        "category": "medium",
+        "ac": 15,
+        "dexCap": 2,
+        "stealthDisadvantage": true
+      },
+      {
+        "id": "ring_mail",
+        "name": {
+          "pt": "Cota de anéis",
+          "en": "Ring mail"
+        },
+        "category": "heavy",
+        "ac": 14,
+        "dexCap": 0,
+        "stealthDisadvantage": true
+      },
+      {
+        "id": "chain_mail",
+        "name": {
+          "pt": "Cota de malha",
+          "en": "Chain mail"
+        },
+        "category": "heavy",
+        "ac": 16,
+        "dexCap": 0,
+        "strength": 13,
+        "stealthDisadvantage": true
+      },
+      {
+        "id": "splint",
+        "name": {
+          "pt": "Cota de talas",
+          "en": "Splint"
+        },
+        "category": "heavy",
+        "ac": 17,
+        "dexCap": 0,
+        "strength": 15,
+        "stealthDisadvantage": true
+      },
+      {
+        "id": "plate",
+        "name": {
+          "pt": "Placas",
+          "en": "Plate"
+        },
+        "category": "heavy",
+        "ac": 18,
+        "dexCap": 0,
+        "strength": 15,
+        "stealthDisadvantage": true
+      }
+    ],
+    "shield": {
+      "bonus": 2,
+      "name": {
+        "pt": "Escudo",
+        "en": "Shield"
+      }
+    },
+    "strengthSpeedPenalty": 3,
+    "nonProficientEffects": {
+      "rollMode": [
+        {
+          "to": [
+            "checks",
+            "saves",
+            "attacks"
+          ],
+          "attributes": [
+            "str",
+            "dex"
+          ],
+          "mode": "disadvantage"
+        }
+      ]
+    },
+    "rules": {
+      "pt": "Sem armadura: 10 + DES. Leve: CA da armadura + DES. Média: CA + DES (máx. +2). Pesada: CA fixa, sem DES; sem a FOR exigida, o deslocamento cai 3 m. Escudo: +2. Sem proficiência: desvantagem em testes, salvaguardas e ataques de FOR e DES, e não é possível conjurar magias. Bárbaro (10 + DES + CON) e monge (10 + DES + SAB, sem escudo) têm Defesa sem Armadura.",
+      "en": "Unarmored: 10 + DEX. Light: armor AC + DEX. Medium: AC + DEX (max +2). Heavy: flat AC, no DEX; without the required STR, speed drops by 10 ft. Shield: +2. Not proficient: disadvantage on STR and DEX checks, saves and attacks, and no spellcasting. Barbarian (10 + DEX + CON) and monk (10 + DEX + WIS, no shield) have Unarmored Defense."
+    }
+  },
+  "abilityGeneration": {
+    "methods": [
+      "pointBuy",
+      "random",
+      "standardArray",
+      "manual"
+    ],
+    "pointBuy": {
+      "budget": 27,
+      "min": 8,
+      "max": 15,
+      "costs": {
+        "8": 0,
+        "9": 1,
+        "10": 2,
+        "11": 3,
+        "12": 4,
+        "13": 5,
+        "14": 7,
+        "15": 9
+      }
+    },
+    "random": {
+      "roll": "4d6kh3",
+      "count": 6
+    },
+    "standardArray": [
+      15,
+      14,
+      13,
+      12,
+      10,
+      8
+    ],
+    "bonuses": [
+      2,
+      1
+    ]
+  }
 }

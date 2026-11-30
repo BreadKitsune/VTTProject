@@ -190,6 +190,7 @@ class RulesEngine {
       final id = s['id'] as String;
       v['skill.$id'] = _rankedBase(c, s, c.skillRanks[id] ?? 0);
     }
+    if (hasArmorRules) _armorVariables(c, v);
     void fields(String prefix, List<Map<String, dynamic>> list, Map<String, dynamic>? chosen,
         String defaultsKey) {
       final defaults = system.mapOf(defaultsKey);
@@ -261,7 +262,7 @@ class RulesEngine {
       if (attr != null) Part(attr, modifier(c, attr)),
       if (rank > 0) Part('prof', profFor(c, rank)),
     ];
-    return _withConditions(c, parts, kind, attr, rankIndex: rank);
+    return _withConditions(c, parts, kind, attr, rankIndex: rank, skillId: def['id'] as String?);
   }
 
   /// Valor derivado com condições aplicadas (ex.: CA com Desprevenido).
@@ -279,8 +280,8 @@ class RulesEngine {
   }
 
   StatLine _withConditions(Character c, List<Part> parts, RollKind kind, String? attribute,
-      {int? rankIndex}) {
-    final mods = conditionModifiers(c, kind, attribute);
+      {int? rankIndex, String? skillId}) {
+    final mods = conditionModifiers(c, kind, attribute, skillId: skillId);
     return StatLine([...parts, ...mods.$1],
         mode: mods.$2, rankIndex: rankIndex, autoFail: autoFailBy(c, kind, attribute));
   }
@@ -290,7 +291,8 @@ class RulesEngine {
   /// Modificadores com `type` igual não se acumulam: vale o pior (penalidade)
   /// e o melhor (bônus), como as penalidades de status do PF2e. Sem `type`,
   /// tudo se acumula. Vantagem e desvantagem se anulam.
-  (List<Part>, RollMode) conditionModifiers(Character c, RollKind kind, String? attribute) {
+  (List<Part>, RollMode) conditionModifiers(Character c, RollKind kind, String? attribute,
+      {String? skillId}) {
     final typedPenalty = <String, Part>{};
     final typedBonus = <String, Part>{};
     final untyped = <Part>[];
@@ -302,21 +304,28 @@ class RulesEngine {
       final ok = to.contains('all') || to.contains(_kindKey(kind)) ||
           (kind == RollKind.initiative && to.contains('checks'));
       if (!ok) return false;
+      final skills = (e['skills'] as List?)?.cast<String>();
+      if (skills != null && (skillId == null || !skills.contains(skillId))) return false;
       final attrs = (e['attributes'] as List?)?.cast<String>();
       return attrs == null || (attribute != null && attrs.contains(attribute));
     }
 
-    for (final active in c.conditions) {
-      final def = conditionDef(active.id);
-      if (def == null) continue;
-      final effects = (def['effects'] as Map?) ?? const {};
+    // Fontes de efeito: condições ativas + efeitos do equipamento.
+    final sources = <(String, int, Map)>[
+      for (final active in c.conditions)
+        if (conditionDef(active.id) case final def?)
+          ('cond:${def['id']}:${active.value}', active.value, (def['effects'] as Map?) ?? const {}),
+      ...equipmentEffects(c).map((e) => ('equip:${e.$1}', 1, e.$2)),
+    ];
+
+    for (final (label, value, effects) in sources) {
       for (final m in ((effects['modifiers'] as List?) ?? const []).whereType<Map>()) {
-        if (!matches(m, active.value)) continue;
+        if (!matches(m, value)) continue;
         final per = m['per'];
         final amount = ((m['amount'] as num?) ?? 0) *
-            (per == 'value' || per == 'stack' ? active.value : 1);
+            (per == 'value' || per == 'stack' ? value : 1);
         if (amount == 0) continue;
-        final part = Part('cond:${def['id']}:${active.value}', amount, fromCondition: true);
+        final part = Part(label, amount, fromCondition: true);
         final type = m['type'] as String?;
         if (type == null) {
           untyped.add(part);
@@ -327,7 +336,7 @@ class RulesEngine {
         }
       }
       for (final r in ((effects['rollMode'] as List?) ?? const []).whereType<Map>()) {
-        if (!matches(r, active.value)) continue;
+        if (!matches(r, value)) continue;
         if (r['mode'] == 'advantage') adv = true;
         if (r['mode'] == 'disadvantage') dis = true;
       }
@@ -466,6 +475,104 @@ class RulesEngine {
         .toList();
     return LevelUpResult(c.level, gained, features);
   }
+
+  // ---------- Armaduras (sistemas com `armor` no JSON, ex.: 5e) ----------
+
+  Map<String, dynamic> get armorCfg => system.mapOf('armor');
+  bool get hasArmorRules => armorCfg['items'] is List;
+
+  List<Map<String, dynamic>> get armorItems => ((armorCfg['items'] as List?) ?? const [])
+      .whereType<Map>()
+      .map((e) => Map<String, dynamic>.from(e))
+      .toList();
+
+  Map<String, dynamic>? armorOf(Character c) =>
+      armorItems.where((a) => a['id'] == c.armorId).firstOrNull;
+
+  /// Proficiência da classe numa categoria ("light", "medium", "heavy", "shield").
+  /// Sem classe escolhida, assume proficiência.
+  bool proficientIn(Character c, String? category) {
+    if (category == null) return true;
+    final cls = classOf(c);
+    if (cls == null) return true;
+    return ((cls['armorProficiencies'] as List?) ?? const []).contains(category);
+  }
+
+  /// FOR abaixo do requisito da armadura pesada.
+  bool lacksStrengthFor(Character c) {
+    final req = (armorOf(c)?['strength'] as num?)?.toInt();
+    return req != null && (c.scores['str'] ?? scoreDefault) < req;
+  }
+
+  void _armorVariables(Character c, Map<String, num> v) {
+    final armor = armorOf(c);
+    final dex = v['mod.dex'] ?? 0;
+    final shieldBonus = c.shield ? ((armorCfg['shield'] as Map?)?['bonus'] as num? ?? 2) : 0;
+    v['shield.bonus'] = shieldBonus;
+    if (armor != null) {
+      final cap = (armor['dexCap'] as num?) ?? 99;
+      v['armor.ac'] = ((armor['ac'] as num?) ?? 10) + (dex < cap ? dex : cap);
+      v['unarmored.ac'] = 0;
+    } else {
+      v['armor.ac'] = ((armorCfg['unarmoredBase'] as num?) ?? 10) + dex;
+      final cls = classOf(c);
+      final formula = cls?['unarmoredDefense'] as String?;
+      final blocked = cls?['unarmoredNoShield'] == true && c.shield;
+      v['unarmored.ac'] = formula == null || blocked ? 0 : Formula.eval(formula, v);
+    }
+    v['armor.speedPenalty'] =
+        lacksStrengthFor(c) ? ((armorCfg['strengthSpeedPenalty'] as num?) ?? 3) : 0;
+  }
+
+  /// Efeitos automáticos do equipamento (rótulo, efeitos no formato das condições).
+  List<(String, Map)> equipmentEffects(Character c) {
+    if (!hasArmorRules) return const [];
+    final out = <(String, Map)>[];
+    final armor = armorOf(c);
+    final nonProf = (armorCfg['nonProficientEffects'] as Map?) ?? const {};
+    if (armor != null && !proficientIn(c, armor['category'] as String?)) {
+      out.add(('nonprof', nonProf));
+    } else if (c.shield && !proficientIn(c, 'shield')) {
+      out.add(('nonprof', nonProf));
+    }
+    if (armor?['stealthDisadvantage'] == true) {
+      out.add(('stealth', {
+        'rollMode': [
+          {'to': ['checks'], 'skills': ['stealth'], 'mode': 'disadvantage'},
+        ],
+      }));
+    }
+    return out;
+  }
+
+  // ---------- Geração de atributos (`abilityGeneration` no JSON) ----------
+
+  Map<String, dynamic> get generationCfg => system.mapOf('abilityGeneration');
+  List<String> get generationMethods =>
+      ((generationCfg['methods'] as List?) ?? const []).cast<String>();
+
+  Map<String, dynamic> get pointBuyCfg =>
+      Map<String, dynamic>.from((generationCfg['pointBuy'] as Map?) ?? const {});
+
+  /// Custo total da compra de pontos, ou null se algum valor está fora da tabela.
+  int? pointBuyCost(Map<String, int> scores) {
+    final costs = (pointBuyCfg['costs'] as Map?) ?? const {};
+    var total = 0;
+    for (final v in scores.values) {
+      final cost = costs['$v'] as num?;
+      if (cost == null) return null;
+      total += cost.toInt();
+    }
+    return total;
+  }
+
+  List<int> get standardArray =>
+      ((generationCfg['standardArray'] as List?) ?? const []).cast<num>().map((e) => e.toInt()).toList();
+
+  String get randomRoll => (generationCfg['random'] as Map?)?['roll'] as String? ?? '4d6kh3';
+
+  List<int> get generationBonuses =>
+      ((generationCfg['bonuses'] as List?) ?? const []).cast<num>().map((e) => e.toInt()).toList();
 
   // ---------- PV ----------
 

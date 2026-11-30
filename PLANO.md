@@ -20,17 +20,24 @@
   senha e tela de carregamento de assets) já com interface e validação; a rede
   em si fica para a etapa 4.
 
-## Etapa 2 — Fichas automatizadas
+## Etapa 2 — Fichas automatizadas ✅
 
-- Ficha por sistema gerada a partir do JSON (atributos, perícias, proficiência).
-- Criação de personagem e level up (XP ou marcos), bloqueado em combate/modo por turnos.
-- Condições aplicadas automaticamente (penalidades, acúmulos da Reverberação etc.).
-- Popups de termos-chave em toda a ficha.
-- Ler os PDFs de `Assets` para conferir regras (5e 2014 x 2024, perícias do SF2e).
+- Motor de regras guiado por JSON (fórmulas em `derived`, proficiência, perícias,
+  salvaguardas, classes, ancestralidades) para 5e, PF2e e SF2e.
+- Criação de personagem; na 5e, atributos por compra de pontos (BG3), 4d6
+  descartando o menor, arranjo padrão ou manual, com bônus +2/+1.
+- Armaduras da 5e (leve, média, pesada, escudo, Defesa sem Armadura, proficiência
+  por classe, requisito de FOR, desvantagem em Furtividade).
+- Condições com efeitos automáticos (penalidades tipadas, vantagem/desvantagem,
+  falha automática, acúmulos da Reverberação).
+- Level up por XP ou marco, bloqueado nos modos por turnos e combate.
+- Pendente para depois: escolhas de subclasse, talentos, magias e inventário.
 
 ## Etapa 3 — Mesa virtual (estilo Roll20 + BG3)
 
 - Mapa em grade com tokens ligados às fichas; régua de distância (metros/pés).
+- Importação de imagens para tokens (e mapas/tilesets) só pelo DM, por segurança e
+  organização; jogadores escolhem entre as imagens que o DM já importou.
 - Exploração livre, modo por turnos e combate com iniciativa e economia de ações.
 - Criador de mapas com tilesets.
 - Fog of war dinâmico e iluminação (ambiente + fontes de luz).

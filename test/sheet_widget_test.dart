@@ -43,6 +43,11 @@ void main() {
           ),
         ));
         await tester.pump(const Duration(milliseconds: 100));
+        // A campanha abre na Mesa; as fichas ficam na segunda aba.
+        await tester.tap(find.text('Fichas'));
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
 
         await tester.tap(find.text('Novo personagem').last);
         await tester.pump(const Duration(milliseconds: 400));
@@ -79,7 +84,7 @@ void main() {
         }
         await tester.tap(find.text('Atletismo'));
         await tester.pump(const Duration(milliseconds: 200));
-        expect(DefaultTabController.of(tester.element(find.byType(CharacterSheet))).index, 0);
+        expect(DefaultTabController.of(tester.element(find.byType(CharacterSheet))).index, 1); // continua na aba Fichas
         final log = (save.campaign['rollLog'] as List);
         expect(log, isNotEmpty);
         expect((log.first as Map)['label'], 'Tora · Atletismo');

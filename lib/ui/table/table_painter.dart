@@ -1,0 +1,188 @@
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../table/table_map.dart';
+import '../theme.dart';
+
+const double cellSize = 48;
+
+/// Desenha os tiles, a grade, as luzes e a névoa de guerra.
+class TablePainter extends CustomPainter {
+  TablePainter({
+    required this.map,
+    required this.visible,
+    required this.playerView,
+    required this.showLights,
+    this.hoverCell,
+  });
+
+  final TableMap map;
+
+  /// Quadrados visíveis agora (null = névoa desligada).
+  final Set<int>? visible;
+  final bool playerView;
+  final bool showLights;
+  final Point<int>? hoverCell;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bg = Paint()..color = const Color(0xFF14111A);
+    canvas.drawRect(Offset.zero & size, bg);
+
+    for (var y = 0; y < map.height; y++) {
+      for (var x = 0; x < map.width; x++) {
+        final t = map.tileAt(x, y);
+        if (t != null) _drawTile(canvas, x, y, t);
+      }
+    }
+
+    // Grade.
+    final grid = Paint()
+      ..color = Colors.white.withValues(alpha: 0.07)
+      ..strokeWidth = 1;
+    for (var x = 0; x <= map.width; x++) {
+      canvas.drawLine(Offset(x * cellSize, 0), Offset(x * cellSize, map.height * cellSize), grid);
+    }
+    for (var y = 0; y <= map.height; y++) {
+      canvas.drawLine(Offset(0, y * cellSize), Offset(map.width * cellSize, y * cellSize), grid);
+    }
+
+    // Luzes do mestre.
+    if (showLights) {
+      for (final l in map.lights) {
+        final c = Offset((l.x + 0.5) * cellSize, (l.y + 0.5) * cellSize);
+        final r = (l.radius + 0.5) * cellSize;
+        canvas.drawCircle(
+          c,
+          r,
+          Paint()
+            ..shader = RadialGradient(colors: [
+              const Color(0xFFFFD27A).withValues(alpha: 0.25),
+              const Color(0xFFFFD27A).withValues(alpha: 0),
+            ]).createShader(Rect.fromCircle(center: c, radius: r)),
+        );
+        canvas.drawCircle(c, 8, Paint()..color = const Color(0xFFFFD27A));
+      }
+    }
+
+    // Névoa de guerra.
+    final vis = visible;
+    if (vis != null) {
+      final hidden = Paint()..color = Colors.black.withValues(alpha: playerView ? 1 : 0.55);
+      final explored = Paint()..color = Colors.black.withValues(alpha: playerView ? 0.62 : 0.3);
+      for (var y = 0; y < map.height; y++) {
+        for (var x = 0; x < map.width; x++) {
+          final k = map.key(x, y);
+          if (vis.contains(k)) continue;
+          canvas.drawRect(
+            Rect.fromLTWH(x * cellSize, y * cellSize, cellSize + 0.5, cellSize + 0.5),
+            map.explored.contains(k) ? explored : hidden,
+          );
+        }
+      }
+    }
+
+    final h = hoverCell;
+    if (h != null && map.inside(h.x, h.y)) {
+      canvas.drawRect(
+        Rect.fromLTWH(h.x * cellSize, h.y * cellSize, cellSize, cellSize),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = HubColors.gold,
+      );
+    }
+  }
+
+  void _drawTile(Canvas canvas, int x, int y, TileType t) {
+    final r = Rect.fromLTWH(x * cellSize, y * cellSize, cellSize, cellSize);
+    final base = Color(t.color);
+    canvas.drawRect(r, Paint()..color = base);
+    final detail = Paint()
+      ..color = Color.lerp(base, Colors.black, 0.3)!
+      ..strokeWidth = 1.5
+      ..style = PaintingStyle.stroke;
+    final light = Paint()..color = Color.lerp(base, Colors.white, 0.18)!;
+    final rnd = Random(x * 7919 + y * 104729);
+    switch (t.pattern) {
+      case 'bricks':
+        for (var row = 0; row < 3; row++) {
+          final yy = r.top + row * cellSize / 3;
+          canvas.drawLine(Offset(r.left, yy), Offset(r.right, yy), detail);
+          final off = row.isEven ? cellSize / 2 : cellSize / 4;
+          canvas.drawLine(Offset(r.left + off, yy), Offset(r.left + off, yy + cellSize / 3), detail);
+        }
+      case 'planks':
+        for (var i = 1; i < 4; i++) {
+          final yy = r.top + i * cellSize / 4;
+          canvas.drawLine(Offset(r.left, yy), Offset(r.right, yy), detail);
+        }
+      case 'grass':
+        for (var i = 0; i < 6; i++) {
+          final p = Offset(r.left + rnd.nextDouble() * cellSize, r.top + rnd.nextDouble() * cellSize);
+          canvas.drawLine(p, p.translate(2, -6), Paint()..color = light.color..strokeWidth = 1.5);
+        }
+      case 'water':
+        for (var i = 1; i < 3; i++) {
+          final yy = r.top + i * cellSize / 3;
+          final path = Path()..moveTo(r.left, yy);
+          for (var s = 0; s < 4; s++) {
+            path.relativeQuadraticBezierTo(cellSize / 8, -4, cellSize / 4, 0);
+          }
+          canvas.drawPath(path, Paint()
+            ..color = light.color
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5);
+        }
+      case 'dots':
+        for (var i = 0; i < 5; i++) {
+          canvas.drawCircle(
+              Offset(r.left + rnd.nextDouble() * cellSize, r.top + rnd.nextDouble() * cellSize), 1.6, detail);
+        }
+      case 'door':
+        canvas.drawRect(r.deflate(6), detail);
+        canvas.drawCircle(Offset(r.right - 13, r.center.dy), 2.5, light);
+      case 'tree':
+        canvas.drawCircle(r.center, cellSize * 0.42, Paint()..color = Color.lerp(base, Colors.black, 0.25)!);
+        canvas.drawCircle(r.center.translate(-5, -5), cellSize * 0.28, light);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant TablePainter old) => true;
+}
+
+/// Régua de movimento: linha do quadrado inicial até o atual com a distância.
+class RulerPainter extends CustomPainter {
+  RulerPainter({required this.from, required this.to, required this.label, required this.overLimit});
+
+  final Offset from;
+  final Offset to;
+  final String label;
+  final bool overLimit;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final color = overLimit ? HubColors.ember : HubColors.gold;
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(from, to, p);
+    canvas.drawCircle(from, 5, p);
+    final tp = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800, fontSize: 14),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final box = Rect.fromCenter(center: to.translate(0, -34), width: tp.width + 16, height: tp.height + 8);
+    canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(8)), Paint()..color = color);
+    tp.paint(canvas, box.topLeft.translate(8, 4));
+  }
+
+  @override
+  bool shouldRepaint(covariant RulerPainter old) => true;
+}

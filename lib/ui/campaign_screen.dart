@@ -14,6 +14,7 @@ import 'items/item_editor.dart';
 import 'sheet/action_bar.dart';
 import 'sheet/character_sheet.dart';
 import 'sheet/new_character_dialog.dart';
+import 'table/table_view.dart';
 import 'theme.dart';
 import 'widgets/hub_widgets.dart';
 import 'widgets/rule_term.dart';
@@ -337,6 +338,31 @@ class _CampaignScreenState extends State<CampaignScreen> {
         : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
     final sheets = _buildSheets(context, wide);
+    final c = _selected;
+    final bar = c == null
+        ? const SizedBox.shrink()
+        : ActionBar(
+            key: ValueKey('bar-${c.id}'),
+            engine: _engine,
+            character: c,
+            mode: _mode,
+            onRoll: (label, line) => _rollLine(c, label, line),
+            onChanged: _changed,
+            collapsible: isMobile || !wide,
+            onAttack: (atk, label) => _rollAttack(c, atk, label),
+          );
+
+    final table = TableView(
+      engine: _engine,
+      campaign: _campaign,
+      campaignId: widget.save.id,
+      characters: _characters,
+      mode: _mode,
+      selectedCharacterId: c?.id,
+      onSelectCharacter: (id) => setState(() => _selectedId = id),
+      onChanged: _changed,
+      onLog: _log,
+    );
     final rules = _RulesView(system: sys);
     final dice = _DicePanel(
       system: sys,
@@ -348,7 +374,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     );
 
     return DefaultTabController(
-      length: wide ? 2 : 3,
+      length: wide ? 3 : 4,
       child: HubScaffold(
         title: '${widget.save.campaignName} · ${sys.shortName}',
         maxWidth: 1600,
@@ -389,10 +415,17 @@ class _CampaignScreenState extends State<CampaignScreen> {
                           Expanded(
                             child: Column(children: [
                               TabBar(tabs: [
+                                Tab(text: s.t('campaign.table')),
                                 Tab(text: s.t('campaign.sheets')),
                                 Tab(text: s.t('campaign.rules')),
                               ]),
-                              Expanded(child: TabBarView(children: [sheets, rules])),
+                              Expanded(
+                                child: TabBarView(
+                                  // Sem deslizar entre abas: o arrasto é do mapa.
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  children: [table, sheets, rules],
+                                ),
+                              ),
                             ]),
                           ),
                           const SizedBox(width: 12),
@@ -401,13 +434,20 @@ class _CampaignScreenState extends State<CampaignScreen> {
                       )
                     : Column(children: [
                         TabBar(tabs: [
+                          Tab(text: s.t('campaign.table')),
                           Tab(text: s.t('campaign.sheets')),
                           Tab(text: s.t('campaign.rules')),
                           Tab(text: s.t('campaign.dice')),
                         ]),
-                        Expanded(child: TabBarView(children: [sheets, rules, dice])),
+                        Expanded(
+                          child: TabBarView(
+                            physics: const NeverScrollableScrollPhysics(),
+                            children: [table, sheets, rules, dice],
+                          ),
+                        ),
                       ]),
               ),
+              bar,
             ],
           ),
         ),
@@ -441,19 +481,6 @@ class _CampaignScreenState extends State<CampaignScreen> {
             onDelete: () => _deleteCharacter(c),
           );
 
-    final bar = c == null
-        ? const SizedBox.shrink()
-        : ActionBar(
-            key: ValueKey('bar-${c.id}'),
-            engine: _engine,
-            character: c,
-            mode: _mode,
-            onRoll: (label, line) => _rollLine(c, label, line),
-            onChanged: _changed,
-            collapsible: isMobile || !wide,
-            onAttack: (atk, label) => _rollAttack(c, atk, label),
-          );
-
     if (!wide) {
       return Column(children: [
         SizedBox(
@@ -480,7 +507,6 @@ class _CampaignScreenState extends State<CampaignScreen> {
           ),
         ),
         Expanded(child: sheet),
-        bar,
       ]);
     }
 
@@ -512,7 +538,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          Expanded(child: Column(children: [Expanded(child: sheet), bar])),
+          Expanded(child: sheet),
         ],
       ),
     );

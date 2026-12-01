@@ -8,7 +8,8 @@ import '../theme.dart';
 import '../widgets/hub_widgets.dart';
 import '../widgets/rule_term.dart';
 import 'action_bar.dart';
-import 'inventory_panel.dart';
+import 'class_tab.dart';
+import 'spells_tab.dart';
 
 /// Pedido de rolagem vindo da ficha.
 typedef RollRequest = void Function(String label, StatLine line);
@@ -24,6 +25,7 @@ class CharacterSheet extends StatelessWidget {
     required this.onRoll,
     required this.onLevelUp,
     required this.onDelete,
+    this.onLog,
   });
 
   final RulesEngine engine;
@@ -34,12 +36,14 @@ class CharacterSheet extends StatelessWidget {
   final VoidCallback onLevelUp;
   final VoidCallback onDelete;
 
+  /// Registra algo no log de rolagens (ex.: magia conjurada).
+  final void Function(Map<String, dynamic> entry)? onLog;
+
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
     final c = character;
     final derived = engine.derived(c);
-    final wide = MediaQuery.sizeOf(context).width > 1100;
 
     final left = [
       _Header(sheet: this),
@@ -59,10 +63,6 @@ class CharacterSheet extends StatelessWidget {
       SectionTitle(s.t('sheet.equipment')),
       if (engine.hasArmorRules) _Armor(sheet: this),
       _Inputs(sheet: this),
-      if (engine.equipmentSlots.isNotEmpty) ...[
-        SectionTitle(s.t('inv.title')),
-        InventoryPanel(engine: engine, character: character, onChanged: onChanged),
-      ],
       SectionTitle(s.t('sheet.notes')),
       _Notes(sheet: this),
       const SizedBox(height: 12),
@@ -76,8 +76,9 @@ class CharacterSheet extends StatelessWidget {
       ),
     ];
 
-    return Card(
-      child: wide
+    // Duas colunas quando o espaço da janela/painel permite.
+    final general = LayoutBuilder(
+      builder: (context, box) => box.maxWidth > 820
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -86,6 +87,29 @@ class CharacterSheet extends StatelessWidget {
               ],
             )
           : ListView(padding: const EdgeInsets.all(16), children: [...left, ...right]),
+    );
+
+    return Card(
+      child: DefaultTabController(
+        length: 3,
+        child: Column(children: [
+          TabBar(tabs: [
+            Tab(text: s.t('sheet.tab.general')),
+            Tab(text: s.t('sheet.tab.class')),
+            Tab(text: s.t('sheet.tab.spells')),
+          ]),
+          Expanded(
+            child: TabBarView(
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                general,
+                ClassFeaturesTab(sheet: this),
+                SpellsTab(sheet: this),
+              ],
+            ),
+          ),
+        ]),
+      ),
     );
   }
 

@@ -14,10 +14,13 @@ import 'items/item_editor.dart';
 import 'sheet/action_bar.dart';
 import 'sheet/character_sheet.dart';
 import 'sheet/new_character_dialog.dart';
+import 'rules_panel.dart';
+import 'sheet/inventory_grid.dart';
+import 'table/map_editor_panel.dart';
 import 'table/table_view.dart';
+import 'widgets/floating_window.dart';
 import 'theme.dart';
 import 'widgets/hub_widgets.dart';
-import 'widgets/rule_term.dart';
 
 /// Tela da campanha: fichas automatizadas, modo da mesa, regras do sistema
 /// e rolador de dados, com autosave a cada 5 minutos. A mesa virtual
@@ -28,11 +31,17 @@ class CampaignScreen extends StatefulWidget {
     required this.save,
     required this.system,
     required this.saves,
+    this.isDm = true,
+    this.playerName = 'DM',
   });
 
   final SaveGame save;
   final GameSystem system;
   final SaveRepository saves;
+
+  /// Mestre (dono da campanha) ou jogador conectado.
+  final bool isDm;
+  final String playerName;
 
   @override
   State<CampaignScreen> createState() => _CampaignScreenState();
@@ -47,6 +56,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
   String? _selectedId;
   late TableMode _mode;
   DateTime? _lastSaved;
+  late final TableController _table = TableController(_campaign, onSaved: _changed);
 
   Map<String, dynamic> get _campaign => widget.save.campaign;
 
@@ -74,6 +84,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
   @override
   void dispose() {
     _autosave.stop();
+    _table.dispose();
     _sync();
     widget.saves.save(widget.save);
     _diceController.dispose();
@@ -208,14 +219,6 @@ class _CampaignScreenState extends State<CampaignScreen> {
         content: Text(s.t('atk.applied', {'cond': s.pick(cond['name']), 'name': target.name}))));
   }
 
-  Future<void> _openItems() => showItemLibrary(
-        context,
-        engine: _engine,
-        library: _itemLibrary,
-        characters: _characters,
-        onChanged: _changed,
-      );
-
   List<Map<String, dynamic>> get _itemLibrary {
     final raw = _campaign['itemLibrary'];
     if (raw is List<Map<String, dynamic>>) return raw;
@@ -266,35 +269,68 @@ class _CampaignScreenState extends State<CampaignScreen> {
           SnackBar(content: Text(s.t('sheet.levelUpLater', {'name': c.name}))));
       return;
     }
+    // Na 5e o jogador escolhe em qual classe sobe (multiclasse).
+    String? classChoice = _engine.classEntries(c).firstOrNull?['classId'] as String? ?? c.classId;
     final go = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(s.t('sheet.levelUp')),
-        content: Text(s.t('sheet.levelUpAsk', {'name': c.name, 'level': '${c.level + 1}'})),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('sheet.later'))),
-          FilledButton.icon(
-            onPressed: () => Navigator.pop(ctx, true),
-            icon: const Icon(Icons.upgrade),
-            label: Text(s.t('sheet.now')),
-          ),
-        ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text(s.t('sheet.levelUp')),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(s.t('sheet.levelUpAsk', {'name': c.name, 'level': '${c.level + 1}'})),
+            if (_engine.allowsMulticlass && _engine.classes.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String?>(
+                initialValue: classChoice,
+                decoration: InputDecoration(labelText: s.t('class.levelIn')),
+                items: [
+                  for (final k in _engine.classes)
+                    DropdownMenuItem(
+                      value: k['id'] as String,
+                      child: Text(
+                          '${s.pick(k['name'])}${_engine.classEntries(c).any((x) => x['classId'] == k['id']) ? '' : '  (${s.t('class.newMulticlass')})'}'),
+                    ),
+                ],
+                onChanged: (v) => setLocal(() => classChoice = v),
+              ),
+            ],
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('sheet.later'))),
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(ctx, true),
+              icon: const Icon(Icons.upgrade),
+              label: Text(s.t('sheet.now')),
+            ),
+          ],
+        ),
       ),
     );
     if (go != true || !mounted) return;
-    final result = _engine.levelUp(c, _mode);
+    final result = _engine.levelUp(c, _mode, classId: _engine.allowsMulticlass ? classChoice : null);
+    // Habilidades de classe novas neste nível.
+    final entry = _engine.classEntries(c).where((x) => x['classId'] == (classChoice ?? c.classId)).firstOrNull;
+    final newFeatures = entry == null
+        ? const <Map<String, dynamic>>[]
+        : _engine.featuresFor(c, entry).where((f) => f['level'] == entry['level']).toList();
     _changed();
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(s.t('sheet.levelUpDone',
             {'name': c.name, 'level': '${result.newLevel}', 'hp': '${result.hpGained}'})),
-        content: result.features.isEmpty
+        content: result.features.isEmpty && newFeatures.isEmpty
             ? null
             : Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  for (final f in newFeatures)
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.workspace_premium, color: HubColors.gold),
+                      title: Text(s.pick(f['name'])),
+                    ),
                   for (final f in result.features)
                     ListTile(
                       dense: true,
@@ -326,19 +362,127 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   // ---------------------------------------------------------------- Layout
 
+  /// Painéis da barra lateral. No desktop abrem como janelas flutuantes
+  /// sobre a mesa; no celular, como painel ao lado da mesa (sem nova página).
+  static const _panels = ['sheets', 'inventory', 'rules', 'dice', 'items', 'map'];
+  final List<String> _openWindows = [];
+  final Map<String, Rect> _windowRects = {};
+  String? _mobilePanel;
+  bool _diceDocked = true;
+
+  bool get _isDm => widget.isDm;
+
+  IconData _panelIcon(String id) => switch (id) {
+        'sheets' => Icons.badge_outlined,
+        'inventory' => Icons.backpack_outlined,
+        'rules' => Icons.menu_book_outlined,
+        'dice' => Icons.casino_outlined,
+        'items' => Icons.auto_fix_high,
+        'map' => Icons.edit_location_alt_outlined,
+        _ => Icons.circle,
+      };
+
+  bool _panelAllowed(String id) => (id != 'items' && id != 'map') || _isDm;
+
+  void _togglePanel(String id, {required bool desktop}) {
+    setState(() {
+      if (!desktop) {
+        _mobilePanel = _mobilePanel == id ? null : id;
+        return;
+      }
+      if (id == 'dice') {
+        _diceDocked = !_diceDocked;
+        return;
+      }
+      if (_openWindows.remove(id)) return;
+      _openWindows.add(id);
+    });
+  }
+
+  Rect _defaultRect(String id, Size area) {
+    final w = switch (id) { 'sheets' => 940.0, 'inventory' => 860.0, 'rules' => 820.0, 'items' => 520.0, _ => 380.0 };
+    final h = switch (id) { 'map' => area.height - 24, 'items' => 560.0, _ => 620.0 };
+    final x = id == 'map' ? area.width - w - 12 : 24.0 + _openWindows.indexOf(id) * 28;
+    return Rect.fromLTWH(x.clamp(0, area.width - 200), 12.0 + (id == 'map' ? 0 : _openWindows.indexOf(id) * 28),
+        w.clamp(320, area.width - 16), h.clamp(240, area.height - 16));
+  }
+
+  String _panelTitle(AppStrings s, String id) => s.t('side.$id');
+
+  Widget _panelContent(String id, {required bool desktop}) {
+    final c = _selected;
+    switch (id) {
+      case 'sheets':
+        return _buildSheets(context, desktop);
+      case 'inventory':
+        if (c == null) return Center(child: Text(context.tr('sheet.none')));
+        return Column(children: [
+          _characterPicker(),
+          Expanded(
+            child: InventoryGrid(
+              key: ValueKey('inv-${c.id}'),
+              engine: _engine,
+              character: c,
+              onChanged: _changed,
+              isDm: _isDm,
+            ),
+          ),
+        ]);
+      case 'rules':
+        return RulesPanel(system: widget.system);
+      case 'dice':
+        return _dicePanel();
+      case 'items':
+        return ItemLibraryPanel(engine: _engine, library: _itemLibrary, characters: _characters, onChanged: _changed);
+      case 'map':
+        return MapEditorPanel(controller: _table);
+    }
+    return const SizedBox.shrink();
+  }
+
+  Widget _dicePanel() => _DicePanel(
+        system: widget.system,
+        controller: _diceController,
+        log: _rollLog,
+        onRoll: (e) => _roll(e),
+        engine: _engine,
+        onApplyEffect: _applyEffect,
+      );
+
+  /// Seletor compacto de personagem (para painéis que mostram um por vez).
+  Widget _characterPicker() => SizedBox(
+        height: 48,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          children: [
+            for (final ch in _visibleCharacters)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  selected: ch.id == _selected?.id,
+                  label: Text(_engine.levelUpAvailable(ch) ? '${ch.name} ⬆' : ch.name),
+                  onSelected: (_) => setState(() => _selectedId = ch.id),
+                ),
+              ),
+          ],
+        ),
+      );
+
+  /// Jogadores só veem/editam as próprias fichas; o mestre vê todas.
+  List<Character> get _visibleCharacters =>
+      _isDm ? _characters : _characters.where((c) => c.owner == widget.playerName).toList();
+
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
     final sys = widget.system;
-    final width = MediaQuery.sizeOf(context).width;
-    final wide = width > 1000;
+    final size = MediaQuery.sizeOf(context);
+    final desktop = !isMobile && size.width > 1000;
     final t = _lastSaved;
-    final savedLabel = t == null
-        ? ''
-        : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-
-    final sheets = _buildSheets(context, wide);
+    final savedLabel = t == null ? '' : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
     final c = _selected;
+
     final bar = c == null
         ? const SizedBox.shrink()
         : ActionBar(
@@ -348,11 +492,12 @@ class _CampaignScreenState extends State<CampaignScreen> {
             mode: _mode,
             onRoll: (label, line) => _rollLine(c, label, line),
             onChanged: _changed,
-            collapsible: isMobile || !wide,
+            collapsible: !desktop,
             onAttack: (atk, label) => _rollAttack(c, atk, label),
           );
 
     final table = TableView(
+      controller: _table,
       engine: _engine,
       campaign: _campaign,
       campaignId: widget.save.id,
@@ -360,26 +505,115 @@ class _CampaignScreenState extends State<CampaignScreen> {
       mode: _mode,
       selectedCharacterId: c?.id,
       onSelectCharacter: (id) => setState(() => _selectedId = id),
-      onChanged: _changed,
       onLog: _log,
-    );
-    final rules = _RulesView(system: sys);
-    final dice = _DicePanel(
-      system: sys,
-      controller: _diceController,
-      log: _rollLog,
-      onRoll: (e) => _roll(e),
-      engine: _engine,
-      onApplyEffect: _applyEffect,
+      isDm: _isDm,
+      playerName: widget.playerName,
     );
 
-    return DefaultTabController(
-      length: wide ? 3 : 4,
-      child: HubScaffold(
-        inGame: true,
-        title: '${widget.save.campaignName} · ${sys.shortName}',
-        maxWidth: 1600,
-        actions: [
+    final sidebar = Container(
+      width: 60,
+      margin: const EdgeInsets.only(right: 8),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(
+        color: HubColors.panel.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: HubColors.gold.withValues(alpha: 0.3)),
+      ),
+      child: SingleChildScrollView(
+        child: Column(children: [
+          for (final id in _panels.where(_panelAllowed)) ...[
+            if (id == 'items') const Divider(indent: 12, endIndent: 12),
+            Tooltip(
+              message: '${_panelTitle(s, id)}${id == 'items' || id == 'map' ? ' · ${s.t('side.dmOnly')}' : ''}',
+              child: IconButton(
+                key: ValueKey('side-$id'),
+                isSelected: desktop
+                    ? (id == 'dice' ? _diceDocked : _openWindows.contains(id))
+                    : _mobilePanel == id,
+                style: IconButton.styleFrom(
+                  backgroundColor: (desktop
+                          ? (id == 'dice' ? _diceDocked : _openWindows.contains(id))
+                          : _mobilePanel == id)
+                      ? HubColors.gold.withValues(alpha: 0.22)
+                      : null,
+                ),
+                icon: Icon(_panelIcon(id), color: id == 'items' || id == 'map' ? const Color(0xFFE8A0FF) : HubColors.gold),
+                onPressed: () => _togglePanel(id, desktop: desktop),
+              ),
+            ),
+            const SizedBox(height: 4),
+          ],
+        ]),
+      ),
+    );
+
+    Widget main;
+    if (desktop) {
+      main = LayoutBuilder(builder: (context, box) {
+        final area = Size(box.maxWidth, box.maxHeight);
+        return Stack(children: [
+          Positioned.fill(child: table),
+          for (final id in _openWindows)
+            FloatingWindow(
+              key: ValueKey('win-$id'),
+              title: _panelTitle(s, id),
+              icon: _panelIcon(id),
+              rect: _windowRects[id] ?? _defaultRect(id, area),
+              onMove: (r) => setState(() => _windowRects[id] = r),
+              onClose: () => setState(() => _openWindows.remove(id)),
+              onFocus: () {
+                if (_openWindows.last != id) {
+                  setState(() => _openWindows
+                    ..remove(id)
+                    ..add(id));
+                }
+              },
+              child: _panelContent(id, desktop: true),
+            ),
+        ]);
+      });
+    } else {
+      final panelWidth = (size.width * 0.55).clamp(300.0, 560.0);
+      main = Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (_mobilePanel != null)
+          Container(
+            width: panelWidth,
+            margin: const EdgeInsets.only(right: 8),
+            decoration: BoxDecoration(
+              color: HubColors.panel.withValues(alpha: 0.97),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: HubColors.gold.withValues(alpha: 0.35)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(children: [
+              Container(
+                height: 36,
+                color: HubColors.panelLight,
+                padding: const EdgeInsets.only(left: 10),
+                child: Row(children: [
+                  Icon(_panelIcon(_mobilePanel!), size: 16, color: HubColors.gold),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(_panelTitle(s, _mobilePanel!), overflow: TextOverflow.ellipsis)),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () => setState(() => _mobilePanel = null),
+                  ),
+                ]),
+              ),
+              Expanded(child: _panelContent(_mobilePanel!, desktop: false)),
+            ]),
+          ),
+        Expanded(child: table),
+      ]);
+    }
+
+    return HubScaffold(
+      inGame: true,
+      title: '${widget.save.campaignName} · ${sys.shortName}${_isDm ? '' : ' · ${widget.playerName}'}',
+      maxWidth: 4000,
+      actions: [
+        if (_isDm)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Tooltip(
@@ -391,67 +625,34 @@ class _CampaignScreenState extends State<CampaignScreen> {
               ]),
             ),
           ),
-          IconButton(
-              tooltip: '${s.t('item.library')} · ${s.t('item.dmOnly')}',
-              onPressed: _openItems,
-              icon: const Icon(Icons.auto_fix_high)),
-          IconButton(tooltip: s.t('common.save'), onPressed: _save, icon: const Icon(Icons.save)),
-          IconButton(
-              tooltip: s.t('campaign.host'),
-              onPressed: _host,
-              icon: const Icon(Icons.wifi_tethering)),
-          const SizedBox(width: 8),
-        ],
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          child: Column(
-            children: [
-              _ModeBar(mode: _mode, onChanged: _setMode),
+        if (_isDm) IconButton(tooltip: s.t('common.save'), onPressed: _save, icon: const Icon(Icons.save)),
+        if (_isDm)
+          IconButton(tooltip: s.t('campaign.host'), onPressed: _host, icon: const Icon(Icons.wifi_tethering)),
+        const SizedBox(width: 8),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          sidebar,
+          Expanded(
+            child: Column(children: [
+              if (_isDm)
+                _ModeBar(mode: _mode, onChanged: _setMode)
+              else
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Chip(label: Text('${s.t('mode.title')}: ${s.t('mode.${_mode.name}')}')),
+                ),
               const SizedBox(height: 6),
-              Expanded(
-                child: wide
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: Column(children: [
-                              TabBar(tabs: [
-                                Tab(text: s.t('campaign.table')),
-                                Tab(text: s.t('campaign.sheets')),
-                                Tab(text: s.t('campaign.rules')),
-                              ]),
-                              Expanded(
-                                child: TabBarView(
-                                  // Sem deslizar entre abas: o arrasto é do mapa.
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  children: [table, sheets, rules],
-                                ),
-                              ),
-                            ]),
-                          ),
-                          const SizedBox(width: 12),
-                          SizedBox(width: 330, child: dice),
-                        ],
-                      )
-                    : Column(children: [
-                        TabBar(tabs: [
-                          Tab(text: s.t('campaign.table')),
-                          Tab(text: s.t('campaign.sheets')),
-                          Tab(text: s.t('campaign.rules')),
-                          Tab(text: s.t('campaign.dice')),
-                        ]),
-                        Expanded(
-                          child: TabBarView(
-                            physics: const NeverScrollableScrollPhysics(),
-                            children: [table, sheets, rules, dice],
-                          ),
-                        ),
-                      ]),
-              ),
+              Expanded(child: main),
               bar,
-            ],
+            ]),
           ),
-        ),
+          if (desktop && _diceDocked) ...[
+            const SizedBox(width: 8),
+            SizedBox(width: 320, child: _dicePanel()),
+          ],
+        ]),
       ),
     );
   }
@@ -464,11 +665,12 @@ class _CampaignScreenState extends State<CampaignScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(s.t('sheet.none')),
               const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: _newCharacter,
-                icon: const Icon(Icons.person_add),
-                label: Text(s.t('sheet.new')),
-              ),
+              if (_isDm)
+                FilledButton.icon(
+                  onPressed: _newCharacter,
+                  icon: const Icon(Icons.person_add),
+                  label: Text(s.t('sheet.new')),
+                ),
             ]),
           )
         : CharacterSheet(
@@ -480,73 +682,50 @@ class _CampaignScreenState extends State<CampaignScreen> {
             onRoll: (label, line) => _rollLine(c, label, line),
             onLevelUp: () => _offerLevelUp(c),
             onDelete: () => _deleteCharacter(c),
+            onLog: _log,
           );
 
     if (!wide) {
       return Column(children: [
-        SizedBox(
-          height: 52,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            children: [
-              for (final ch in _characters)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    selected: ch.id == c?.id,
-                    label: Text(_engine.levelUpAvailable(ch) ? '${ch.name} ⬆' : ch.name),
-                    onSelected: (_) => setState(() => _selectedId = ch.id),
-                  ),
-                ),
-              ActionChip(
-                avatar: const Icon(Icons.person_add, size: 18),
-                label: Text(s.t('sheet.new')),
-                onPressed: _newCharacter,
-              ),
-            ],
-          ),
-        ),
+        Row(children: [
+          Expanded(child: _characterPicker()),
+          if (_isDm)
+            IconButton(tooltip: s.t('sheet.new'), icon: const Icon(Icons.person_add), onPressed: _newCharacter),
+        ]),
         Expanded(child: sheet),
       ]);
     }
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 230,
-            child: Card(
-              child: ListView(
-                padding: const EdgeInsets.all(8),
-                children: [
-                  for (final ch in _characters) _CharacterTile(
-                    engine: _engine,
-                    character: ch,
-                    selected: ch.id == c?.id,
-                    onTap: () => setState(() => _selectedId = ch.id),
-                  ),
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: _newCharacter,
-                    icon: const Icon(Icons.person_add),
-                    label: Text(s.t('sheet.new')),
-                  ),
-                ],
-              ),
-            ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: 210,
+          child: ListView(
+            padding: const EdgeInsets.all(8),
+            children: [
+              for (final ch in _visibleCharacters)
+                _CharacterTile(
+                  engine: _engine,
+                  character: ch,
+                  selected: ch.id == c?.id,
+                  onTap: () => setState(() => _selectedId = ch.id),
+                ),
+              const SizedBox(height: 8),
+              if (_isDm)
+                OutlinedButton.icon(
+                  onPressed: _newCharacter,
+                  icon: const Icon(Icons.person_add),
+                  label: Text(s.t('sheet.new')),
+                ),
+            ],
           ),
-          const SizedBox(width: 8),
-          Expanded(child: sheet),
-        ],
-      ),
+        ),
+        Expanded(child: sheet),
+      ],
     );
   }
 }
-
-// ---------------------------------------------------------------- Peças da tela
 
 class _ModeBar extends StatelessWidget {
   const _ModeBar({required this.mode, required this.onChanged});
@@ -565,14 +744,19 @@ class _ModeBar extends StatelessWidget {
       Text(s.t('mode.title'), style: const TextStyle(color: HubColors.textMuted)),
       const SizedBox(width: 12),
       Flexible(
-        child: SegmentedButton<TableMode>(
-          showSelectedIcon: false,
-          segments: [
-            for (final m in TableMode.values)
-              ButtonSegment(value: m, icon: Icon(icon(m)), label: Text(s.t('mode.${m.name}'))),
-          ],
-          selected: {mode},
-          onSelectionChanged: (v) => onChanged(v.first),
+        // Em telas estreitas encolhe em vez de estourar.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: SegmentedButton<TableMode>(
+            showSelectedIcon: false,
+            segments: [
+              for (final m in TableMode.values)
+                ButtonSegment(value: m, icon: Icon(icon(m)), label: Text(s.t('mode.${m.name}'))),
+            ],
+            selected: {mode},
+            onSelectionChanged: (v) => onChanged(v.first),
+          ),
         ),
       ),
     ]);
@@ -643,121 +827,6 @@ class _CharacterTile extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class _RulesView extends StatelessWidget {
-  const _RulesView({required this.system});
-
-  final GameSystem system;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.strings;
-    final prog = system.progression;
-    final combat = system.combat;
-    final prof = system.proficiency;
-    final ranks = (prof['ranks'] as List?)?.whereType<Map>().toList() ?? const [];
-    final actions = (combat['actions'] as List?)?.whereType<Map>().toList() ?? const [];
-    final skillsByAttr = <String, List<Map<String, dynamic>>>{};
-    for (final sk in system.skills) {
-      skillsByAttr.putIfAbsent(sk['attribute']?.toString() ?? '-', () => []).add(sk);
-    }
-
-    return Card(
-      margin: const EdgeInsets.only(top: 8),
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
-        children: [
-          SectionTitle(s.t('campaign.attributes')),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final a in system.attributes)
-              RuleTerm(
-                leading: CircleAvatar(
-                  backgroundColor: HubColors.goldDeep,
-                  child: Text(s.pick(a['abbr']),
-                      style: const TextStyle(fontSize: 9, color: Colors.black)),
-                ),
-                label: s.pick(a['name']),
-                explanation: s.pick(a['description']),
-              ),
-          ]),
-          if (system.skills.isNotEmpty) ...[
-            SectionTitle(s.t('campaign.skills')),
-            for (final entry in skillsByAttr.entries)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Wrap(spacing: 6, runSpacing: 6, children: [
-                  for (final sk in entry.value)
-                    RuleTerm(
-                      label: '${s.pick(sk['name'])} (${_abbr(s, entry.key)})',
-                      explanation: s.pick(sk['description']),
-                    ),
-                ]),
-              ),
-          ],
-          if (ranks.isNotEmpty) ...[
-            SectionTitle(s.t('campaign.ranks')),
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final r in ranks)
-                RuleTerm(
-                  label: r['multiplier'] != null
-                      ? '${s.pick(r['name'])} (×${r['multiplier']})'
-                      : '${s.pick(r['name'])} (+${r['bonus']}${r['addLevel'] == true ? ' + nv' : ''})',
-                  explanation: s.pick(r['description']),
-                ),
-            ]),
-          ],
-          if (actions.isNotEmpty || combat['initiative'] != null) ...[
-            SectionTitle(s.t('campaign.actions')),
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              if (combat['initiative'] is Map)
-                RuleTerm(
-                  leading: const Icon(Icons.bolt, size: 18),
-                  label: '${s.t('campaign.initiative')}: ${(combat['initiative'] as Map)['roll']}',
-                  explanation: s.pick((combat['initiative'] as Map)['description']),
-                ),
-              for (final a in actions)
-                RuleTerm(
-                  label: '${s.pick(a['name'])}${a['perTurn'] != null ? ' ×${a['perTurn']}' : ''}',
-                  explanation: s.pick(a['description']),
-                ),
-            ]),
-          ],
-          if (prog.isNotEmpty) ...[
-            SectionTitle(s.t('campaign.progression')),
-            Text(
-              '${s.t('campaign.maxLevel')}: ${prog['maxLevel'] ?? '-'} · '
-              '${((prog['modes'] as List?) ?? const []).map((m) => m == 'xp' ? 'XP' : s.t('sheet.milestone')).join(' / ')}',
-            ),
-          ],
-          if (system.conditions.isNotEmpty) ...[
-            SectionTitle(s.t('campaign.conditions')),
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final c in system.conditions)
-                RuleTerm(
-                  leading: c['source'] == 'bg3'
-                      ? const Icon(Icons.star, size: 16, color: HubColors.ember)
-                      : null,
-                  label: s.pick(c['name']),
-                  explanation: s.pick(c['description']),
-                ),
-            ]),
-          ],
-          if (system.license != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 20),
-              child: Text(system.license!,
-                  style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
-            ),
-        ],
-      ),
-    );
-  }
-
-  String _abbr(AppStrings s, String attrId) {
-    final a = system.attributes.where((a) => a['id'] == attrId).firstOrNull;
-    return a == null ? attrId : s.pick(a['abbr']);
   }
 }
 

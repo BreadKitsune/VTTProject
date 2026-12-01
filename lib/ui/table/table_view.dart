@@ -12,15 +12,18 @@ import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
 import '../../table/table_map.dart';
 import '../theme.dart';
+import 'table_controller.dart';
 import 'table_painter.dart';
 
-enum TableTool { move, paint, erase, light }
+export 'table_controller.dart' show TableController, TableTool;
 
-/// A mesa virtual: mapa em grade com tiles, tokens ligados às fichas, régua de
-/// movimento, névoa de guerra, luzes e ordem de iniciativa no combate.
+/// A mesa virtual: mapa em grade, tokens ligados às fichas, régua de
+/// movimento, névoa de guerra, luzes e ordem de iniciativa. As ferramentas de
+/// edição do mapa ficam no painel do mestre (barra lateral).
 class TableView extends StatefulWidget {
   const TableView({
     super.key,
+    required this.controller,
     required this.engine,
     required this.campaign,
     required this.campaignId,
@@ -28,32 +31,30 @@ class TableView extends StatefulWidget {
     required this.mode,
     required this.selectedCharacterId,
     required this.onSelectCharacter,
-    required this.onChanged,
     required this.onLog,
+    this.isDm = true,
+    this.playerName = 'DM',
   });
 
+  final TableController controller;
   final RulesEngine engine;
-
-  /// Estado da campanha (save.campaign): mapas, mapa ativo, combate.
   final Map<String, dynamic> campaign;
   final String campaignId;
   final List<Character> characters;
   final TableMode mode;
   final String? selectedCharacterId;
   final ValueChanged<String?> onSelectCharacter;
-  final VoidCallback onChanged;
   final void Function(Map<String, dynamic> entry) onLog;
+
+  /// Mestre vê tudo e edita; jogadores só movem os próprios tokens.
+  final bool isDm;
+  final String playerName;
 
   @override
   State<TableView> createState() => _TableViewState();
 }
 
 class _TableViewState extends State<TableView> {
-  late final List<TableMap> _maps;
-  late String _activeId;
-  TableTool _tool = TableTool.move;
-  String _paint = 'stone';
-  bool _playerView = false;
   String? _selectedToken;
   final _transform = TransformationController();
   final _roller = DiceRoller();
@@ -63,7 +64,13 @@ class _TableViewState extends State<TableView> {
   Point<int>? _dragStart;
   Offset? _dragPos;
 
-  TableMap get map => _maps.firstWhere((m) => m.id == _activeId);
+  String? _visKey;
+  Set<int>? _visCache;
+  final Map<String, bool> _imageExists = {};
+
+  TableController get ctl => widget.controller;
+  TableMap get map => ctl.map;
+  bool get _playerView => !widget.isDm || ctl.playerView;
   Map<String, dynamic> get _combat =>
       (widget.campaign['combat'] as Map<String, dynamic>?) ?? (widget.campaign['combat'] = <String, dynamic>{});
   String get _unit => ((widget.campaign['settings'] as Map?)?['distanceUnit'] as String?) ?? 'm';
@@ -71,20 +78,28 @@ class _TableViewState extends State<TableView> {
   @override
   void initState() {
     super.initState();
-    _maps = ((widget.campaign['maps'] as List?) ?? const [])
-        .whereType<Map>()
-        .map((m) => TableMap.fromJson(Map<String, dynamic>.from(m)))
-        .toList();
-    if (_maps.isEmpty) _maps.add(_blankMap('Mapa 1'));
-    _activeId = widget.campaign['activeMap'] as String? ?? _maps.first.id;
-    if (!_maps.any((m) => m.id == _activeId)) _activeId = _maps.first.id;
+    ctl.addListener(_onController);
     _transform.value = Matrix4.identity()..scaleByDouble(0.9, 0.9, 1, 1);
+  }
+
+  @override
+  void dispose() {
+    ctl.removeListener(_onController);
+    super.dispose();
+  }
+
+  void _onController() {
+    if (mounted) setState(() {});
   }
 
   @override
   void didUpdateWidget(covariant TableView old) {
     super.didUpdateWidget(old);
-    if (old.mode != widget.mode) {
+    if (old.controller != widget.controller) {
+      old.controller.removeListener(_onController);
+      widget.controller.addListener(_onController);
+    }
+    if (old.mode != widget.mode && widget.isDm) {
       // Depois do frame: estas ações avisam a tela da campanha (setState).
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -92,45 +107,30 @@ class _TableViewState extends State<TableView> {
           _rollInitiative();
         } else if (widget.mode == TableMode.exploration && _combat.isNotEmpty) {
           _combat.clear();
-          _changed();
+          ctl.save();
         }
       });
     }
   }
 
-  TableMap _blankMap(String name) {
-    final m = TableMap(id: TableMap.newId(), name: name);
-    for (var y = 0; y < m.height; y++) {
-      for (var x = 0; x < m.width; x++) {
-        m.tiles[m.key(x, y)] = 'stone';
-      }
-    }
-    return m;
-  }
-
-  /// Muda a cada alteração do mapa; a névoa e a camada do mapa só são
-  /// recalculadas/redesenhadas quando ela muda (não a cada quadro de arrasto).
-  int _version = 0;
-  String? _visKey;
-  Set<int>? _visCache;
-  final Map<String, bool> _imageExists = {};
-
-  void _save() {
-    _version++;
-    widget.campaign['maps'] = _maps.map((m) => m.toJson()).toList();
-    widget.campaign['activeMap'] = _activeId;
-    widget.onChanged();
-  }
-
-  void _changed() {
-    setState(() {});
-    _save();
-  }
+  /// Token translúcido (fantasma): pela opção do token ou pela tag da ficha.
+  bool _translucent(MapToken t) => t.translucent || (_characterOf(t)?.tags.contains('translucent') ?? false);
 
   Character? _characterOf(MapToken t) => widget.characters.where((c) => c.id == t.characterId).firstOrNull;
 
+  /// O usuário atual pode mover este token?
+  bool _canMove(MapToken t) {
+    if (widget.isDm) return true;
+    final c = _characterOf(t);
+    return c != null && c.owner == widget.playerName;
+  }
+
   /// Tokens cuja visão revela o mapa para os jogadores.
   Iterable<MapToken> get _viewers {
+    if (!widget.isDm) {
+      final mine = map.tokens.where((t) => _characterOf(t)?.owner == widget.playerName).toList();
+      if (mine.isNotEmpty) return mine;
+    }
     final players = map.tokens.where((t) {
       final c = _characterOf(t);
       return c != null && c.owner != 'DM';
@@ -143,7 +143,7 @@ class _TableViewState extends State<TableView> {
     if (!map.fog) return null;
     final viewers = _viewers.toList();
     if (viewers.isEmpty) return _playerView ? <int>{} : null;
-    final key = '$_version|$_activeId|${viewers.map((t) => '${t.id}@${t.x},${t.y}').join(';')}';
+    final key = '${ctl.version}|${ctl.activeId}|${viewers.map((t) => '${t.id}@${t.x},${t.y}').join(';')}';
     if (key == _visKey && _visCache != null) return _visCache;
     final v = visibleCells(map, viewers);
     map.explored.addAll(v);
@@ -157,14 +157,26 @@ class _TableViewState extends State<TableView> {
 
   Point<int> _cellAt(Offset local) => Point(local.dx ~/ cellSize, local.dy ~/ cellSize);
 
+  bool get _editing => widget.isDm && ctl.tool != TableTool.move;
+
   void _applyTool(Offset local) {
     final c = _cellAt(local);
+    if (!_editing) {
+      setState(() => _selectedToken = null);
+      return;
+    }
     if (!map.inside(c.x, c.y)) return;
     final k = map.key(c.x, c.y);
-    switch (_tool) {
+    switch (ctl.tool) {
       case TableTool.paint:
-        if (map.tiles[k] == _paint) return;
-        map.tiles[k] = _paint;
+        if (map.tiles[k] == ctl.paint) return;
+        // Não pinta sólido/intransitável embaixo de um token que não pode ficar ali.
+        final tile = tileById(ctl.paint, map.customTiles);
+        final occupant = map.tokens.where((t) => t.x == c.x && t.y == c.y).firstOrNull;
+        if (tile != null && occupant != null && (tile.impassable || (tile.solid && !_translucent(occupant)))) {
+          return;
+        }
+        map.tiles[k] = ctl.paint;
       case TableTool.erase:
         if (!map.tiles.containsKey(k)) return;
         map.tiles.remove(k);
@@ -175,11 +187,12 @@ class _TableViewState extends State<TableView> {
         } else {
           map.lights.add(LightSource(id: TableMap.newId(), x: c.x, y: c.y));
         }
+        ctl.save();
+        return;
       case TableTool.move:
-        setState(() => _selectedToken = null);
         return;
     }
-    setState(() => _version++);
+    ctl.touch();
   }
 
   // ---------------------------------------------------------------- Tokens
@@ -201,34 +214,39 @@ class _TableViewState extends State<TableView> {
         ],
       ),
     );
-    if (choice == null) return;
-    // Posição livre perto do centro do mapa.
-    var x = map.width ~/ 2, y = map.height ~/ 2;
-    for (var r = 0; r < 10; r++) {
-      final free = [
-        for (var dy = -r; dy <= r; dy++)
-          for (var dx = -r; dx <= r; dx++) Point(x + dx, y + dy),
-      ].where((pt) => map.inside(pt.x, pt.y) && !map.tokens.any((t) => t.x == pt.x && t.y == pt.y) &&
-          !(map.tileAt(pt.x, pt.y)?.blocksMove ?? false));
-      if (free.isNotEmpty) {
-        x = free.first.x;
-        y = free.first.y;
-        break;
+    if (choice == null || !mounted) return;
+    final ghost = choice is Character && choice.tags.contains('translucent');
+    // Posição livre (e permitida) perto do centro do mapa.
+    Point<int>? spot;
+    final cx = map.width ~/ 2, cy = map.height ~/ 2;
+    for (var r = 0; r < max(map.width, map.height) && spot == null; r++) {
+      for (var dy = -r; dy <= r && spot == null; dy++) {
+        for (var dx = -r; dx <= r; dx++) {
+          final x = cx + dx, y = cy + dy;
+          if (map.canEnter(x, y, translucent: ghost) && !map.tokens.any((t) => t.x == x && t.y == y)) {
+            spot = Point(x, y);
+            break;
+          }
+        }
       }
+    }
+    if (spot == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('table.noSpace'))));
+      return;
     }
     final palette = [0xFFB0812F, 0xFF7B4DFF, 0xFF2E86AB, 0xFFC0392B, 0xFF27AE60, 0xFFD35400];
     final t = choice is Character
         ? MapToken(
             id: TableMap.newId(),
             name: choice.name,
-            x: x,
-            y: y,
+            x: spot.x,
+            y: spot.y,
             characterId: choice.id,
             color: palette[map.tokens.length % palette.length])
-        : MapToken(id: TableMap.newId(), name: s.t('table.creature'), x: x, y: y, color: 0xFF8B1E1E);
+        : MapToken(id: TableMap.newId(), name: s.t('table.creature'), x: spot.x, y: spot.y, color: 0xFF8B1E1E);
     map.tokens.add(t);
     _selectedToken = t.id;
-    _changed();
+    ctl.save();
   }
 
   void _selectToken(MapToken t) {
@@ -238,6 +256,7 @@ class _TableViewState extends State<TableView> {
 
   /// Importação de imagem para token: só o mestre (copiada para a pasta da campanha).
   Future<void> _importImage(MapToken t) async {
+    if (!widget.isDm) return;
     final files = await FilePicker.pickFiles(type: FileType.image);
     final path = files.firstOrNull?.path;
     if (path == null) return;
@@ -247,7 +266,8 @@ class _TableViewState extends State<TableView> {
     final dest = p.join(dir.path, '${TableMap.newId()}${p.extension(path)}');
     await File(path).copy(dest);
     t.image = dest;
-    _changed();
+    _imageExists.remove(dest);
+    ctl.save();
   }
 
   int _squares(Point<int> a, Point<int> b) => squaresBetween(a.x, a.y, b.x, b.y,
@@ -260,7 +280,6 @@ class _TableViewState extends State<TableView> {
     return '${m == m.roundToDouble() ? m.toInt() : m.toStringAsFixed(1).replaceAll('.', ',')} m';
   }
 
-  /// Deslocamento do personagem em quadrados (para avisar quando passa do limite).
   int? _speedSquares(MapToken t) {
     final c = _characterOf(t);
     if (c == null) return null;
@@ -282,7 +301,12 @@ class _TableViewState extends State<TableView> {
       }
       final r = _roller.roll(expr);
       order.add({'tokenId': t.id, 'name': t.name, 'init': r.total});
-      widget.onLog({'label': '${t.name} · ${context.tr('campaign.initiative')}', 'expr': expr, 'total': r.total, 'detail': r.breakdown});
+      widget.onLog({
+        'label': '${t.name} · ${context.tr('campaign.initiative')}',
+        'expr': expr,
+        'total': r.total,
+        'detail': r.breakdown,
+      });
     }
     order.sort((a, b) => (b['init'] as int).compareTo(a['init'] as int));
     _combat
@@ -290,7 +314,7 @@ class _TableViewState extends State<TableView> {
       ..['current'] = 0
       ..['round'] = 1;
     _focusCurrent();
-    _changed();
+    ctl.save();
   }
 
   void _nextTurn() {
@@ -303,7 +327,7 @@ class _TableViewState extends State<TableView> {
     }
     _combat['current'] = cur;
     _focusCurrent();
-    _changed();
+    ctl.save();
   }
 
   void _focusCurrent() {
@@ -320,58 +344,6 @@ class _TableViewState extends State<TableView> {
     }
   }
 
-  // ---------------------------------------------------------------- Mapas
-
-  Future<void> _mapSettings({bool create = false}) async {
-    final s = context.strings;
-    final m = create ? _blankMap('${s.t('table.map')} ${_maps.length + 1}') : map;
-    final name = TextEditingController(text: m.name);
-    final w = TextEditingController(text: '${m.width}');
-    final h = TextEditingController(text: '${m.height}');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(s.t(create ? 'table.newMap' : 'table.mapSettings')),
-        content: SizedBox(
-          width: 360,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: name, decoration: InputDecoration(labelText: s.t('table.mapName'))),
-            const SizedBox(height: 10),
-            Row(children: [
-              Expanded(child: TextField(controller: w, decoration: InputDecoration(labelText: s.t('table.width')))),
-              const SizedBox(width: 10),
-              Expanded(child: TextField(controller: h, decoration: InputDecoration(labelText: s.t('table.height')))),
-            ]),
-          ]),
-        ),
-        actions: [
-          if (!create && _maps.length > 1)
-            TextButton(
-              onPressed: () {
-                _maps.remove(m);
-                _activeId = _maps.first.id;
-                Navigator.pop(ctx, false);
-                _changed();
-              },
-              child: Text(s.t('saves.delete'), style: const TextStyle(color: HubColors.ember)),
-            ),
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('common.cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('common.save'))),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    m.name = name.text.trim().isEmpty ? m.name : name.text.trim();
-    final nw = (int.tryParse(w.text) ?? m.width).clamp(5, 120);
-    final nh = (int.tryParse(h.text) ?? m.height).clamp(5, 120);
-    if (nw != m.width || nh != m.height) m.resize(nw, nh);
-    if (create) {
-      _maps.add(m);
-      _activeId = m.id;
-    }
-    _changed();
-  }
-
   // ---------------------------------------------------------------- Layout
 
   @override
@@ -381,9 +353,9 @@ class _TableViewState extends State<TableView> {
     final visible = _visibleNow();
     final selected = m.tokens.where((t) => t.id == _selectedToken).firstOrNull;
     final order = ((_combat['order'] as List?) ?? const []).whereType<Map>().toList();
+    final painting = _editing && ctl.tool != TableTool.light;
 
     return Column(children: [
-      // Alinhada à esquerda para os botões não mudarem de lugar ao trocar de ferramenta.
       Align(alignment: Alignment.centerLeft, child: _toolbar(s)),
       const SizedBox(height: 6),
       Expanded(
@@ -397,7 +369,7 @@ class _TableViewState extends State<TableView> {
                 minScale: 0.25,
                 maxScale: 3,
                 boundaryMargin: const EdgeInsets.all(400),
-                panEnabled: _tool == TableTool.move && _dragToken == null,
+                panEnabled: !_editing && _dragToken == null,
                 child: SizedBox(
                   width: m.width * cellSize,
                   height: m.height * cellSize,
@@ -406,18 +378,14 @@ class _TableViewState extends State<TableView> {
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTapUp: (d) => _applyTool(d.localPosition),
-                        onPanStart: _tool == TableTool.move || _tool == TableTool.light
-                            ? null
-                            : (d) => _applyTool(d.localPosition),
-                        onPanUpdate: _tool == TableTool.move || _tool == TableTool.light
-                            ? null
-                            : (d) => _applyTool(d.localPosition),
-                        onPanEnd: _tool == TableTool.move ? null : (_) => _save(),
+                        onPanStart: painting ? (d) => _applyTool(d.localPosition) : null,
+                        onPanUpdate: painting ? (d) => _applyTool(d.localPosition) : null,
+                        onPanEnd: painting ? (_) => ctl.save() : null,
                         // Camada própria: arrastar tokens não redesenha o mapa.
                         child: RepaintBoundary(
                           child: CustomPaint(
                             painter: TablePainter(
-                              version: _version,
+                              version: ctl.version,
                               map: m,
                               visible: visible,
                               playerView: _playerView,
@@ -428,7 +396,7 @@ class _TableViewState extends State<TableView> {
                       ),
                     ),
                     for (final t in m.tokens)
-                      if (_tokenShown(t, visible)) _token(t, visible),
+                      if (_tokenShown(t, visible)) _token(t),
                     if (_dragToken != null && _dragStart != null && _dragPos != null) _ruler(m),
                   ]),
                 ),
@@ -436,7 +404,7 @@ class _TableViewState extends State<TableView> {
             ),
             if (widget.mode == TableMode.combat && order.isNotEmpty)
               Positioned(left: 8, top: 8, child: _initiativePanel(s, order)),
-            if (selected != null && !_playerView)
+            if (selected != null && widget.isDm && !ctl.playerView)
               Positioned(right: 8, top: 8, child: _tokenPanel(s, selected)),
           ]),
         ),
@@ -448,110 +416,51 @@ class _TableViewState extends State<TableView> {
     if (!_playerView) return true;
     if (t.hidden) return false;
     if (visible == null) return true;
-    return visible.contains(map.key(t.x, t.y)) || t.characterId != null && _viewers.contains(t);
+    return visible.contains(map.key(t.x, t.y)) || _viewers.contains(t);
   }
 
   Widget _toolbar(AppStrings s) {
-    final m = map;
-    Widget tool(TableTool t, IconData icon, String key) => IconButton(
-          tooltip: s.t(key),
-          isSelected: _tool == t,
-          style: IconButton.styleFrom(
-            backgroundColor: _tool == t ? HubColors.gold.withValues(alpha: 0.25) : null,
-          ),
-          icon: Icon(icon, color: _tool == t ? HubColors.gold : HubColors.text),
-          onPressed: () => setState(() => _tool = t),
-        );
-
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(children: [
-        DropdownButton<String>(
-          value: _activeId,
-          underline: const SizedBox.shrink(),
-          items: [for (final mp in _maps) DropdownMenuItem(value: mp.id, child: Text(mp.name))],
-          onChanged: (v) => setState(() {
-            _activeId = v!;
-            _selectedToken = null;
-            _save();
-          }),
-        ),
-        IconButton(tooltip: s.t('table.mapSettings'), icon: const Icon(Icons.tune), onPressed: _mapSettings),
-        IconButton(tooltip: s.t('table.newMap'), icon: const Icon(Icons.add_box_outlined), onPressed: () => _mapSettings(create: true)),
-        const SizedBox(width: 8),
-        tool(TableTool.move, Icons.pan_tool_alt_outlined, 'table.tool.move'),
-        tool(TableTool.paint, Icons.brush, 'table.tool.paint'),
-        tool(TableTool.erase, Icons.auto_fix_off, 'table.tool.erase'),
-        tool(TableTool.light, Icons.light_mode_outlined, 'table.tool.light'),
-        if (_tool == TableTool.paint)
-          PopupMenuButton<String>(
-            tooltip: s.t('table.tileset'),
-            onSelected: (v) => setState(() => _paint = v),
-            itemBuilder: (_) => [
-              for (final t in tileTypes)
-                PopupMenuItem(
-                  value: t.id,
-                  child: Row(children: [
-                    Container(width: 18, height: 18, color: Color(t.color)),
-                    const SizedBox(width: 8),
-                    Text(s.language == AppLanguage.pt ? t.pt : t.en),
-                  ]),
-                ),
-            ],
-            child: Chip(
-              avatar: Container(width: 16, height: 16, color: Color(tileById(_paint)!.color)),
-              label: Text(s.language == AppLanguage.pt ? tileById(_paint)!.pt : tileById(_paint)!.en),
+        if (widget.isDm)
+          DropdownButton<String>(
+            value: ctl.activeId,
+            underline: const SizedBox.shrink(),
+            items: [for (final mp in ctl.maps) DropdownMenuItem(value: mp.id, child: Text(mp.name))],
+            onChanged: (v) {
+              _selectedToken = null;
+              ctl.selectMap(v!);
+            },
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(map.name, style: const TextStyle(fontFamily: headingFont, color: HubColors.gold)),
+          ),
+        if (widget.isDm && ctl.tool != TableTool.move)
+          Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: ActionChip(
+              avatar: const Icon(Icons.pan_tool_alt_outlined, size: 18),
+              label: Text(s.t('table.backToMove')),
+              onPressed: () => ctl.setTool(TableTool.move),
             ),
           ),
         const SizedBox(width: 8),
-        FilledButton.tonalIcon(
-          onPressed: _addToken,
-          icon: const Icon(Icons.person_pin_circle_outlined),
-          label: Text(s.t('table.addToken')),
-        ),
-        const SizedBox(width: 8),
-        Tooltip(
-          message: s.t('table.ambient'),
-          child: DropdownButton<Ambient>(
-            value: m.ambient,
-            underline: const SizedBox.shrink(),
-            items: [
-              for (final a in Ambient.values)
-                DropdownMenuItem(value: a, child: Text(s.t('table.ambient.${a.name}'))),
-            ],
-            onChanged: (v) {
-              m.ambient = v!;
-              _changed();
-            },
+        if (widget.isDm)
+          FilledButton.tonalIcon(
+            onPressed: _addToken,
+            icon: const Icon(Icons.person_pin_circle_outlined),
+            label: Text(s.t('table.addToken')),
           ),
-        ),
-        IconButton(
-          tooltip: s.t('table.fog'),
-          icon: Icon(m.fog ? Icons.cloud : Icons.cloud_off, color: m.fog ? HubColors.gold : HubColors.textMuted),
-          onPressed: () {
-            m.fog = !m.fog;
-            _changed();
-          },
-        ),
-        IconButton(
-          tooltip: s.t('table.resetFog'),
-          icon: const Icon(Icons.restart_alt),
-          onPressed: () {
-            m.explored.clear();
-            _changed();
-          },
-        ),
-        IconButton(
-          tooltip: s.t('table.playerView'),
-          icon: Icon(_playerView ? Icons.visibility : Icons.visibility_outlined,
-              color: _playerView ? HubColors.gold : HubColors.text),
-          onPressed: () => setState(() => _playerView = !_playerView),
-        ),
+        const SizedBox(width: 8),
         TextButton(
           onPressed: () {
-            final settings = (widget.campaign['settings'] as Map?) ?? (widget.campaign['settings'] = <String, dynamic>{});
+            final settings =
+                (widget.campaign['settings'] as Map?) ?? (widget.campaign['settings'] = <String, dynamic>{});
             settings['distanceUnit'] = _unit == 'm' ? 'ft' : 'm';
-            _changed();
+            ctl.save();
           },
           child: Text(_unit == 'm' ? s.t('table.meters') : s.t('table.feet')),
         ),
@@ -559,7 +468,7 @@ class _TableViewState extends State<TableView> {
     );
   }
 
-  Widget _token(MapToken t, Set<int>? visible) {
+  Widget _token(MapToken t) {
     final c = _characterOf(t);
     final selected = t.id == _selectedToken;
     final dragging = t.id == _dragToken;
@@ -568,7 +477,9 @@ class _TableViewState extends State<TableView> {
     final isTurn = widget.mode == TableMode.combat &&
         order.isNotEmpty &&
         order[((_combat['current'] as int?) ?? 0).clamp(0, order.length - 1)]['tokenId'] == t.id;
-    final initials = t.name.trim().split(RegExp(r'\s+')).take(2).map((w) => w.isEmpty ? '' : w[0]).join().toUpperCase();
+    final initials =
+        t.name.trim().split(RegExp(r'\s+')).take(2).map((w) => w.isEmpty ? '' : w[0]).join().toUpperCase();
+    final movable = _canMove(t) && !_editing;
 
     final avatar = Container(
       width: cellSize - 6,
@@ -581,7 +492,8 @@ class _TableViewState extends State<TableView> {
           width: selected || isTurn ? 3 : 2,
         ),
         boxShadow: [
-          BoxShadow(color: (isTurn ? Colors.white : Colors.black).withValues(alpha: 0.6), blurRadius: isTurn ? 12 : 4),
+          BoxShadow(
+              color: (isTurn ? Colors.white : Colors.black).withValues(alpha: 0.6), blurRadius: isTurn ? 12 : 4),
         ],
         image: t.image != null && _hasImage(t.image!)
             ? DecorationImage(image: FileImage(File(t.image!)), fit: BoxFit.cover)
@@ -603,13 +515,13 @@ class _TableViewState extends State<TableView> {
       width: cellSize,
       height: cellSize,
       child: Opacity(
-        opacity: t.hidden ? 0.45 : 1,
+        opacity: t.hidden || _translucent(t) ? 0.5 : 1,
         child: Tooltip(
           message: t.name,
           waitDuration: const Duration(milliseconds: 600),
           child: GestureDetector(
             onTap: () => _selectToken(t),
-            onPanStart: _tool == TableTool.move
+            onPanStart: movable
                 ? (d) {
                     _selectToken(t);
                     setState(() {
@@ -619,22 +531,26 @@ class _TableViewState extends State<TableView> {
                     });
                   }
                 : null,
-            onPanUpdate: _tool == TableTool.move
-                ? (d) => setState(() => _dragPos = (_dragPos ?? Offset.zero) + d.delta)
-                : null,
-            onPanEnd: _tool == TableTool.move
+            onPanUpdate: movable ? (d) => setState(() => _dragPos = (_dragPos ?? Offset.zero) + d.delta) : null,
+            onPanEnd: movable
                 ? (_) {
                     final cell = _cellAt(_dragPos!);
-                    if (map.inside(cell.x, cell.y) && !(map.tileAt(cell.x, cell.y)?.blocksMove ?? false)) {
+                    final ghost = _translucent(t);
+                    final ok = map.canEnter(cell.x, cell.y, translucent: ghost) &&
+                        map.pathClear(t.x, t.y, cell.x, cell.y, translucent: ghost);
+                    if (ok) {
                       t.x = cell.x;
                       t.y = cell.y;
+                    } else if (cell != Point(t.x, t.y)) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(context.tr('table.blocked')), duration: const Duration(seconds: 2)));
                     }
                     setState(() {
                       _dragToken = null;
                       _dragStart = null;
                       _dragPos = null;
                     });
-                    _save();
+                    if (ok) ctl.save();
                   }
                 : null,
             child: Stack(alignment: Alignment.center, children: [
@@ -655,7 +571,8 @@ class _TableViewState extends State<TableView> {
                   ),
                 ),
               if (c != null && c.conditions.isNotEmpty)
-                const Positioned(top: 0, right: 2, child: Icon(Icons.warning_amber, size: 14, color: HubColors.ember)),
+                const Positioned(
+                    top: 0, right: 2, child: Icon(Icons.warning_amber, size: 14, color: HubColors.ember)),
             ]),
           ),
         ),
@@ -668,9 +585,16 @@ class _TableViewState extends State<TableView> {
     final cell = _cellAt(_dragPos!);
     final squares = _squares(start, cell);
     final t = m.tokens.firstWhere((t) => t.id == _dragToken);
+    final ghost = _translucent(t);
+    final blocked = !m.canEnter(cell.x, cell.y, translucent: ghost) ||
+        !m.pathClear(start.x, start.y, cell.x, cell.y, translucent: ghost);
     final limit = widget.mode == TableMode.exploration ? null : _speedSquares(t);
-    final over = limit != null && squares > limit;
-    final label = limit == null ? _distanceLabel(squares) : '${_distanceLabel(squares)} / ${_distanceLabel(limit)}';
+    final over = blocked || (limit != null && squares > limit);
+    final label = blocked
+        ? '✕ ${_distanceLabel(squares)}'
+        : limit == null
+            ? _distanceLabel(squares)
+            : '${_distanceLabel(squares)} / ${_distanceLabel(limit)}';
     return Positioned.fill(
       child: IgnorePointer(
         child: CustomPaint(
@@ -713,13 +637,13 @@ class _TableViewState extends State<TableView> {
               if (i == cur) const Icon(Icons.play_arrow, size: 16, color: HubColors.gold),
             ]),
           ),
-        const SizedBox(height: 6),
-        Row(children: [
-          Expanded(
-            child: FilledButton(onPressed: _nextTurn, child: Text(s.t('table.nextTurn'))),
-          ),
-          IconButton(tooltip: s.t('table.rerollInit'), onPressed: _rollInitiative, icon: const Icon(Icons.casino)),
-        ]),
+        if (widget.isDm) ...[
+          const SizedBox(height: 6),
+          Row(children: [
+            Expanded(child: FilledButton(onPressed: _nextTurn, child: Text(s.t('table.nextTurn')))),
+            IconButton(tooltip: s.t('table.rerollInit'), onPressed: _rollInitiative, icon: const Icon(Icons.casino)),
+          ]),
+        ],
       ]),
     );
   }
@@ -728,9 +652,13 @@ class _TableViewState extends State<TableView> {
     final name = TextEditingController(text: t.name);
     Widget stepper(String label, int value, ValueChanged<int> on) => Row(children: [
           Expanded(child: Text(label, style: const TextStyle(fontSize: 12))),
-          IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.remove, size: 16), onPressed: () => on(max(0, value - 1))),
+          IconButton(
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.remove, size: 16),
+              onPressed: () => on(max(0, value - 1))),
           Text('$value'),
-          IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.add, size: 16), onPressed: () => on(value + 1)),
+          IconButton(
+              visualDensity: VisualDensity.compact, icon: const Icon(Icons.add, size: 16), onPressed: () => on(value + 1)),
         ]);
     return Material(
       color: HubColors.panel.withValues(alpha: 0.93),
@@ -739,82 +667,96 @@ class _TableViewState extends State<TableView> {
         side: BorderSide(color: HubColors.gold.withValues(alpha: 0.5)),
       ),
       child: Container(
-      width: 240,
-      padding: const EdgeInsets.all(10),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(
-            child: TextField(
-              key: ValueKey('tok-${t.id}'),
-              controller: name,
-              decoration: InputDecoration(isDense: true, labelText: s.t('sheet.name')),
-              onSubmitted: (v) {
-                if (v.trim().isEmpty) return;
-                t.name = v.trim();
-                _changed();
-              },
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.close, size: 18),
-            onPressed: () => setState(() => _selectedToken = null),
-          ),
-        ]),
-        const SizedBox(height: 6),
-        Wrap(spacing: 4, children: [
-          for (final col in [0xFFB0812F, 0xFF7B4DFF, 0xFF2E86AB, 0xFFC0392B, 0xFF27AE60, 0xFF8B1E1E, 0xFF555555])
-            InkWell(
-              onTap: () {
-                t.color = col;
-                _changed();
-              },
-              child: Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  color: Color(col),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: t.color == col ? Colors.white : Colors.transparent, width: 2),
-                ),
+        width: 240,
+        padding: const EdgeInsets.all(10),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(
+              child: TextField(
+                key: ValueKey('tok-${t.id}'),
+                controller: name,
+                decoration: InputDecoration(isDense: true, labelText: s.t('sheet.name')),
+                onSubmitted: (v) {
+                  if (v.trim().isEmpty) return;
+                  t.name = v.trim();
+                  ctl.save();
+                },
               ),
             ),
-        ]),
-        stepper(s.t('table.lightRadius'), t.lightRadius, (v) {
-          t.lightRadius = v;
-          _changed();
-        }),
-        stepper(s.t('table.darkvision'), t.darkvision, (v) {
-          t.darkvision = v;
-          _changed();
-        }),
-        SwitchListTile(
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          title: Text(s.t('table.hidden'), style: const TextStyle(fontSize: 12)),
-          value: t.hidden,
-          onChanged: (v) {
-            t.hidden = v;
-            _changed();
-          },
-        ),
-        Tooltip(
-          message: s.t('table.dmOnlyImage'),
-          child: OutlinedButton.icon(
-            onPressed: () => _importImage(t),
-            icon: const Icon(Icons.image_outlined),
-            label: Text(s.t('table.importImage')),
+            IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() => _selectedToken = null)),
+          ]),
+          const SizedBox(height: 6),
+          Wrap(spacing: 4, children: [
+            for (final col in [0xFFB0812F, 0xFF7B4DFF, 0xFF2E86AB, 0xFFC0392B, 0xFF27AE60, 0xFF8B1E1E, 0xFF555555])
+              InkWell(
+                onTap: () {
+                  t.color = col;
+                  ctl.save();
+                },
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: Color(col),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: t.color == col ? Colors.white : Colors.transparent, width: 2),
+                  ),
+                ),
+              ),
+          ]),
+          stepper(s.t('table.lightRadius'), t.lightRadius, (v) {
+            t.lightRadius = v;
+            ctl.save();
+          }),
+          stepper(s.t('table.darkvision'), t.darkvision, (v) {
+            t.darkvision = v;
+            ctl.save();
+          }),
+          SwitchListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.t('table.hidden'), style: const TextStyle(fontSize: 12)),
+            value: t.hidden,
+            onChanged: (v) {
+              t.hidden = v;
+              ctl.save();
+            },
           ),
-        ),
-        TextButton.icon(
-          onPressed: () {
-            map.tokens.remove(t);
-            _selectedToken = null;
-            _changed();
-          },
-          icon: const Icon(Icons.delete_outline, color: HubColors.ember),
-          label: Text(s.t('table.removeToken'), style: const TextStyle(color: HubColors.ember)),
-        ),
-      ]),
+          SwitchListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.t('table.translucent'), style: const TextStyle(fontSize: 12)),
+            subtitle: Text(s.t('table.translucentHint'), style: const TextStyle(fontSize: 10)),
+            value: t.translucent,
+            onChanged: (v) {
+              t.translucent = v;
+              // Ao deixar de ser translúcido dentro de uma parede, não pode ficar ali.
+              if (!v && !map.canEnter(t.x, t.y)) {
+                t.translucent = true;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('table.blocked'))));
+                return;
+              }
+              ctl.save();
+            },
+          ),
+          Tooltip(
+            message: s.t('table.dmOnlyImage'),
+            child: OutlinedButton.icon(
+              onPressed: () => _importImage(t),
+              icon: const Icon(Icons.image_outlined),
+              label: Text(s.t('table.importImage')),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: () {
+              map.tokens.remove(t);
+              _selectedToken = null;
+              ctl.save();
+            },
+            icon: const Icon(Icons.delete_outline, color: HubColors.ember),
+            label: Text(s.t('table.removeToken'), style: const TextStyle(color: HubColors.ember)),
+          ),
+        ]),
       ),
     );
   }

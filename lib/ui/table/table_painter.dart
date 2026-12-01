@@ -146,6 +146,14 @@ class TablePainter extends CustomPainter {
       case 'door':
         canvas.drawRect(r.deflate(6), detail);
         canvas.drawCircle(Offset(r.right - 13, r.center.dy), 2.5, light);
+      case 'void':
+        // Vazio/abismo: escuro com marcas diagonais discretas.
+        final hatch = Paint()
+          ..color = Colors.white.withValues(alpha: 0.05)
+          ..strokeWidth = 1;
+        for (var i = -1; i < 3; i++) {
+          canvas.drawLine(Offset(r.left + i * cellSize / 2, r.bottom), Offset(r.left + (i + 1) * cellSize / 2, r.top), hatch);
+        }
       case 'tree':
         canvas.drawCircle(r.center, cellSize * 0.42, Paint()..color = Color.lerp(base, Colors.black, 0.25)!);
         canvas.drawCircle(r.center.translate(-5, -5), cellSize * 0.28, light);

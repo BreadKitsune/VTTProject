@@ -77,6 +77,24 @@ class Character {
 
   /// Espaço de equipamento (id em `inventory.slots` do JSON) → id do item.
   final Map<String, String> equipped = {};
+
+  /// Tags especiais da criatura (ex.: `translucent` para fantasmas).
+  final Set<String> tags = {};
+
+  /// Níveis por classe (multiclasse e subclasse):
+  /// `[{classId, level, subclassId}]`. Vazio = só [classId] no nível [level].
+  final List<Map<String, dynamic>> classLevels = [];
+
+  /// Talentos, arquétipos e habilidades extras escritos à mão:
+  /// `[{name, description, source}]`.
+  final List<Map<String, dynamic>> features = [];
+
+  /// Magias conhecidas / do grimório: `[{id, prepared}]` (ou magias próprias
+  /// com `custom: true` e os campos da magia).
+  final List<Map<String, dynamic>> spells = [];
+
+  /// Espaços de magia gastos por nível/círculo ("1".."10"), pactos e foco.
+  final Map<String, int> slotsUsed = {};
   int hp;
   int tempHp;
   final List<ActiveCondition> conditions;
@@ -113,6 +131,11 @@ class Character {
         'actionsUsed': actionsUsed,
         'inventory': inventory,
         'equipped': equipped,
+        'tags': tags.toList(),
+        'classLevels': classLevels,
+        'features': features,
+        'spells': spells,
+        'slotsUsed': slotsUsed,
         'hp': hp,
         'tempHp': tempHp,
         'conditions': conditions.map((c) => c.toJson()).toList(),
@@ -153,6 +176,13 @@ class Character {
     c.inventory.addAll(((j['inventory'] as List?) ?? const [])
         .whereType<Map>()
         .map((m) => Map<String, dynamic>.from(m)));
+    c.tags.addAll(((j['tags'] as List?) ?? const []).map((e) => '$e'));
+    List<Map<String, dynamic>> maps(Object? l) =>
+        ((l as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+    c.classLevels.addAll(maps(j['classLevels']));
+    c.features.addAll(maps(j['features']));
+    c.spells.addAll(maps(j['spells']));
+    c.slotsUsed.addAll(ints(j['slotsUsed']));
     ((j['equipped'] as Map?) ?? const {})
         .forEach((k, v) => c.equipped[k.toString()] = v.toString());
     return c;

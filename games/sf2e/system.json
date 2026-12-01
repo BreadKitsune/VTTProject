@@ -1,1365 +1,2398 @@
 {
-  "schemaVersion": 1,
-  "id": "sf2e",
-  "type": "rpg",
-  "shortName": "Starfinder 2e",
-  "version": "1.0",
-  "name": {
-    "pt": "Starfinder 2ª Edição",
-    "en": "Starfinder Second Edition"
-  },
-  "description": {
-    "pt": "Ficção científica-fantasia com o motor do Pathfinder 2e: três ações, graus de sucesso, armas de fogo, Computadores e Pilotagem.",
-    "en": "Science-fantasy on the Pathfinder 2e engine: three actions, degrees of success, guns, Computers and Piloting."
-  },
-  "publisher": "Paizo Inc.",
-  "license": "Regras básicas compatíveis com Starfinder 2e sob a ORC License (Paizo). Textos resumidos com palavras próprias. Este app não é afiliado à Paizo.",
-  "theme": {
-    "color": "#7B4DFF",
-    "icon": "d20"
-  },
-  "dice": {
-    "default": "d20",
-    "types": [
-      "d4",
-      "d6",
-      "d8",
-      "d10",
-      "d12",
-      "d20",
-      "d100"
-    ],
-    "check": "1d20",
-    "degreesOfSuccess": {
-      "criticalSuccess": "total >= dc + 10 || natural == 20 (sobe um grau)",
-      "success": "total >= dc",
-      "failure": "total < dc",
-      "criticalFailure": "total <= dc - 10 || natural == 1 (desce um grau)"
-    }
-  },
-  "attributes": [
-    {
-      "id": "str",
-      "abbr": {
-        "pt": "FOR",
-        "en": "STR"
-      },
-      "name": {
-        "pt": "Força",
-        "en": "Strength"
-      },
-      "description": {
-        "pt": "Dano e ataques corpo a corpo, Atletismo e carga.",
-        "en": "Melee attacks and damage, Athletics and Bulk."
-      }
-    },
-    {
-      "id": "dex",
-      "abbr": {
-        "pt": "DES",
-        "en": "DEX"
-      },
-      "name": {
-        "pt": "Destreza",
-        "en": "Dexterity"
-      },
-      "description": {
-        "pt": "CA, Reflexos, ataques à distância e com armas ágeis.",
-        "en": "AC, Reflex, ranged and finesse attacks."
-      }
-    },
-    {
-      "id": "con",
-      "abbr": {
-        "pt": "CON",
-        "en": "CON"
-      },
-      "name": {
-        "pt": "Constituição",
-        "en": "Constitution"
-      },
-      "description": {
-        "pt": "Pontos de vida e salvamento de Fortitude.",
-        "en": "Hit Points and Fortitude saves."
-      }
-    },
-    {
-      "id": "int",
-      "abbr": {
-        "pt": "INT",
-        "en": "INT"
-      },
-      "name": {
-        "pt": "Inteligência",
-        "en": "Intelligence"
-      },
-      "description": {
-        "pt": "Perícias treinadas extras, idiomas e conhecimento.",
-        "en": "Extra trained skills, languages and knowledge."
-      }
-    },
-    {
-      "id": "wis",
-      "abbr": {
-        "pt": "SAB",
-        "en": "WIS"
-      },
-      "name": {
-        "pt": "Sabedoria",
-        "en": "Wisdom"
-      },
-      "description": {
-        "pt": "Percepção e salvamento de Vontade.",
-        "en": "Perception and Will saves."
-      }
-    },
-    {
-      "id": "cha",
-      "abbr": {
-        "pt": "CAR",
-        "en": "CHA"
-      },
-      "name": {
-        "pt": "Carisma",
-        "en": "Charisma"
-      },
-      "description": {
-        "pt": "Influência social e alguns tipos de magia.",
-        "en": "Social influence and some kinds of magic."
-      }
-    }
+ "schemaVersion": 1,
+ "id": "sf2e",
+ "type": "rpg",
+ "shortName": "Starfinder 2e",
+ "version": "1.0",
+ "name": {
+  "pt": "Starfinder 2ª Edição",
+  "en": "Starfinder Second Edition"
+ },
+ "description": {
+  "pt": "Ficção científica-fantasia com o motor do Pathfinder 2e: três ações, graus de sucesso, armas de fogo, Computadores e Pilotagem.",
+  "en": "Science-fantasy on the Pathfinder 2e engine: three actions, degrees of success, guns, Computers and Piloting."
+ },
+ "publisher": "Paizo Inc.",
+ "license": "Regras básicas compatíveis com Starfinder 2e sob a ORC License (Paizo). Textos resumidos com palavras próprias. Este app não é afiliado à Paizo.",
+ "theme": {
+  "color": "#7B4DFF",
+  "icon": "d20"
+ },
+ "dice": {
+  "default": "d20",
+  "types": [
+   "d4",
+   "d6",
+   "d8",
+   "d10",
+   "d12",
+   "d20",
+   "d100"
   ],
-  "attributeScore": {
-    "style": "modifier",
-    "min": -5,
-    "max": 7,
-    "default": 0,
-    "boostsAtLevels": [
-      1,
-      5,
-      10,
-      15,
-      20
+  "check": "1d20",
+  "degreesOfSuccess": {
+   "criticalSuccess": "total >= dc + 10 || natural == 20 (sobe um grau)",
+   "success": "total >= dc",
+   "failure": "total < dc",
+   "criticalFailure": "total <= dc - 10 || natural == 1 (desce um grau)"
+  }
+ },
+ "attributes": [
+  {
+   "id": "str",
+   "abbr": {
+    "pt": "FOR",
+    "en": "STR"
+   },
+   "name": {
+    "pt": "Força",
+    "en": "Strength"
+   },
+   "description": {
+    "pt": "Dano e ataques corpo a corpo, Atletismo e carga.",
+    "en": "Melee attacks and damage, Athletics and Bulk."
+   }
+  },
+  {
+   "id": "dex",
+   "abbr": {
+    "pt": "DES",
+    "en": "DEX"
+   },
+   "name": {
+    "pt": "Destreza",
+    "en": "Dexterity"
+   },
+   "description": {
+    "pt": "CA, Reflexos, ataques à distância e com armas ágeis.",
+    "en": "AC, Reflex, ranged and finesse attacks."
+   }
+  },
+  {
+   "id": "con",
+   "abbr": {
+    "pt": "CON",
+    "en": "CON"
+   },
+   "name": {
+    "pt": "Constituição",
+    "en": "Constitution"
+   },
+   "description": {
+    "pt": "Pontos de vida e salvamento de Fortitude.",
+    "en": "Hit Points and Fortitude saves."
+   }
+  },
+  {
+   "id": "int",
+   "abbr": {
+    "pt": "INT",
+    "en": "INT"
+   },
+   "name": {
+    "pt": "Inteligência",
+    "en": "Intelligence"
+   },
+   "description": {
+    "pt": "Perícias treinadas extras, idiomas e conhecimento.",
+    "en": "Extra trained skills, languages and knowledge."
+   }
+  },
+  {
+   "id": "wis",
+   "abbr": {
+    "pt": "SAB",
+    "en": "WIS"
+   },
+   "name": {
+    "pt": "Sabedoria",
+    "en": "Wisdom"
+   },
+   "description": {
+    "pt": "Percepção e salvamento de Vontade.",
+    "en": "Perception and Will saves."
+   }
+  },
+  {
+   "id": "cha",
+   "abbr": {
+    "pt": "CAR",
+    "en": "CHA"
+   },
+   "name": {
+    "pt": "Carisma",
+    "en": "Charisma"
+   },
+   "description": {
+    "pt": "Influência social e alguns tipos de magia.",
+    "en": "Social influence and some kinds of magic."
+   }
+  }
+ ],
+ "attributeScore": {
+  "style": "modifier",
+  "min": -5,
+  "max": 7,
+  "default": 0,
+  "boostsAtLevels": [
+   1,
+   5,
+   10,
+   15,
+   20
+  ]
+ },
+ "skills": [
+  {
+   "id": "acrobatics",
+   "attribute": "dex",
+   "name": {
+    "pt": "Acrobatismo",
+    "en": "Acrobatics"
+   }
+  },
+  {
+   "id": "arcana",
+   "attribute": "int",
+   "name": {
+    "pt": "Arcanismo",
+    "en": "Arcana"
+   }
+  },
+  {
+   "id": "athletics",
+   "attribute": "str",
+   "name": {
+    "pt": "Atletismo",
+    "en": "Athletics"
+   }
+  },
+  {
+   "id": "computers",
+   "attribute": "int",
+   "name": {
+    "pt": "Computadores",
+    "en": "Computers"
+   }
+  },
+  {
+   "id": "crafting",
+   "attribute": "int",
+   "name": {
+    "pt": "Manufatura",
+    "en": "Crafting"
+   }
+  },
+  {
+   "id": "deception",
+   "attribute": "cha",
+   "name": {
+    "pt": "Dissimulação",
+    "en": "Deception"
+   }
+  },
+  {
+   "id": "diplomacy",
+   "attribute": "cha",
+   "name": {
+    "pt": "Diplomacia",
+    "en": "Diplomacy"
+   }
+  },
+  {
+   "id": "intimidation",
+   "attribute": "cha",
+   "name": {
+    "pt": "Intimidação",
+    "en": "Intimidation"
+   }
+  },
+  {
+   "id": "lore",
+   "attribute": "int",
+   "name": {
+    "pt": "Conhecimento",
+    "en": "Lore"
+   }
+  },
+  {
+   "id": "medicine",
+   "attribute": "wis",
+   "name": {
+    "pt": "Medicina",
+    "en": "Medicine"
+   }
+  },
+  {
+   "id": "nature",
+   "attribute": "wis",
+   "name": {
+    "pt": "Natureza",
+    "en": "Nature"
+   }
+  },
+  {
+   "id": "occultism",
+   "attribute": "int",
+   "name": {
+    "pt": "Ocultismo",
+    "en": "Occultism"
+   }
+  },
+  {
+   "id": "performance",
+   "attribute": "cha",
+   "name": {
+    "pt": "Atuação",
+    "en": "Performance"
+   }
+  },
+  {
+   "id": "piloting",
+   "attribute": "dex",
+   "name": {
+    "pt": "Pilotagem",
+    "en": "Piloting"
+   }
+  },
+  {
+   "id": "religion",
+   "attribute": "wis",
+   "name": {
+    "pt": "Religião",
+    "en": "Religion"
+   }
+  },
+  {
+   "id": "society",
+   "attribute": "int",
+   "name": {
+    "pt": "Sociedade",
+    "en": "Society"
+   }
+  },
+  {
+   "id": "stealth",
+   "attribute": "dex",
+   "name": {
+    "pt": "Furtividade",
+    "en": "Stealth"
+   }
+  },
+  {
+   "id": "survival",
+   "attribute": "wis",
+   "name": {
+    "pt": "Sobrevivência",
+    "en": "Survival"
+   }
+  },
+  {
+   "id": "thievery",
+   "attribute": "dex",
+   "name": {
+    "pt": "Ladroagem",
+    "en": "Thievery"
+   }
+  }
+ ],
+ "proficiency": {
+  "type": "ranks",
+  "ranks": [
+   {
+    "id": "untrained",
+    "bonus": 0,
+    "addLevel": false,
+    "name": {
+     "pt": "Destreinado",
+     "en": "Untrained"
+    }
+   },
+   {
+    "id": "trained",
+    "bonus": 2,
+    "addLevel": true,
+    "name": {
+     "pt": "Treinado",
+     "en": "Trained"
+    }
+   },
+   {
+    "id": "expert",
+    "bonus": 4,
+    "addLevel": true,
+    "name": {
+     "pt": "Especialista",
+     "en": "Expert"
+    }
+   },
+   {
+    "id": "master",
+    "bonus": 6,
+    "addLevel": true,
+    "name": {
+     "pt": "Mestre",
+     "en": "Master"
+    }
+   },
+   {
+    "id": "legendary",
+    "bonus": 8,
+    "addLevel": true,
+    "name": {
+     "pt": "Lendário",
+     "en": "Legendary"
+    }
+   }
+  ]
+ },
+ "progression": {
+  "modes": [
+   "xp",
+   "milestone"
+  ],
+  "maxLevel": 20,
+  "xpPerLevel": 1000,
+  "levelUpBlockedDuring": [
+   "combat",
+   "turnMode"
+  ]
+ },
+ "combat": {
+  "initiative": {
+   "roll": "1d20+perception",
+   "description": {
+    "pt": "Em geral rola-se Percepção; Furtividade ou outra perícia pode ser usada conforme a situação.",
+    "en": "Usually a Perception roll; Stealth or another skill may be used depending on the situation."
+   }
+  },
+  "actions": [
+   {
+    "id": "action",
+    "perTurn": 3,
+    "name": {
+     "pt": "Ações",
+     "en": "Actions"
+    },
+    "description": {
+     "pt": "Três ações por turno: Passada, Golpe, Erguer Escudo, conjurar (geralmente 2) etc.",
+     "en": "Three actions per turn: Stride, Strike, Raise a Shield, cast a spell (usually 2) etc."
+    }
+   },
+   {
+    "id": "reaction",
+    "perTurn": 1,
+    "name": {
+     "pt": "Reação",
+     "en": "Reaction"
+    },
+    "description": {
+     "pt": "Uma por rodada, disparada por um gatilho específico.",
+     "en": "One per round, triggered by a specific event."
+    }
+   },
+   {
+    "id": "free",
+    "name": {
+     "pt": "Ação Livre",
+     "en": "Free Action"
+    },
+    "description": {
+     "pt": "Não gasta ações; algumas têm gatilho.",
+     "en": "Costs no actions; some have a trigger."
+    }
+   },
+   {
+    "id": "map",
+    "name": {
+     "pt": "Penalidade de Ataques Múltiplos",
+     "en": "Multiple Attack Penalty"
+    },
+    "description": {
+     "pt": "2º ataque no turno −5, 3º em diante −10 (−4/−8 com armas ágeis).",
+     "en": "2nd attack in a turn −5, 3rd and later −10 (−4/−8 with agile weapons)."
+    }
+   }
+  ]
+ },
+ "movement": {
+  "defaultSpeed": 7.5,
+  "unit": "m",
+  "gridSquare": 1.5,
+  "gridSquareFeet": 5,
+  "diagonal": "alternate5-10"
+ },
+ "conditions": [
+  {
+   "id": "blinded",
+   "name": {
+    "pt": "Cego",
+    "en": "Blinded"
+   },
+   "description": {
+    "pt": "Não enxerga: tudo está oculto para você e falha em testes de Percepção que dependem só de visão.",
+    "en": "Can't see: everything is hidden to you and you fail Perception checks that rely only on sight."
+   }
+  },
+  {
+   "id": "clumsy",
+   "valued": true,
+   "name": {
+    "pt": "Desajeitado",
+    "en": "Clumsy"
+   },
+   "description": {
+    "pt": "Penalidade igual ao valor em testes e CDs baseados em Destreza.",
+    "en": "Penalty equal to the value on Dexterity-based checks and DCs."
+   },
+   "effects": {
+    "modifiers": [
+     {
+      "to": [
+       "checks",
+       "saves",
+       "attacks",
+       "ac",
+       "dcs"
+      ],
+      "amount": -1,
+      "attributes": [
+       "dex"
+      ],
+      "per": "value",
+      "type": "status"
+     }
     ]
+   }
   },
-  "skills": [
-    {
-      "id": "acrobatics",
-      "attribute": "dex",
-      "name": {
-        "pt": "Acrobatismo",
-        "en": "Acrobatics"
-      }
-    },
-    {
-      "id": "arcana",
-      "attribute": "int",
-      "name": {
-        "pt": "Arcanismo",
-        "en": "Arcana"
-      }
-    },
-    {
-      "id": "athletics",
-      "attribute": "str",
-      "name": {
-        "pt": "Atletismo",
-        "en": "Athletics"
-      }
-    },
-    {
-      "id": "computers",
-      "attribute": "int",
-      "name": {
-        "pt": "Computadores",
-        "en": "Computers"
-      }
-    },
-    {
-      "id": "crafting",
-      "attribute": "int",
-      "name": {
-        "pt": "Manufatura",
-        "en": "Crafting"
-      }
-    },
-    {
-      "id": "deception",
-      "attribute": "cha",
-      "name": {
-        "pt": "Dissimulação",
-        "en": "Deception"
-      }
-    },
-    {
-      "id": "diplomacy",
-      "attribute": "cha",
-      "name": {
-        "pt": "Diplomacia",
-        "en": "Diplomacy"
-      }
-    },
-    {
-      "id": "intimidation",
-      "attribute": "cha",
-      "name": {
-        "pt": "Intimidação",
-        "en": "Intimidation"
-      }
-    },
-    {
-      "id": "lore",
-      "attribute": "int",
-      "name": {
-        "pt": "Conhecimento",
-        "en": "Lore"
-      }
-    },
-    {
-      "id": "medicine",
-      "attribute": "wis",
-      "name": {
-        "pt": "Medicina",
-        "en": "Medicine"
-      }
-    },
-    {
-      "id": "nature",
-      "attribute": "wis",
-      "name": {
-        "pt": "Natureza",
-        "en": "Nature"
-      }
-    },
-    {
-      "id": "occultism",
-      "attribute": "int",
-      "name": {
-        "pt": "Ocultismo",
-        "en": "Occultism"
-      }
-    },
-    {
-      "id": "performance",
-      "attribute": "cha",
-      "name": {
-        "pt": "Atuação",
-        "en": "Performance"
-      }
-    },
-    {
-      "id": "piloting",
-      "attribute": "dex",
-      "name": {
-        "pt": "Pilotagem",
-        "en": "Piloting"
-      }
-    },
-    {
-      "id": "religion",
-      "attribute": "wis",
-      "name": {
-        "pt": "Religião",
-        "en": "Religion"
-      }
-    },
-    {
-      "id": "society",
-      "attribute": "int",
-      "name": {
-        "pt": "Sociedade",
-        "en": "Society"
-      }
-    },
-    {
-      "id": "stealth",
-      "attribute": "dex",
-      "name": {
-        "pt": "Furtividade",
-        "en": "Stealth"
-      }
-    },
-    {
-      "id": "survival",
-      "attribute": "wis",
-      "name": {
-        "pt": "Sobrevivência",
-        "en": "Survival"
-      }
-    },
-    {
-      "id": "thievery",
-      "attribute": "dex",
-      "name": {
-        "pt": "Ladroagem",
-        "en": "Thievery"
-      }
-    }
-  ],
-  "proficiency": {
-    "type": "ranks",
-    "ranks": [
-      {
-        "id": "untrained",
-        "bonus": 0,
-        "addLevel": false,
-        "name": {
-          "pt": "Destreinado",
-          "en": "Untrained"
-        }
-      },
-      {
-        "id": "trained",
-        "bonus": 2,
-        "addLevel": true,
-        "name": {
-          "pt": "Treinado",
-          "en": "Trained"
-        }
-      },
-      {
-        "id": "expert",
-        "bonus": 4,
-        "addLevel": true,
-        "name": {
-          "pt": "Especialista",
-          "en": "Expert"
-        }
-      },
-      {
-        "id": "master",
-        "bonus": 6,
-        "addLevel": true,
-        "name": {
-          "pt": "Mestre",
-          "en": "Master"
-        }
-      },
-      {
-        "id": "legendary",
-        "bonus": 8,
-        "addLevel": true,
-        "name": {
-          "pt": "Lendário",
-          "en": "Legendary"
-        }
-      }
+  {
+   "id": "concealed",
+   "name": {
+    "pt": "Ocultado",
+    "en": "Concealed"
+   },
+   "description": {
+    "pt": "Quem te ataca precisa passar num teste simples CD 5.",
+    "en": "Attackers must succeed at a DC 5 flat check."
+   }
+  },
+  {
+   "id": "confused",
+   "name": {
+    "pt": "Confuso",
+    "en": "Confused"
+   },
+   "description": {
+    "pt": "Ataca alvos aleatórios e não distingue aliados de inimigos.",
+    "en": "Attacks random targets and can't tell friend from foe."
+   }
+  },
+  {
+   "id": "dazzled",
+   "name": {
+    "pt": "Ofuscado",
+    "en": "Dazzled"
+   },
+   "description": {
+    "pt": "Tudo fica ocultado para você.",
+    "en": "Everything is concealed to you."
+   }
+  },
+  {
+   "id": "doomed",
+   "valued": true,
+   "name": {
+    "pt": "Condenado",
+    "en": "Doomed"
+   },
+   "description": {
+    "pt": "Você morre com um valor de morrendo menor (4 − condenado).",
+    "en": "You die at a lower dying value (4 − doomed)."
+   }
+  },
+  {
+   "id": "drained",
+   "valued": true,
+   "name": {
+    "pt": "Drenado",
+    "en": "Drained"
+   },
+   "description": {
+    "pt": "Penalidade em testes de Constituição e perde PV máximos por nível.",
+    "en": "Penalty to Constitution-based checks and lose max HP per level."
+   },
+   "effects": {
+    "modifiers": [
+     {
+      "to": [
+       "checks",
+       "saves"
+      ],
+      "amount": -1,
+      "attributes": [
+       "con"
+      ],
+      "per": "value",
+      "type": "status"
+     }
     ]
+   }
   },
-  "progression": {
-    "modes": [
-      "xp",
-      "milestone"
-    ],
-    "maxLevel": 20,
-    "xpPerLevel": 1000,
-    "levelUpBlockedDuring": [
-      "combat",
-      "turnMode"
+  {
+   "id": "dying",
+   "valued": true,
+   "name": {
+    "pt": "Morrendo",
+    "en": "Dying"
+   },
+   "description": {
+    "pt": "Inconsciente e à beira da morte; no valor 4 você morre.",
+    "en": "Unconscious and near death; at value 4 you die."
+   }
+  },
+  {
+   "id": "enfeebled",
+   "valued": true,
+   "name": {
+    "pt": "Debilitado",
+    "en": "Enfeebled"
+   },
+   "description": {
+    "pt": "Penalidade igual ao valor em testes e dano baseados em Força.",
+    "en": "Penalty equal to the value on Strength-based checks and damage."
+   },
+   "effects": {
+    "modifiers": [
+     {
+      "to": [
+       "checks",
+       "attacks"
+      ],
+      "amount": -1,
+      "attributes": [
+       "str"
+      ],
+      "per": "value",
+      "type": "status"
+     }
     ]
+   }
   },
-  "combat": {
-    "initiative": {
-      "roll": "1d20+perception",
-      "description": {
-        "pt": "Em geral rola-se Percepção; Furtividade ou outra perícia pode ser usada conforme a situação.",
-        "en": "Usually a Perception roll; Stealth or another skill may be used depending on the situation."
-      }
-    },
-    "actions": [
-      {
-        "id": "action",
-        "perTurn": 3,
-        "name": {
-          "pt": "Ações",
-          "en": "Actions"
-        },
-        "description": {
-          "pt": "Três ações por turno: Passada, Golpe, Erguer Escudo, conjurar (geralmente 2) etc.",
-          "en": "Three actions per turn: Stride, Strike, Raise a Shield, cast a spell (usually 2) etc."
-        }
-      },
-      {
-        "id": "reaction",
-        "perTurn": 1,
-        "name": {
-          "pt": "Reação",
-          "en": "Reaction"
-        },
-        "description": {
-          "pt": "Uma por rodada, disparada por um gatilho específico.",
-          "en": "One per round, triggered by a specific event."
-        }
-      },
-      {
-        "id": "free",
-        "name": {
-          "pt": "Ação Livre",
-          "en": "Free Action"
-        },
-        "description": {
-          "pt": "Não gasta ações; algumas têm gatilho.",
-          "en": "Costs no actions; some have a trigger."
-        }
-      },
-      {
-        "id": "map",
-        "name": {
-          "pt": "Penalidade de Ataques Múltiplos",
-          "en": "Multiple Attack Penalty"
-        },
-        "description": {
-          "pt": "2º ataque no turno −5, 3º em diante −10 (−4/−8 com armas ágeis).",
-          "en": "2nd attack in a turn −5, 3rd and later −10 (−4/−8 with agile weapons)."
-        }
-      }
+  {
+   "id": "frightened",
+   "valued": true,
+   "name": {
+    "pt": "Amedrontado",
+    "en": "Frightened"
+   },
+   "description": {
+    "pt": "Penalidade em todos os testes e CDs; diminui 1 ao fim do seu turno.",
+    "en": "Penalty to all checks and DCs; drops by 1 at the end of your turn."
+   },
+   "effects": {
+    "modifiers": [
+     {
+      "to": [
+       "checks",
+       "saves",
+       "attacks",
+       "ac",
+       "dcs",
+       "initiative"
+      ],
+      "amount": -1,
+      "per": "value",
+      "type": "status"
+     }
     ]
+   }
   },
-  "movement": {
-    "defaultSpeed": 7.5,
-    "unit": "m",
-    "gridSquare": 1.5,
-    "gridSquareFeet": 5,
-    "diagonal": "alternate5-10"
+  {
+   "id": "grabbed",
+   "name": {
+    "pt": "Agarrado",
+    "en": "Grabbed"
+   },
+   "description": {
+    "pt": "Imobilizado e desprevenido; manipular exige teste simples.",
+    "en": "Immobilized and off-guard; manipulate actions need a flat check."
+   },
+   "effects": {
+    "modifiers": [
+     {
+      "to": [
+       "ac"
+      ],
+      "amount": -2,
+      "type": "circumstance"
+     }
+    ]
+   }
   },
-  "conditions": [
-    {
-      "id": "blinded",
-      "name": {
-        "pt": "Cego",
-        "en": "Blinded"
-      },
-      "description": {
-        "pt": "Não enxerga: tudo está oculto para você e falha em testes de Percepção que dependem só de visão.",
-        "en": "Can't see: everything is hidden to you and you fail Perception checks that rely only on sight."
-      }
-    },
-    {
-      "id": "clumsy",
-      "valued": true,
-      "name": {
-        "pt": "Desajeitado",
-        "en": "Clumsy"
-      },
-      "description": {
-        "pt": "Penalidade igual ao valor em testes e CDs baseados em Destreza.",
-        "en": "Penalty equal to the value on Dexterity-based checks and DCs."
-      },
-      "effects": {
-        "modifiers": [
-          {
-            "to": [
-              "checks",
-              "saves",
-              "attacks",
-              "ac",
-              "dcs"
-            ],
-            "amount": -1,
-            "attributes": [
-              "dex"
-            ],
-            "per": "value",
-            "type": "status"
-          }
-        ]
-      }
-    },
-    {
-      "id": "concealed",
-      "name": {
-        "pt": "Ocultado",
-        "en": "Concealed"
-      },
-      "description": {
-        "pt": "Quem te ataca precisa passar num teste simples CD 5.",
-        "en": "Attackers must succeed at a DC 5 flat check."
-      }
-    },
-    {
-      "id": "confused",
-      "name": {
-        "pt": "Confuso",
-        "en": "Confused"
-      },
-      "description": {
-        "pt": "Ataca alvos aleatórios e não distingue aliados de inimigos.",
-        "en": "Attacks random targets and can't tell friend from foe."
-      }
-    },
-    {
-      "id": "dazzled",
-      "name": {
-        "pt": "Ofuscado",
-        "en": "Dazzled"
-      },
-      "description": {
-        "pt": "Tudo fica ocultado para você.",
-        "en": "Everything is concealed to you."
-      }
-    },
-    {
-      "id": "doomed",
-      "valued": true,
-      "name": {
-        "pt": "Condenado",
-        "en": "Doomed"
-      },
-      "description": {
-        "pt": "Você morre com um valor de morrendo menor (4 − condenado).",
-        "en": "You die at a lower dying value (4 − doomed)."
-      }
-    },
-    {
-      "id": "drained",
-      "valued": true,
-      "name": {
-        "pt": "Drenado",
-        "en": "Drained"
-      },
-      "description": {
-        "pt": "Penalidade em testes de Constituição e perde PV máximos por nível.",
-        "en": "Penalty to Constitution-based checks and lose max HP per level."
-      },
-      "effects": {
-        "modifiers": [
-          {
-            "to": [
-              "checks",
-              "saves"
-            ],
-            "amount": -1,
-            "attributes": [
-              "con"
-            ],
-            "per": "value",
-            "type": "status"
-          }
-        ]
-      }
-    },
-    {
-      "id": "dying",
-      "valued": true,
-      "name": {
-        "pt": "Morrendo",
-        "en": "Dying"
-      },
-      "description": {
-        "pt": "Inconsciente e à beira da morte; no valor 4 você morre.",
-        "en": "Unconscious and near death; at value 4 you die."
-      }
-    },
-    {
-      "id": "enfeebled",
-      "valued": true,
-      "name": {
-        "pt": "Debilitado",
-        "en": "Enfeebled"
-      },
-      "description": {
-        "pt": "Penalidade igual ao valor em testes e dano baseados em Força.",
-        "en": "Penalty equal to the value on Strength-based checks and damage."
-      },
-      "effects": {
-        "modifiers": [
-          {
-            "to": [
-              "checks",
-              "attacks"
-            ],
-            "amount": -1,
-            "attributes": [
-              "str"
-            ],
-            "per": "value",
-            "type": "status"
-          }
-        ]
-      }
-    },
-    {
-      "id": "frightened",
-      "valued": true,
-      "name": {
-        "pt": "Amedrontado",
-        "en": "Frightened"
-      },
-      "description": {
-        "pt": "Penalidade em todos os testes e CDs; diminui 1 ao fim do seu turno.",
-        "en": "Penalty to all checks and DCs; drops by 1 at the end of your turn."
-      },
-      "effects": {
-        "modifiers": [
-          {
-            "to": [
-              "checks",
-              "saves",
-              "attacks",
-              "ac",
-              "dcs",
-              "initiative"
-            ],
-            "amount": -1,
-            "per": "value",
-            "type": "status"
-          }
-        ]
-      }
-    },
-    {
-      "id": "grabbed",
-      "name": {
-        "pt": "Agarrado",
-        "en": "Grabbed"
-      },
-      "description": {
-        "pt": "Imobilizado e desprevenido; manipular exige teste simples.",
-        "en": "Immobilized and off-guard; manipulate actions need a flat check."
-      },
-      "effects": {
-        "modifiers": [
-          {
-            "to": [
-              "ac"
-            ],
-            "amount": -2,
-            "type": "circumstance"
-          }
-        ]
-      }
-    },
-    {
-      "id": "off_guard",
-      "name": {
-        "pt": "Desprevenido",
-        "en": "Off-Guard"
-      },
-      "description": {
-        "pt": "−2 de penalidade de circunstância na CA.",
-        "en": "−2 circumstance penalty to AC."
-      },
-      "effects": {
-        "modifiers": [
-          {
-            "to": [
-              "ac"
-            ],
-            "amount": -2,
-            "type": "circumstance"
-          }
-        ]
-      }
-    },
-    {
-      "id": "prone",
-      "name": {
-        "pt": "Caído",
-        "en": "Prone"
-      },
-      "description": {
-        "pt": "Desprevenido e −2 em ataques; só pode Rastejar ou Levantar.",
-        "en": "Off-guard and −2 to attacks; can only Crawl or Stand."
-      },
-      "effects": {
-        "modifiers": [
-          {
-            "to": [
-              "ac"
-            ],
-            "amount": -2,
-            "type": "circumstance"
-          },
-          {
-            "to": [
-              "attacks"
-            ],
-            "amount": -2,
-            "type": "circumstance"
-          }
-        ]
-      }
-    },
-    {
-      "id": "quickened",
-      "name": {
-        "pt": "Acelerado",
-        "en": "Quickened"
-      },
-      "description": {
-        "pt": "Ganha uma ação extra por turno, com uso limitado.",
-        "en": "Gain an extra action each turn, with limited uses."
-      }
-    },
-    {
-      "id": "sickened",
-      "valued": true,
-      "name": {
-        "pt": "Enjoado",
-        "en": "Sickened"
-      },
-      "description": {
-        "pt": "Penalidade em todos os testes e CDs; não pode ingerir nada.",
-        "en": "Penalty to all checks and DCs; can't ingest anything."
-      },
-      "effects": {
-        "modifiers": [
-          {
-            "to": [
-              "checks",
-              "saves",
-              "attacks",
-              "ac",
-              "dcs",
-              "initiative"
-            ],
-            "amount": -1,
-            "per": "value",
-            "type": "status"
-          }
-        ]
-      }
-    },
-    {
-      "id": "slowed",
-      "valued": true,
-      "name": {
-        "pt": "Lento",
-        "en": "Slowed"
-      },
-      "description": {
-        "pt": "Perde ações igual ao valor no início do turno.",
-        "en": "Lose actions equal to the value at the start of your turn."
-      }
-    },
-    {
-      "id": "stunned",
-      "valued": true,
-      "name": {
-        "pt": "Atordoado",
-        "en": "Stunned"
-      },
-      "description": {
-        "pt": "Perde ações conforme o valor; não pode agir.",
-        "en": "Lose actions based on the value; can't act."
-      }
-    },
-    {
-      "id": "stupefied",
-      "valued": true,
-      "name": {
-        "pt": "Estupefato",
-        "en": "Stupefied"
-      },
-      "description": {
-        "pt": "Penalidade em testes mentais e risco de falhar ao conjurar.",
-        "en": "Penalty to mental checks and a chance to lose spells."
-      },
-      "effects": {
-        "modifiers": [
-          {
-            "to": [
-              "checks",
-              "saves",
-              "attacks",
-              "dcs"
-            ],
-            "amount": -1,
-            "attributes": [
-              "int",
-              "wis",
-              "cha"
-            ],
-            "per": "value",
-            "type": "status"
-          }
-        ]
-      }
-    },
-    {
-      "id": "unconscious",
-      "name": {
-        "pt": "Inconsciente",
-        "en": "Unconscious"
-      },
-      "description": {
-        "pt": "Sem agir, −4 na CA, Percepção e Reflexos, e fica caído.",
-        "en": "Can't act, −4 to AC, Perception and Reflex, and prone."
-      },
-      "effects": {
-        "modifiers": [
-          {
-            "to": [
-              "ac"
-            ],
-            "amount": -4,
-            "type": "status"
-          },
-          {
-            "to": [
-              "saves"
-            ],
-            "amount": -4,
-            "attributes": [
-              "dex"
-            ],
-            "type": "status"
-          }
-        ]
-      }
-    },
-    {
-      "id": "wounded",
-      "valued": true,
-      "name": {
-        "pt": "Ferido",
-        "en": "Wounded"
-      },
-      "description": {
-        "pt": "Ao ficar morrendo de novo, soma este valor.",
-        "en": "Add this value when you gain dying again."
-      }
-    }
-  ],
-  "saves": [
-    {
-      "id": "fortitude",
-      "attribute": "con",
-      "name": {
-        "pt": "Fortitude",
-        "en": "Fortitude"
-      },
-      "abbr": {
-        "pt": "FORT",
-        "en": "FORT"
-      }
-    },
-    {
-      "id": "reflex",
-      "attribute": "dex",
-      "name": {
-        "pt": "Reflexos",
-        "en": "Reflex"
-      },
-      "abbr": {
-        "pt": "REF",
-        "en": "REF"
-      }
-    },
-    {
-      "id": "will",
-      "attribute": "wis",
-      "name": {
-        "pt": "Vontade",
-        "en": "Will"
-      },
-      "abbr": {
-        "pt": "VON",
-        "en": "WILL"
-      }
-    }
-  ],
-  "otherChecks": [
-    {
-      "id": "perception",
-      "attribute": "wis",
-      "name": {
-        "pt": "Percepção",
-        "en": "Perception"
-      },
-      "description": {
-        "pt": "Notar coisas; normalmente também é a rolagem de iniciativa.",
-        "en": "Noticing things; usually also your initiative roll."
-      }
-    }
-  ],
-  "classes": [
-    {
-      "id": "envoy",
-      "name": {
-        "pt": "Enviado",
-        "en": "Envoy"
-      },
-      "fields": {
-        "hp": 8
-      },
-      "keyAttribute": "cha"
-    },
-    {
-      "id": "mystic",
-      "name": {
-        "pt": "Místico",
-        "en": "Mystic"
-      },
-      "fields": {
-        "hp": 6
-      },
-      "keyAttribute": "wis"
-    },
-    {
-      "id": "operative",
-      "name": {
-        "pt": "Operativo",
-        "en": "Operative"
-      },
-      "fields": {
-        "hp": 8
-      },
-      "keyAttribute": "dex"
-    },
-    {
-      "id": "solarian",
-      "name": {
-        "pt": "Solariano",
-        "en": "Solarian"
-      },
-      "fields": {
-        "hp": 10
-      },
-      "keyAttribute": "str"
-    },
-    {
-      "id": "soldier",
-      "name": {
-        "pt": "Soldado",
-        "en": "Soldier"
-      },
-      "fields": {
-        "hp": 10
-      },
-      "keyAttribute": "con"
-    },
-    {
-      "id": "witchwarper",
-      "name": {
-        "pt": "Distorcedor",
-        "en": "Witchwarper"
-      },
-      "fields": {
-        "hp": 8
-      },
-      "keyAttribute": "int"
-    }
-  ],
-  "classDefaults": {
+  {
+   "id": "off_guard",
+   "name": {
+    "pt": "Desprevenido",
+    "en": "Off-Guard"
+   },
+   "description": {
+    "pt": "−2 de penalidade de circunstância na CA.",
+    "en": "−2 circumstance penalty to AC."
+   },
+   "effects": {
+    "modifiers": [
+     {
+      "to": [
+       "ac"
+      ],
+      "amount": -2,
+      "type": "circumstance"
+     }
+    ]
+   }
+  },
+  {
+   "id": "prone",
+   "name": {
+    "pt": "Caído",
+    "en": "Prone"
+   },
+   "description": {
+    "pt": "Desprevenido e −2 em ataques; só pode Rastejar ou Levantar.",
+    "en": "Off-guard and −2 to attacks; can only Crawl or Stand."
+   },
+   "effects": {
+    "modifiers": [
+     {
+      "to": [
+       "ac"
+      ],
+      "amount": -2,
+      "type": "circumstance"
+     },
+     {
+      "to": [
+       "attacks"
+      ],
+      "amount": -2,
+      "type": "circumstance"
+     }
+    ]
+   }
+  },
+  {
+   "id": "quickened",
+   "name": {
+    "pt": "Acelerado",
+    "en": "Quickened"
+   },
+   "description": {
+    "pt": "Ganha uma ação extra por turno, com uso limitado.",
+    "en": "Gain an extra action each turn, with limited uses."
+   }
+  },
+  {
+   "id": "sickened",
+   "valued": true,
+   "name": {
+    "pt": "Enjoado",
+    "en": "Sickened"
+   },
+   "description": {
+    "pt": "Penalidade em todos os testes e CDs; não pode ingerir nada.",
+    "en": "Penalty to all checks and DCs; can't ingest anything."
+   },
+   "effects": {
+    "modifiers": [
+     {
+      "to": [
+       "checks",
+       "saves",
+       "attacks",
+       "ac",
+       "dcs",
+       "initiative"
+      ],
+      "amount": -1,
+      "per": "value",
+      "type": "status"
+     }
+    ]
+   }
+  },
+  {
+   "id": "slowed",
+   "valued": true,
+   "name": {
+    "pt": "Lento",
+    "en": "Slowed"
+   },
+   "description": {
+    "pt": "Perde ações igual ao valor no início do turno.",
+    "en": "Lose actions equal to the value at the start of your turn."
+   }
+  },
+  {
+   "id": "stunned",
+   "valued": true,
+   "name": {
+    "pt": "Atordoado",
+    "en": "Stunned"
+   },
+   "description": {
+    "pt": "Perde ações conforme o valor; não pode agir.",
+    "en": "Lose actions based on the value; can't act."
+   }
+  },
+  {
+   "id": "stupefied",
+   "valued": true,
+   "name": {
+    "pt": "Estupefato",
+    "en": "Stupefied"
+   },
+   "description": {
+    "pt": "Penalidade em testes mentais e risco de falhar ao conjurar.",
+    "en": "Penalty to mental checks and a chance to lose spells."
+   },
+   "effects": {
+    "modifiers": [
+     {
+      "to": [
+       "checks",
+       "saves",
+       "attacks",
+       "dcs"
+      ],
+      "amount": -1,
+      "attributes": [
+       "int",
+       "wis",
+       "cha"
+      ],
+      "per": "value",
+      "type": "status"
+     }
+    ]
+   }
+  },
+  {
+   "id": "unconscious",
+   "name": {
+    "pt": "Inconsciente",
+    "en": "Unconscious"
+   },
+   "description": {
+    "pt": "Sem agir, −4 na CA, Percepção e Reflexos, e fica caído.",
+    "en": "Can't act, −4 to AC, Perception and Reflex, and prone."
+   },
+   "effects": {
+    "modifiers": [
+     {
+      "to": [
+       "ac"
+      ],
+      "amount": -4,
+      "type": "status"
+     },
+     {
+      "to": [
+       "saves"
+      ],
+      "amount": -4,
+      "attributes": [
+       "dex"
+      ],
+      "type": "status"
+     }
+    ]
+   }
+  },
+  {
+   "id": "wounded",
+   "valued": true,
+   "name": {
+    "pt": "Ferido",
+    "en": "Wounded"
+   },
+   "description": {
+    "pt": "Ao ficar morrendo de novo, soma este valor.",
+    "en": "Add this value when you gain dying again."
+   }
+  }
+ ],
+ "saves": [
+  {
+   "id": "fortitude",
+   "attribute": "con",
+   "name": {
+    "pt": "Fortitude",
+    "en": "Fortitude"
+   },
+   "abbr": {
+    "pt": "FORT",
+    "en": "FORT"
+   }
+  },
+  {
+   "id": "reflex",
+   "attribute": "dex",
+   "name": {
+    "pt": "Reflexos",
+    "en": "Reflex"
+   },
+   "abbr": {
+    "pt": "REF",
+    "en": "REF"
+   }
+  },
+  {
+   "id": "will",
+   "attribute": "wis",
+   "name": {
+    "pt": "Vontade",
+    "en": "Will"
+   },
+   "abbr": {
+    "pt": "VON",
+    "en": "WILL"
+   }
+  }
+ ],
+ "otherChecks": [
+  {
+   "id": "perception",
+   "attribute": "wis",
+   "name": {
+    "pt": "Percepção",
+    "en": "Perception"
+   },
+   "description": {
+    "pt": "Notar coisas; normalmente também é a rolagem de iniciativa.",
+    "en": "Noticing things; usually also your initiative roll."
+   }
+  }
+ ],
+ "classes": [
+  {
+   "id": "envoy",
+   "name": {
+    "pt": "Enviado",
+    "en": "Envoy"
+   },
+   "fields": {
     "hp": 8
+   },
+   "keyAttribute": "cha"
   },
-  "ancestries": [
-    {
-      "id": "android",
-      "name": {
-        "pt": "Androide",
-        "en": "Android"
-      },
-      "fields": {
-        "hp": 8,
-        "speed": 7.5
-      }
-    },
-    {
-      "id": "barathu",
-      "name": {
-        "pt": "Barathu",
-        "en": "Barathu"
-      },
-      "fields": {
-        "hp": 8,
-        "speed": 1.5
-      }
-    },
-    {
-      "id": "human",
-      "name": {
-        "pt": "Humano",
-        "en": "Human"
-      },
-      "fields": {
-        "hp": 8,
-        "speed": 7.5
-      }
-    },
-    {
-      "id": "kasatha",
-      "name": {
-        "pt": "Kasatha",
-        "en": "Kasatha"
-      },
-      "fields": {
-        "hp": 8,
-        "speed": 7.5
-      }
-    },
-    {
-      "id": "lashunta",
-      "name": {
-        "pt": "Lashunta",
-        "en": "Lashunta"
-      },
-      "fields": {
-        "hp": 6,
-        "speed": 7.5
-      }
-    },
-    {
-      "id": "pahtra",
-      "name": {
-        "pt": "Pahtra",
-        "en": "Pahtra"
-      },
-      "fields": {
-        "hp": 8,
-        "speed": 7.5
-      }
-    },
-    {
-      "id": "shirren",
-      "name": {
-        "pt": "Shirren",
-        "en": "Shirren"
-      },
-      "fields": {
-        "hp": 10,
-        "speed": 7.5
-      }
-    },
-    {
-      "id": "skittermander",
-      "name": {
-        "pt": "Skittermander",
-        "en": "Skittermander"
-      },
-      "fields": {
-        "hp": 6,
-        "speed": 7.5
-      }
-    },
-    {
-      "id": "vesk",
-      "name": {
-        "pt": "Vesk",
-        "en": "Vesk"
-      },
-      "fields": {
-        "hp": 10,
-        "speed": 6
-      }
-    },
-    {
-      "id": "ysoki",
-      "name": {
-        "pt": "Ysoki",
-        "en": "Ysoki"
-      },
-      "fields": {
-        "hp": 6,
-        "speed": 7.5
-      }
-    }
-  ],
-  "ancestryDefaults": {
+  {
+   "id": "mystic",
+   "name": {
+    "pt": "Místico",
+    "en": "Mystic"
+   },
+   "fields": {
+    "hp": 6
+   },
+   "keyAttribute": "wis"
+  },
+  {
+   "id": "operative",
+   "name": {
+    "pt": "Operativo",
+    "en": "Operative"
+   },
+   "fields": {
+    "hp": 8
+   },
+   "keyAttribute": "dex"
+  },
+  {
+   "id": "solarian",
+   "name": {
+    "pt": "Solariano",
+    "en": "Solarian"
+   },
+   "fields": {
+    "hp": 10
+   },
+   "keyAttribute": "str"
+  },
+  {
+   "id": "soldier",
+   "name": {
+    "pt": "Soldado",
+    "en": "Soldier"
+   },
+   "fields": {
+    "hp": 10
+   },
+   "keyAttribute": "con"
+  },
+  {
+   "id": "witchwarper",
+   "name": {
+    "pt": "Distorcedor",
+    "en": "Witchwarper"
+   },
+   "fields": {
+    "hp": 8
+   },
+   "keyAttribute": "int"
+  }
+ ],
+ "classDefaults": {
+  "hp": 8
+ },
+ "ancestries": [
+  {
+   "id": "android",
+   "name": {
+    "pt": "Androide",
+    "en": "Android"
+   },
+   "fields": {
     "hp": 8,
     "speed": 7.5
+   }
   },
-  "inputs": [
-    {
-      "id": "armorRank",
-      "type": "rank",
-      "default": 1,
-      "name": {
-        "pt": "Proficiência em armadura",
-        "en": "Armor proficiency"
-      },
-      "description": {
-        "pt": "Grau de proficiência na armadura vestida (ou sem armadura).",
-        "en": "Proficiency rank in your worn armor (or unarmored)."
-      }
-    },
-    {
-      "id": "armorItem",
-      "default": 0,
-      "name": {
-        "pt": "Bônus de item da armadura",
-        "en": "Armor item bonus"
-      }
-    },
-    {
-      "id": "dexCap",
-      "default": 99,
-      "name": {
-        "pt": "Limite de DES",
-        "en": "Dex cap"
-      }
-    },
-    {
-      "id": "shield",
-      "default": 0,
-      "name": {
-        "pt": "Escudo erguido",
-        "en": "Raised shield"
-      },
-      "description": {
-        "pt": "Bônus de circunstância enquanto o escudo está erguido.",
-        "en": "Circumstance bonus while the shield is raised."
-      }
-    },
-    {
-      "id": "acBonus",
-      "default": 0,
-      "name": {
-        "pt": "Outros bônus de CA",
-        "en": "Other AC bonuses"
-      }
-    },
-    {
-      "id": "hpBonus",
-      "default": 0,
-      "name": {
-        "pt": "PV extras",
-        "en": "Extra HP"
-      }
-    },
-    {
-      "id": "speedBonus",
-      "default": 0,
-      "name": {
-        "pt": "Deslocamento extra (m)",
-        "en": "Extra speed (m)"
-      }
-    }
-  ],
-  "derived": [
-    {
-      "id": "hp_max",
-      "name": {
-        "pt": "PV máximos",
-        "en": "Max HP"
-      },
-      "formula": "ancestry.hp + level * (class.hp + mod.con) + hpBonus",
-      "description": {
-        "pt": "PV da ancestralidade + (PV da classe + CON) por nível.",
-        "en": "Ancestry HP + (class HP + CON) per level."
-      }
-    },
-    {
-      "id": "ac",
-      "name": {
-        "pt": "Classe de Armadura",
-        "en": "Armor Class"
-      },
-      "affectedAs": "ac",
-      "attribute": "dex",
-      "formula": "10 + min(mod.dex, dexCap) + armorRank + armorItem + shield + acBonus + items.acBonus"
-    },
-    {
-      "id": "initiative",
-      "name": {
-        "pt": "Iniciativa (Percepção)",
-        "en": "Initiative (Perception)"
-      },
-      "affectedAs": "initiative",
-      "attribute": "wis",
-      "formula": "save.perception",
-      "rollable": true
-    },
-    {
-      "id": "speed",
-      "name": {
-        "pt": "Deslocamento",
-        "en": "Speed"
-      },
-      "unit": "m",
-      "formula": "ancestry.speed + speedBonus"
-    },
-    {
-      "id": "class_dc",
-      "name": {
-        "pt": "CD de classe",
-        "en": "Class DC"
-      },
-      "affectedAs": "dc",
-      "formula": "10 + max(mod.str, mod.dex, mod.con, mod.int, mod.wis, mod.cha) + prof.trained",
-      "description": {
-        "pt": "Aproximação: usa seu maior atributo e Treinado. Ajuste quando a ficha tiver atributo-chave.",
-        "en": "Approximation: uses your highest attribute and Trained."
-      }
-    }
-  ],
-  "levelFeatures": [
-    {
-      "levels": [
-        5,
-        10,
-        15,
-        20
-      ],
-      "text": {
-        "pt": "Quatro aumentos de atributo (+1 em cada, ou +½ acima de +4).",
-        "en": "Four attribute boosts (+1 each, or a partial boost above +4)."
-      }
-    },
-    {
-      "levels": [
-        3,
-        5,
-        7,
-        9,
-        11,
-        13,
-        15,
-        17,
-        19
-      ],
-      "text": {
-        "pt": "Aumento de perícia.",
-        "en": "Skill increase."
-      }
-    },
-    {
-      "levels": [
-        2,
-        4,
-        6,
-        8,
-        10,
-        12,
-        14,
-        16,
-        18,
-        20
-      ],
-      "text": {
-        "pt": "Talento de classe e talento de perícia.",
-        "en": "Class feat and skill feat."
-      }
-    },
-    {
-      "levels": [
-        3,
-        7,
-        11,
-        15,
-        19
-      ],
-      "text": {
-        "pt": "Talento geral.",
-        "en": "General feat."
-      }
-    },
-    {
-      "levels": [
-        5,
-        9,
-        13,
-        17
-      ],
-      "text": {
-        "pt": "Talento de ancestralidade.",
-        "en": "Ancestry feat."
-      }
-    }
-  ],
-  "inventory": {
-    "slots": [
-      {
-        "id": "head",
-        "name": {
-          "pt": "Cabeça (chapéu, elmo)",
-          "en": "Head (hat, helm)"
-        },
-        "icon": "head"
-      },
-      {
-        "id": "neck",
-        "name": {
-          "pt": "Pescoço (amuleto)",
-          "en": "Neck (amulet)"
-        },
-        "icon": "neck"
-      },
-      {
-        "id": "cloak",
-        "name": {
-          "pt": "Capa",
-          "en": "Cloak"
-        },
-        "icon": "cloak"
-      },
-      {
-        "id": "armor",
-        "name": {
-          "pt": "Armadura",
-          "en": "Armor"
-        },
-        "icon": "armor",
-        "special": "armor"
-      },
-      {
-        "id": "hands",
-        "name": {
-          "pt": "Mãos (luvas, manoplas)",
-          "en": "Hands (gloves, gauntlets)"
-        },
-        "icon": "hands"
-      },
-      {
-        "id": "feet",
-        "name": {
-          "pt": "Pés (botas)",
-          "en": "Feet (boots)"
-        },
-        "icon": "feet"
-      },
-      {
-        "id": "belt",
-        "name": {
-          "pt": "Cinto",
-          "en": "Belt"
-        },
-        "icon": "belt"
-      },
-      {
-        "id": "ring1",
-        "name": {
-          "pt": "Anel",
-          "en": "Ring"
-        },
-        "icon": "ring"
-      },
-      {
-        "id": "ring2",
-        "name": {
-          "pt": "Anel",
-          "en": "Ring"
-        },
-        "icon": "ring"
-      },
-      {
-        "id": "mainHand",
-        "name": {
-          "pt": "Mão principal",
-          "en": "Main hand"
-        },
-        "icon": "mainHand"
-      },
-      {
-        "id": "offHand",
-        "name": {
-          "pt": "Mão secundária",
-          "en": "Off hand"
-        },
-        "icon": "offHand"
-      }
-    ],
-    "weightUnit": "Volume",
-    "weightUnitEn": "Bulk",
-    "capacity": {
-      "encumbered": "5 + mod.str",
-      "max": "10 + mod.str"
-    },
-    "maxInvested": 10,
-    "rules": {
-      "pt": "Sobrecarregado acima de 5 + FOR de Volume; máximo 10 + FOR. Até 10 itens investidos.",
-      "en": "Encumbered above 5 + STR Bulk; maximum 10 + STR. Up to 10 invested items."
-    }
+  {
+   "id": "barathu",
+   "name": {
+    "pt": "Barathu",
+    "en": "Barathu"
+   },
+   "fields": {
+    "hp": 8,
+    "speed": 1.5
+   }
+  },
+  {
+   "id": "human",
+   "name": {
+    "pt": "Humano",
+    "en": "Human"
+   },
+   "fields": {
+    "hp": 8,
+    "speed": 7.5
+   }
+  },
+  {
+   "id": "kasatha",
+   "name": {
+    "pt": "Kasatha",
+    "en": "Kasatha"
+   },
+   "fields": {
+    "hp": 8,
+    "speed": 7.5
+   }
+  },
+  {
+   "id": "lashunta",
+   "name": {
+    "pt": "Lashunta",
+    "en": "Lashunta"
+   },
+   "fields": {
+    "hp": 6,
+    "speed": 7.5
+   }
+  },
+  {
+   "id": "pahtra",
+   "name": {
+    "pt": "Pahtra",
+    "en": "Pahtra"
+   },
+   "fields": {
+    "hp": 8,
+    "speed": 7.5
+   }
+  },
+  {
+   "id": "shirren",
+   "name": {
+    "pt": "Shirren",
+    "en": "Shirren"
+   },
+   "fields": {
+    "hp": 10,
+    "speed": 7.5
+   }
+  },
+  {
+   "id": "skittermander",
+   "name": {
+    "pt": "Skittermander",
+    "en": "Skittermander"
+   },
+   "fields": {
+    "hp": 6,
+    "speed": 7.5
+   }
+  },
+  {
+   "id": "vesk",
+   "name": {
+    "pt": "Vesk",
+    "en": "Vesk"
+   },
+   "fields": {
+    "hp": 10,
+    "speed": 6
+   }
+  },
+  {
+   "id": "ysoki",
+   "name": {
+    "pt": "Ysoki",
+    "en": "Ysoki"
+   },
+   "fields": {
+    "hp": 6,
+    "speed": 7.5
+   }
   }
+ ],
+ "ancestryDefaults": {
+  "hp": 8,
+  "speed": 7.5
+ },
+ "inputs": [
+  {
+   "id": "armorRank",
+   "type": "rank",
+   "default": 1,
+   "name": {
+    "pt": "Proficiência em armadura",
+    "en": "Armor proficiency"
+   },
+   "description": {
+    "pt": "Grau de proficiência na armadura vestida (ou sem armadura).",
+    "en": "Proficiency rank in your worn armor (or unarmored)."
+   }
+  },
+  {
+   "id": "armorItem",
+   "default": 0,
+   "name": {
+    "pt": "Bônus de item da armadura",
+    "en": "Armor item bonus"
+   }
+  },
+  {
+   "id": "dexCap",
+   "default": 99,
+   "name": {
+    "pt": "Limite de DES",
+    "en": "Dex cap"
+   }
+  },
+  {
+   "id": "shield",
+   "default": 0,
+   "name": {
+    "pt": "Escudo erguido",
+    "en": "Raised shield"
+   },
+   "description": {
+    "pt": "Bônus de circunstância enquanto o escudo está erguido.",
+    "en": "Circumstance bonus while the shield is raised."
+   }
+  },
+  {
+   "id": "acBonus",
+   "default": 0,
+   "name": {
+    "pt": "Outros bônus de CA",
+    "en": "Other AC bonuses"
+   }
+  },
+  {
+   "id": "hpBonus",
+   "default": 0,
+   "name": {
+    "pt": "PV extras",
+    "en": "Extra HP"
+   }
+  },
+  {
+   "id": "speedBonus",
+   "default": 0,
+   "name": {
+    "pt": "Deslocamento extra (m)",
+    "en": "Extra speed (m)"
+   }
+  }
+ ],
+ "derived": [
+  {
+   "id": "hp_max",
+   "name": {
+    "pt": "PV máximos",
+    "en": "Max HP"
+   },
+   "formula": "ancestry.hp + level * (class.hp + mod.con) + hpBonus",
+   "description": {
+    "pt": "PV da ancestralidade + (PV da classe + CON) por nível.",
+    "en": "Ancestry HP + (class HP + CON) per level."
+   }
+  },
+  {
+   "id": "ac",
+   "name": {
+    "pt": "Classe de Armadura",
+    "en": "Armor Class"
+   },
+   "affectedAs": "ac",
+   "attribute": "dex",
+   "formula": "10 + min(mod.dex, dexCap) + armorRank + armorItem + shield + acBonus + items.acBonus"
+  },
+  {
+   "id": "initiative",
+   "name": {
+    "pt": "Iniciativa (Percepção)",
+    "en": "Initiative (Perception)"
+   },
+   "affectedAs": "initiative",
+   "attribute": "wis",
+   "formula": "save.perception",
+   "rollable": true
+  },
+  {
+   "id": "speed",
+   "name": {
+    "pt": "Deslocamento",
+    "en": "Speed"
+   },
+   "unit": "m",
+   "formula": "ancestry.speed + speedBonus"
+  },
+  {
+   "id": "class_dc",
+   "name": {
+    "pt": "CD de classe",
+    "en": "Class DC"
+   },
+   "affectedAs": "dc",
+   "formula": "10 + max(mod.str, mod.dex, mod.con, mod.int, mod.wis, mod.cha) + prof.trained",
+   "description": {
+    "pt": "Aproximação: usa seu maior atributo e Treinado. Ajuste quando a ficha tiver atributo-chave.",
+    "en": "Approximation: uses your highest attribute and Trained."
+   }
+  }
+ ],
+ "levelFeatures": [
+  {
+   "levels": [
+    5,
+    10,
+    15,
+    20
+   ],
+   "text": {
+    "pt": "Quatro aumentos de atributo (+1 em cada, ou +½ acima de +4).",
+    "en": "Four attribute boosts (+1 each, or a partial boost above +4)."
+   }
+  },
+  {
+   "levels": [
+    3,
+    5,
+    7,
+    9,
+    11,
+    13,
+    15,
+    17,
+    19
+   ],
+   "text": {
+    "pt": "Aumento de perícia.",
+    "en": "Skill increase."
+   }
+  },
+  {
+   "levels": [
+    2,
+    4,
+    6,
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    20
+   ],
+   "text": {
+    "pt": "Talento de classe e talento de perícia.",
+    "en": "Class feat and skill feat."
+   }
+  },
+  {
+   "levels": [
+    3,
+    7,
+    11,
+    15,
+    19
+   ],
+   "text": {
+    "pt": "Talento geral.",
+    "en": "General feat."
+   }
+  },
+  {
+   "levels": [
+    5,
+    9,
+    13,
+    17
+   ],
+   "text": {
+    "pt": "Talento de ancestralidade.",
+    "en": "Ancestry feat."
+   }
+  }
+ ],
+ "inventory": {
+  "slots": [
+   {
+    "id": "head",
+    "name": {
+     "pt": "Cabeça (chapéu, elmo)",
+     "en": "Head (hat, helm)"
+    },
+    "icon": "head",
+    "accepts": [
+     "head"
+    ]
+   },
+   {
+    "id": "neck",
+    "name": {
+     "pt": "Pescoço (amuleto)",
+     "en": "Neck (amulet)"
+    },
+    "icon": "neck",
+    "accepts": [
+     "neck"
+    ]
+   },
+   {
+    "id": "cloak",
+    "name": {
+     "pt": "Capa",
+     "en": "Cloak"
+    },
+    "icon": "cloak",
+    "accepts": [
+     "cloak"
+    ]
+   },
+   {
+    "id": "armor",
+    "name": {
+     "pt": "Armadura",
+     "en": "Armor"
+    },
+    "icon": "armor",
+    "special": "armor",
+    "accepts": [
+     "armor"
+    ]
+   },
+   {
+    "id": "hands",
+    "name": {
+     "pt": "Mãos (luvas, manoplas)",
+     "en": "Hands (gloves, gauntlets)"
+    },
+    "icon": "hands",
+    "accepts": [
+     "hands"
+    ]
+   },
+   {
+    "id": "feet",
+    "name": {
+     "pt": "Pés (botas)",
+     "en": "Feet (boots)"
+    },
+    "icon": "feet",
+    "accepts": [
+     "feet"
+    ]
+   },
+   {
+    "id": "belt",
+    "name": {
+     "pt": "Cinto",
+     "en": "Belt"
+    },
+    "icon": "belt",
+    "accepts": [
+     "belt"
+    ]
+   },
+   {
+    "id": "ring1",
+    "name": {
+     "pt": "Anel",
+     "en": "Ring"
+    },
+    "icon": "ring",
+    "accepts": [
+     "ring"
+    ]
+   },
+   {
+    "id": "ring2",
+    "name": {
+     "pt": "Anel",
+     "en": "Ring"
+    },
+    "icon": "ring",
+    "accepts": [
+     "ring"
+    ]
+   },
+   {
+    "id": "mainHand",
+    "name": {
+     "pt": "Mão principal",
+     "en": "Main hand"
+    },
+    "icon": "mainHand",
+    "accepts": [
+     "weapon",
+     "shield",
+     "tool"
+    ]
+   },
+   {
+    "id": "offHand",
+    "name": {
+     "pt": "Mão secundária",
+     "en": "Off hand"
+    },
+    "icon": "offHand",
+    "accepts": [
+     "weapon",
+     "shield",
+     "tool"
+    ]
+   }
+  ],
+  "weightUnit": "Volume",
+  "weightUnitEn": "Bulk",
+  "capacity": {
+   "encumbered": "5 + mod.str",
+   "max": "10 + mod.str"
+  },
+  "maxInvested": 10,
+  "rules": {
+   "pt": "Sobrecarregado acima de 5 + FOR de Volume; máximo 10 + FOR. Até 10 itens investidos.",
+   "en": "Encumbered above 5 + STR Bulk; maximum 10 + STR. Up to 10 invested items."
+  },
+  "grid": {
+   "columns": 8,
+   "rows": 5
+  }
+ },
+ "itemTemplates": [
+  {
+   "name": {
+    "pt": "Kit médico",
+    "en": "Medical kit"
+   },
+   "kind": "gear",
+   "tags": [
+    "gear",
+    "tool"
+   ],
+   "qty": 1,
+   "weight": 1
+  },
+  {
+   "name": {
+    "pt": "Corda (15 m)",
+    "en": "Rope (50 ft)"
+   },
+   "kind": "gear",
+   "tags": [
+    "gear",
+    "tool"
+   ],
+   "qty": 1,
+   "weight": 0.1
+  },
+  {
+   "name": {
+    "pt": "Rações (1 semana)",
+    "en": "Rations (1 week)"
+   },
+   "kind": "consumable",
+   "tags": [
+    "consumable",
+    "food"
+   ],
+   "qty": 1,
+   "weight": 0.1
+  },
+  {
+   "name": {
+    "pt": "Lanterna",
+    "en": "Flashlight"
+   },
+   "kind": "gear",
+   "tags": [
+    "gear",
+    "tool"
+   ],
+   "qty": 1,
+   "weight": 0.1
+  },
+  {
+   "name": {
+    "pt": "Comunicador",
+    "en": "Comm unit"
+   },
+   "kind": "gear",
+   "tags": [
+    "gear",
+    "tool"
+   ],
+   "qty": 1,
+   "weight": 0.1
+  }
+ ],
+ "rulesReference": [
+  {
+   "id": "degrees",
+   "icon": "military_tech",
+   "name": {
+    "pt": "Testes e graus de sucesso",
+    "en": "Checks and degrees of success"
+   },
+   "entries": [
+    {
+     "name": {
+      "pt": "Graus de sucesso",
+      "en": "Degrees of Success"
+     },
+     "text": {
+      "pt": "Superar a CD em 10 ou mais é sucesso crítico; ficar 10 ou mais abaixo é falha crítica. Um 20 natural melhora o resultado em um grau, e um 1 natural piora em um grau.",
+      "en": "Superar a CD em 10 ou mais é sucesso crítico; ficar 10 ou mais abaixo é falha crítica. Um 20 natural melhora o resultado em um grau, e um 1 natural piora em um grau."
+     }
+    },
+    {
+     "name": {
+      "pt": "Teste simples",
+      "en": "Flat Check"
+     },
+     "text": {
+      "pt": "Rola 1d20 sem modificadores contra uma CD (ex.: 5 contra alvo ocultado, 11 contra escondido).",
+      "en": "Rola 1d20 sem modificadores contra uma CD (ex.: 5 contra alvo ocultado, 11 contra escondido)."
+     }
+    },
+    {
+     "name": {
+      "pt": "Tipos de bônus e penalidade",
+      "en": "Bonus and Penalty Types"
+     },
+     "text": {
+      "pt": "Bônus e penalidades de circunstância, item e status não se somam com outros do mesmo tipo: vale o maior bônus e a pior penalidade. Os sem tipo se somam.",
+      "en": "Bônus e penalidades de circunstância, item e status não se somam com outros do mesmo tipo: vale o maior bônus e a pior penalidade. Os sem tipo se somam."
+     }
+    }
+   ]
+  },
+  {
+   "id": "combat",
+   "icon": "sports_kabaddi",
+   "name": {
+    "pt": "Combate",
+    "en": "Combat"
+   },
+   "entries": [
+    {
+     "name": {
+      "pt": "Três ações",
+      "en": "Three Actions"
+     },
+     "text": {
+      "pt": "No seu turno você tem 3 ações e 1 reação. Atividades podem custar 2 ou 3 ações.",
+      "en": "No seu turno você tem 3 ações e 1 reação. Atividades podem custar 2 ou 3 ações."
+     }
+    },
+    {
+     "name": {
+      "pt": "Penalidade de ataques múltiplos",
+      "en": "Multiple Attack Penalty"
+     },
+     "text": {
+      "pt": "O 2º ataque no turno sofre −5 e o 3º em diante −10 (−4 e −8 com armas ágeis).",
+      "en": "O 2º ataque no turno sofre −5 e o 3º em diante −10 (−4 e −8 com armas ágeis)."
+     }
+    },
+    {
+     "name": {
+      "pt": "Desprevenido e flanquear",
+      "en": "Off-Guard and Flanking"
+     },
+     "text": {
+      "pt": "Um alvo entre você e um aliado (em lados opostos) está flanqueado e fica desprevenido: −2 de circunstância na CA.",
+      "en": "Um alvo entre você e um aliado (em lados opostos) está flanqueado e fica desprevenido: −2 de circunstância na CA."
+     }
+    },
+    {
+     "name": {
+      "pt": "Erguer escudo",
+      "en": "Raise a Shield"
+     },
+     "text": {
+      "pt": "Ação: soma o bônus do escudo à CA até o seu próximo turno. Permite usar Bloquear com Escudo.",
+      "en": "Ação: soma o bônus do escudo à CA até o seu próximo turno. Permite usar Bloquear com Escudo."
+     }
+    },
+    {
+     "name": {
+      "pt": "Morrer e ferido",
+      "en": "Dying and Wounded"
+     },
+     "text": {
+      "pt": "Com 0 PV você fica morrendo 1 (ou 2 se foi crítico) e faz testes de recuperação. Ao chegar a morrendo 4, morre. Ao se recuperar, fica ferido.",
+      "en": "Com 0 PV você fica morrendo 1 (ou 2 se foi crítico) e faz testes de recuperação. Ao chegar a morrendo 4, morre. Ao se recuperar, fica ferido."
+     }
+    }
+   ]
+  },
+  {
+   "id": "basic",
+   "icon": "bolt",
+   "name": {
+    "pt": "Ações básicas",
+    "en": "Basic actions"
+   },
+   "entries": [
+    {
+     "name": {
+      "en": "Aid"
+     },
+     "text": {
+      "en": "Gatilho: An ally is about to use an action that requires a skill check or attack roll.. You try to help your ally with a task. To use this reaction, you must first prepare to help, usually by using an action during your turn. You must …"
+     },
+     "cost": "Reaction"
+    },
+    {
+     "name": {
+      "en": "Arrest a Fall"
+     },
+     "text": {
+      "en": "Gatilho: You fall.. You attempt your choice of an Acrobatics check or Reflex save to slow your fall. The DC is typically 15, but it might be higher due to air turbulence …"
+     },
+     "cost": "Reaction"
+    },
+    {
+     "name": {
+      "en": "Avert Gaze"
+     },
+     "text": {
+      "en": "You avert your gaze from danger, such as a medusa's gaze. You gain a +2 circumstance bonus to saves against visual abilities that require you to look …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Burrow"
+     },
+     "text": {
+      "en": "You dig your way through dirt, sand, or a similar loose material at a rate up to your burrow Speed. You can't burrow through rock or other substances …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Crawl"
+     },
+     "text": {
+      "en": "You move 5 feet by crawling and continue to stay prone."
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Delay"
+     },
+     "text": {
+      "en": "Gatilho: Your turn begins.. You wait for the right moment to act. The rest of your turn doesn't happen yet. Instead, you're removed from the initiative order. You can return to …"
+     },
+     "cost": "Free Action"
+    },
+    {
+     "name": {
+      "en": "Dismiss"
+     },
+     "text": {
+      "en": "You end an effect that states you can Dismiss it. Dismissing ends the entire effect unless noted otherwise."
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Drop Prone"
+     },
+     "text": {
+      "en": "You fall prone."
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Escape"
+     },
+     "text": {
+      "en": "You attempt to escape from being grabbed, immobilized, or restrained. Choose one creature, object, spell effect, hazard, or other impediment imposing …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Fly"
+     },
+     "text": {
+      "en": "You move through the air up to your fly Speed. Moving upward (straight up or diagonally) uses the rules for moving through difficult terrain. You can …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Grab an Edge"
+     },
+     "text": {
+      "en": "Gatilho: You fall from or past an edge or handhold.. When you fall off or past an edge or other handhold, you can try to grab it, potentially stopping your fall. You must succeed at your choice of an …"
+     },
+     "cost": "Reaction"
+    },
+    {
+     "name": {
+      "en": "Interact"
+     },
+     "text": {
+      "en": "You use your hand or hands to manipulate an object or the terrain. You can grab an unattended or stored object, draw a weapon, swap a held item for …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Leap"
+     },
+     "text": {
+      "en": "You take a short horizontal or vertical jump. Jumping a greater distance requires using the Athletics skill for a High Jump or Long Jump.    …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Mount"
+     },
+     "text": {
+      "en": "You move onto the creature and ride it. If you're already mounted, you can instead use this action to dismount, moving off the mount into a space …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Point Out"
+     },
+     "text": {
+      "en": "You indicate a creature that you can see to one or more allies, gesturing in a direction and describing the distance verbally. That creature is …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Raise a Shield"
+     },
+     "text": {
+      "en": "You position your shield to protect yourself. When you have Raised a Shield, you gain its listed circumstance bonus to AC. Your shield remains raised …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Ready"
+     },
+     "text": {
+      "en": "You prepare to use an action that will occur outside your turn. Choose a single action or free action you can use, and designate a trigger. Your turn …"
+     },
+     "cost": "Two Actions"
+    },
+    {
+     "name": {
+      "en": "Release"
+     },
+     "text": {
+      "en": "You release something you're holding in your hand or hands. This might mean dropping an item, removing one hand from your weapon while continuing to …"
+     },
+     "cost": "Free Action"
+    },
+    {
+     "name": {
+      "en": "Seek"
+     },
+     "text": {
+      "en": "You scan an area for signs of creatures or objects, possibly including secret doors or hazards. Choose an area to scan. The GM determines the area …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Sense Motive"
+     },
+     "text": {
+      "en": "You try to tell whether a creature's behavior is abnormal. Choose one creature and assess it for odd body language, signs of nervousness, and other …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Stand"
+     },
+     "text": {
+      "en": "You stand up from being prone."
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Step"
+     },
+     "text": {
+      "en": "You carefully move 5 feet. Unlike most types of movement, Stepping doesn't trigger reactions, such as Reactive Strike, that can be triggered by move …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Stride"
+     },
+     "text": {
+      "en": "You move up to your Speed."
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Strike"
+     },
+     "text": {
+      "en": "You attack with a weapon you're wielding or with an unarmed attack, targeting one creature within your reach (for a melee attack) or within range …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Sustain"
+     },
+     "text": {
+      "en": "Choose one of your effects that has a sustained duration or lists a special benefit when you Sustain it. Most such effects come from spells or magic …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Take Cover"
+     },
+     "text": {
+      "en": "You press yourself against a wall or duck behind an obstacle to take better advantage of cover. If you would have standard cover, you instead gain …"
+     },
+     "cost": "Single Action"
+    }
+   ]
+  },
+  {
+   "id": "skill",
+   "icon": "psychology",
+   "name": {
+    "pt": "Ações de perícia",
+    "en": "Skill actions"
+   },
+   "entries": [
+    {
+     "name": {
+      "en": "Administer First Aid"
+     },
+     "text": {
+      "en": "You perform first aid on an adjacent creature that is dying or bleeding. If a creature is both dying and bleeding, choose which ailment you're trying …"
+     },
+     "cost": "Two Actions"
+    },
+    {
+     "name": {
+      "en": "Balance"
+     },
+     "text": {
+      "en": "You move across a narrow surface or uneven ground, attempting an Acrobatics check against its Balance DC. You are off-guard while on a narrow surface …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Borrow an Arcane Spell"
+     },
+     "text": {
+      "en": "If you're an arcane spellcaster who prepares spells, you can attempt to prepare a spell from someone else's arcane spellbook, arcane witch familiar, …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Climb"
+     },
+     "text": {
+      "en": "You attempt an Athletics check to move a maximum distance of 5 feet up, down, or across an incline. You're off-guard while climbing unless you have a …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Coerce"
+     },
+     "text": {
+      "en": "With threats either veiled or overt, you attempt to bully a creature into doing what you want. You must spend at least 1 minute of conversation with …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Command an Animal"
+     },
+     "text": {
+      "en": "You issue an order to an animal. Attempt a Nature check against the animal's Will DC. The GM might adjust the DC if the animal has a good attitude …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Conceal an Object"
+     },
+     "text": {
+      "en": "You hide a small object on your person (such as a weapon of light Bulk). When you try to sneak a concealed object past someone who might notice it, …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Cover Tracks"
+     },
+     "text": {
+      "en": "You cover your tracks, moving up to half your travel Speed. You don't need to attempt a Survival check to cover your tracks, but anyone tracking you …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Create a Diversion"
+     },
+     "text": {
+      "en": "With a gesture, a trick, or some distracting words, you can create a diversion that draws creatures' attention elsewhere. If you use a gesture or …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Decipher Writing"
+     },
+     "text": {
+      "en": "You attempt to decipher complicated writing or literature on an obscure topic. This usually takes 1 minute per page of text, but might take longer …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Demoralize"
+     },
+     "text": {
+      "en": "With a sudden shout, a well-timed taunt, or a cutting put-down, you can shake an enemy's resolve. Choose a creature within 30 feet of you who you're …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Disable a Device"
+     },
+     "text": {
+      "en": "This action allows you to disarm a trap or another complex device. Often, a device requires numerous successes before becoming disabled, depending on …"
+     },
+     "cost": "Two Actions"
+    },
+    {
+     "name": {
+      "en": "Disarm"
+     },
+     "text": {
+      "en": "You try to knock an item out of a creature's grasp. Attempt an Athletics check against the target's Reflex DC."
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Feint"
+     },
+     "text": {
+      "en": "With a misleading flourish, you leave an opponent unprepared for your real attack. Attempt a Deception check against your target's Perception DC."
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Force Open"
+     },
+     "text": {
+      "en": "Using your body, a lever, or some other tool, you attempt to forcefully open a door, window, container or heavy gate. With a high enough result, you …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Gather Information"
+     },
+     "text": {
+      "en": "You canvass local markets, taverns, and gathering places in an attempt to learn about a specific individual or topic. The GM determines the DC of the …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Grapple"
+     },
+     "text": {
+      "en": "Attempt an Athletics check against the target's Fortitude DC. You can Grapple a target you already have grabbed or restrained without having a hand …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Hide"
+     },
+     "text": {
+      "en": "You huddle behind cover or greater cover or deeper into concealment to become hidden, rather than observed. The GM  rolls your Stealth check in …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "High Jump"
+     },
+     "text": {
+      "en": "You Stride, then attempt a DC 30 Athletics check to jump vertically. If you didn't Stride at least 10 feet, you automatically fail. This DC might be …"
+     },
+     "cost": "Two Actions"
+    },
+    {
+     "name": {
+      "en": "Identify Alchemy"
+     },
+     "text": {
+      "en": "You can identify the nature of an alchemical item with 10 minutes of testing using your alchemist's toolkit. If your attempt is interrupted in any …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Identify Magic"
+     },
+     "text": {
+      "en": "Once you discover that an item, location, or ongoing effect is magical, you can spend 10 minutes to try to identify the particulars of its magic. If …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Impersonate"
+     },
+     "text": {
+      "en": "You create a disguise to pass yourself off as someone or something you are not. Assembling a convincing disguise takes 10 minutes and requires a …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Lie"
+     },
+     "text": {
+      "en": "You try to fool someone with an untruth. Doing so takes at least 1 round, or longer if the lie is elaborate. You roll a single Deception check and …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Long Jump"
+     },
+     "text": {
+      "en": "You Stride, then attempt a DC 15 Athletics check to make a long jump in the direction you were Striding. If you didn't Stride at least 10 feet, you …"
+     },
+     "cost": "Two Actions"
+    },
+    {
+     "name": {
+      "en": "Make an Impression"
+     },
+     "text": {
+      "en": "With at least 1 minute of conversation, during which you engage in charismatic overtures, flattery, and other acts of goodwill, you seek to make a …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Maneuver in Flight"
+     },
+     "text": {
+      "en": "You try a difficult maneuver while flying. Attempt an Acrobatics check. The GM determines what maneuvers are possible, but they rarely allow you to …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Palm an Object"
+     },
+     "text": {
+      "en": "You pick up a small, unattended object and try not to be noticed. Roll a single Thievery check against the Perception DCs of all creatures who are …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Perform"
+     },
+     "text": {
+      "en": "When making a brief performance—one song, a quick dance, or a few jokes—you use the Perform action. This action is most useful when you want to prove …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Pick a Lock"
+     },
+     "text": {
+      "en": "Opening a lock without a key is very similar to Disabling a Device, but the DC of the check is determined by the complexity and construction of the …"
+     },
+     "cost": "Two Actions"
+    },
+    {
+     "name": {
+      "en": "Recall Knowledge"
+     },
+     "text": {
+      "en": "You attempt a skill check to try to remember a bit of knowledge regarding a topic related to that skill. Suggest which skill you'd like to use and …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Repair"
+     },
+     "text": {
+      "en": "You spend 10 minutes attempting to fix a damaged item, placing the item on a stable surface and using the repair toolkit with both hands. Roll a …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Reposition"
+     },
+     "text": {
+      "en": "You muscle a creature or object around. Attempt an Athletics check against the target's Fortitude DC."
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Request"
+     },
+     "text": {
+      "en": "You can make a request of a creature that's friendly or helpful to you. You must couch the request in terms that the target would accept given their …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Sense Direction"
+     },
+     "text": {
+      "en": "Using the stars, the position of the sun, traits of the geography or flora, or the behavior of fauna, you can stay oriented in the wild. Typically, …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Shove"
+     },
+     "text": {
+      "en": "You push a creature away from you. Attempt an Athletics check against your target's Fortitude DC."
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Sneak"
+     },
+     "text": {
+      "en": "You attempt to move to another place while becoming or staying undetected. Stride up to half your Speed. (You can use Sneak while Burrowing, …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Squeeze"
+     },
+     "text": {
+      "en": "You contort yourself to squeeze through a space so small you can barely fit through. This action is for exceptionally small spaces; many tight spaces …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Steal"
+     },
+     "text": {
+      "en": "You try to take a small object from another creature without being noticed. Typically, you can Steal only an object of negligible Bulk, you must have …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Swim"
+     },
+     "text": {
+      "en": "You attempt an Athletics check to move a maximum distance of 10 feet through water. The GM determines the DC based on the turbulence or danger of the …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Track"
+     },
+     "text": {
+      "en": "You follow tracks, moving at up to half your travel Speed. After a successful check to Track, you can continue following the tracks at half your …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Treat Poison"
+     },
+     "text": {
+      "en": "You treat a patient to prevent the spread of poison. Attempt a Medicine check against the poison's DC. After you attempt to Treat a Poison for a …"
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Treat Wounds"
+     },
+     "text": {
+      "en": "You spend 10 minutes treating one injured living creature (targeting yourself, if you so choose). The target is then temporarily immune to Treat …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Trip"
+     },
+     "text": {
+      "en": "You try to knock a creature to the ground. Attempt an Athletics check against the target's Reflex DC."
+     },
+     "cost": "Single Action"
+    },
+    {
+     "name": {
+      "en": "Tumble Through"
+     },
+     "text": {
+      "en": "You Stride up to your Speed. During this movement, you can try to move through the space of one enemy. Attempt an Acrobatics check against the …"
+     },
+     "cost": "Single Action"
+    }
+   ]
+  },
+  {
+   "id": "explore",
+   "icon": "explore",
+   "name": {
+    "pt": "Atividades de exploração",
+    "en": "Exploration activities"
+   },
+   "entries": [
+    {
+     "name": {
+      "en": "Avoid Notice"
+     },
+     "text": {
+      "en": "You attempt a Stealth check to avoid notice while traveling at half speed. If you're Avoiding Notice at the start of an encounter, you usually roll a …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Defend"
+     },
+     "text": {
+      "en": "You move at half your travel speed with your shield raised. If combat breaks out, you gain the benefits of Raising a Shield before your first turn …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Detect Magic"
+     },
+     "text": {
+      "en": "You cast  detect magic  at regular intervals. You move at half your travel speed or slower. You have no chance of accidentally overlooking a magic …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Follow the Expert"
+     },
+     "text": {
+      "en": "Choose an ally attempting a recurring skill check while exploring, such as climbing, or performing a different exploration tactic that requires a …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Hustle"
+     },
+     "text": {
+      "en": "You strain yourself to move at double your travel speed. You can Hustle only for a number of minutes equal to your Constitution modifier × 10 …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Investigate"
+     },
+     "text": {
+      "en": "You seek out information about your surroundings while traveling at half speed. You use Recall Knowledge as a secret check to discover clues among …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Refocus"
+     },
+     "text": {
+      "en": "You spend 10 minutes performing deeds to restore your magical connection. This restores 1 Focus Point to your focus pool. The deeds you need to …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Repeat a Spell"
+     },
+     "text": {
+      "en": "You repeatedly cast the same spell while moving at half speed. Typically, this spell is a cantrip that you want to have in effect in the event a …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Scout"
+     },
+     "text": {
+      "en": "You scout ahead and behind the group to watch danger, moving at half speed. At the start of the next encounter, every creature in your party gains a …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Search"
+     },
+     "text": {
+      "en": "You Seek meticulously for hidden doors, concealed hazards, and so on. You can usually make an educated guess as to which locations are best to check …"
+     },
+     "cost": ""
+    }
+   ]
+  },
+  {
+   "id": "downtime",
+   "icon": "hourglass_bottom",
+   "name": {
+    "pt": "Tempo livre",
+    "en": "Downtime"
+   },
+   "entries": [
+    {
+     "name": {
+      "en": "Craft"
+     },
+     "text": {
+      "en": "You can make an item from raw materials. You need the Alchemical Crafting skill feat to create alchemical items and the Magical Crafting skill feat …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Create Forgery"
+     },
+     "text": {
+      "en": "You create a forged document, usually over the course of a day or a week. The GM rolls a secret DC 20 Society check. If you need to forge a specific …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Earn Income"
+     },
+     "text": {
+      "en": "You use one of your skills to make money during downtime. The GM assigns a task level representing the most lucrative job available. You can search …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Learn a Spell"
+     },
+     "text": {
+      "en": "You can gain access to a new spell of your tradition from someone who knows that spell or from magical writing like a spellbook or scroll. If you can …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Long-Term Rest"
+     },
+     "text": {
+      "en": "You can spend an entire day and night resting during downtime to recover Hit Points equal to your Constitution modifier (minimum 1) multiplied by …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Subsist"
+     },
+     "text": {
+      "en": "You try to provide food and shelter for yourself, and possibly others as well, with a standard of living described here. The GM determines the DC …"
+     },
+     "cost": ""
+    },
+    {
+     "name": {
+      "en": "Treat Disease"
+     },
+     "text": {
+      "en": "You spend at least 8 hours caring for a diseased creature. Attempt a Medicine check against the disease's DC. After you attempt to Treat a Disease …"
+     },
+     "cost": ""
+    }
+   ]
+  }
+ ]
 }

@@ -1,0 +1,199 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/l10n.dart';
+import '../theme.dart';
+import '../widgets/hub_widgets.dart';
+import 'character_sheet.dart';
+
+/// Aba "Classe": níveis por classe (multiclasse na 5e), escolha de subclasse,
+/// habilidades de classe liberadas e as próximas, e talentos/arquétipos extras.
+class ClassFeaturesTab extends StatelessWidget {
+  const ClassFeaturesTab({super.key, required this.sheet});
+  final CharacterSheet sheet;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final e = sheet.engine;
+    final c = sheet.character;
+    final entries = e.classEntries(c);
+
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      if (entries.isEmpty)
+        Text(s.t('class.none'), style: const TextStyle(color: HubColors.textMuted)),
+      for (final entry in entries) _ClassCard(sheet: sheet, entry: entry),
+      if (e.allowsMulticlass)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(s.t('class.multiclassHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+        ),
+      SectionTitle(e.allowsMulticlass ? s.t('class.extraFeats') : s.t('class.extraFeatsPaizo')),
+      for (final f in c.features)
+        Card(
+          child: ListTile(
+            dense: true,
+            leading: const Icon(Icons.star_outline, color: HubColors.gold),
+            title: Text('${f['name']}'),
+            subtitle: Text([
+              if ((f['source'] as String?)?.isNotEmpty ?? false) '${f['source']}',
+              if ((f['description'] as String?)?.isNotEmpty ?? false) '${f['description']}',
+            ].join(' · ')),
+            onTap: () => _editFeature(context, f),
+            trailing: IconButton(
+              icon: const Icon(Icons.delete_outline, size: 18),
+              onPressed: () {
+                c.features.remove(f);
+                sheet.onChanged();
+              },
+            ),
+          ),
+        ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: () => _editFeature(context, null),
+          icon: const Icon(Icons.add),
+          label: Text(s.t('class.addFeat')),
+        ),
+      ),
+    ]);
+  }
+
+  Future<void> _editFeature(BuildContext context, Map<String, dynamic>? f) async {
+    final s = context.strings;
+    final name = TextEditingController(text: f?['name'] as String? ?? '');
+    final source = TextEditingController(text: f?['source'] as String? ?? '');
+    final desc = TextEditingController(text: f?['description'] as String? ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t('class.addFeat')),
+        content: SizedBox(
+          width: 420,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: name, autofocus: true, decoration: InputDecoration(labelText: s.t('inv.name'))),
+            TextField(controller: source, decoration: InputDecoration(labelText: s.t('class.featSource'))),
+            TextField(controller: desc, minLines: 3, maxLines: 8, decoration: InputDecoration(labelText: s.t('inv.notes'))),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('common.cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('common.save'))),
+        ],
+      ),
+    );
+    if (ok != true || name.text.trim().isEmpty) return;
+    final data = {'name': name.text.trim(), 'source': source.text.trim(), 'description': desc.text.trim()};
+    if (f == null) {
+      sheet.character.features.add(data);
+    } else {
+      f
+        ..clear()
+        ..addAll(data);
+    }
+    sheet.onChanged();
+  }
+}
+
+class _ClassCard extends StatelessWidget {
+  const _ClassCard({required this.sheet, required this.entry});
+  final CharacterSheet sheet;
+  final Map<String, dynamic> entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final e = sheet.engine;
+    final c = sheet.character;
+    final cls = e.classById(entry['classId']);
+    final level = (entry['level'] as num?)?.toInt() ?? 1;
+    final subs = ((cls?['subclasses'] as List?) ?? const []).whereType<Map>().toList();
+    final subLevel = (cls?['subclassLevel'] as num?)?.toInt() ?? 3;
+    final unlocked = level >= subLevel;
+    final have = e.featuresFor(c, entry);
+    final next = e.featuresFor(c, entry, upcoming: true).take(4).toList();
+    final sub = e.subclassOf(entry);
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: Text('${s.pick(cls?['name'] ?? entry['classId'])} · ${s.t('sheet.level', {'n': '$level'})}',
+                  style: const TextStyle(fontFamily: headingFont, fontSize: 20, fontWeight: FontWeight.w700)),
+            ),
+          ]),
+          if (subs.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Tooltip(
+              message: unlocked ? '' : s.t('class.subclassAt', {'n': '$subLevel'}),
+              child: DropdownButtonFormField<String?>(
+                key: ValueKey('${c.id}-${entry['classId']}-${entry['subclassId']}'),
+                initialValue: entry['subclassId'] as String?,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  isDense: true,
+                  labelText: cls?['subclassLabel'] != null ? s.pick(cls!['subclassLabel']) : s.t('class.subclass'),
+                  helperText: unlocked ? null : s.t('class.subclassAt', {'n': '$subLevel'}),
+                ),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('—')),
+                  for (final sc in subs)
+                    DropdownMenuItem(value: sc['id'] as String, child: Text(s.pick(sc['name']))),
+                ],
+                onChanged: unlocked
+                    ? (v) {
+                        e.ensureClassLevels(c);
+                        final target = c.classLevels.firstWhere((x) => x['classId'] == entry['classId']);
+                        target['subclassId'] = v;
+                        sheet.onChanged();
+                      }
+                    : null,
+              ),
+            ),
+            if (sub?['description'] != null && s.pick(sub!['description']).isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(s.pick(sub['description']), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+              ),
+          ],
+          SectionTitle(s.t('class.features')),
+          for (final f in have)
+            ExpansionTile(
+              dense: true,
+              tilePadding: EdgeInsets.zero,
+              leading: CircleAvatar(
+                radius: 13,
+                backgroundColor: HubColors.goldDeep,
+                child: Text('${f['level']}', style: const TextStyle(fontSize: 11, color: Colors.black)),
+              ),
+              title: Text(s.pick(f['name'])),
+              childrenPadding: const EdgeInsets.only(left: 40, bottom: 8),
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(s.pick(f['description']), style: const TextStyle(fontSize: 13, height: 1.4)),
+                ),
+              ],
+            ),
+          if (next.isNotEmpty) ...[
+            SectionTitle(s.t('class.upcoming')),
+            for (final f in next)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(
+                  radius: 13,
+                  backgroundColor: Colors.white12,
+                  child: Text('${f['level']}', style: const TextStyle(fontSize: 11)),
+                ),
+                title: Text(s.pick(f['name']), style: const TextStyle(color: HubColors.textMuted)),
+              ),
+          ],
+        ]),
+      ),
+    );
+  }
+}

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../games/game_system.dart';
 import 'character.dart';
 import 'formula.dart';
@@ -197,6 +199,7 @@ class RulesEngine {
     // Bônus de itens equipados (ex.: anel de proteção) e carga carregada.
     v['items.acBonus'] = c.equippedItems.fold<num>(0, (a, i) => a + ((i['acBonus'] as num?) ?? 0));
     v['items.load'] = carriedLoad(c);
+    v['classHp'] = _classHp(c);
     void fields(String prefix, List<Map<String, dynamic>> list, Map<String, dynamic>? chosen,
         String defaultsKey) {
       final defaults = system.mapOf(defaultsKey);
@@ -465,7 +468,8 @@ class RulesEngine {
 
   /// Sobe um nível. Lança [StateError] se não houver level up disponível
   /// ou se a mesa estiver num modo que bloqueia.
-  LevelUpResult levelUp(Character c, TableMode mode) {
+  /// [classId]: na 5e com multiclasse, em qual classe subir (pode ser nova).
+  LevelUpResult levelUp(Character c, TableMode mode, {String? classId}) {
     if (levelUpBlocked(mode)) throw StateError('level up bloqueado no modo ${mode.name}');
     if (!levelUpAvailable(c)) throw StateError('sem level up disponível');
     final before = maxHp(c);
@@ -474,7 +478,18 @@ class RulesEngine {
     } else if (_prog['xpTable'] == null && _prog['xpPerLevel'] != null) {
       c.xp -= (_prog['xpPerLevel'] as num).toInt(); // PF2e: XP volta a contar do zero
     }
+    final perClass = c.classLevels.isNotEmpty || (classId != null && classId != c.classId);
+    if (perClass) ensureClassLevels(c); // registra a classe atual antes de subir
     c.level++;
+    if (perClass) {
+      final target = classId ?? c.classLevels.first['classId'];
+      final entry = c.classLevels.where((e) => e['classId'] == target).firstOrNull;
+      if (entry != null) {
+        entry['level'] = ((entry['level'] as num?)?.toInt() ?? 0) + 1;
+      } else {
+        c.classLevels.add({'classId': target, 'level': 1});
+      }
+    }
     final gained = maxHp(c) - before;
     c.hp += gained;
     final features = system
@@ -617,6 +632,194 @@ class RulesEngine {
     return out;
   }
 
+  // ---------- Classes, subclasses e multiclasse ----------
+
+  /// Pode ter mais de uma classe (5e). No Paizo, "multiclasse" é por arquétipos.
+  bool get allowsMulticlass => system.raw['multiclass'] == true;
+
+  /// Níveis por classe do personagem (sempre ao menos a classe principal).
+  List<Map<String, dynamic>> classEntries(Character c) {
+    if (c.classLevels.isNotEmpty) return c.classLevels;
+    if (c.classId == null) return const [];
+    return [
+      {'classId': c.classId, 'level': c.level},
+    ];
+  }
+
+  /// Garante que [Character.classLevels] esteja preenchido (antes de editar).
+  void ensureClassLevels(Character c) {
+    if (c.classLevels.isEmpty && c.classId != null) {
+      c.classLevels.add({'classId': c.classId, 'level': c.level});
+    }
+  }
+
+  Map<String, dynamic>? classById(Object? id) => classes.where((k) => k['id'] == id).firstOrNull;
+
+  Map<String, dynamic>? subclassOf(Map<String, dynamic> entry) {
+    final cls = classById(entry['classId']);
+    return ((cls?['subclasses'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .where((s) => s['id'] == entry['subclassId'])
+        .firstOrNull;
+  }
+
+  /// Habilidades de classe e subclasse até o nível atual de cada classe.
+  List<Map<String, dynamic>> featuresFor(Character c, Map<String, dynamic> entry, {bool upcoming = false}) {
+    final cls = classById(entry['classId']);
+    final lvl = (entry['level'] as num?)?.toInt() ?? 1;
+    final all = [
+      ...((cls?['features'] as List?) ?? const []).whereType<Map>(),
+      ...((subclassOf(entry)?['features'] as List?) ?? const []).whereType<Map>(),
+    ].map((m) => Map<String, dynamic>.from(m)).toList()
+      ..sort((a, b) => ((a['level'] as num?) ?? 0).compareTo((b['level'] as num?) ?? 0));
+    return all
+        .where((f) => upcoming ? ((f['level'] as num?) ?? 0) > lvl : ((f['level'] as num?) ?? 0) <= lvl)
+        .toList();
+  }
+
+  /// PV de classe na 5e com multiclasse: dado cheio no 1º nível da primeira
+  /// classe e a média (metade + 1) em todos os outros níveis.
+  num _classHp(Character c) {
+    final entries = classEntries(c);
+    if (entries.isEmpty) return ((system.mapOf('classDefaults')['hitDie'] as num?) ?? 8) * 1.0;
+    num total = 0;
+    var first = true;
+    for (final e in entries) {
+      final hd = ((classById(e['classId'])?['fields'] as Map?)?['hitDie'] as num?) ??
+          (system.mapOf('classDefaults')['hitDie'] as num?) ??
+          8;
+      final lvl = (e['level'] as num?)?.toInt() ?? 1;
+      for (var i = 0; i < lvl; i++) {
+        total += first ? hd : (hd / 2).floor() + 1;
+        first = false;
+      }
+    }
+    return total;
+  }
+
+  // ---------- Magias ----------
+
+  Map<String, dynamic> get spellCfg => system.mapOf('spellcasting');
+  List<Map<String, dynamic>> get allSpells => system.listOf('spells');
+  Map<String, dynamic>? spellById(Object? id) => allSpells.where((s) => s['id'] == id).firstOrNull;
+
+  /// Classes conjuradoras do personagem, com o nível em cada uma.
+  List<(Map<String, dynamic>, int)> casterClasses(Character c) => [
+        for (final e in classEntries(c))
+          if (classById(e['classId']) case final cls? when cls['spellcasting'] is Map)
+            (cls, (e['level'] as num?)?.toInt() ?? 1),
+      ];
+
+  /// Atributo de conjuração principal (primeira classe conjuradora).
+  String? castingAbility(Character c) {
+    final list = casterClasses(c);
+    if (list.isEmpty) return null;
+    return (list.first.$1['spellcasting'] as Map)['ability'] as String?;
+  }
+
+  /// Espaços de magia por nível/círculo (índice 0 = 1º). Sem conjuração: vazio.
+  List<int> spellSlots(Character c) {
+    final casters = casterClasses(c);
+    if (casters.isEmpty) return const [];
+    if (spellCfg['model'] == 'ranks') {
+      final (cls, lvl) = casters.first;
+      final per = (((cls['spellcasting'] as Map)['slotsPerRank']) as num?)?.toInt() ?? 3;
+      final top = min(9, (lvl + 1) ~/ 2);
+      return [
+        for (var r = 1; r <= top; r++) r < top || lvl.isEven ? per : per - 1,
+      ];
+    }
+    final table = ((spellCfg['fullCasterSlots'] as List?) ?? const [])
+        .map((row) => (row as List).map((e) => (e as num).toInt()).toList())
+        .toList();
+    if (table.isEmpty) return const [];
+    final weights = (spellCfg['casterLevel'] as Map?) ?? const {};
+    final slotCasters = casters.where((x) => (x.$1['spellcasting'] as Map)['type'] != 'pact').toList();
+    if (slotCasters.isEmpty) return const [];
+    int casterLevel;
+    if (slotCasters.length == 1) {
+      final (cls, lvl) = slotCasters.first;
+      final type = (cls['spellcasting'] as Map)['type'];
+      casterLevel = type == 'half' ? (lvl < 2 ? 0 : (lvl + 1) ~/ 2) : (type == 'third' ? (lvl < 3 ? 0 : (lvl + 2) ~/ 3) : lvl);
+    } else {
+      casterLevel = slotCasters.fold<num>(0, (a, x) {
+        final w = (weights[(x.$1['spellcasting'] as Map)['type']] as num?) ?? 1;
+        return a + (x.$2 * w).floor();
+      }).toInt();
+    }
+    if (casterLevel <= 0) return const [];
+    final row = table[min(casterLevel, table.length) - 1];
+    final last = row.lastIndexWhere((n) => n > 0);
+    return last < 0 ? const [] : row.sublist(0, last + 1);
+  }
+
+  /// Magia de pacto (bruxo da 5e): (quantidade, nível do espaço).
+  (int, int)? pactSlots(Character c) {
+    for (final (cls, lvl) in casterClasses(c)) {
+      final sc = cls['spellcasting'] as Map;
+      if (sc['type'] != 'pact') continue;
+      final table = (sc['pactTable'] as List?) ?? const [];
+      if (table.isEmpty) return null;
+      final row = table[min(lvl, table.length) - 1] as Map;
+      return ((row['slots'] as num?)?.toInt() ?? 0, (row['level'] as num?)?.toInt() ?? 1);
+    }
+    return null;
+  }
+
+  int? spellDc(Character c) => _spellFormula(c, 'dc');
+  int? spellAttack(Character c) => _spellFormula(c, 'attack');
+
+  int? _spellFormula(Character c, String key) {
+    final ability = castingAbility(c);
+    final f = spellCfg[key] as String?;
+    if (ability == null || f == null) return null;
+    try {
+      return Formula.eval(f.replaceAll('{ability}', ability), variables(c)).round();
+    } on FormulaException {
+      return null;
+    }
+  }
+
+  /// Magias da lista das classes do personagem (5e: por classe; Paizo: tradição).
+  List<Map<String, dynamic>> spellsAvailable(Character c) {
+    final lists = casterClasses(c).map((x) => '${(x.$1['spellcasting'] as Map)['list']}').toSet();
+    if (lists.isEmpty) return allSpells;
+    return allSpells.where((s) {
+      if (lists.contains('any')) return true;
+      final classes = ((s['classes'] as List?) ?? const []).map((e) => '$e');
+      final trads = ((s['traditions'] as List?) ?? const []).map((e) => '$e');
+      return classes.any(lists.contains) || trads.any(lists.contains);
+    }).toList();
+  }
+
+  /// Gasta um espaço do [level] (ou o menor acima disponível). Devolve o nível usado.
+  int? useSlot(Character c, int level) {
+    final slots = spellSlots(c);
+    for (var l = level; l <= slots.length; l++) {
+      final used = c.slotsUsed['$l'] ?? 0;
+      if (used < slots[l - 1]) {
+        c.slotsUsed['$l'] = used + 1;
+        return l;
+      }
+    }
+    final pact = pactSlots(c);
+    if (pact != null && pact.$2 >= level && (c.slotsUsed['pact'] ?? 0) < pact.$1) {
+      c.slotsUsed['pact'] = (c.slotsUsed['pact'] ?? 0) + 1;
+      return pact.$2;
+    }
+    return null;
+  }
+
+  /// Descanso longo recupera tudo; curto, só os espaços de pacto.
+  void rest(Character c, {required bool long}) {
+    if (long) {
+      c.slotsUsed.clear();
+    } else {
+      c.slotsUsed.remove('pact');
+    }
+  }
+
   // ---------- Armas e ataques (`weapons` e `magicItems` no JSON) ----------
 
   Map<String, dynamic> get weaponsCfg => system.mapOf('weapons');
@@ -738,6 +941,33 @@ class RulesEngine {
 
     return (eval('encumbered'), eval('max'));
   }
+
+  /// Tags de um item (chapéu, armadura, anel...). Usa `tags` do item ou deduz
+  /// pelo tipo (`kind`).
+  List<String> itemTags(Map<String, dynamic> item) {
+    final explicit = ((item['tags'] as List?) ?? const []).map((e) => '$e').toList();
+    if (explicit.isNotEmpty) return explicit;
+    return switch (item['kind']) {
+      'weapon' => const ['weapon'],
+      'armor' => const ['armor'],
+      'shield' => const ['shield'],
+      'consumable' => const ['consumable'],
+      'wondrous' => const ['wondrous'],
+      _ => const ['gear'],
+    };
+  }
+
+  /// Tags aceitas por um espaço de equipamento (`accepts` no JSON).
+  List<String> slotAccepts(Map<String, dynamic> slot) =>
+      ((slot['accepts'] as List?) ?? [slot['icon'] ?? slot['id']]).map((e) => '$e').toList();
+
+  bool canEquip(Map<String, dynamic> slot, Map<String, dynamic> item) {
+    final accepts = slotAccepts(slot);
+    return itemTags(item).any(accepts.contains);
+  }
+
+  /// Modelos de item prontos do sistema (`itemTemplates` no JSON).
+  List<Map<String, dynamic>> get itemTemplates => system.listOf('itemTemplates');
 
   int get maxInvested => (inventoryCfg['maxInvested'] as num?)?.toInt() ?? 0;
   int investedCount(Character c) => c.inventory.where((i) => i['invested'] == true).length;

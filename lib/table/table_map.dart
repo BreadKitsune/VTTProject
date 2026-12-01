@@ -1,21 +1,50 @@
 import 'dart:math';
 
+/// Tags de tile. Cada tile tem uma ou mais:
+/// - `common`: solo comum, anda-se normalmente;
+/// - `difficult`: terreno difícil (custa o dobro de movimento);
+/// - `solid`: sólido, bloqueia visão e passagem (fantasmas/translúcidos atravessam);
+/// - `impassable`: impossível de travessia para qualquer token (abismo, vazio).
+const tileTags = ['common', 'difficult', 'solid', 'impassable'];
+
 /// Tipo de tile do criador de mapas. As cores e padrões são desenhados pelo
 /// app, então não dependem de imagens externas.
 class TileType {
   const TileType(this.id, this.pt, this.en, this.color,
-      {this.blocksSight = false, this.blocksMove = false, this.difficult = false, this.pattern = 'plain'});
+      {this.tags = const {'common'}, this.pattern = 'plain', this.custom = false});
 
   final String id;
   final String pt;
   final String en;
   final int color;
-  final bool blocksSight;
-  final bool blocksMove;
-  final bool difficult;
+  final Set<String> tags;
 
-  /// plain, planks, bricks, grass, water, dots, door, tree
+  /// plain, planks, bricks, grass, water, dots, door, tree, void
   final String pattern;
+
+  /// Criado pelo mestre neste mapa.
+  final bool custom;
+
+  bool get solid => tags.contains('solid');
+  bool get impassable => tags.contains('impassable');
+  bool get blocksSight => solid;
+  bool get blocksMove => solid || impassable;
+  bool get difficult => tags.contains('difficult');
+
+  String name(bool pt) => pt ? this.pt : en;
+
+  Map<String, dynamic> toJson() =>
+      {'id': id, 'pt': pt, 'en': en, 'color': color, 'tags': tags.toList(), 'pattern': pattern};
+
+  factory TileType.fromJson(Map<String, dynamic> j) => TileType(
+        j['id'] as String,
+        j['pt'] as String? ?? j['id'] as String,
+        j['en'] as String? ?? j['pt'] as String? ?? j['id'] as String,
+        (j['color'] as num?)?.toInt() ?? 0xFF777777,
+        tags: ((j['tags'] as List?) ?? const ['common']).map((e) => '$e').toSet(),
+        pattern: j['pattern'] as String? ?? 'plain',
+        custom: true,
+      );
 }
 
 const tileTypes = <TileType>[
@@ -24,16 +53,21 @@ const tileTypes = <TileType>[
   TileType('grass', 'Grama', 'Grass', 0xFF3E6B35, pattern: 'grass'),
   TileType('dirt', 'Terra', 'Dirt', 0xFF6B4F34, pattern: 'dots'),
   TileType('sand', 'Areia', 'Sand', 0xFFC2A66B, pattern: 'dots'),
-  TileType('water', 'Água (terreno difícil)', 'Water (difficult)', 0xFF2B5C8A, difficult: true, pattern: 'water'),
-  TileType('rubble', 'Escombros (terreno difícil)', 'Rubble (difficult)', 0xFF6E6656, difficult: true, pattern: 'dots'),
-  TileType('wall', 'Parede de pedra', 'Stone wall', 0xFF26232B, blocksSight: true, blocksMove: true, pattern: 'bricks'),
-  TileType('wall_wood', 'Parede de madeira', 'Wooden wall', 0xFF3B2617, blocksSight: true, blocksMove: true, pattern: 'planks'),
-  TileType('door', 'Porta fechada', 'Closed door', 0xFF8A5A2B, blocksSight: true, blocksMove: true, pattern: 'door'),
+  TileType('water', 'Água', 'Water', 0xFF2B5C8A, tags: {'difficult'}, pattern: 'water'),
+  TileType('rubble', 'Escombros', 'Rubble', 0xFF6E6656, tags: {'difficult'}, pattern: 'dots'),
+  TileType('wall', 'Parede de pedra', 'Stone wall', 0xFF26232B, tags: {'solid'}, pattern: 'bricks'),
+  TileType('wall_wood', 'Parede de madeira', 'Wooden wall', 0xFF3B2617, tags: {'solid'}, pattern: 'planks'),
+  TileType('door', 'Porta fechada', 'Closed door', 0xFF8A5A2B, tags: {'solid'}, pattern: 'door'),
   TileType('door_open', 'Porta aberta', 'Open door', 0xFF5E4630, pattern: 'door'),
-  TileType('tree', 'Árvore', 'Tree', 0xFF1F4A22, blocksSight: true, blocksMove: true, pattern: 'tree'),
+  TileType('tree', 'Árvore', 'Tree', 0xFF1F4A22, tags: {'solid'}, pattern: 'tree'),
+  TileType('chasm', 'Abismo', 'Chasm', 0xFF0B0A10, tags: {'impassable'}, pattern: 'void'),
+  TileType('void', 'Vazio', 'Void', 0xFF000000, tags: {'impassable'}, pattern: 'void'),
 ];
 
-TileType? tileById(String? id) => id == null ? null : tileTypes.where((t) => t.id == id).firstOrNull;
+TileType? tileById(String? id, [List<TileType> custom = const []]) {
+  if (id == null) return null;
+  return custom.where((t) => t.id == id).firstOrNull ?? tileTypes.where((t) => t.id == id).firstOrNull;
+}
 
 class MapToken {
   MapToken({
@@ -47,6 +81,7 @@ class MapToken {
     this.lightRadius = 0,
     this.darkvision = 0,
     this.hidden = false,
+    this.translucent = false,
   });
 
   final String id;
@@ -68,6 +103,9 @@ class MapToken {
   /// Escondido dos jogadores (só o mestre vê).
   bool hidden;
 
+  /// Translúcido (fantasmas): atravessa e pode ficar em tiles sólidos.
+  bool translucent;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
@@ -79,6 +117,7 @@ class MapToken {
         'lightRadius': lightRadius,
         'darkvision': darkvision,
         'hidden': hidden,
+        'translucent': translucent,
       };
 
   factory MapToken.fromJson(Map<String, dynamic> j) => MapToken(
@@ -92,6 +131,7 @@ class MapToken {
         lightRadius: (j['lightRadius'] as num?)?.toInt() ?? 0,
         darkvision: (j['darkvision'] as num?)?.toInt() ?? 0,
         hidden: j['hidden'] == true,
+        translucent: j['translucent'] == true,
       );
 }
 
@@ -127,7 +167,9 @@ class TableMap {
     Set<int>? explored,
     this.ambient = Ambient.bright,
     this.fog = true,
-  })  : tiles = tiles ?? {},
+    List<TileType>? customTiles,
+  })  : customTiles = customTiles ?? [],
+        tiles = tiles ?? {},
         tokens = tokens ?? [],
         lights = lights ?? [],
         explored = explored ?? {};
@@ -145,9 +187,46 @@ class TableMap {
   Ambient ambient;
   bool fog;
 
+  /// Tiles criados pelo mestre neste mapa (com nome, cor e tags próprios).
+  final List<TileType> customTiles;
+
+  List<TileType> get allTiles => [...tileTypes, ...customTiles];
+
   int key(int x, int y) => y * width + x;
   bool inside(int x, int y) => x >= 0 && y >= 0 && x < width && y < height;
-  TileType? tileAt(int x, int y) => inside(x, y) ? tileById(tiles[key(x, y)]) : null;
+  TileType? tileAt(int x, int y) => inside(x, y) ? tileById(tiles[key(x, y)], customTiles) : null;
+
+  /// Um token pode ficar neste quadrado? Nunca em intransitável; em sólido só
+  /// se for translúcido. Quadrado sem tile conta como solo comum.
+  bool canEnter(int x, int y, {bool translucent = false}) {
+    if (!inside(x, y)) return false;
+    final t = tileAt(x, y);
+    if (t == null) return true;
+    if (t.impassable) return false;
+    return translucent || !t.solid;
+  }
+
+  /// O caminho em linha reta de (x0,y0) até (x1,y1) passa só por quadrados
+  /// permitidos (não atravessa paredes, a não ser translúcido).
+  bool pathClear(int x0, int y0, int x1, int y1, {bool translucent = false}) {
+    var x = x0, y = y0;
+    final dx = (x1 - x0).abs(), dy = -(y1 - y0).abs();
+    final sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    var err = dx + dy;
+    while (true) {
+      if (!(x == x0 && y == y0) && !canEnter(x, y, translucent: translucent)) return false;
+      if (x == x1 && y == y1) return true;
+      final e2 = 2 * err;
+      if (e2 >= dy) {
+        err += dy;
+        x += sx;
+      }
+      if (e2 <= dx) {
+        err += dx;
+        y += sy;
+      }
+    }
+  }
   bool blocksSight(int x, int y) => tileAt(x, y)?.blocksSight ?? false;
 
   static String newId() =>
@@ -182,6 +261,7 @@ class TableMap {
         'explored': explored.toList(),
         'ambient': ambient.name,
         'fog': fog,
+        'customTiles': customTiles.map((t) => t.toJson()).toList(),
       };
 
   factory TableMap.fromJson(Map<String, dynamic> j) => TableMap(
@@ -203,6 +283,10 @@ class TableMap {
         explored: ((j['explored'] as List?) ?? const []).map((e) => (e as num).toInt()).toSet(),
         ambient: Ambient.values.firstWhere((a) => a.name == j['ambient'], orElse: () => Ambient.bright),
         fog: j['fog'] != false,
+        customTiles: ((j['customTiles'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((m) => TileType.fromJson(Map<String, dynamic>.from(m)))
+            .toList(),
       );
 }
 

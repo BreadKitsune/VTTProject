@@ -9,6 +9,43 @@ import '../widgets/hub_widgets.dart';
 
 const itemKinds = ['weapon', 'armor', 'shield', 'wondrous', 'consumable', 'gear'];
 
+/// Tags para organizar o inventário e dizer onde o item pode ser equipado.
+const itemTagList = [
+  'weapon', 'armor', 'shield', 'head', 'neck', 'cloak', 'hands', 'feet', 'belt', 'ring',
+  'consumable', 'potion', 'scroll', 'food', 'ammo', 'tool', 'gear', 'wondrous', 'treasure',
+];
+
+/// Ícone do item na grade do inventário, pela tag principal.
+IconData itemIcon(Map<String, dynamic> item) {
+  final tags = ((item['tags'] as List?) ?? const []).map((e) => '$e').toList();
+  final kind = item['kind'] as String?;
+  for (final t in [...tags, ?kind]) {
+    final icon = switch (t) {
+      'weapon' => Icons.gavel,
+      'armor' => Icons.shield_outlined,
+      'shield' => Icons.shield,
+      'head' => Icons.face_retouching_natural,
+      'neck' => Icons.diamond_outlined,
+      'cloak' => Icons.dry_cleaning_outlined,
+      'hands' => Icons.back_hand_outlined,
+      'feet' => Icons.hiking,
+      'belt' => Icons.horizontal_rule,
+      'ring' => Icons.radio_button_unchecked,
+      'potion' => Icons.local_drink_outlined,
+      'scroll' => Icons.description_outlined,
+      'food' => Icons.restaurant,
+      'ammo' => Icons.arrow_upward,
+      'tool' => Icons.handyman_outlined,
+      'treasure' => Icons.paid_outlined,
+      'consumable' => Icons.science_outlined,
+      'wondrous' => Icons.auto_awesome,
+      _ => null,
+    };
+    if (icon != null) return icon;
+  }
+  return Icons.inventory_2_outlined;
+}
+
 /// Texto curto que resume um item: "Espada longa +1 · 1d8 cortante · Queimando ao acertar".
 String describeItem(AppStrings s, RulesEngine e, Map<String, dynamic> item) {
   final parts = <String>[s.t('item.kind.${item['kind'] ?? 'gear'}')];
@@ -162,7 +199,7 @@ class ItemEditorDialog extends StatefulWidget {
 
 class _ItemEditorDialogState extends State<ItemEditorDialog> {
   late final Map<String, dynamic> _item = {
-    'kind': 'weapon',
+    'kind': 'gear',
     'qty': 1,
     ...?widget.initial?.map((k, v) => MapEntry(k, v is List ? List.of(v) : v)),
   };
@@ -452,6 +489,24 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
               ),
             ],
 
+            // ---------- Tags ----------
+            SectionTitle(s.t('item.tags')),
+            Text(s.t('item.tagsHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final t in itemTagList)
+                FilterChip(
+                  avatar: Icon(itemIcon({'tags': [t]}), size: 16),
+                  label: Text(s.t('tag.$t')),
+                  selected: e.itemTags(_item).contains(t),
+                  onSelected: (on) => setState(() {
+                    final tags = e.itemTags(_item).toSet();
+                    on ? tags.add(t) : tags.remove(t);
+                    _item['tags'] = tags.toList();
+                  }),
+                ),
+            ]),
+
             // ---------- Outros ----------
             SectionTitle(s.t('item.other')),
             Wrap(spacing: 12, runSpacing: 12, children: [
@@ -496,4 +551,134 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
 
 extension on Set<String> {
   void toggle(String v, bool on) => on ? add(v) : remove(v);
+}
+
+/// Biblioteca de itens como painel da barra lateral (só o mestre).
+class ItemLibraryPanel extends StatefulWidget {
+  const ItemLibraryPanel({
+    super.key,
+    required this.engine,
+    required this.library,
+    required this.characters,
+    required this.onChanged,
+  });
+
+  final RulesEngine engine;
+  final List<Map<String, dynamic>> library;
+  final List<Character> characters;
+  final VoidCallback onChanged;
+
+  @override
+  State<ItemLibraryPanel> createState() => _ItemLibraryPanelState();
+}
+
+class _ItemLibraryPanelState extends State<ItemLibraryPanel> {
+  String _filter = '';
+
+  Future<void> _edit([Map<String, dynamic>? item, Map<String, dynamic>? template]) async {
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => ItemEditorDialog(engine: widget.engine, initial: item ?? template),
+    );
+    if (result == null) return;
+    if (item == null) {
+      widget.library.add({...result, 'id': Character.newId()});
+    } else {
+      item
+        ..clear()
+        ..addAll(result);
+    }
+    widget.onChanged();
+    setState(() {});
+  }
+
+  Future<void> _give(Map<String, dynamic> item) async {
+    final s = context.strings;
+    final target = await showDialog<Character>(
+      context: context,
+      builder: (c2) => SimpleDialog(
+        title: Text(s.t('item.giveTo')),
+        children: [
+          for (final ch in widget.characters)
+            SimpleDialogOption(onPressed: () => Navigator.pop(c2, ch), child: Text(ch.name)),
+          if (widget.characters.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(s.t('sheet.none'))),
+        ],
+      ),
+    );
+    if (target == null || !mounted) return;
+    target.inventory.add({...item, 'id': Character.newId(), 'qty': item['qty'] ?? 1});
+    widget.onChanged();
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(s.t('item.given', {'item': '${item['name']}', 'name': target.name}))));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final e = widget.engine;
+    final templates = e.itemTemplates;
+    final items = widget.library
+        .where((i) => _filter.isEmpty || '${i['name']}'.toLowerCase().contains(_filter.toLowerCase()))
+        .toList();
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+        child: Row(children: [
+          Expanded(
+            child: TextField(
+              decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search), hintText: s.t('item.search')),
+              onChanged: (v) => setState(() => _filter = v),
+            ),
+          ),
+          const SizedBox(width: 8),
+          PopupMenuButton<Map<String, dynamic>?>(
+            tooltip: s.t('item.new'),
+            onSelected: (t) => _edit(null, t),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: null, child: Text(s.t('item.blank'))),
+              if (templates.isNotEmpty) const PopupMenuDivider(),
+              for (final t in templates)
+                PopupMenuItem(
+                  value: {...t, 'name': s.pick(t['name'])},
+                  child: Text('${s.t('item.fromTemplate')}: ${s.pick(t['name'])}'),
+                ),
+            ],
+            child: const Chip(avatar: Icon(Icons.add, size: 18), label: Text('+')),
+          ),
+        ]),
+      ),
+      Expanded(
+        child: items.isEmpty
+            ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(s.t('item.none'), textAlign: TextAlign.center)))
+            : ListView(padding: const EdgeInsets.all(8), children: [
+                for (final item in items)
+                  Card(
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(itemIcon(item), color: HubColors.gold),
+                      title: Text('${item['name']}'),
+                      subtitle: Text(describeItem(s, e, item), maxLines: 2, overflow: TextOverflow.ellipsis),
+                      onTap: () => _edit(item),
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        IconButton(
+                          tooltip: s.t('item.give'),
+                          icon: const Icon(Icons.card_giftcard),
+                          onPressed: () => _give(item),
+                        ),
+                        IconButton(
+                          tooltip: s.t('saves.delete'),
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () {
+                            widget.library.remove(item);
+                            widget.onChanged();
+                            setState(() {});
+                          },
+                        ),
+                      ]),
+                    ),
+                  ),
+              ]),
+      ),
+    ]);
+  }
 }

@@ -336,6 +336,42 @@ void main() {
     expect(e.attack(c, c.item('bow')!).damage, '1d8'); // arco sem FOR no dano
   });
 
+  test('5e: multiclasse, PV por classe, habilidades e espaços de magia', () {
+    final e = RulesEngine(loadSystem('dnd5e'));
+    final c = e.createCharacter(name: 'MC', classId: 'fighter');
+    c.scores['con'] = 14;
+    expect(e.maxHp(c), 12);
+    c.xp = 300;
+    e.levelUp(c, TableMode.exploration, classId: 'wizard'); // guerreiro 1 / mago 1
+    expect(c.level, 2);
+    expect(e.classEntries(c).map((x) => '${x['classId']}${x['level']}'), ['fighter1', 'wizard1']);
+    expect(e.maxHp(c), 12 + 4 + 2); // d10 cheio + média d6 (4) + CON
+    expect(e.featuresFor(c, e.classEntries(c).first).map((f) => f['name']['en']), contains('Second Wind'));
+    expect(e.spellSlots(c), [2]); // mago 1: dois espaços de 1º
+    expect(e.spellDc(c), isNotNull);
+    expect(e.useSlot(c, 1), 1);
+    expect(e.useSlot(c, 1), 1);
+    expect(e.useSlot(c, 1), isNull);
+    e.rest(c, long: true);
+    expect(c.slotsUsed, isEmpty);
+    expect(e.spellsAvailable(c).every((s) => (s['classes'] as List).contains('wizard')), isTrue);
+
+    final pal = e.createCharacter(name: 'P', classId: 'paladin')..level = 5;
+    expect(e.spellSlots(pal), [4, 2]); // meio-conjurador: como conjurador completo de nível 3
+    final wl = e.createCharacter(name: 'B', classId: 'warlock')..level = 5;
+    expect(e.pactSlots(wl), (2, 3));
+  });
+
+  test('PF2e: espaços por círculo e magias por tradição', () {
+    final e = RulesEngine(loadSystem('pf2e'));
+    final w = e.createCharacter(name: 'Ezren', classId: 'wizard')..level = 3;
+    expect(e.spellSlots(w), [3, 2]);
+    final s = e.createCharacter(name: 'Seoni', classId: 'sorcerer')..level = 4;
+    expect(e.spellSlots(s), [4, 4]);
+    expect(e.spellsAvailable(w).every((sp) => (sp['traditions'] as List).contains('arcane')), isTrue);
+    expect(e.classById('sorcerer')!['subclasses'], isNotEmpty);
+  });
+
   test('inventário: equipar, bônus de CA, carga e investidos', () {
     final e = RulesEngine(loadSystem('pf2e'));
     final c = e.createCharacter(name: 'Inv', classId: 'fighter');

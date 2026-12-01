@@ -1,0 +1,441 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/l10n.dart';
+import '../../core/platform.dart';
+import '../../rules/character.dart';
+import '../../rules/rules_engine.dart';
+import '../items/item_editor.dart';
+import '../theme.dart';
+import '../widgets/rule_term.dart';
+import 'item_quick_editor.dart';
+
+const _green = Color(0xFF4CD964);
+
+/// Inventário em grade (estilo BG3/Minecraft): os itens aparecem como ícones
+/// nos quadrados, com detalhes ao passar o mouse (ou ao tocar no celular).
+/// Arrastando um item, os espaços de equipamento que o aceitam brilham verde.
+class InventoryGrid extends StatefulWidget {
+  const InventoryGrid({
+    super.key,
+    required this.engine,
+    required this.character,
+    required this.onChanged,
+    this.isDm = true,
+  });
+
+  final RulesEngine engine;
+  final Character character;
+  final VoidCallback onChanged;
+  final bool isDm;
+
+  @override
+  State<InventoryGrid> createState() => _InventoryGridState();
+}
+
+class _InventoryGridState extends State<InventoryGrid> {
+  Map<String, dynamic>? _dragging;
+  String? _selectedId;
+
+  RulesEngine get e => widget.engine;
+  Character get c => widget.character;
+
+  static const double cell = 54;
+
+  String get _unit {
+    final s = context.strings;
+    return s.language == AppLanguage.en
+        ? (e.inventoryCfg['weightUnitEn'] as String? ?? e.inventoryCfg['weightUnit'] as String? ?? '')
+        : (e.inventoryCfg['weightUnit'] as String? ?? '');
+  }
+
+  bool _isEquipped(String id) => c.equipped.containsValue(id);
+
+  /// Itens na mochila (não equipados), cada um na sua casa da grade.
+  Map<int, Map<String, dynamic>> _gridItems(int cells) {
+    final out = <int, Map<String, dynamic>>{};
+    final loose = <Map<String, dynamic>>[];
+    for (final i in c.inventory) {
+      if (_isEquipped(i['id'] as String)) continue;
+      final pos = (i['cell'] as num?)?.toInt();
+      if (pos != null && pos >= 0 && pos < cells && !out.containsKey(pos)) {
+        out[pos] = i;
+      } else {
+        loose.add(i);
+      }
+    }
+    var next = 0;
+    for (final i in loose) {
+      while (out.containsKey(next)) {
+        next++;
+      }
+      out[next] = i;
+      i['cell'] = next;
+    }
+    return out;
+  }
+
+  void _equip(Map<String, dynamic> slot, Map<String, dynamic> item) {
+    final id = item['id'] as String;
+    if (slot['special'] == 'armor' && e.hasArmorRules) c.armorId = null;
+    e.equip(c, slot['id'] as String, id);
+    item.remove('cell');
+    widget.onChanged();
+    setState(() {});
+  }
+
+  void _toCell(Map<String, dynamic> item, int cellIndex, Map<int, Map<String, dynamic>> grid) {
+    final id = item['id'] as String;
+    c.equipped.removeWhere((_, v) => v == id);
+    final other = grid[cellIndex];
+    if (other != null && other['id'] != id) other['cell'] = item['cell'];
+    item['cell'] = cellIndex;
+    widget.onChanged();
+    setState(() {});
+  }
+
+  String _details(AppStrings s, Map<String, dynamic> item) => [
+        describeItem(s, e, item),
+        if (item['weight'] != null) '${item['weight']} $_unit',
+        if (item['invested'] == true) s.t('inv.invested'),
+        if ((item['notes'] as String?)?.isNotEmpty ?? false) '${item['notes']}',
+      ].join('\n');
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final grid = (e.inventoryCfg['grid'] as Map?) ?? const {};
+    final cols = (grid['columns'] as num?)?.toInt() ?? 8;
+    final minRows = (grid['rows'] as num?)?.toInt() ?? 5;
+    final rows = ((c.inventory.length + cols) / cols).ceil().clamp(minRows, 40);
+    final items = _gridItems(cols * rows);
+    final load = e.carriedLoad(c);
+    final (encumbered, max) = e.capacity(c);
+    final over = max != null && load > max;
+    final heavy = encumbered != null && load > encumbered;
+    final selected = c.item(_selectedId);
+
+    final slots = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [for (final slot in e.equipmentSlots) _slot(context, slot)],
+    );
+
+    final bag = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Icon(Icons.backpack_outlined, size: 18, color: over || heavy ? HubColors.ember : HubColors.gold),
+        const SizedBox(width: 6),
+        Expanded(
+          child: RuleTooltip(
+            title: s.t('inv.load'),
+            explanation: s.pick(e.inventoryCfg['rules']),
+            child: Text(
+              '${s.t('inv.load')}: ${_fmt(load)}${max != null ? ' / ${_fmt(max)}' : ''} $_unit'
+              '${over ? ' · ${s.t('inv.over')}' : heavy ? ' · ${s.t('inv.encumbered')}' : ''}',
+              style: TextStyle(color: over || heavy ? HubColors.ember : HubColors.textMuted),
+            ),
+          ),
+        ),
+        if (e.maxInvested > 0)
+          Text(s.t('inv.investedCount', {'n': '${e.investedCount(c)}', 'max': '${e.maxInvested}'}),
+              style: const TextStyle(color: HubColors.textMuted)),
+        IconButton(
+          tooltip: s.t('inv.add'),
+          icon: const Icon(Icons.add_box_outlined, color: HubColors.gold),
+          onPressed: _add,
+        ),
+      ]),
+      const SizedBox(height: 6),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SizedBox(
+          width: cols * (cell + 4),
+          child: Wrap(spacing: 4, runSpacing: 4, children: [
+            for (var i = 0; i < cols * rows; i++) _gridCell(context, i, items),
+          ]),
+        ),
+      ),
+      if (selected != null) _detailCard(s, selected),
+    ]);
+
+    return LayoutBuilder(builder: (context, box) {
+      final wide = box.maxWidth > 760;
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(12),
+        child: wide
+            ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(width: 290, child: slots),
+                const SizedBox(width: 16),
+                Expanded(child: bag),
+              ])
+            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [slots, const SizedBox(height: 16), bag]),
+      );
+    });
+  }
+
+  static String _fmt(num v) => v == v.roundToDouble() ? '${v.toInt()}' : v.toStringAsFixed(1);
+
+  // ---------------------------------------------------------------- Espaços de equipamento
+
+  Widget _slot(BuildContext context, Map<String, dynamic> slot) {
+    final s = context.strings;
+    final id = slot['id'] as String;
+    final isArmor = slot['special'] == 'armor' && e.hasArmorRules;
+    final item = c.item(c.equipped[id]);
+    final baseArmor = isArmor && item == null ? e.armorOf(c) : null;
+    final label = item != null
+        ? '${item['name']}'
+        : baseArmor != null
+            ? s.pick(baseArmor['name'])
+            : s.t('inv.empty');
+    final glow = _dragging != null && e.canEquip(slot, _dragging!);
+
+    return DragTarget<Map<String, dynamic>>(
+      onWillAcceptWithDetails: (d) => e.canEquip(slot, d.data),
+      onAcceptWithDetails: (d) => _equip(slot, d.data),
+      builder: (context, candidates, rejected) {
+        final hovering = candidates.isNotEmpty;
+        final tile = AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          width: 138,
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: (hovering ? _green : HubColors.panelLight).withValues(alpha: hovering ? 0.3 : (item != null ? 0.7 : 0.35)),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: glow ? _green : (rejected.isNotEmpty ? HubColors.ember : HubColors.gold.withValues(alpha: item != null ? 0.7 : 0.25)),
+              width: glow ? 2 : 1,
+            ),
+            boxShadow: glow ? [BoxShadow(color: _green.withValues(alpha: 0.55), blurRadius: 14)] : null,
+          ),
+          child: Row(children: [
+            Icon(item != null ? itemIcon(item) : itemIcon({'tags': e.slotAccepts(slot)}),
+                size: 22, color: item != null || baseArmor != null ? HubColors.gold : HubColors.textMuted),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(s.pick(slot['name']).split(' (').first,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 10, color: HubColors.textMuted)),
+                Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: item != null ? HubColors.text : HubColors.textMuted)),
+              ]),
+            ),
+          ]),
+        );
+        final interactive = InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => _slotMenu(context, slot),
+          child: tile,
+        );
+        if (item == null) return interactive;
+        // Item equipado também pode ser arrastado de volta para a mochila.
+        return _draggable(item, interactive, s);
+      },
+    );
+  }
+
+  Future<void> _slotMenu(BuildContext context, Map<String, dynamic> slot) async {
+    final s = context.strings;
+    final id = slot['id'] as String;
+    final isArmor = slot['special'] == 'armor' && e.hasArmorRules;
+    final box = context.findRenderObject() as RenderBox?;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final origin = box?.localToGlobal(Offset.zero, ancestor: overlay) ?? Offset.zero;
+    final candidates = c.inventory.where((i) => e.canEquip(slot, i)).toList();
+    final chosen = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(origin & (box?.size ?? Size.zero), Offset.zero & overlay.size),
+      items: [
+        PopupMenuItem(value: '', child: Text(s.t('inv.unequip'))),
+        for (final i in candidates)
+          PopupMenuItem(value: 'item:${i['id']}', child: Text('${i['name']}', style: const TextStyle(color: HubColors.gold))),
+        if (isArmor)
+          for (final a in e.armorItems) PopupMenuItem(value: 'base:${a['id']}', child: Text(s.pick(a['name']))),
+      ],
+    );
+    if (chosen == null) return;
+    if (chosen.startsWith('item:')) {
+      final item = c.item(chosen.substring(5));
+      if (item != null) _equip(slot, item);
+      return;
+    }
+    c.equipped.remove(id);
+    if (isArmor) c.armorId = chosen.startsWith('base:') ? chosen.substring(5) : null;
+    widget.onChanged();
+    setState(() {});
+  }
+
+  // ---------------------------------------------------------------- Mochila
+
+  Widget _gridCell(BuildContext context, int index, Map<int, Map<String, dynamic>> items) {
+    final s = context.strings;
+    final item = items[index];
+    return DragTarget<Map<String, dynamic>>(
+      onWillAcceptWithDetails: (_) => true,
+      onAcceptWithDetails: (d) => _toCell(d.data, index, items),
+      builder: (context, candidates, _) {
+        final box = Container(
+          width: cell,
+          height: cell,
+          decoration: BoxDecoration(
+            color: candidates.isNotEmpty
+                ? HubColors.gold.withValues(alpha: 0.2)
+                : (item != null && item['id'] == _selectedId ? HubColors.gold.withValues(alpha: 0.18) : Colors.black26),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: HubColors.gold.withValues(alpha: item != null ? 0.45 : 0.12)),
+          ),
+          child: item == null
+              ? null
+              : Stack(alignment: Alignment.center, children: [
+                  Icon(itemIcon(item), color: HubColors.gold, size: 26),
+                  if (((item['qty'] as num?) ?? 1) > 1)
+                    Positioned(
+                      right: 3,
+                      bottom: 1,
+                      child: Text('${item['qty']}',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: HubColors.text)),
+                    ),
+                  if (e.magicBonus(item) != 0 || item['rarity'] != null)
+                    const Positioned(top: 2, left: 3, child: Icon(Icons.auto_awesome, size: 10, color: Color(0xFF9B7BFF))),
+                ]),
+        );
+        if (item == null) return box;
+        return _draggable(item, GestureDetector(onTap: () => setState(() => _selectedId = item['id'] as String), child: box), s);
+      },
+    );
+  }
+
+  /// Item arrastável com dica (passar o mouse no desktop, tocar no celular).
+  Widget _draggable(Map<String, dynamic> item, Widget child, AppStrings s) {
+    final tooltip = Tooltip(
+      triggerMode: isMobile ? TooltipTriggerMode.tap : null,
+      waitDuration: const Duration(milliseconds: 350),
+      richMessage: TextSpan(children: [
+        TextSpan(text: '${item['name']}\n', style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
+        TextSpan(text: _details(s, item)),
+      ]),
+      child: child,
+    );
+    final feedback = Material(
+      color: Colors.transparent,
+      child: Container(
+        width: cell,
+        height: cell,
+        decoration: BoxDecoration(
+          color: HubColors.panelLight,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: _green, width: 2),
+          boxShadow: [BoxShadow(color: _green.withValues(alpha: 0.5), blurRadius: 12)],
+        ),
+        child: Icon(itemIcon(item), color: HubColors.gold, size: 28),
+      ),
+    );
+    void start() => setState(() => _dragging = item);
+    void end() => setState(() => _dragging = null);
+    // Toque: segurar para arrastar (assim a rolagem continua funcionando).
+    return isMobile
+        ? LongPressDraggable<Map<String, dynamic>>(
+            data: item,
+            feedback: feedback,
+            onDragStarted: start,
+            onDragEnd: (_) => end(),
+            childWhenDragging: Opacity(opacity: 0.3, child: child),
+            child: tooltip,
+          )
+        : Draggable<Map<String, dynamic>>(
+            data: item,
+            feedback: feedback,
+            onDragStarted: start,
+            onDragEnd: (_) => end(),
+            childWhenDragging: Opacity(opacity: 0.3, child: child),
+            child: tooltip,
+          );
+  }
+
+  Widget _detailCard(AppStrings s, Map<String, dynamic> item) {
+    final qty = (item['qty'] as num?)?.toInt() ?? 1;
+    return Card(
+      margin: const EdgeInsets.only(top: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(itemIcon(item), color: HubColors.gold, size: 32),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${item['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(_details(s, item), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+              Wrap(spacing: 4, children: [
+                for (final t in e.itemTags(item))
+                  Chip(visualDensity: VisualDensity.compact, label: Text(s.t('tag.$t'), style: const TextStyle(fontSize: 10))),
+              ]),
+            ]),
+          ),
+          Column(children: [
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.remove, size: 16),
+                onPressed: () {
+                  if (qty <= 1) {
+                    e.removeItem(c, item['id'] as String);
+                    _selectedId = null;
+                  } else {
+                    item['qty'] = qty - 1;
+                  }
+                  widget.onChanged();
+                  setState(() {});
+                },
+              ),
+              Text('$qty'),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.add, size: 16),
+                onPressed: () {
+                  item['qty'] = qty + 1;
+                  widget.onChanged();
+                  setState(() {});
+                },
+              ),
+            ]),
+            TextButton(onPressed: () => _edit(item), child: Text(s.t('inv.edit'))),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _add() async {
+    final item = widget.isDm
+        ? await showDialog<Map<String, dynamic>>(context: context, builder: (_) => ItemEditorDialog(engine: e))
+        : await editItem(context, engine: e, unit: _unit);
+    if (item == null) return;
+    c.inventory.add({...item, 'id': item['id'] ?? Character.newId()});
+    widget.onChanged();
+    setState(() {});
+  }
+
+  Future<void> _edit(Map<String, dynamic> item) async {
+    final result = widget.isDm
+        ? await showDialog<Map<String, dynamic>>(
+            context: context, builder: (_) => ItemEditorDialog(engine: e, initial: item))
+        : await editItem(context, engine: e, unit: _unit, initial: item);
+    if (result == null) return;
+    if (result['_delete'] == true) {
+      e.removeItem(c, item['id'] as String);
+      _selectedId = null;
+    } else {
+      final cellIndex = item['cell'];
+      for (final k in const ['weight', 'acBonus', 'notes', 'invested']) {
+        item.remove(k);
+      }
+      item.addAll(result);
+      if (cellIndex != null) item['cell'] = cellIndex;
+    }
+    widget.onChanged();
+    setState(() {});
+  }
+}

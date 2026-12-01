@@ -31,7 +31,13 @@
 - Condições com efeitos automáticos (penalidades tipadas, vantagem/desvantagem,
   falha automática, acúmulos da Reverberação).
 - Level up por XP ou marco, bloqueado nos modos por turnos e combate.
-- Pendente para depois: escolhas de subclasse, talentos, magias e inventário.
+- Barra de ações inferior estilo BG3 (recolhível no celular), menu contextual de
+  atributo com perícias e graus de proficiência, economia de ações por turno.
+- Armaduras do PF2e (Player Core) com penalidades automáticas.
+- Inventário com espaços de equipamento, carga e itens investidos (Paizo).
+- Criador de itens do mestre: armas base, +X (5e) ou runas/nível (Paizo), raridade,
+  traços, dano extra e efeitos ao acertar; ataques na barra de ações.
+- Pendente para depois: subclasses, talentos, magias, armas e armaduras do SF2e.
 
 ## Etapa 3 — Mesa virtual (estilo Roll20 + BG3)
 

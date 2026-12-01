@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../table/table_map.dart';
 import '../theme.dart';
 
-const double cellSize = 48;
+const double cellSize = TableMap.cell;
 
 /// Desenha os tiles, a grade, as luzes e a névoa de guerra.
 class TablePainter extends CustomPainter {
@@ -40,21 +40,30 @@ class TablePainter extends CustomPainter {
       }
     }
 
-    // Grade.
+    // Grade (quadrados ou hexágonos).
     final grid = Paint()
       ..color = Colors.white.withValues(alpha: 0.07)
       ..strokeWidth = 1;
-    for (var x = 0; x <= map.width; x++) {
-      canvas.drawLine(Offset(x * cellSize, 0), Offset(x * cellSize, map.height * cellSize), grid);
-    }
-    for (var y = 0; y <= map.height; y++) {
-      canvas.drawLine(Offset(0, y * cellSize), Offset(map.width * cellSize, y * cellSize), grid);
+    if (map.hex) {
+      grid.style = PaintingStyle.stroke;
+      for (var y = 0; y < map.height; y++) {
+        for (var x = 0; x < map.width; x++) {
+          canvas.drawPath(Path()..addPolygon(map.polygon(x, y), true), grid);
+        }
+      }
+    } else {
+      for (var x = 0; x <= map.width; x++) {
+        canvas.drawLine(Offset(x * cellSize, 0), Offset(x * cellSize, map.height * cellSize), grid);
+      }
+      for (var y = 0; y <= map.height; y++) {
+        canvas.drawLine(Offset(0, y * cellSize), Offset(map.width * cellSize, y * cellSize), grid);
+      }
     }
 
     // Luzes do mestre.
     if (showLights) {
       for (final l in map.lights) {
-        final c = Offset((l.x + 0.5) * cellSize, (l.y + 0.5) * cellSize);
+        final c = map.center(l.x, l.y);
         final r = (l.radius + 0.5) * cellSize;
         canvas.drawCircle(
           c,
@@ -78,18 +87,20 @@ class TablePainter extends CustomPainter {
         for (var x = 0; x < map.width; x++) {
           final k = map.key(x, y);
           if (vis.contains(k)) continue;
-          canvas.drawRect(
-            Rect.fromLTWH(x * cellSize, y * cellSize, cellSize + 0.5, cellSize + 0.5),
-            map.explored.contains(k) ? explored : hidden,
-          );
+          final paint = map.explored.contains(k) ? explored : hidden;
+          if (map.hex) {
+            canvas.drawPath(Path()..addPolygon(map.polygon(x, y), true), paint);
+          } else {
+            canvas.drawRect(Rect.fromLTWH(x * cellSize, y * cellSize, cellSize + 0.5, cellSize + 0.5), paint);
+          }
         }
       }
     }
 
     final h = hoverCell;
     if (h != null && map.inside(h.x, h.y)) {
-      canvas.drawRect(
-        Rect.fromLTWH(h.x * cellSize, h.y * cellSize, cellSize, cellSize),
+      canvas.drawPath(
+        Path()..addPolygon(map.polygon(h.x, h.y), true),
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2
@@ -99,9 +110,23 @@ class TablePainter extends CustomPainter {
   }
 
   void _drawTile(Canvas canvas, int x, int y, TileType t) {
-    final r = Rect.fromLTWH(x * cellSize, y * cellSize, cellSize, cellSize);
+    final c = map.center(x, y);
+    final r = Rect.fromCenter(center: c, width: cellSize, height: cellSize);
     final base = Color(t.color);
+    if (map.hex) {
+      final hexPath = Path()..addPolygon(map.polygon(x, y), true);
+      canvas.drawPath(hexPath, Paint()..color = base);
+      canvas.save();
+      canvas.clipPath(hexPath);
+      _drawPattern(canvas, r, x, y, t, base);
+      canvas.restore();
+      return;
+    }
     canvas.drawRect(r, Paint()..color = base);
+    _drawPattern(canvas, r, x, y, t, base);
+  }
+
+  void _drawPattern(Canvas canvas, Rect r, int x, int y, TileType t, Color base) {
     final detail = Paint()
       ..color = Color.lerp(base, Colors.black, 0.3)!
       ..strokeWidth = 1.5

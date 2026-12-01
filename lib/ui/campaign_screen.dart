@@ -5,7 +5,6 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:path/path.dart' as p;
 
 import '../core/dice.dart';
@@ -214,10 +213,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// Mestre: toca uma faixa (manual ou automático).
   Future<void> _playTrack(Map<String, dynamic> t) async {
-    if (t['kind'] == 'url' && !isDirectAudioUrl('${t['source']}')) {
-      final uri = Uri.tryParse('${t['source']}');
-      if (uri != null) await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
+    if (t['kind'] == 'url' && !isDirectAudioUrl('${t['source']}')) return; // só arquivos e links diretos
     _music['now'] = {
       'trackId': t['id'],
       'title': t['title'],
@@ -552,6 +548,13 @@ class _CampaignScreenState extends State<CampaignScreen> {
       'log': List.of(_pendingLog),
     });
     _pendingLog.clear();
+  }
+
+  @override
+  void deactivate() {
+    // Saindo do VTT: a música da mesa para na hora.
+    _engine3.stop();
+    super.deactivate();
   }
 
   @override

@@ -96,12 +96,20 @@ class MusicEngine {
     }
   }
 
-  void dispose() {
+  /// Para tudo e libera os players (ao sair do VTT a música não pode continuar).
+  Future<void> dispose() async {
     _fade?.cancel();
+    _fade = null;
+    _currentKey = null;
     for (final s in _subs) {
       s.cancel();
     }
     for (final p in _players) {
+      try {
+        await p.setVolume(0);
+        await p.stop();
+        await p.release();
+      } catch (_) {}
       p.dispose();
     }
   }

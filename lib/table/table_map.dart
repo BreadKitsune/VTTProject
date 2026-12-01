@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' show Offset, Size;
 
 /// Tags de tile. Cada tile tem uma ou mais:
 /// - `common`: solo comum, anda-se normalmente;
@@ -168,6 +169,7 @@ class TableMap {
     this.ambient = Ambient.bright,
     this.fog = true,
     this.mood,
+    this.grid = 'square',
     List<TileType>? customTiles,
   })  : customTiles = customTiles ?? [],
         tiles = tiles ?? {},
@@ -191,6 +193,114 @@ class TableMap {
   /// Clima do mapa para a playlist automática: calm, city ou exploration.
   String? mood;
 
+  /// Grade: "square" (quadrados) ou "hex" (hexágonos, linhas deslocadas).
+  String grid;
+  bool get hex => grid == 'hex';
+
+  // ---------- Geometria da grade (pixels) ----------
+
+  static const double cell = 48;
+  static final double _r = cell / sqrt(3); // raio do hexágono (ponta para cima)
+
+  /// Centro do quadrado/hexágono em pixels.
+  Offset center(int x, int y) => hex
+      ? Offset(cell * (x + 0.5 * (y & 1)) + cell / 2, _r + y * 1.5 * _r)
+      : Offset((x + 0.5) * cell, (y + 0.5) * cell);
+
+  /// Tamanho total do mapa em pixels.
+  Size get pixelSize =>
+      hex ? Size(cell * (width + 0.5), _r * (1.5 * (height - 1) + 2)) : Size(width * cell, height * cell);
+
+  /// Polígono do quadrado/hexágono.
+  List<Offset> polygon(int x, int y) {
+    final c = center(x, y);
+    if (!hex) {
+      return [
+        c + const Offset(-cell / 2, -cell / 2),
+        c + const Offset(cell / 2, -cell / 2),
+        c + const Offset(cell / 2, cell / 2),
+        c + const Offset(-cell / 2, cell / 2),
+      ];
+    }
+    return [
+      for (var i = 0; i < 6; i++)
+        c + Offset(_r * cos(pi / 180 * (60 * i - 30)), _r * sin(pi / 180 * (60 * i - 30))),
+    ];
+  }
+
+  /// Quadrado/hexágono sob um ponto em pixels.
+  Point<int> cellAt(Offset p) {
+    if (!hex) return Point(p.dx ~/ cell, p.dy ~/ cell);
+    final px = p.dx - cell / 2, py = p.dy - _r;
+    final q = (sqrt(3) / 3 * px - py / 3) / _r;
+    final r = (2 / 3 * py) / _r;
+    final (cq, cr) = _cubeRound(q, r);
+    return Point(cq + (cr - (cr & 1)) ~/ 2, cr);
+  }
+
+  static (int, int) _cubeRound(double q, double r) {
+    final s = -q - r;
+    var rq = q.round(), rr = r.round();
+    final rs = s.round();
+    final dq = (rq - q).abs(), dr = (rr - r).abs(), ds = (rs - s).abs();
+    if (dq > dr && dq > ds) {
+      rq = -rr - rs;
+    } else if (dr > ds) {
+      rr = -rq - rs;
+    }
+    return (rq, rr);
+  }
+
+  static (int, int) _toAxial(int x, int y) => (x - (y - (y & 1)) ~/ 2, y);
+
+  /// Distância em casas. Quadrados: diagonal 5e (standard) ou PF2e (5-10).
+  int distance(int x1, int y1, int x2, int y2, {String diagonal = 'standard'}) {
+    if (!hex) return squaresBetween(x1, y1, x2, y2, diagonal: diagonal);
+    final (q1, r1) = _toAxial(x1, y1);
+    final (q2, r2) = _toAxial(x2, y2);
+    final dq = q1 - q2, dr = r1 - r2;
+    return max(dq.abs(), max(dr.abs(), (dq + dr).abs()));
+  }
+
+  /// Casas no caminho em linha reta (inclui início e fim).
+  List<Point<int>> line(int x0, int y0, int x1, int y1) {
+    if (!hex) {
+      final out = <Point<int>>[];
+      var x = x0, y = y0;
+      final dx = (x1 - x0).abs(), dy = -(y1 - y0).abs();
+      final sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+      var err = dx + dy;
+      while (true) {
+        out.add(Point(x, y));
+        if (x == x1 && y == y1) return out;
+        final e2 = 2 * err;
+        if (e2 >= dy) {
+          err += dy;
+          x += sx;
+        }
+        if (e2 <= dx) {
+          err += dx;
+          y += sy;
+        }
+      }
+    }
+    final n = distance(x0, y0, x1, y1);
+    final (q0, r0) = _toAxial(x0, y0);
+    final (q1, r1) = _toAxial(x1, y1);
+    final out = <Point<int>>[];
+    for (var i = 0; i <= n; i++) {
+      final t = n == 0 ? 0.0 : i / n;
+      final (cq, cr) = _cubeRound(q0 + (q1 - q0) * t + 1e-6, r0 + (r1 - r0) * t + 1e-6);
+      out.add(Point(cq + (cr - (cr & 1)) ~/ 2, cr));
+    }
+    return out;
+  }
+
+  /// ([x],[y]) está a até [radius] casas de ([cx],[cy])?
+  bool within(int cx, int cy, int x, int y, int radius) => hex
+      ? distance(cx, cy, x, y) <= radius
+      : (x - cx) * (x - cx) + (y - cy) * (y - cy) <= radius * radius;
+
   /// Tiles criados pelo mestre neste mapa (com nome, cor e tags próprios).
   final List<TileType> customTiles;
 
@@ -213,24 +323,12 @@ class TableMap {
   /// O caminho em linha reta de (x0,y0) até (x1,y1) passa só por quadrados
   /// permitidos (não atravessa paredes, a não ser translúcido).
   bool pathClear(int x0, int y0, int x1, int y1, {bool translucent = false}) {
-    var x = x0, y = y0;
-    final dx = (x1 - x0).abs(), dy = -(y1 - y0).abs();
-    final sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
-    var err = dx + dy;
-    while (true) {
-      if (!(x == x0 && y == y0) && !canEnter(x, y, translucent: translucent)) return false;
-      if (x == x1 && y == y1) return true;
-      final e2 = 2 * err;
-      if (e2 >= dy) {
-        err += dy;
-        x += sx;
-      }
-      if (e2 <= dx) {
-        err += dx;
-        y += sy;
-      }
+    for (final p in line(x0, y0, x1, y1).skip(1)) {
+      if (!canEnter(p.x, p.y, translucent: translucent)) return false;
     }
+    return true;
   }
+
   bool blocksSight(int x, int y) => tileAt(x, y)?.blocksSight ?? false;
 
   static String newId() =>
@@ -266,6 +364,7 @@ class TableMap {
         'ambient': ambient.name,
         'fog': fog,
         'mood': mood,
+        'grid': grid,
         'customTiles': customTiles.map((t) => t.toJson()).toList(),
       };
 
@@ -289,6 +388,7 @@ class TableMap {
         ambient: Ambient.values.firstWhere((a) => a.name == j['ambient'], orElse: () => Ambient.bright),
         fog: j['fog'] != false,
         mood: j['mood'] as String?,
+        grid: j['grid'] as String? ?? 'square',
         customTiles: ((j['customTiles'] as List?) ?? const [])
             .whereType<Map>()
             .map((m) => TileType.fromJson(Map<String, dynamic>.from(m)))
@@ -313,21 +413,9 @@ int squaresBetween(int x1, int y1, int x2, int y2, {String diagonal = 'standard'
 /// Linha de visão entre o centro de dois quadrados (Bresenham). Paredes no
 /// caminho bloqueiam; a parede de destino em si é visível.
 bool hasLineOfSight(TableMap map, int x0, int y0, int x1, int y1) {
-  var x = x0, y = y0;
-  final dx = (x1 - x0).abs(), dy = -(y1 - y0).abs();
-  final sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
-  var err = dx + dy;
-  while (!(x == x1 && y == y1)) {
-    if (!(x == x0 && y == y0) && map.blocksSight(x, y)) return false;
-    final e2 = 2 * err;
-    if (e2 >= dy) {
-      err += dy;
-      x += sx;
-    }
-    if (e2 <= dx) {
-      err += dx;
-      y += sy;
-    }
+  final path = map.line(x0, y0, x1, y1);
+  for (var i = 1; i < path.length - 1; i++) {
+    if (map.blocksSight(path[i].x, path[i].y)) return false;
   }
   return true;
 }
@@ -338,7 +426,7 @@ Set<int> litCells(TableMap map) {
   void light(int cx, int cy, int r) {
     for (var y = max(0, cy - r); y <= min(map.height - 1, cy + r); y++) {
       for (var x = max(0, cx - r); x <= min(map.width - 1, cx + r); x++) {
-        if ((x - cx) * (x - cx) + (y - cy) * (y - cy) > r * r) continue;
+        if (!map.within(cx, cy, x, y, r)) continue;
         if (hasLineOfSight(map, cx, cy, x, y)) lit.add(map.key(x, y));
       }
     }
@@ -365,12 +453,12 @@ Set<int> visibleCells(TableMap map, Iterable<MapToken> viewers, {int maxRange = 
       for (var x = max(0, v.x - r); x <= min(map.width - 1, v.x + r); x++) {
         final k = map.key(x, y);
         if (visible.contains(k)) continue;
-        final d2 = (x - v.x) * (x - v.x) + (y - v.y) * (y - v.y);
+        bool near(int radius) => map.within(v.x, v.y, x, y, radius);
         final seenByLight = lit == null ||
             lit.contains(k) ||
-            (v.darkvision > 0 && d2 <= v.darkvision * v.darkvision) ||
+            (v.darkvision > 0 && near(v.darkvision)) ||
             // Na penumbra enxerga-se de perto mesmo sem luz.
-            (map.ambient == Ambient.dim && d2 <= 4);
+            (map.ambient == Ambient.dim && near(2));
         if (!seenByLight) continue;
         if (hasLineOfSight(map, v.x, v.y, x, y)) visible.add(k);
       }

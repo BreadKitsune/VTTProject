@@ -171,6 +171,12 @@ class MusicPanel extends StatelessWidget {
       ),
     );
     if (ok != true || url.text.trim().isEmpty) return;
+    if (!isDirectAudioUrl(url.text.trim())) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('music.onlyDirect'))));
+      }
+      return;
+    }
     tracks.add({
       'id': DateTime.now().microsecondsSinceEpoch.toRadixString(36),
       'title': title.text.trim().isEmpty ? url.text.trim() : title.text.trim(),

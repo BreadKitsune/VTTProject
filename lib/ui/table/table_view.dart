@@ -156,7 +156,7 @@ class _TableViewState extends State<TableView> {
 
   // ---------------------------------------------------------------- Ferramentas
 
-  Point<int> _cellAt(Offset local) => Point(local.dx ~/ cellSize, local.dy ~/ cellSize);
+  Point<int> _cellAt(Offset local) => map.cellAt(local);
 
   bool get _editing => widget.isDm && ctl.tool != TableTool.move;
 
@@ -271,7 +271,7 @@ class _TableViewState extends State<TableView> {
     ctl.save();
   }
 
-  int _squares(Point<int> a, Point<int> b) => squaresBetween(a.x, a.y, b.x, b.y,
+  int _squares(Point<int> a, Point<int> b) => map.distance(a.x, a.y, b.x, b.y,
       diagonal: (widget.engine.system.mapOf('movement')['diagonal'] as String?) ?? 'standard');
 
   String _distanceLabel(int squares) {
@@ -372,8 +372,8 @@ class _TableViewState extends State<TableView> {
                 boundaryMargin: const EdgeInsets.all(400),
                 panEnabled: !_editing && _dragToken == null,
                 child: SizedBox(
-                  width: m.width * cellSize,
-                  height: m.height * cellSize,
+                  width: m.pixelSize.width,
+                  height: m.pixelSize.height,
                   child: Stack(clipBehavior: Clip.none, children: [
                     Positioned.fill(
                       child: GestureDetector(
@@ -500,7 +500,7 @@ class _TableViewState extends State<TableView> {
 
     final pos = dragging && _dragPos != null
         ? _dragPos! - const Offset(cellSize / 2, cellSize / 2)
-        : Offset(t.x * cellSize, t.y * cellSize);
+        : map.center(t.x, t.y) - const Offset(cellSize / 2, cellSize / 2);
 
     return Positioned(
       left: pos.dx,
@@ -520,7 +520,7 @@ class _TableViewState extends State<TableView> {
                     setState(() {
                       _dragToken = t.id;
                       _dragStart = Point(t.x, t.y);
-                      _dragPos = Offset((t.x + 0.5) * cellSize, (t.y + 0.5) * cellSize);
+                      _dragPos = map.center(t.x, t.y);
                     });
                   }
                 : null,
@@ -592,8 +592,8 @@ class _TableViewState extends State<TableView> {
       child: IgnorePointer(
         child: CustomPaint(
           painter: RulerPainter(
-            from: Offset((start.x + 0.5) * cellSize, (start.y + 0.5) * cellSize),
-            to: Offset((cell.x + 0.5) * cellSize, (cell.y + 0.5) * cellSize),
+            from: m.center(start.x, start.y),
+            to: m.center(cell.x, cell.y),
             label: label,
             overLimit: over,
           ),

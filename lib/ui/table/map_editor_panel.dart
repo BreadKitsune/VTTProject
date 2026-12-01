@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n.dart';
+import '../../table/dungeon.dart';
 import '../../table/table_map.dart';
 import '../theme.dart';
 import '../widgets/hub_widgets.dart';
@@ -63,6 +64,24 @@ class MapEditorPanel extends StatelessWidget {
               icon: const Icon(Icons.add_box_outlined),
               onPressed: () => mapSettings(context, create: true)),
         ]),
+        SectionTitle(s.t('editor.grid')),
+        SegmentedButton<String>(
+          segments: [
+            ButtonSegment(value: 'square', icon: const Icon(Icons.grid_4x4, size: 18), label: Text(s.t('editor.grid.square'))),
+            ButtonSegment(value: 'hex', icon: const Icon(Icons.hexagon_outlined, size: 18), label: Text(s.t('editor.grid.hex'))),
+          ],
+          selected: {m.grid},
+          onSelectionChanged: (v) {
+            m.grid = v.first;
+            ctl.save();
+          },
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.castle_outlined),
+          label: Text(s.t('editor.dungeon')),
+          onPressed: () => _dungeon(context),
+        ),
         SectionTitle(s.t('editor.tools')),
         Wrap(spacing: 6, runSpacing: 6, children: [
           tool(TableTool.move, Icons.pan_tool_alt_outlined, 'table.tool.move'),
@@ -273,6 +292,24 @@ class MapEditorPanel extends StatelessWidget {
       controller.paint = t.id;
       controller.tool = TableTool.paint;
     }
+    controller.save();
+  }
+
+  Future<void> _dungeon(BuildContext context) async {
+    final s = context.strings;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t('editor.dungeon')),
+        content: Text(s.t('editor.dungeonConfirm')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('common.cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('editor.dungeonGo'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    generateDungeon(controller.map);
     controller.save();
   }
 

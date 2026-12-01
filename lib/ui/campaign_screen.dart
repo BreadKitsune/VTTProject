@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -7,6 +8,7 @@ import '../core/dice.dart';
 import '../core/l10n.dart';
 import '../core/platform.dart';
 import '../games/game_system.dart';
+import '../net/net_session.dart';
 import '../rules/character.dart';
 import '../rules/rules_engine.dart';
 import '../saves/save_repository.dart';
@@ -33,6 +35,7 @@ class CampaignScreen extends StatefulWidget {
     required this.saves,
     this.isDm = true,
     this.playerName = 'DM',
+    this.client,
   });
 
   final SaveGame save;
@@ -42,6 +45,9 @@ class CampaignScreen extends StatefulWidget {
   /// Mestre (dono da campanha) ou jogador conectado.
   final bool isDm;
   final String playerName;
+
+  /// Conexão com o mestre (só para jogadores).
+  final ClientSession? client;
 
   @override
   State<CampaignScreen> createState() => _CampaignScreenState();
@@ -63,8 +69,11 @@ class _CampaignScreenState extends State<CampaignScreen> {
   List<dynamic> get _rollLog =>
       (_campaign['rollLog'] as List?) ?? (_campaign['rollLog'] = <dynamic>[]);
 
-  Character? get _selected =>
-      _characters.where((c) => c.id == _selectedId).firstOrNull ?? _characters.firstOrNull;
+  /// Personagem selecionado (jogadores só selecionam as próprias fichas).
+  Character? get _selected {
+    final pool = _visibleCharacters;
+    return pool.where((c) => c.id == _selectedId).firstOrNull ?? pool.firstOrNull;
+  }
 
   @override
   void initState() {
@@ -78,15 +87,121 @@ class _CampaignScreenState extends State<CampaignScreen> {
       orElse: () => TableMode.exploration,
     );
     _lastSaved = widget.save.updatedAt;
-    _autosave.start();
+    if (widget.isDm) _autosave.start();
+    final client = widget.client;
+    if (client != null) {
+      _clientSub = client.states.listen(_applyRemoteState);
+      client.closed.then((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('net.disconnected'))));
+        Navigator.of(context).maybePop();
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------- Multiplayer
+
+  HostSession? _host;
+  StreamSubscription<Map<String, dynamic>>? _clientSub;
+  Timer? _broadcastTimer;
+  final List<Map<String, dynamic>> _pendingLog = [];
+  late final String _roomCode = generateRoomCode();
+
+  Map<String, dynamic> _welcome() {
+    _sync();
+    return {
+      'system': widget.system.raw,
+      'campaign': _campaign,
+      'campaignName': widget.save.campaignName,
+    };
+  }
+
+  /// Jogador: aplica o estado enviado pelo mestre (sem reenviar).
+  void _applyRemoteState(Map<String, dynamic> campaign) {
+    if (!mounted) return;
+    setState(() {
+      _campaign
+        ..clear()
+        ..addAll(campaign);
+      _characters
+        ..clear()
+        ..addAll(((_campaign['characters'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((m) => Character.fromJson(Map<String, dynamic>.from(m))));
+      _mode = TableMode.values.firstWhere((m) => m.name == _campaign['tableMode'], orElse: () => TableMode.exploration);
+    });
+    _table.reload(_campaign);
+  }
+
+  /// Mestre: aplica a ação de um jogador, só no que é dele.
+  void _applyPlayerAction(String player, Map<String, dynamic> msg) {
+    if (!mounted) return;
+    var touched = false;
+    for (final raw in ((msg['characters'] as List?) ?? const []).whereType<Map>()) {
+      final incoming = Character.fromJson(Map<String, dynamic>.from(raw));
+      final i = _characters.indexWhere((c) => c.id == incoming.id);
+      if (i < 0 || _characters[i].owner != player) continue;
+      incoming.owner = player; // o jogador não pode passar a ficha para outro
+      _characters[i] = incoming;
+      touched = true;
+    }
+    for (final raw in ((msg['tokens'] as List?) ?? const []).whereType<Map>()) {
+      final map = _table.maps.where((m) => m.id == raw['mapId']).firstOrNull;
+      final token = map?.tokens.where((t) => t.id == raw['id']).firstOrNull;
+      final owner = _characters.where((c) => c.id == token?.characterId).firstOrNull?.owner;
+      if (map == null || token == null || owner != player) continue;
+      final x = (raw['x'] as num).toInt(), y = (raw['y'] as num).toInt();
+      final ghost = token.translucent || _characters.any((c) => c.id == token.characterId && c.tags.contains('translucent'));
+      if (map.canEnter(x, y, translucent: ghost)) {
+        token
+          ..x = x
+          ..y = y;
+        touched = true;
+      }
+    }
+    final log = ((msg['log'] as List?) ?? const []).whereType<Map>().toList();
+    for (final e in log.reversed) {
+      _rollLog.insert(0, {...Map<String, dynamic>.from(e), 'player': player});
+    }
+    if (_rollLog.length > 100) _rollLog.removeRange(100, _rollLog.length);
+    if (touched || log.isNotEmpty) _table.save(); // grava e retransmite
+  }
+
+  void _broadcastSoon() {
+    final host = _host;
+    if (host == null || !host.running) return;
+    _broadcastTimer?.cancel();
+    _broadcastTimer = Timer(const Duration(milliseconds: 120), () => host.broadcastState(_campaign));
+  }
+
+  /// Jogador: manda ao mestre as próprias fichas, tokens e rolagens.
+  void _sendToHost() {
+    final client = widget.client;
+    if (client == null) return;
+    final mine = _characters.where((c) => c.owner == widget.playerName).toList();
+    final ids = mine.map((c) => c.id).toSet();
+    client.send({
+      'characters': [for (final c in mine) c.toJson()],
+      'tokens': [
+        for (final m in _table.maps)
+          for (final t in m.tokens)
+            if (ids.contains(t.characterId)) {'mapId': m.id, 'id': t.id, 'x': t.x, 'y': t.y},
+      ],
+      'log': List.of(_pendingLog),
+    });
+    _pendingLog.clear();
   }
 
   @override
   void dispose() {
     _autosave.stop();
+    _broadcastTimer?.cancel();
+    _clientSub?.cancel();
+    widget.client?.close();
+    _host?.stop();
     _table.dispose();
     _sync();
-    widget.saves.save(widget.save);
+    if (widget.isDm) widget.saves.save(widget.save);
     _diceController.dispose();
     super.dispose();
   }
@@ -97,7 +212,14 @@ class _CampaignScreenState extends State<CampaignScreen> {
     _campaign['tableMode'] = _mode.name;
   }
 
-  void _changed() => setState(_sync);
+  void _changed() {
+    setState(_sync);
+    if (widget.isDm) {
+      _broadcastSoon();
+    } else {
+      _sendToHost();
+    }
+  }
 
   Future<void> _save({bool silent = false}) async {
     _sync();
@@ -114,10 +236,17 @@ class _CampaignScreenState extends State<CampaignScreen> {
   // ---------------------------------------------------------------- Dados
 
   void _log(Map<String, dynamic> entry) {
+    final e = {...entry, 'at': DateTime.now().toIso8601String()};
     setState(() {
-      _rollLog.insert(0, {...entry, 'at': DateTime.now().toIso8601String()});
+      _rollLog.insert(0, e);
       if (_rollLog.length > 100) _rollLog.removeRange(100, _rollLog.length);
     });
+    if (widget.isDm) {
+      _broadcastSoon();
+    } else if (widget.client != null) {
+      _pendingLog.add(e);
+      _sendToHost();
+    }
   }
 
   void _roll(String expr, {String? label}) {
@@ -358,7 +487,28 @@ class _CampaignScreenState extends State<CampaignScreen> {
     }
   }
 
-  Future<void> _host() => showDialog<void>(context: context, builder: (_) => const _HostDialog());
+  Future<void> _openHost() => showDialog<void>(
+        context: context,
+        builder: (_) => _HostDialog(
+          code: _roomCode,
+          session: _host,
+          onStart: (password) async {
+            final h = HostSession(
+              code: _roomCode,
+              password: password,
+              welcome: _welcome,
+              onAction: _applyPlayerAction,
+            );
+            await h.start();
+            setState(() => _host = h);
+            return h;
+          },
+          onStop: () async {
+            await _host?.stop();
+            setState(() => _host = null);
+          },
+        ),
+      );
 
   // ---------------------------------------------------------------- Layout
 
@@ -627,7 +777,18 @@ class _CampaignScreenState extends State<CampaignScreen> {
           ),
         if (_isDm) IconButton(tooltip: s.t('common.save'), onPressed: _save, icon: const Icon(Icons.save)),
         if (_isDm)
-          IconButton(tooltip: s.t('campaign.host'), onPressed: _host, icon: const Icon(Icons.wifi_tethering)),
+          ValueListenableBuilder<List<String>>(
+            valueListenable: _host?.players ?? ValueNotifier(const []),
+            builder: (context, players, _) => IconButton(
+              tooltip: _host == null ? s.t('campaign.host') : s.t('net.playersOnline', {'n': '${players.length}'}),
+              onPressed: _openHost,
+              icon: Badge(
+                isLabelVisible: _host != null,
+                label: Text('${players.length}'),
+                child: Icon(Icons.wifi_tethering, color: _host != null ? const Color(0xFF4CD964) : null),
+              ),
+            ),
+          ),
         const SizedBox(width: 8),
       ],
       child: Padding(
@@ -951,60 +1112,106 @@ class _DicePanel extends StatelessWidget {
 }
 
 class _HostDialog extends StatefulWidget {
-  const _HostDialog();
+  const _HostDialog({required this.code, required this.session, required this.onStart, required this.onStop});
+  final String code;
+  final HostSession? session;
+  final Future<HostSession> Function(String password) onStart;
+  final Future<void> Function() onStop;
 
   @override
   State<_HostDialog> createState() => _HostDialogState();
 }
 
 class _HostDialogState extends State<_HostDialog> {
-  static const _alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  late final String _code =
-      List.generate(8, (_) => _alphabet[Random.secure().nextInt(_alphabet.length)]).join();
   final _password = TextEditingController();
-  bool _opened = false;
+  late HostSession? _session = widget.session;
+  List<String> _ips = const [];
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    HostSession.localAddresses().then((v) {
+      if (mounted) setState(() => _ips = v);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final valid = _password.text.length >= 4;
+    final s = context.strings;
+    final running = _session?.running ?? false;
     return AlertDialog(
-      title: Text(context.tr('host.title')),
+      title: Text(s.t('host.title')),
       content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(context.tr('host.code'), style: const TextStyle(color: HubColors.textMuted)),
-            Row(children: [
-              SelectableText(_code,
-                  style: const TextStyle(
-                      fontFamily: headingFont, fontSize: 34, letterSpacing: 6, color: HubColors.gold)),
-              IconButton(
-                icon: const Icon(Icons.copy),
-                onPressed: () => Clipboard.setData(ClipboardData(text: _code)),
-              ),
-            ]),
-            const SizedBox(height: 12),
+        width: 460,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(s.t('host.code'), style: const TextStyle(color: HubColors.textMuted)),
+          Row(children: [
+            SelectableText(widget.code,
+                style: const TextStyle(fontFamily: headingFont, fontSize: 34, letterSpacing: 6, color: HubColors.gold)),
+            IconButton(
+              icon: const Icon(Icons.copy),
+              onPressed: () => Clipboard.setData(ClipboardData(text: widget.code)),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          if (!running)
             TextField(
               controller: _password,
               obscureText: true,
-              enabled: !_opened,
-              decoration: InputDecoration(labelText: context.tr('host.password')),
+              decoration: InputDecoration(labelText: s.t('host.password')),
               onChanged: (_) => setState(() {}),
+            )
+          else ...[
+            Text(s.t('net.addresses'), style: const TextStyle(color: HubColors.textMuted)),
+            SelectableText(
+              [for (final ip in _ips) '$ip:${_session!.port}', '127.0.0.1:${_session!.port}'].join('\n'),
+              style: const TextStyle(fontFamily: 'monospace'),
             ),
-            const SizedBox(height: 12),
-            Text(context.tr('host.note'),
-                style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+            const SizedBox(height: 8),
+            Text(s.t('net.players'), style: const TextStyle(color: HubColors.textMuted)),
+            ValueListenableBuilder<List<String>>(
+              valueListenable: _session!.players,
+              builder: (context, players, _) => players.isEmpty
+                  ? Text(s.t('net.noPlayers'))
+                  : Wrap(spacing: 6, children: [
+                      for (final pl in players) Chip(avatar: const Icon(Icons.person, size: 16), label: Text(pl)),
+                    ]),
+            ),
           ],
-        ),
+          const SizedBox(height: 12),
+          Text(s.t('net.hostNote'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+        ]),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(context.tr('common.close'))),
-        FilledButton(
-          onPressed: valid && !_opened ? () => setState(() => _opened = true) : null,
-          child: Text(_opened ? 'DM ✓' : context.tr('host.start')),
-        ),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(s.t('common.close'))),
+        if (running)
+          TextButton(
+            onPressed: () async {
+              await widget.onStop();
+              if (mounted) setState(() => _session = null);
+            },
+            child: Text(s.t('net.stop'), style: const TextStyle(color: HubColors.ember)),
+          )
+        else
+          FilledButton(
+            onPressed: _password.text.length >= 4 && !_busy
+                ? () async {
+                    setState(() => _busy = true);
+                    try {
+                      final session = await widget.onStart(_password.text);
+                      if (mounted) setState(() => _session = session);
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+                      }
+                    } finally {
+                      if (mounted) setState(() => _busy = false);
+                    }
+                  }
+                : null,
+            child: Text(s.t('host.start')),
+          ),
       ],
     );
   }

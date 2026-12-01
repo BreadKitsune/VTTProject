@@ -1,7 +1,15 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../core/l10n.dart';
+import '../games/game_system.dart';
+import '../net/net_session.dart';
+import '../saves/save_repository.dart';
+import 'campaign_screen.dart';
 import 'theme.dart';
 import 'widgets/hub_widgets.dart';
 
@@ -18,6 +26,7 @@ class _JoinGameScreenState extends State<JoinGameScreen> {
   final _name = TextEditingController();
   final _code = TextEditingController();
   final _password = TextEditingController();
+  final _address = TextEditingController();
 
   static String? validateName(String? v, AppStrings s) {
     final name = (v ?? '').trim();
@@ -34,7 +43,15 @@ class _JoinGameScreenState extends State<JoinGameScreen> {
 
   void _connect() {
     if (!_form.currentState!.validate()) return;
-    Navigator.pushReplacement(context, fadeRoute(const AssetLoadingScreen()));
+    Navigator.pushReplacement(
+      context,
+      fadeRoute(AssetLoadingScreen(
+        name: _name.text.trim(),
+        code: _code.text.trim(),
+        password: _password.text,
+        address: _address.text.trim().isEmpty ? null : _address.text.trim(),
+      )),
+    );
   }
 
   @override
@@ -57,10 +74,7 @@ class _JoinGameScreenState extends State<JoinGameScreen> {
                   TextFormField(
                     controller: _name,
                     maxLength: 24,
-                    decoration: InputDecoration(
-                      labelText: s.t('join.name'),
-                      prefixIcon: const Icon(Icons.person),
-                    ),
+                    decoration: InputDecoration(labelText: s.t('join.name'), prefixIcon: const Icon(Icons.person)),
                     validator: (v) => validateName(v, s),
                   ),
                   const SizedBox(height: 8),
@@ -70,32 +84,40 @@ class _JoinGameScreenState extends State<JoinGameScreen> {
                     textCapitalization: TextCapitalization.characters,
                     inputFormatters: [
                       FilteringTextInputFormatter.allow(RegExp('[a-zA-Z0-9]')),
-                      TextInputFormatter.withFunction((_, n) =>
-                          n.copyWith(text: n.text.toUpperCase())),
+                      TextInputFormatter.withFunction((_, n) => n.copyWith(text: n.text.toUpperCase())),
                     ],
-                    style: const TextStyle(
-                        fontFamily: headingFont, letterSpacing: 4, fontSize: 20),
-                    decoration: InputDecoration(
-                      labelText: s.t('join.code'),
-                      prefixIcon: const Icon(Icons.tag),
-                    ),
+                    style: const TextStyle(fontFamily: headingFont, letterSpacing: 4, fontSize: 20),
+                    decoration: InputDecoration(labelText: s.t('join.code'), prefixIcon: const Icon(Icons.tag)),
                     validator: (v) => validateCode(v, s),
                   ),
                   const SizedBox(height: 8),
                   TextFormField(
                     controller: _password,
                     obscureText: true,
-                    decoration: InputDecoration(
-                      labelText: s.t('join.password'),
-                      prefixIcon: const Icon(Icons.lock),
-                    ),
+                    decoration: InputDecoration(labelText: s.t('join.password'), prefixIcon: const Icon(Icons.lock)),
                     validator: (v) => validatePassword(v, s),
                     onFieldSubmitted: (_) => _connect(),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 8),
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: Text(s.t('join.internet'), style: const TextStyle(fontSize: 14)),
+                    children: [
+                      TextFormField(
+                        controller: _address,
+                        decoration: InputDecoration(
+                          labelText: s.t('join.address'),
+                          hintText: '200.10.20.30:${NetConfig.defaultPort}',
+                          prefixIcon: const Icon(Icons.public),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(s.t('join.internetHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
                   FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16)),
+                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
                     onPressed: _connect,
                     icon: const Icon(Icons.login),
                     label: Text(s.t('join.connect')),
@@ -110,33 +132,88 @@ class _JoinGameScreenState extends State<JoinGameScreen> {
   }
 }
 
-/// Tela de carregamento antes de entrar na partida do DM, para evitar
-/// erros visuais com assets ainda não baixados.
+/// Carregamento antes de entrar na partida do DM: encontra a partida,
+/// conecta, recebe as regras, o estado da campanha e as imagens.
 class AssetLoadingScreen extends StatefulWidget {
-  const AssetLoadingScreen({super.key});
+  const AssetLoadingScreen({
+    super.key,
+    required this.name,
+    required this.code,
+    required this.password,
+    this.address,
+  });
+
+  final String name;
+  final String code;
+  final String password;
+  final String? address;
 
   @override
   State<AssetLoadingScreen> createState() => _AssetLoadingScreenState();
 }
 
-class _AssetLoadingScreenState extends State<AssetLoadingScreen>
-    with SingleTickerProviderStateMixin {
-  static const _steps = [
-    'loading.step.connect',
-    'loading.step.system',
-    'loading.step.maps',
-    'loading.step.audio',
-  ];
-
-  late final AnimationController _progress = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 4),
-  )..forward();
+class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
+  static const _steps = ['loading.step.find', 'loading.step.connect', 'loading.step.system', 'loading.step.maps'];
+  int _step = 0;
+  String? _error;
 
   @override
-  void dispose() {
-    _progress.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _run();
+  }
+
+  Future<void> _run() async {
+    final s = context.strings;
+    try {
+      var address = widget.address;
+      if (address == null) {
+        address = await ClientSession.discover(widget.code);
+        if (address == null) throw Exception(s.t('net.notFound'));
+      }
+      if (!mounted) return;
+      setState(() => _step = 1);
+      final client = await ClientSession.connect(
+        address: address,
+        name: widget.name,
+        code: widget.code,
+        password: widget.password,
+      );
+      if (!mounted) return;
+      setState(() => _step = 2);
+      final welcome = client.welcome;
+      final system = GameSystem.fromJson(Map<String, dynamic>.from(welcome['system'] as Map),
+          source: GameSource.userFolder, origin: 'host:${widget.code}');
+      setState(() => _step = 3);
+      final tmp = await getTemporaryDirectory();
+      final save = SaveGame(
+        id: 'remote_${widget.code}',
+        campaignName: '${welcome['campaignName'] ?? widget.code}',
+        systemId: system.id,
+        systemSnapshot: system.raw,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+        campaign: Map<String, dynamic>.from(welcome['campaign'] as Map),
+      );
+      // Pequena pausa para os assets recém-gravados estarem prontos (evita "piscar").
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        fadeRoute(CampaignScreen(
+          save: save,
+          system: system,
+          saves: SaveRepository(folder: Directory(p.join(tmp.path, 'HubAugusto', 'remote_saves'))),
+          isDm: false,
+          playerName: widget.name,
+          client: client,
+        )),
+      );
+    } on JoinRejected catch (e) {
+      if (mounted) setState(() => _error = s.t('net.reject.${e.reason}'));
+    } catch (e) {
+      if (mounted) setState(() => _error = e is Exception ? '$e'.replaceFirst('Exception: ', '') : '$e');
+    }
   }
 
   @override
@@ -145,45 +222,28 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen>
     return HubScaffold(
       title: s.t('loading.title'),
       maxWidth: 520,
-      child: AnimatedBuilder(
-        animation: _progress,
-        builder: (context, _) {
-          final v = _progress.value;
-          final done = v >= 1;
-          final current = (v * _steps.length).floor().clamp(0, _steps.length - 1);
-          return Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                LinearProgressIndicator(value: v, minHeight: 8),
-                const SizedBox(height: 20),
-                for (var i = 0; i < _steps.length; i++)
-                  ListTile(
-                    dense: true,
-                    leading: Icon(
-                      i < current || done
-                          ? Icons.check_circle
-                          : i == current
-                              ? Icons.downloading
-                              : Icons.radio_button_unchecked,
-                      color: i <= current || done ? HubColors.gold : HubColors.textMuted,
-                    ),
-                    title: Text(s.t(_steps[i])),
-                  ),
-                if (done) ...[
-                  const SizedBox(height: 16),
-                  Text(s.t('loading.offline'), textAlign: TextAlign.center),
-                  const SizedBox(height: 16),
-                  OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: Text(s.t('common.back')),
-                  ),
-                ],
-              ],
-            ),
-          );
-        },
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          LinearProgressIndicator(value: _error != null ? 1 : (_step + 0.5) / _steps.length, minHeight: 8),
+          const SizedBox(height: 20),
+          for (var i = 0; i < _steps.length; i++)
+            if (!(i == 0 && widget.address != null))
+              ListTile(
+                dense: true,
+                leading: Icon(
+                  i < _step ? Icons.check_circle : (i == _step && _error == null ? Icons.downloading : Icons.radio_button_unchecked),
+                  color: i <= _step ? HubColors.gold : HubColors.textMuted,
+                ),
+                title: Text(s.t(_steps[i])),
+              ),
+          if (_error != null) ...[
+            const SizedBox(height: 16),
+            Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: HubColors.ember)),
+            const SizedBox(height: 16),
+            OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(s.t('common.back'))),
+          ],
+        ]),
       ),
     );
   }

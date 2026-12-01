@@ -1,0 +1,340 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+/// Multiplayer em topologia estrela: o computador do mestre é o servidor
+/// (WebSocket) e os jogadores se conectam a ele.
+///
+/// - Na rede local, o mestre anuncia a partida por UDP (código de 8
+///   caracteres) e o jogador a encontra só com o código.
+/// - Pela internet, o jogador digita `IP:porta` do mestre (com a porta
+///   [NetConfig.defaultPort] encaminhada no roteador do mestre).
+class NetConfig {
+  static const defaultPort = 47600;
+  static const discoveryPort = 47601;
+  static const beaconPrefix = 'HUBAUGUSTO1';
+}
+
+String generateRoomCode() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  final r = Random.secure();
+  return List.generate(8, (_) => alphabet[r.nextInt(alphabet.length)]).join();
+}
+
+class _Player {
+  _Player(this.name, this.socket);
+  final String name;
+  final WebSocket socket;
+}
+
+/// Lado do mestre.
+class HostSession {
+  HostSession({
+    required this.code,
+    required this.password,
+    required this.welcome,
+    required this.onAction,
+  });
+
+  final String code;
+  final String password;
+
+  /// Dados enviados a quem entra: `{system, campaign}`.
+  final Map<String, dynamic> Function() welcome;
+
+  /// Ação de um jogador (já autenticado).
+  final void Function(String player, Map<String, dynamic> message) onAction;
+
+  final ValueNotifier<List<String>> players = ValueNotifier(const []);
+  final List<_Player> _clients = [];
+  final Set<String> _sentAssets = {};
+  HttpServer? _server;
+  RawDatagramSocket? _udp;
+  Timer? _beacon;
+  int port = NetConfig.defaultPort;
+
+  bool get running => _server != null;
+
+  Future<void> start() async {
+    try {
+      _server = await HttpServer.bind(InternetAddress.anyIPv4, NetConfig.defaultPort);
+    } on SocketException {
+      // Porta ocupada (ex.: outra partida aberta): usa qualquer porta livre.
+      _server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
+    }
+    port = _server!.port;
+    _server!.listen(_handleRequest, onError: (_) {});
+    try {
+      _udp = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0)..broadcastEnabled = true;
+      _beacon = Timer.periodic(const Duration(seconds: 1), (_) => _sendBeacon());
+      _sendBeacon();
+    } catch (_) {
+      // Sem UDP: ainda dá para entrar digitando IP:porta.
+    }
+  }
+
+  void _sendBeacon() {
+    final data = utf8.encode('${NetConfig.beaconPrefix}|$code|$port');
+    for (final addr in [InternetAddress('255.255.255.255'), InternetAddress.loopbackIPv4]) {
+      try {
+        _udp?.send(data, addr, NetConfig.discoveryPort);
+      } catch (_) {}
+    }
+  }
+
+  /// Endereços IPv4 desta máquina (para mostrar ao mestre).
+  static Future<List<String>> localAddresses() async {
+    final out = <String>[];
+    for (final ni in await NetworkInterface.list(type: InternetAddressType.IPv4)) {
+      for (final a in ni.addresses) {
+        if (!a.isLoopback) out.add(a.address);
+      }
+    }
+    return out;
+  }
+
+  Future<void> _handleRequest(HttpRequest req) async {
+    if (!WebSocketTransformer.isUpgradeRequest(req)) {
+      req.response
+        ..statusCode = HttpStatus.ok
+        ..write('Hub bizarro de Tabuleiros Virtuais de Augusto!')
+        ..close();
+      return;
+    }
+    final socket = await WebSocketTransformer.upgrade(req);
+    _Player? me;
+    socket.listen((raw) {
+      final Map<String, dynamic> msg;
+      try {
+        msg = jsonDecode(raw as String) as Map<String, dynamic>;
+      } catch (_) {
+        return;
+      }
+      if (me == null) {
+        // Primeira mensagem: identificação.
+        final name = '${msg['name'] ?? ''}'.trim();
+        String? error;
+        if (msg['type'] != 'hello') error = 'protocol';
+        if (msg['code'] != code) error = 'code';
+        if (msg['password'] != password) error = 'password';
+        if (name.isEmpty || name.toUpperCase() == 'DM') error = 'name';
+        if (_clients.any((c) => c.name.toLowerCase() == name.toLowerCase())) error = 'nameTaken';
+        if (error != null) {
+          socket.add(jsonEncode({'type': 'reject', 'reason': error}));
+          socket.close();
+          return;
+        }
+        me = _Player(name, socket);
+        _clients.add(me!);
+        players.value = _clients.map((c) => c.name).toList();
+        final w = welcome();
+        socket.add(jsonEncode({
+          'type': 'welcome',
+          'you': name,
+          ...w,
+          'assets': _assetsFor(w['campaign'] as Map<String, dynamic>, all: true),
+        }));
+        return;
+      }
+      onAction(me!.name, msg);
+    }, onDone: () {
+      if (me != null) {
+        _clients.remove(me);
+        players.value = _clients.map((c) => c.name).toList();
+      }
+    }, onError: (_) {});
+  }
+
+  /// Imagens de token que os jogadores ainda não receberam (base64).
+  Map<String, String> _assetsFor(Map<String, dynamic> campaign, {bool all = false}) {
+    final out = <String, String>{};
+    for (final m in ((campaign['maps'] as List?) ?? const []).whereType<Map>()) {
+      for (final t in ((m['tokens'] as List?) ?? const []).whereType<Map>()) {
+        final path = t['image'] as String?;
+        if (path == null || (!all && _sentAssets.contains(path))) continue;
+        final f = File(path);
+        if (!f.existsSync() || f.lengthSync() > 4 * 1024 * 1024) continue;
+        out[path] = base64Encode(f.readAsBytesSync());
+        _sentAssets.add(path);
+      }
+    }
+    return out;
+  }
+
+  /// Envia o estado atual da campanha a todos os jogadores.
+  void broadcastState(Map<String, dynamic> campaign) {
+    if (_clients.isEmpty) return;
+    final msg = jsonEncode({'type': 'state', 'campaign': campaign, 'assets': _assetsFor(campaign)});
+    for (final c in List.of(_clients)) {
+      try {
+        c.socket.add(msg);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> stop() async {
+    _beacon?.cancel();
+    _udp?.close();
+    for (final c in List.of(_clients)) {
+      await c.socket.close();
+    }
+    _clients.clear();
+    players.value = const [];
+    await _server?.close(force: true);
+    _server = null;
+  }
+}
+
+/// Lado do jogador.
+class ClientSession {
+  ClientSession._(this._socket, this.name, this.welcome, this._assetDir);
+
+  final WebSocket _socket;
+  final String name;
+
+  /// `{system, campaign, you}` recebido ao entrar.
+  final Map<String, dynamic> welcome;
+  final Directory _assetDir;
+  final Map<String, String> _assetPaths = {};
+  final StreamController<Map<String, dynamic>> _states = StreamController.broadcast();
+  final Completer<void> _closed = Completer();
+
+  /// Estados da campanha vindos do mestre (caminhos de imagem já trocados
+  /// pelas cópias locais).
+  Stream<Map<String, dynamic>> get states => _states.stream;
+  Future<void> get closed => _closed.future;
+
+  /// Procura a partida com [code] na rede local (anúncio UDP do mestre).
+  static Future<String?> discover(String code, {Duration timeout = const Duration(seconds: 5)}) async {
+    RawDatagramSocket socket;
+    try {
+      socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, NetConfig.discoveryPort, reuseAddress: true);
+    } catch (_) {
+      return null;
+    }
+    final found = Completer<String?>();
+    final sub = socket.listen((event) {
+      if (event != RawSocketEvent.read) return;
+      final dg = socket.receive();
+      if (dg == null) return;
+      final parts = utf8.decode(dg.data, allowMalformed: true).split('|');
+      if (parts.length == 3 && parts[0] == NetConfig.beaconPrefix && parts[1] == code && !found.isCompleted) {
+        found.complete('${dg.address.address}:${parts[2]}');
+      }
+    });
+    final result = await found.future.timeout(timeout, onTimeout: () => null);
+    await sub.cancel();
+    socket.close();
+    return result;
+  }
+
+  /// Conecta ao mestre em [address] (`ip:porta`) e se identifica.
+  static Future<ClientSession> connect({
+    required String address,
+    required String name,
+    required String code,
+    required String password,
+  }) async {
+    final host = address.contains(':') ? address : '$address:${NetConfig.defaultPort}';
+    final socket = await WebSocket.connect('ws://$host').timeout(const Duration(seconds: 8));
+    socket.add(jsonEncode({'type': 'hello', 'name': name, 'code': code, 'password': password}));
+    final first = Completer<Map<String, dynamic>>();
+    final queue = <Map<String, dynamic>>[];
+    late StreamSubscription sub;
+    ClientSession? session;
+    sub = socket.listen((raw) {
+      final msg = jsonDecode(raw as String) as Map<String, dynamic>;
+      if (!first.isCompleted) {
+        first.complete(msg);
+      } else if (session != null) {
+        session._handle(msg);
+      } else {
+        queue.add(msg);
+      }
+    }, onDone: () {
+      if (!first.isCompleted) first.completeError(const SocketException('closed'));
+      session?._finish();
+    }, onError: (Object e) {
+      if (!first.isCompleted) first.completeError(e);
+    });
+    final msg = await first.future.timeout(const Duration(seconds: 10));
+    if (msg['type'] == 'reject') {
+      await sub.cancel();
+      await socket.close();
+      throw JoinRejected('${msg['reason']}');
+    }
+    Directory tmp;
+    try {
+      tmp = await getTemporaryDirectory();
+    } catch (_) {
+      tmp = Directory.systemTemp; // testes / plataformas sem path_provider
+    }
+    final dir = Directory(p.join(tmp.path, 'HubAugusto', 'remote', code));
+    await dir.create(recursive: true);
+    session = ClientSession._(socket, name, msg, dir);
+    session._saveAssets((msg['assets'] as Map?) ?? const {});
+    session._rewrite(msg['campaign'] as Map<String, dynamic>);
+    for (final q in queue) {
+      session._handle(q);
+    }
+    return session;
+  }
+
+  void _handle(Map<String, dynamic> msg) {
+    if (msg['type'] == 'state') {
+      _saveAssets((msg['assets'] as Map?) ?? const {});
+      final campaign = msg['campaign'] as Map<String, dynamic>;
+      _rewrite(campaign);
+      _states.add(campaign);
+    }
+  }
+
+  void _saveAssets(Map assets) {
+    assets.forEach((remote, data) {
+      final local = p.join(_assetDir.path, '${remote.hashCode.abs()}${p.extension('$remote')}');
+      try {
+        File(local).writeAsBytesSync(base64Decode('$data'));
+        _assetPaths['$remote'] = local;
+      } catch (_) {}
+    });
+  }
+
+  /// Troca os caminhos de imagem do mestre pelos arquivos locais.
+  void _rewrite(Map<String, dynamic> campaign) {
+    for (final m in ((campaign['maps'] as List?) ?? const []).whereType<Map>()) {
+      for (final t in ((m['tokens'] as List?) ?? const []).whereType<Map>()) {
+        final img = t['image'];
+        if (img != null) t['image'] = _assetPaths[img];
+      }
+    }
+  }
+
+  /// Envia uma ação do jogador (fichas próprias, tokens próprios, rolagens).
+  void send(Map<String, dynamic> action) {
+    try {
+      _socket.add(jsonEncode({'type': 'action', ...action}));
+    } catch (_) {}
+  }
+
+  void _finish() {
+    if (!_closed.isCompleted) _closed.complete();
+    _states.close();
+  }
+
+  Future<void> close() async {
+    await _socket.close();
+    _finish();
+  }
+}
+
+class JoinRejected implements Exception {
+  JoinRejected(this.reason);
+
+  /// code, password, name, nameTaken, protocol
+  final String reason;
+}

@@ -63,4 +63,25 @@ void main() {
     final address = await ClientSession.discover('ZZZZ9999', timeout: const Duration(seconds: 4));
     expect(address, endsWith(':${host.port}'));
   });
+
+  test('mestre remove jogador e encerra a sala', () async {
+    final host = HostSession(
+      code: 'KICK2345',
+      password: '1234',
+      welcome: () => {'system': {}, 'campaign': {}},
+      onAction: (_, _) {},
+    );
+    await host.start();
+    final a = await ClientSession.connect(address: '127.0.0.1:${host.port}', name: 'Ana', code: 'KICK2345', password: '1234');
+    final b = await ClientSession.connect(address: '127.0.0.1:${host.port}', name: 'Beto', code: 'KICK2345', password: '1234');
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await host.kick('Ana');
+    await a.closed.timeout(const Duration(seconds: 3));
+    expect(a.endReason, 'kicked');
+    expect(a.closedByUser, isFalse);
+    expect(host.players.value, ['Beto']);
+    await host.stop();
+    await b.closed.timeout(const Duration(seconds: 3));
+    expect(b.endReason, 'closing');
+  });
 }

@@ -248,3 +248,62 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
     );
   }
 }
+
+/// Tela intermediária quando a conexão com o mestre cai (ou o jogador é
+/// removido): evita jogar o usuário direto no menu e não deixa sala fantasma.
+class ConnectionErrorScreen extends StatelessWidget {
+  const ConnectionErrorScreen({
+    super.key,
+    required this.reason,
+    required this.name,
+    required this.code,
+    required this.password,
+    required this.address,
+  });
+
+  /// kicked, closing (mestre encerrou a sala) ou lost (queda de conexão).
+  final String reason;
+  final String name;
+  final String code;
+  final String password;
+  final String address;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final kicked = reason == 'kicked';
+    return HubScaffold(
+      title: s.t('net.errorTitle'),
+      maxWidth: 520,
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(kicked ? Icons.person_off : Icons.wifi_off, size: 56, color: HubColors.ember),
+              const SizedBox(height: 12),
+              Text(s.t('net.error.$reason'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 16)),
+              const SizedBox(height: 24),
+              if (!kicked)
+                FilledButton.icon(
+                  onPressed: () => Navigator.pushReplacement(
+                    context,
+                    fadeRoute(AssetLoadingScreen(name: name, code: code, password: password, address: address)),
+                  ),
+                  icon: const Icon(Icons.refresh),
+                  label: Text(s.t('net.reconnect')),
+                ),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
+                icon: const Icon(Icons.home_outlined),
+                label: Text(s.t('net.backToMenu')),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}

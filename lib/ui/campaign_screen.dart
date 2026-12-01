@@ -15,6 +15,7 @@ import '../rules/character.dart';
 import '../rules/rules_engine.dart';
 import '../saves/save_repository.dart';
 import 'items/item_editor.dart';
+import 'join_game_screen.dart' show ConnectionErrorScreen;
 import 'sheet/action_bar.dart';
 import 'sheet/character_sheet.dart';
 import 'sheet/new_character_dialog.dart';
@@ -98,9 +99,15 @@ class _CampaignScreenState extends State<CampaignScreen> {
       _clientSub = client.states.listen(_applyRemoteState);
       WidgetsBinding.instance.addPostFrameCallback((_) => _checkPlayerSheet());
       client.closed.then((_) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('net.disconnected'))));
-        Navigator.of(context).maybePop();
+        if (!mounted || client.closedByUser) return;
+        // Queda, expulsão ou mestre encerrou: tela intermediária (sem sala fantasma).
+        Navigator.of(context).pushReplacement(fadeRoute(ConnectionErrorScreen(
+          reason: client.endReason,
+          name: client.name,
+          code: client.code,
+          password: client.password,
+          address: client.address,
+        )));
       });
     }
   }
@@ -1354,7 +1361,14 @@ class _HostDialogState extends State<_HostDialog> {
               builder: (context, players, _) => players.isEmpty
                   ? Text(s.t('net.noPlayers'))
                   : Wrap(spacing: 6, children: [
-                      for (final pl in players) Chip(avatar: const Icon(Icons.person, size: 16), label: Text(pl)),
+                      for (final pl in players)
+                        Chip(
+                          avatar: const Icon(Icons.person, size: 16),
+                          label: Text(pl),
+                          deleteIcon: const Icon(Icons.person_remove, size: 16),
+                          deleteButtonTooltipMessage: s.t('net.kick'),
+                          onDeleted: () => _session!.kick(pl),
+                        ),
                     ]),
             ),
           ],

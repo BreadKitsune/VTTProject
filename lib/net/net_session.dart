@@ -107,6 +107,8 @@ class HostSession {
       return;
     }
     final socket = await WebSocketTransformer.upgrade(req);
+    // Ping periódico: conexões mortas são detectadas e fechadas (sem sala fantasma).
+    socket.pingInterval = const Duration(seconds: 5);
     _Player? me;
     socket.listen((raw) {
       final Map<String, dynamic> msg;
@@ -137,7 +139,7 @@ class HostSession {
           'type': 'welcome',
           'you': name,
           ...w,
-          'assets': _assetsFor(w['campaign'] as Map<String, dynamic>, all: true),
+          'assets': _assetsFor(Map<String, dynamic>.from((w['campaign'] as Map?) ?? const {}), all: true),
         }));
         return;
       }
@@ -177,10 +179,25 @@ class HostSession {
     }
   }
 
+  /// Remove um jogador da mesa.
+  Future<void> kick(String name) async {
+    for (final c in _clients.where((c) => c.name == name).toList()) {
+      try {
+        c.socket.add(jsonEncode({'type': 'kicked'}));
+      } catch (_) {}
+      await c.socket.close();
+      _clients.remove(c);
+    }
+    players.value = _clients.map((c) => c.name).toList();
+  }
+
   Future<void> stop() async {
     _beacon?.cancel();
     _udp?.close();
     for (final c in List.of(_clients)) {
+      try {
+        c.socket.add(jsonEncode({'type': 'closing'}));
+      } catch (_) {}
       await c.socket.close();
     }
     _clients.clear();
@@ -196,6 +213,18 @@ class ClientSession {
 
   final WebSocket _socket;
   final String name;
+
+  /// Dados para tentar reconectar.
+  late final String address;
+  late final String code;
+  late final String password;
+
+  /// Por que a conexão terminou: kicked, closing (mestre encerrou) ou lost.
+  String endReason = 'lost';
+  bool _userClosed = false;
+
+  /// Fechada pelo próprio jogador (saiu da partida), não por queda.
+  bool get closedByUser => _userClosed;
 
   /// `{system, campaign, you}` recebido ao entrar.
   final Map<String, dynamic> welcome;
@@ -242,6 +271,7 @@ class ClientSession {
   }) async {
     final host = address.contains(':') ? address : '$address:${NetConfig.defaultPort}';
     final socket = await WebSocket.connect('ws://$host').timeout(const Duration(seconds: 8));
+    socket.pingInterval = const Duration(seconds: 5);
     socket.add(jsonEncode({'type': 'hello', 'name': name, 'code': code, 'password': password}));
     final first = Completer<Map<String, dynamic>>();
     final queue = <Map<String, dynamic>>[];
@@ -276,7 +306,10 @@ class ClientSession {
     }
     final dir = Directory(p.join(tmp.path, 'HubAugusto', 'remote', code));
     await dir.create(recursive: true);
-    session = ClientSession._(socket, name, msg, dir);
+    session = ClientSession._(socket, name, msg, dir)
+      ..address = host
+      ..code = code
+      ..password = password;
     session._saveAssets((msg['assets'] as Map?) ?? const {});
     session._rewrite(msg['campaign'] as Map<String, dynamic>);
     for (final q in queue) {
@@ -286,6 +319,10 @@ class ClientSession {
   }
 
   void _handle(Map<String, dynamic> msg) {
+    if (msg['type'] == 'kicked' || msg['type'] == 'closing') {
+      endReason = '${msg['type']}';
+      return;
+    }
     if (msg['type'] == 'state') {
       _saveAssets((msg['assets'] as Map?) ?? const {});
       final campaign = msg['campaign'] as Map<String, dynamic>;
@@ -327,6 +364,7 @@ class ClientSession {
   }
 
   Future<void> close() async {
+    _userClosed = true;
     await _socket.close();
     _finish();
   }

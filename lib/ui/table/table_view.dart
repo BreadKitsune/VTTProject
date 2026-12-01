@@ -455,14 +455,6 @@ class _TableViewState extends State<TableView> {
             icon: const Icon(Icons.person_pin_circle_outlined),
             label: Text(s.t('table.addToken')),
           ),
-        const SizedBox(width: 8),
-        TextButton(
-          onPressed: () {
-            final settings = AppSettingsScope.of(context);
-            settings.distanceUnit = settings.distanceUnit == 'm' ? 'ft' : 'm';
-          },
-          child: Text(_unit == 'm' ? s.t('table.meters') : s.t('table.feet')),
-        ),
       ]),
     );
   }

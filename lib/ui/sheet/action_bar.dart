@@ -20,6 +20,7 @@ class ActionBar extends StatefulWidget {
     required this.onRoll,
     required this.onChanged,
     required this.collapsible,
+    required this.onAttack,
   });
 
   final RulesEngine engine;
@@ -28,6 +29,9 @@ class ActionBar extends StatefulWidget {
   final RollRequest onRoll;
   final VoidCallback onChanged;
   final bool collapsible;
+
+  /// Rola um ataque com arma (acerto + dano + efeitos).
+  final void Function(Attack attack, String label) onAttack;
 
   @override
   State<ActionBar> createState() => _ActionBarState();
@@ -105,6 +109,41 @@ class _ActionBarState extends State<ActionBar> {
           );
         }),
       const _Divider(),
+      for (final w in e.equippedWeapons(c))
+        Builder(builder: (context) {
+          final first = e.attack(c, w);
+          final name = '${w['name']}';
+          return _SlotButton(
+            icon: Icons.gavel,
+            top: name.length > 8 ? '${name.substring(0, 7)}…' : name,
+            main: signed(first.line.total),
+            hot: first.line.affectedByCondition,
+            tooltip: '$name · ${first.damage}',
+            onTap: () async {
+              if (!e.runeModel) {
+                widget.onAttack(first, name);
+                return;
+              }
+              // PF2e/SF2e: escolher 1º, 2º ou 3º ataque (penalidade de ataques múltiplos).
+              final box = context.findRenderObject() as RenderBox;
+              final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+              final pos = box.localToGlobal(Offset.zero, ancestor: overlay);
+              final strike = await showMenu<int>(
+                context: context,
+                position: RelativeRect.fromRect(pos & box.size, Offset.zero & overlay.size),
+                items: [
+                  for (var i = 0; i < 3; i++)
+                    PopupMenuItem(
+                      value: i,
+                      child: Text('${s.t('atk.strike', {'n': '${i + 1}'})}  ${signed(e.attack(c, w, strike: i).line.total)}'),
+                    ),
+                ],
+              );
+              if (strike != null) widget.onAttack(e.attack(c, w, strike: strike), name);
+            },
+          );
+        }),
+      if (e.equippedWeapons(c).isNotEmpty) const _Divider(),
       if (initiative != null)
         Builder(builder: (context) {
           final line = e.derivedLine(c, initiative, derived);

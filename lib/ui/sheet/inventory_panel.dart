@@ -5,6 +5,7 @@ import '../../core/l10n.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
+import '../items/item_editor.dart';
 import '../widgets/rule_term.dart';
 
 /// Espaços de equipamento (cabeça, capa, armadura, mãos, pés...) e a lista
@@ -111,8 +112,13 @@ class InventoryPanel extends StatelessWidget {
     final isArmor = slot['special'] == 'armor' && e.hasArmorRules;
     final item = c.item(c.equipped[id]);
     final armor = isArmor ? e.armorOf(c) : null;
+    final armorItem = isArmor ? e.armorItemOf(c) : null;
     final label = isArmor
-        ? (armor == null ? s.t('armor.none') : s.pick(armor['name']))
+        ? (armorItem != null
+            ? '${armorItem['name']}'
+            : armor == null
+                ? s.t('armor.none')
+                : s.pick(armor['name']))
         : (item == null ? s.t('inv.empty') : '${item['name']}');
     final filled = isArmor ? armor != null : item != null;
 
@@ -130,12 +136,24 @@ class InventoryPanel extends StatelessWidget {
           position: position,
           items: [
             PopupMenuItem(value: '', child: Text(s.t('armor.none'))),
+            // Armaduras do inventário (inclusive mágicas) primeiro.
+            for (final i in c.inventory.where((i) => i['kind'] == 'armor'))
+              PopupMenuItem(
+                value: 'item:${i['id']}',
+                child: Text('${i['name']}', style: const TextStyle(color: HubColors.gold)),
+              ),
             for (final a in e.armorItems)
-              PopupMenuItem(value: a['id'] as String, child: Text(s.pick(a['name']))),
+              PopupMenuItem(value: 'base:${a['id']}', child: Text(s.pick(a['name']))),
           ],
         );
         if (chosen == null) return;
-        c.armorId = chosen.isEmpty ? null : chosen;
+        if (chosen.startsWith('item:')) {
+          e.equip(c, 'armor', chosen.substring(5));
+          c.armorId = null;
+        } else {
+          c.equipped.remove('armor');
+          c.armorId = chosen.isEmpty ? null : chosen.substring(5);
+        }
       } else {
         final chosen = await showMenu<String>(
           context: context,
@@ -196,6 +214,7 @@ class InventoryPanel extends StatelessWidget {
     final slotId = c.equipped.entries.where((x) => x.value == id).map((x) => x.key).firstOrNull;
     final slot = e.equipmentSlots.where((x) => x['id'] == slotId).firstOrNull;
     final details = [
+      if (item['kind'] != null) describeItem(s, e, item),
       if (item['weight'] != null) '${_fmt(item['weight'] as num)} $unit',
       if ((item['acBonus'] as num? ?? 0) != 0) '+${item['acBonus']} CA',
       if (slot != null) s.pick(slot['name']).split(' (').first,
@@ -210,9 +229,11 @@ class InventoryPanel extends StatelessWidget {
         if (edited['_delete'] == true) {
           e.removeItem(c, id);
         } else {
-          item
-            ..clear()
-            ..addAll(edited);
+          // Mantém os dados do criador de itens (tipo, base, runas, efeitos).
+          for (final k in const ['weight', 'acBonus', 'notes', 'invested']) {
+            item.remove(k);
+          }
+          item.addAll(edited);
         }
         onChanged();
       },

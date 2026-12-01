@@ -291,6 +291,51 @@ void main() {
     expect(e.derived(c)['speed'], 6);
   });
 
+  test('5e: ataques com arma +1, acuidade, proficiência e efeitos ao acertar', () {
+    final e = RulesEngine(loadSystem('dnd5e'));
+    final c = e.createCharacter(name: 'G', classId: 'fighter');
+    c.scores.addAll({'str': 16, 'dex': 18});
+    c.inventory.addAll([
+      {'id': 'ls', 'name': 'Espada +1', 'kind': 'weapon', 'baseId': 'longsword', 'enhancement': 1,
+        'extraDamage': [{'dice': '1d6', 'type': 'fire'}],
+        'onHit': [{'condition': 'burning', 'value': 1}]},
+      {'id': 'rp', 'name': 'Rapieira', 'kind': 'weapon', 'baseId': 'rapier'},
+      {'id': 'pl', 'name': 'Placas +2', 'kind': 'armor', 'baseId': 'plate', 'enhancement': 2},
+    ]);
+    e.equip(c, 'mainHand', 'ls');
+    expect(e.equippedWeapons(c).single['id'], 'ls');
+    final a = e.attack(c, c.item('ls')!);
+    expect(a.line.total, 6); // FOR 3 + prof 2 + 1
+    expect(a.damage, '1d8+4+1d6');
+    expect(a.onHit.single['condition'], 'burning');
+    expect(e.attack(c, c.item('rp')!).line.total, 6); // DES 4 + prof 2 (acuidade)
+    final wiz = e.createCharacter(name: 'W', classId: 'wizard');
+    wiz.inventory.add({'id': 'ls', 'kind': 'weapon', 'baseId': 'longsword'});
+    expect(e.attack(wiz, wiz.item('ls')!).line.total, 0); // sem proficiência
+    // Armadura mágica do inventário no espaço de armadura.
+    c.scores['str'] = 15;
+    e.equip(c, 'armor', 'pl');
+    expect(e.derived(c)['ac'], 20); // 18 + 2
+  });
+
+  test('PF2e: runas, ataques múltiplos e ágil', () {
+    final e = RulesEngine(loadSystem('pf2e'));
+    final c = e.createCharacter(name: 'V', classId: 'fighter');
+    c.scores['str'] = 4;
+    expect(c.inputs['martialRank'], 2); // guerreiro especialista
+    c.inventory.addAll([
+      {'id': 'ls', 'kind': 'weapon', 'baseId': 'longsword', 'potency': 1, 'striking': 1, 'level': 4},
+      {'id': 'dg', 'kind': 'weapon', 'baseId': 'dagger'},
+      {'id': 'bow', 'kind': 'weapon', 'baseId': 'longbow'},
+    ]);
+    final a = e.attack(c, c.item('ls')!);
+    expect(a.line.total, 10); // 4 + especialista (4 + 1) + 1
+    expect(a.damage, '2d8+4');
+    expect(e.attack(c, c.item('ls')!, strike: 1).line.total, 5);
+    expect(e.attack(c, c.item('dg')!, strike: 2).line.total, 1); // 4 + 5 − 8 (ágil)
+    expect(e.attack(c, c.item('bow')!).damage, '1d8'); // arco sem FOR no dano
+  });
+
   test('inventário: equipar, bônus de CA, carga e investidos', () {
     final e = RulesEngine(loadSystem('pf2e'));
     final c = e.createCharacter(name: 'Inv', classId: 'fighter');

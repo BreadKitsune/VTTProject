@@ -865,7 +865,11 @@
         "medium",
         "shield"
       ],
-      "unarmoredDefense": "10 + mod.dex + mod.con"
+      "unarmoredDefense": "10 + mod.dex + mod.con",
+      "weaponProficiencies": [
+        "simple",
+        "martial"
+      ]
     },
     {
       "id": "bard",
@@ -882,6 +886,13 @@
       },
       "armorProficiencies": [
         "light"
+      ],
+      "weaponProficiencies": [
+        "simple",
+        "hand_crossbow",
+        "longsword",
+        "rapier",
+        "shortsword"
       ]
     },
     {
@@ -901,6 +912,9 @@
         "light",
         "medium",
         "shield"
+      ],
+      "weaponProficiencies": [
+        "simple"
       ]
     },
     {
@@ -920,6 +934,18 @@
         "light",
         "medium",
         "shield"
+      ],
+      "weaponProficiencies": [
+        "club",
+        "dagger",
+        "dart",
+        "javelin",
+        "mace",
+        "quarterstaff",
+        "scimitar",
+        "sickle",
+        "sling",
+        "spear"
       ]
     },
     {
@@ -940,6 +966,10 @@
         "medium",
         "heavy",
         "shield"
+      ],
+      "weaponProficiencies": [
+        "simple",
+        "martial"
       ]
     },
     {
@@ -957,7 +987,11 @@
       },
       "armorProficiencies": [],
       "unarmoredDefense": "10 + mod.dex + mod.wis",
-      "unarmoredNoShield": true
+      "unarmoredNoShield": true,
+      "weaponProficiencies": [
+        "simple",
+        "shortsword"
+      ]
     },
     {
       "id": "paladin",
@@ -977,6 +1011,10 @@
         "medium",
         "heavy",
         "shield"
+      ],
+      "weaponProficiencies": [
+        "simple",
+        "martial"
       ]
     },
     {
@@ -996,6 +1034,10 @@
         "light",
         "medium",
         "shield"
+      ],
+      "weaponProficiencies": [
+        "simple",
+        "martial"
       ]
     },
     {
@@ -1013,6 +1055,13 @@
       },
       "armorProficiencies": [
         "light"
+      ],
+      "weaponProficiencies": [
+        "simple",
+        "hand_crossbow",
+        "longsword",
+        "rapier",
+        "shortsword"
       ]
     },
     {
@@ -1028,7 +1077,14 @@
         "con": 1,
         "cha": 1
       },
-      "armorProficiencies": []
+      "armorProficiencies": [],
+      "weaponProficiencies": [
+        "dagger",
+        "dart",
+        "sling",
+        "quarterstaff",
+        "light_crossbow"
+      ]
     },
     {
       "id": "warlock",
@@ -1045,6 +1101,9 @@
       },
       "armorProficiencies": [
         "light"
+      ],
+      "weaponProficiencies": [
+        "simple"
       ]
     },
     {
@@ -1060,7 +1119,14 @@
         "int": 1,
         "wis": 1
       },
-      "armorProficiencies": []
+      "armorProficiencies": [],
+      "weaponProficiencies": [
+        "dagger",
+        "dart",
+        "sling",
+        "quarterstaff",
+        "light_crossbow"
+      ]
     }
   ],
   "classDefaults": {
@@ -1601,6 +1667,703 @@
     "rules": {
       "pt": "Capacidade de carga: FOR × 15 lb (≈ FOR × 6,8 kg).",
       "en": "Carrying capacity: STR × 15 lb."
+    }
+  },
+  "weapons": {
+    "categories": [
+      {
+        "id": "simple",
+        "name": {
+          "pt": "Simples",
+          "en": "Simple"
+        }
+      },
+      {
+        "id": "martial",
+        "name": {
+          "pt": "Marcial",
+          "en": "Martial"
+        }
+      }
+    ],
+    "traitNames": {
+      "finesse": {
+        "pt": "acuidade",
+        "en": "finesse"
+      },
+      "light": {
+        "pt": "leve",
+        "en": "light"
+      },
+      "thrown": {
+        "pt": "arremesso",
+        "en": "thrown"
+      },
+      "two_handed": {
+        "pt": "duas mãos",
+        "en": "two-handed"
+      },
+      "versatile": {
+        "pt": "versátil",
+        "en": "versatile"
+      },
+      "heavy": {
+        "pt": "pesada",
+        "en": "heavy"
+      },
+      "reach": {
+        "pt": "alcance",
+        "en": "reach"
+      },
+      "ammunition": {
+        "pt": "munição",
+        "en": "ammunition"
+      },
+      "loading": {
+        "pt": "recarga",
+        "en": "loading"
+      }
+    },
+    "finesseTrait": "finesse",
+    "items": [
+      {
+        "id": "club",
+        "name": {
+          "pt": "Clava",
+          "en": "Club"
+        },
+        "category": "simple",
+        "ranged": false,
+        "damage": "1d4",
+        "damageType": "bludgeoning",
+        "traits": [
+          "light"
+        ]
+      },
+      {
+        "id": "dagger",
+        "name": {
+          "pt": "Adaga",
+          "en": "Dagger"
+        },
+        "category": "simple",
+        "ranged": false,
+        "damage": "1d4",
+        "damageType": "piercing",
+        "traits": [
+          "finesse",
+          "light",
+          "thrown"
+        ]
+      },
+      {
+        "id": "greatclub",
+        "name": {
+          "pt": "Clava grande",
+          "en": "Greatclub"
+        },
+        "category": "simple",
+        "ranged": false,
+        "damage": "1d8",
+        "damageType": "bludgeoning",
+        "traits": [
+          "two_handed"
+        ]
+      },
+      {
+        "id": "handaxe",
+        "name": {
+          "pt": "Machadinha",
+          "en": "Handaxe"
+        },
+        "category": "simple",
+        "ranged": false,
+        "damage": "1d6",
+        "damageType": "slashing",
+        "traits": [
+          "light",
+          "thrown"
+        ]
+      },
+      {
+        "id": "javelin",
+        "name": {
+          "pt": "Azagaia",
+          "en": "Javelin"
+        },
+        "category": "simple",
+        "ranged": false,
+        "damage": "1d6",
+        "damageType": "piercing",
+        "traits": [
+          "thrown"
+        ]
+      },
+      {
+        "id": "light_hammer",
+        "name": {
+          "pt": "Martelo leve",
+          "en": "Light hammer"
+        },
+        "category": "simple",
+        "ranged": false,
+        "damage": "1d4",
+        "damageType": "bludgeoning",
+        "traits": [
+          "light",
+          "thrown"
+        ]
+      },
+      {
+        "id": "mace",
+        "name": {
+          "pt": "Maça",
+          "en": "Mace"
+        },
+        "category": "simple",
+        "ranged": false,
+        "damage": "1d6",
+        "damageType": "bludgeoning",
+        "traits": []
+      },
+      {
+        "id": "quarterstaff",
+        "name": {
+          "pt": "Bordão",
+          "en": "Quarterstaff"
+        },
+        "category": "simple",
+        "ranged": false,
+        "damage": "1d6",
+        "damageType": "bludgeoning",
+        "traits": [
+          "versatile"
+        ],
+        "versatile": "1d8"
+      },
+      {
+        "id": "sickle",
+        "name": {
+          "pt": "Foice curta",
+          "en": "Sickle"
+        },
+        "category": "simple",
+        "ranged": false,
+        "damage": "1d4",
+        "damageType": "slashing",
+        "traits": [
+          "light"
+        ]
+      },
+      {
+        "id": "spear",
+        "name": {
+          "pt": "Lança",
+          "en": "Spear"
+        },
+        "category": "simple",
+        "ranged": false,
+        "damage": "1d6",
+        "damageType": "piercing",
+        "traits": [
+          "thrown",
+          "versatile"
+        ],
+        "versatile": "1d8"
+      },
+      {
+        "id": "light_crossbow",
+        "name": {
+          "pt": "Besta leve",
+          "en": "Light crossbow"
+        },
+        "category": "simple",
+        "ranged": true,
+        "damage": "1d8",
+        "damageType": "piercing",
+        "traits": [
+          "ammunition",
+          "loading",
+          "two_handed"
+        ]
+      },
+      {
+        "id": "dart",
+        "name": {
+          "pt": "Dardo",
+          "en": "Dart"
+        },
+        "category": "simple",
+        "ranged": true,
+        "damage": "1d4",
+        "damageType": "piercing",
+        "traits": [
+          "finesse",
+          "thrown"
+        ]
+      },
+      {
+        "id": "shortbow",
+        "name": {
+          "pt": "Arco curto",
+          "en": "Shortbow"
+        },
+        "category": "simple",
+        "ranged": true,
+        "damage": "1d6",
+        "damageType": "piercing",
+        "traits": [
+          "ammunition",
+          "two_handed"
+        ]
+      },
+      {
+        "id": "sling",
+        "name": {
+          "pt": "Funda",
+          "en": "Sling"
+        },
+        "category": "simple",
+        "ranged": true,
+        "damage": "1d4",
+        "damageType": "bludgeoning",
+        "traits": [
+          "ammunition"
+        ]
+      },
+      {
+        "id": "battleaxe",
+        "name": {
+          "pt": "Machado de batalha",
+          "en": "Battleaxe"
+        },
+        "category": "martial",
+        "ranged": false,
+        "damage": "1d8",
+        "damageType": "slashing",
+        "traits": [
+          "versatile"
+        ],
+        "versatile": "1d10"
+      },
+      {
+        "id": "flail",
+        "name": {
+          "pt": "Mangual",
+          "en": "Flail"
+        },
+        "category": "martial",
+        "ranged": false,
+        "damage": "1d8",
+        "damageType": "bludgeoning",
+        "traits": []
+      },
+      {
+        "id": "glaive",
+        "name": {
+          "pt": "Glaive",
+          "en": "Glaive"
+        },
+        "category": "martial",
+        "ranged": false,
+        "damage": "1d10",
+        "damageType": "slashing",
+        "traits": [
+          "heavy",
+          "reach",
+          "two_handed"
+        ]
+      },
+      {
+        "id": "greataxe",
+        "name": {
+          "pt": "Machado grande",
+          "en": "Greataxe"
+        },
+        "category": "martial",
+        "ranged": false,
+        "damage": "1d12",
+        "damageType": "slashing",
+        "traits": [
+          "heavy",
+          "two_handed"
+        ]
+      },
+      {
+        "id": "greatsword",
+        "name": {
+          "pt": "Espada grande",
+          "en": "Greatsword"
+        },
+        "category": "martial",
+        "ranged": false,
+        "damage": "2d6",
+        "damageType": "slashing",
+        "traits": [
+          "heavy",
+          "two_handed"
+        ]
+      },
+      {
+        "id": "halberd",
+        "name": {
+          "pt": "Alabarda",
+          "en": "Halberd"
+        },
+        "category": "martial",
+        "ranged": false,
+        "damage": "1d10",
+        "damageType": "slashing",
+        "traits": [
+          "heavy",
+          "reach",
+          "two_handed"
+        ]
+      },
+      {
+        "id": "lance",
+        "name": {
+          "pt": "Lança de montaria",
+          "en": "Lance"
+        },
+        "category": "martial",
+        "ranged": false,
+        "damage": "1d12",
+        "damageType": "piercing",
+        "traits": [
+          "reach"
+        ]
+      },
+      {
+        "id": "longsword",
+        "name": {
+          "pt": "Espada longa",
+          "en": "Longsword"
+        },
+        "category": "martial",
+        "ranged": false,
+        "damage": "1d8",
+        "damageType": "slashing",
+        "traits": [
+          "versatile"
+        ],
+        "versatile": "1d10"
+      },
+      {
+        "id": "maul",
+        "name": {
+          "pt": "Malho",
+          "en": "Maul"
+        },
+        "category": "martial",
+        "ranged": false,
+        "damage": "2d6",
+        "damageType": "bludgeoning",
+        "traits": [
+          "heavy",
+          "two_handed"
+        ]
+      },
+      {
+        "id": "morningstar",
+        "name": {
+          "pt": "Maça estrela",
+          "en": "Morningstar"
+        },
+        "category": "martial",
+        "ranged": false,
+        "damage": "1d8",
+        "damageType": "piercing",
+        "traits": []
+      },
+      {
+        "id": "pike",
+        "name": {
+          "pt": "Pique",
+          "en": "Pike"
+        },
+        "category": "martial",
+        "ranged": false,
+        "damage": "1d10",
+        "damageType": "piercing",
+        "traits": [
+          "heavy",
+          "reach",
+          "two_handed"
+        ]
+      },
+      {
+        "id": "rapier",
+        "name": {
+          "pt": "Rapieira",
+          "en": "Rapier"
+        },
+        "category": "martial",
+        "ranged": false,
+        "damage": "1d8",
+        "damageType": "piercing",
+        "traits": [
+          "finesse"
+        ]
+      },
+      {
+        "id": "scimitar",
+        "name": {
+          "pt": "Cimitarra",
+          "en": "Scimitar"
+        },
+        "category": "martial",
+        "ranged": false,
+        "damage": "1d6",
+        "damageType": "slashing",
+        "traits": [
+          "finesse",
+          "light"
+        ]
+      },
+      {
+        "id": "shortsword",
+        "name": {
+          "pt": "Espada curta",
+          "en": "Shortsword"
+        },
+        "category": "martial",
+        "ranged": false,
+        "damage": "1d6",
+        "damageType": "piercing",
+        "traits": [
+          "finesse",
+          "light"
+        ]
+      },
+      {
+        "id": "trident",
+        "name": {
+          "pt": "Tridente",
+          "en": "Trident"
+        },
+        "category": "martial",
+        "ranged": false,
+        "damage": "1d6",
+        "damageType": "piercing",
+        "traits": [
+          "thrown",
+          "versatile"
+        ],
+        "versatile": "1d8"
+      },
+      {
+        "id": "war_pick",
+        "name": {
+          "pt": "Picareta de guerra",
+          "en": "War pick"
+        },
+        "category": "martial",
+        "ranged": false,
+        "damage": "1d8",
+        "damageType": "piercing",
+        "traits": []
+      },
+      {
+        "id": "warhammer",
+        "name": {
+          "pt": "Martelo de guerra",
+          "en": "Warhammer"
+        },
+        "category": "martial",
+        "ranged": false,
+        "damage": "1d8",
+        "damageType": "bludgeoning",
+        "traits": [
+          "versatile"
+        ],
+        "versatile": "1d10"
+      },
+      {
+        "id": "whip",
+        "name": {
+          "pt": "Chicote",
+          "en": "Whip"
+        },
+        "category": "martial",
+        "ranged": false,
+        "damage": "1d4",
+        "damageType": "slashing",
+        "traits": [
+          "finesse",
+          "reach"
+        ]
+      },
+      {
+        "id": "blowgun",
+        "name": {
+          "pt": "Zarabatana",
+          "en": "Blowgun"
+        },
+        "category": "martial",
+        "ranged": true,
+        "damage": "1",
+        "damageType": "piercing",
+        "traits": [
+          "ammunition",
+          "loading"
+        ]
+      },
+      {
+        "id": "hand_crossbow",
+        "name": {
+          "pt": "Besta de mão",
+          "en": "Hand crossbow"
+        },
+        "category": "martial",
+        "ranged": true,
+        "damage": "1d6",
+        "damageType": "piercing",
+        "traits": [
+          "ammunition",
+          "light",
+          "loading"
+        ]
+      },
+      {
+        "id": "heavy_crossbow",
+        "name": {
+          "pt": "Besta pesada",
+          "en": "Heavy crossbow"
+        },
+        "category": "martial",
+        "ranged": true,
+        "damage": "1d10",
+        "damageType": "piercing",
+        "traits": [
+          "ammunition",
+          "heavy",
+          "loading",
+          "two_handed"
+        ]
+      },
+      {
+        "id": "longbow",
+        "name": {
+          "pt": "Arco longo",
+          "en": "Longbow"
+        },
+        "category": "martial",
+        "ranged": true,
+        "damage": "1d8",
+        "damageType": "piercing",
+        "traits": [
+          "ammunition",
+          "heavy",
+          "two_handed"
+        ]
+      }
+    ]
+  },
+  "damageTypes": {
+    "slashing": {
+      "pt": "cortante",
+      "en": "slashing"
+    },
+    "piercing": {
+      "pt": "perfurante",
+      "en": "piercing"
+    },
+    "bludgeoning": {
+      "pt": "concussão",
+      "en": "bludgeoning"
+    },
+    "fire": {
+      "pt": "fogo",
+      "en": "fire"
+    },
+    "cold": {
+      "pt": "frio",
+      "en": "cold"
+    },
+    "lightning": {
+      "pt": "elétrico",
+      "en": "lightning"
+    },
+    "acid": {
+      "pt": "ácido",
+      "en": "acid"
+    },
+    "poison": {
+      "pt": "veneno",
+      "en": "poison"
+    },
+    "thunder": {
+      "pt": "trovejante",
+      "en": "thunder"
+    },
+    "radiant": {
+      "pt": "radiante",
+      "en": "radiant"
+    },
+    "necrotic": {
+      "pt": "necrótico",
+      "en": "necrotic"
+    },
+    "force": {
+      "pt": "energia",
+      "en": "force"
+    },
+    "psychic": {
+      "pt": "psíquico",
+      "en": "psychic"
+    }
+  },
+  "magicItems": {
+    "model": "enhancement",
+    "maxEnhancement": 3,
+    "rarities": [
+      {
+        "id": "common",
+        "name": {
+          "pt": "Comum",
+          "en": "Common"
+        }
+      },
+      {
+        "id": "uncommon",
+        "name": {
+          "pt": "Incomum",
+          "en": "Uncommon"
+        }
+      },
+      {
+        "id": "rare",
+        "name": {
+          "pt": "Raro",
+          "en": "Rare"
+        }
+      },
+      {
+        "id": "very_rare",
+        "name": {
+          "pt": "Muito raro",
+          "en": "Very rare"
+        }
+      },
+      {
+        "id": "legendary",
+        "name": {
+          "pt": "Lendário",
+          "en": "Legendary"
+        }
+      },
+      {
+        "id": "artifact",
+        "name": {
+          "pt": "Artefato",
+          "en": "Artifact"
+        }
+      }
+    ],
+    "rules": {
+      "pt": "Armas +1/+2/+3 somam o valor ao ataque e ao dano; armaduras e escudos, à CA.",
+      "en": "+1/+2/+3 weapons add the value to attack and damage rolls; armor and shields, to AC."
     }
   }
 }

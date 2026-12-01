@@ -10,6 +10,7 @@ import '../games/game_system.dart';
 import '../rules/character.dart';
 import '../rules/rules_engine.dart';
 import '../saves/save_repository.dart';
+import 'items/item_editor.dart';
 import 'sheet/action_bar.dart';
 import 'sheet/character_sheet.dart';
 import 'sheet/new_character_dialog.dart';
@@ -156,6 +157,75 @@ class _CampaignScreenState extends State<CampaignScreen> {
     });
   }
 
+  /// Ataque com arma: rola acerto e dano juntos (crítico natural da 5e dobra
+  /// os dados) e registra os efeitos ao acertar para o mestre aplicar no alvo.
+  void _rollAttack(Character c, Attack atk, String label) {
+    final s = context.strings;
+    final expr = atk.line.rollExpression(_engine.checkDice);
+    final r = _roller.roll(expr);
+    final natural = r.groups.isNotEmpty && r.groups.first.sides == 20 && r.groups.first.kept.length == 1
+        ? r.groups.first.kept.first
+        : null;
+    final crit = natural == 20;
+    var dmgExpr = atk.damage;
+    if (crit && !_engine.runeModel) {
+      dmgExpr = dmgExpr.replaceAllMapped(
+          RegExp(r'(\d+)d(\d+)'), (m) => '${int.parse(m[1]!) * 2}d${m[2]}');
+    }
+    final dmg = _roller.roll(dmgExpr);
+    final types = (_engine.system.raw['damageTypes'] as Map?) ?? const {};
+    _log({
+      'label': '${c.name} · $label',
+      'expr': '$expr${atk.line.mode == RollMode.normal ? '' : ' (${s.t('roll.${atk.line.mode.name}')})'}',
+      'total': r.total,
+      'detail': r.breakdown,
+      'crit': crit ? 'nat20' : (natural == 1 ? 'nat1' : null),
+      'damage': dmg.total,
+      'damageDetail': '$dmgExpr = ${dmg.breakdown} ${s.pick(types[atk.damageType] ?? atk.damageType)}',
+      if (atk.onHit.isNotEmpty) 'onHit': atk.onHit,
+    });
+  }
+
+  Future<void> _applyEffect(Map effect) async {
+    final s = context.strings;
+    final cond = _engine.conditionDef('${effect['condition']}');
+    if (cond == null) return;
+    final target = await showDialog<Character>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(s.t('atk.applyTo', {'cond': s.pick(cond['name'])})),
+        children: [
+          for (final ch in _characters)
+            SimpleDialogOption(onPressed: () => Navigator.pop(ctx, ch), child: Text(ch.name)),
+        ],
+      ),
+    );
+    if (target == null || !mounted) return;
+    _engine.addCondition(target, cond['id'] as String, value: (effect['value'] as num?)?.toInt() ?? 1);
+    _changed();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(s.t('atk.applied', {'cond': s.pick(cond['name']), 'name': target.name}))));
+  }
+
+  Future<void> _openItems() => showItemLibrary(
+        context,
+        engine: _engine,
+        library: _itemLibrary,
+        characters: _characters,
+        onChanged: _changed,
+      );
+
+  List<Map<String, dynamic>> get _itemLibrary {
+    final raw = _campaign['itemLibrary'];
+    if (raw is List<Map<String, dynamic>>) return raw;
+    final list = ((raw as List?) ?? const [])
+        .whereType<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .toList();
+    _campaign['itemLibrary'] = list;
+    return list;
+  }
+
   // ---------------------------------------------------------------- Personagens
 
   Future<void> _newCharacter() async {
@@ -273,6 +343,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
       controller: _diceController,
       log: _rollLog,
       onRoll: (e) => _roll(e),
+      engine: _engine,
+      onApplyEffect: _applyEffect,
     );
 
     return DefaultTabController(
@@ -292,6 +364,10 @@ class _CampaignScreenState extends State<CampaignScreen> {
               ]),
             ),
           ),
+          IconButton(
+              tooltip: '${s.t('item.library')} · ${s.t('item.dmOnly')}',
+              onPressed: _openItems,
+              icon: const Icon(Icons.auto_fix_high)),
           IconButton(tooltip: s.t('common.save'), onPressed: _save, icon: const Icon(Icons.save)),
           IconButton(
               tooltip: s.t('campaign.host'),
@@ -375,6 +451,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
             onRoll: (label, line) => _rollLine(c, label, line),
             onChanged: _changed,
             collapsible: isMobile || !wide,
+            onAttack: (atk, label) => _rollAttack(c, atk, label),
           );
 
     if (!wide) {
@@ -663,12 +740,16 @@ class _DicePanel extends StatelessWidget {
     required this.controller,
     required this.log,
     required this.onRoll,
+    required this.engine,
+    required this.onApplyEffect,
   });
 
   final GameSystem system;
   final TextEditingController controller;
   final List<dynamic> log;
   final ValueChanged<String> onRoll;
+  final RulesEngine engine;
+  final ValueChanged<Map> onApplyEffect;
 
   @override
   Widget build(BuildContext context) {
@@ -731,10 +812,36 @@ class _DicePanel extends StatelessWidget {
                             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: color)),
                       ),
                       title: Text(e['label'] as String? ?? '${e['expr']}'),
-                      subtitle: Text([
-                        if (e['label'] != null) '${e['expr']}',
-                        if ('${e['detail']}'.isNotEmpty) '${e['detail']}',
-                      ].join('  ')),
+                      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text([
+                          if (e['label'] != null) '${e['expr']}',
+                          if ('${e['detail']}'.isNotEmpty) '${e['detail']}',
+                        ].join('  ')),
+                        if (e['damage'] != null)
+                          Text(
+                            '${s.t('atk.damage')}: ${e['damage']}${crit == 'nat20' ? ' (${s.t('atk.crit')})' : ''}  ·  ${e['damageDetail']}',
+                            style: const TextStyle(color: HubColors.ember, fontWeight: FontWeight.w600),
+                          ),
+                        for (final h in ((e['onHit'] as List?) ?? const []).whereType<Map>())
+                          Builder(builder: (context) {
+                            final cond = engine.conditionDef('${h['condition']}');
+                            final save = h['save'] as Map?;
+                            final saveDef = engine.saves.where((sv) => sv['id'] == save?['attribute']).firstOrNull;
+                            final name = s.pick(cond?['name'] ?? h['condition']);
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: ActionChip(
+                                avatar: const Icon(Icons.flash_on, size: 16, color: HubColors.ember),
+                                label: Text([
+                                  s.t('atk.apply', {'cond': '$name${(h['value'] ?? 1) != 1 ? ' ${h['value']}' : ''}'}),
+                                  if (save != null)
+                                    s.t('atk.saveDc', {'save': s.pick(saveDef?['name'] ?? save['attribute']), 'dc': '${save['dc'] ?? '?'}'}),
+                                ].join(' · ')),
+                                onPressed: () => onApplyEffect(h),
+                              ),
+                            );
+                          }),
+                      ]),
                     ),
                   );
                 },

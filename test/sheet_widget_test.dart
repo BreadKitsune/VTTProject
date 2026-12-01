@@ -129,6 +129,18 @@ void main() {
           expect((inv.single as Map)['name'], 'Botas élficas');
           expect(find.text('Botas élficas'), findsOneWidget);
           expect(tester.takeException(), isNull);
+
+          // Criador de itens do mestre: abre a biblioteca e o editor de item.
+          await tester.tap(find.byIcon(Icons.auto_fix_high));
+          await tester.pump(const Duration(milliseconds: 300));
+          await tester.tap(find.text('Novo item'));
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(find.text('EFEITOS AO ACERTAR'), findsOneWidget); // títulos de seção ficam em maiúsculas
+          expect(tester.takeException(), isNull);
+          await tester.tap(find.text('Cancelar').last);
+          await tester.pump(const Duration(milliseconds: 300));
+          await tester.tap(find.text('Fechar').last);
+          await tester.pump(const Duration(milliseconds: 300));
         }
 
         await tester.pumpWidget(const SizedBox());

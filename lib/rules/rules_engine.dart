@@ -135,6 +135,9 @@ class RulesEngine {
     for (final e in ((cls?['otherRanks'] as Map?) ?? const {}).entries) {
       c.saveRanks[e.key.toString()] = (e.value as num).toInt();
     }
+    for (final e in ((cls?['inputDefaults'] as Map?) ?? const {}).entries) {
+      c.inputs[e.key.toString()] = e.value as num;
+    }
     c.hp = maxHp(c);
     return c;
   }
@@ -492,8 +495,29 @@ class RulesEngine {
       .map((e) => Map<String, dynamic>.from(e))
       .toList();
 
-  Map<String, dynamic>? armorOf(Character c) =>
-      armorItems.where((a) => a['id'] == c.armorId).firstOrNull;
+  /// Item de armadura do inventário equipado no espaço "armor", se houver.
+  Map<String, dynamic>? armorItemOf(Character c) {
+    final i = c.item(c.equipped['armor']);
+    return i != null && i['kind'] == 'armor' ? i : null;
+  }
+
+  /// Armadura vestida: a base do item equipado, ou a escolhida direto na ficha.
+  Map<String, dynamic>? armorOf(Character c) {
+    final id = armorItemOf(c)?['baseId'] ?? c.armorId;
+    return armorItems.where((a) => a['id'] == id).firstOrNull;
+  }
+
+  /// Escudo: a caixa "escudo" da ficha ou um item de escudo na mão secundária.
+  Map<String, dynamic>? shieldItemOf(Character c) {
+    final i = c.item(c.equipped['offHand']);
+    return i != null && i['kind'] == 'shield' ? i : null;
+  }
+
+  bool hasShield(Character c) => c.shield || shieldItemOf(c) != null;
+
+  /// Bônus mágico de um item: +X (5e) ou runa de potência (Paizo).
+  num magicBonus(Map<String, dynamic>? item) =>
+      (item?['enhancement'] as num?) ?? (item?['potency'] as num?) ?? 0;
 
   /// Modelo de CA: "5e" (CA base da armadura) ou "pf2e" (bônus de item +
   /// proficiência, penalidade de teste e de deslocamento).
@@ -518,10 +542,13 @@ class RulesEngine {
   void _armorVariables(Character c, Map<String, num> v) {
     final armor = armorOf(c);
     final dex = v['mod.dex'] ?? 0;
-    final shieldBonus = c.shield ? ((armorCfg['shield'] as Map?)?['bonus'] as num? ?? 2) : 0;
+    final shieldBonus = hasShield(c)
+        ? ((armorCfg['shield'] as Map?)?['bonus'] as num? ?? 2) + magicBonus(shieldItemOf(c))
+        : 0;
     v['shield.bonus'] = shieldBonus;
+    final enhancement = magicBonus(armorItemOf(c));
     if (pfArmorModel) {
-      v['armor.itemBonus'] = (armor?['acBonus'] as num?) ?? 0;
+      v['armor.itemBonus'] = ((armor?['acBonus'] as num?) ?? 0) + enhancement;
       v['armor.dexCap'] = (armor?['dexCap'] as num?) ?? 99;
       final penalty = (armor?['speedPenalty'] as num?) ?? 0;
       final reduced = lacksStrengthFor(c) ? penalty : penalty - 1.5;
@@ -530,13 +557,13 @@ class RulesEngine {
     }
     if (armor != null) {
       final cap = (armor['dexCap'] as num?) ?? 99;
-      v['armor.ac'] = ((armor['ac'] as num?) ?? 10) + (dex < cap ? dex : cap);
+      v['armor.ac'] = ((armor['ac'] as num?) ?? 10) + (dex < cap ? dex : cap) + enhancement;
       v['unarmored.ac'] = 0;
     } else {
       v['armor.ac'] = ((armorCfg['unarmoredBase'] as num?) ?? 10) + dex;
       final cls = classOf(c);
       final formula = cls?['unarmoredDefense'] as String?;
-      final blocked = cls?['unarmoredNoShield'] == true && c.shield;
+      final blocked = cls?['unarmoredNoShield'] == true && hasShield(c);
       v['unarmored.ac'] = formula == null || blocked ? 0 : Formula.eval(formula, v);
     }
     v['armor.speedPenalty'] =
@@ -552,7 +579,7 @@ class RulesEngine {
     final nonProf = (armorCfg['nonProficientEffects'] as Map?) ?? const {};
     if (nonProf.isNotEmpty) {
       if (armor != null && !proficientIn(c, armor['category'] as String?) ||
-          c.shield && !proficientIn(c, 'shield')) {
+          hasShield(c) && !proficientIn(c, 'shield')) {
         out.add(('nonprof', nonProf));
       }
     }
@@ -588,6 +615,100 @@ class RulesEngine {
       }
     }
     return out;
+  }
+
+  // ---------- Armas e ataques (`weapons` e `magicItems` no JSON) ----------
+
+  Map<String, dynamic> get weaponsCfg => system.mapOf('weapons');
+  List<Map<String, dynamic>> get weaponBases => ((weaponsCfg['items'] as List?) ?? const [])
+      .whereType<Map>()
+      .map((e) => Map<String, dynamic>.from(e))
+      .toList();
+  Map<String, dynamic>? weaponBase(Object? id) =>
+      id == null ? null : weaponBases.where((w) => w['id'] == id).firstOrNull;
+
+  Map<String, dynamic> get magicCfg => system.mapOf('magicItems');
+
+  /// Paizo: runas de potência/golpeadora e nível; 5e: +X.
+  bool get runeModel => magicCfg['model'] == 'runes';
+
+  List<String> weaponTraits(Map<String, dynamic> item) => {
+        ...((weaponBase(item['baseId'])?['traits'] as List?) ?? const []).cast<String>(),
+        ...((item['traits'] as List?) ?? const []).cast<String>(),
+      }.toList();
+
+  /// Armas equipadas nas mãos.
+  List<Map<String, dynamic>> equippedWeapons(Character c) => [
+        for (final slot in const ['mainHand', 'offHand'])
+          if (c.item(c.equipped[slot]) case final i?
+              when i['kind'] == 'weapon' && weaponBase(i['baseId']) != null)
+            i,
+      ];
+
+  /// 5e: proficiência da classe na arma (categoria ou arma específica).
+  bool weaponProficient(Character c, Map<String, dynamic> base) {
+    final list = classOf(c)?['weaponProficiencies'] as List?;
+    return list == null || list.contains(base['category']) || list.contains(base['id']);
+  }
+
+  /// Ataque com um item de arma. [strike] é o nº do ataque no turno (0, 1, 2)
+  /// para a penalidade de ataques múltiplos do PF2e.
+  Attack attack(Character c, Map<String, dynamic> item, {int strike = 0}) {
+    final base = weaponBase(item['baseId'])!;
+    final traits = weaponTraits(item);
+    final ranged = base['ranged'] == true;
+    final finesse = traits.contains(weaponsCfg['finesseTrait'] ?? 'finesse');
+    final str = modifier(c, 'str'), dex = modifier(c, 'dex');
+    final attr = ranged ? 'dex' : (finesse && dex > str ? 'dex' : 'str');
+    final magic = magicBonus(item);
+
+    final parts = <Part>[Part(attr, modifier(c, attr))];
+    final int prof;
+    if (runeModel) {
+      final key = '${base['category']}Rank';
+      final def = inputs.where((i) => i['id'] == key).firstOrNull;
+      final rank = (c.inputs[key] ?? def?['default'] ?? 0).toInt();
+      prof = profFor(c, rank);
+    } else {
+      prof = weaponProficient(c, base) ? profBonus(c) : 0;
+    }
+    if (prof != 0) parts.add(Part('prof', prof));
+    if (magic != 0) parts.add(Part('item', magic));
+    if (runeModel && strike > 0) {
+      final agile = traits.contains(weaponsCfg['agileTrait'] ?? 'agile');
+      parts.add(Part('map', (agile ? -4 : -5) * strike.clamp(1, 2)));
+    }
+    final line = _withConditions(c, parts, RollKind.attack, attr);
+
+    // Dano: dados da arma (+ golpeadora no PF2e) + atributo + mágico (5e).
+    final m = RegExp(r'^(\d+)d(\d+)$').firstMatch('${base['damage']}');
+    final striking = runeModel ? ((item['striking'] as num?) ?? 0).toInt() : 0;
+    final dice = m == null ? '${base['damage']}' : '${int.parse(m[1]!) + striking}d${m[2]}';
+    num dmgMod;
+    if (!runeModel) {
+      dmgMod = modifier(c, attr) + magic;
+    } else if (!ranged || traits.contains('thrown')) {
+      dmgMod = str;
+    } else if (traits.contains('propulsive')) {
+      dmgMod = str > 0 ? (str / 2).floor() : str;
+    } else {
+      dmgMod = 0;
+    }
+    final extra = ((item['extraDamage'] as List?) ?? const []).whereType<Map>().toList();
+    final expr = [
+      dmgMod == 0 ? dice : (dmgMod > 0 ? '$dice+$dmgMod' : '$dice$dmgMod'),
+      for (final x in extra) '${x['dice']}',
+    ].join('+');
+    return Attack(
+      item: item,
+      base: base,
+      line: line,
+      damage: expr,
+      damageType: '${base['damageType']}',
+      extraDamage: extra,
+      onHit: ((item['onHit'] as List?) ?? const []).whereType<Map>().toList(),
+      traits: traits,
+    );
   }
 
   // ---------- Inventário (`inventory` no JSON) ----------
@@ -678,4 +799,33 @@ class RulesEngine {
   }
 
   void heal(Character c, int amount) => c.hp = (c.hp + amount).clamp(0, maxHp(c));
+}
+
+/// Resultado do cálculo de um ataque com arma.
+class Attack {
+  Attack({
+    required this.item,
+    required this.base,
+    required this.line,
+    required this.damage,
+    required this.damageType,
+    required this.extraDamage,
+    required this.onHit,
+    required this.traits,
+  });
+
+  final Map<String, dynamic> item;
+  final Map<String, dynamic> base;
+
+  /// Bônus de ataque (com condições, vantagem/desvantagem etc.).
+  final StatLine line;
+
+  /// Expressão de dano, ex.: "2d8+4+1d6".
+  final String damage;
+  final String damageType;
+  final List<Map> extraDamage;
+
+  /// Efeitos ao acertar: `{condition, value, save: {attribute, dc}}`.
+  final List<Map> onHit;
+  final List<String> traits;
 }

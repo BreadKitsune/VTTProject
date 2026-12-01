@@ -1,0 +1,499 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/l10n.dart';
+import '../../rules/character.dart';
+import '../../rules/rules_engine.dart';
+import '../theme.dart';
+import '../widgets/hub_widgets.dart';
+
+const itemKinds = ['weapon', 'armor', 'shield', 'wondrous', 'consumable', 'gear'];
+
+/// Texto curto que resume um item: "Espada longa +1 · 1d8 cortante · Queimando ao acertar".
+String describeItem(AppStrings s, RulesEngine e, Map<String, dynamic> item) {
+  final parts = <String>[s.t('item.kind.${item['kind'] ?? 'gear'}')];
+  final weapon = e.weaponBase(item['baseId']);
+  final armor = e.armorItems.where((a) => a['id'] == item['baseId']).firstOrNull;
+  if (weapon != null) parts.add(s.pick(weapon['name']));
+  if (armor != null) parts.add(s.pick(armor['name']));
+  final magic = e.magicBonus(item);
+  if (magic != 0) parts.add('+$magic');
+  if ((item['striking'] as num? ?? 0) > 0) {
+    final names = (e.magicCfg['strikingNames'] as List?) ?? const [];
+    final i = (item['striking'] as num).toInt();
+    parts.add(i < names.length ? s.pick(names[i]) : 'striking $i');
+  }
+  if (item['level'] != null) parts.add(s.t('item.levelN', {'n': '${item['level']}'}));
+  for (final x in ((item['extraDamage'] as List?) ?? const []).whereType<Map>()) {
+    parts.add('+${x['dice']} ${s.pick((e.system.raw['damageTypes'] as Map?)?[x['type']] ?? x['type'])}');
+  }
+  for (final h in ((item['onHit'] as List?) ?? const []).whereType<Map>()) {
+    final cond = e.conditionDef('${h['condition']}');
+    parts.add(s.t('item.onHitShort', {'cond': s.pick(cond?['name'] ?? h['condition'])}));
+  }
+  return parts.join(' · ');
+}
+
+/// Biblioteca de itens da campanha. Só o mestre cria e edita itens; daqui
+/// ele entrega cópias para as fichas.
+Future<void> showItemLibrary(
+  BuildContext context, {
+  required RulesEngine engine,
+  required List<Map<String, dynamic>> library,
+  required List<Character> characters,
+  required VoidCallback onChanged,
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(builder: (ctx, setLocal) {
+      final s = ctx.strings;
+
+      Future<void> edit([Map<String, dynamic>? item]) async {
+        final result = await showDialog<Map<String, dynamic>>(
+          context: ctx,
+          builder: (_) => ItemEditorDialog(engine: engine, initial: item),
+        );
+        if (result == null) return;
+        if (item == null) {
+          library.add(result);
+        } else {
+          item
+            ..clear()
+            ..addAll(result);
+        }
+        onChanged();
+        setLocal(() {});
+      }
+
+      Future<void> give(Map<String, dynamic> item) async {
+        final target = await showDialog<Character>(
+          context: ctx,
+          builder: (c2) => SimpleDialog(
+            title: Text(s.t('item.giveTo')),
+            children: [
+              for (final ch in characters)
+                SimpleDialogOption(onPressed: () => Navigator.pop(c2, ch), child: Text(ch.name)),
+              if (characters.isEmpty)
+                Padding(padding: const EdgeInsets.all(16), child: Text(s.t('sheet.none'))),
+            ],
+          ),
+        );
+        if (target == null) return;
+        target.inventory.add({...item, 'id': Character.newId(), 'qty': item['qty'] ?? 1});
+        onChanged();
+        if (ctx.mounted) {
+          ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
+              content: Text(s.t('item.given', {'item': '${item['name']}', 'name': target.name}))));
+        }
+      }
+
+      return AlertDialog(
+        title: Row(children: [
+          Expanded(child: Text(s.t('item.library'))),
+          Tooltip(
+            message: s.t('item.dmOnly'),
+            child: const Icon(Icons.shield_moon, color: HubColors.gold),
+          ),
+        ]),
+        content: SizedBox(
+          width: 620,
+          height: 460,
+          child: library.isEmpty
+              ? Center(child: Text(s.t('item.none'), textAlign: TextAlign.center))
+              : ListView(children: [
+                  for (final item in library)
+                    Card(
+                      child: ListTile(
+                        leading: Icon(_kindIcon(item['kind'] as String?), color: HubColors.gold),
+                        title: Text('${item['name']}'),
+                        subtitle: Text(describeItem(s, engine, item)),
+                        onTap: () => edit(item),
+                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                          IconButton(
+                            tooltip: s.t('item.give'),
+                            icon: const Icon(Icons.card_giftcard),
+                            onPressed: () => give(item),
+                          ),
+                          IconButton(
+                            tooltip: s.t('saves.delete'),
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () {
+                              library.remove(item);
+                              onChanged();
+                              setLocal(() {});
+                            },
+                          ),
+                        ]),
+                      ),
+                    ),
+                ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close'))),
+          FilledButton.icon(
+            onPressed: () => edit(),
+            icon: const Icon(Icons.add),
+            label: Text(s.t('item.new')),
+          ),
+        ],
+      );
+    }),
+  );
+}
+
+IconData _kindIcon(String? kind) => switch (kind) {
+      'weapon' => Icons.gavel,
+      'armor' => Icons.shield_outlined,
+      'shield' => Icons.shield,
+      'wondrous' => Icons.auto_awesome,
+      'consumable' => Icons.local_drink_outlined,
+      _ => Icons.inventory_2_outlined,
+    };
+
+/// Editor de item customizado.
+class ItemEditorDialog extends StatefulWidget {
+  const ItemEditorDialog({super.key, required this.engine, this.initial});
+  final RulesEngine engine;
+  final Map<String, dynamic>? initial;
+
+  @override
+  State<ItemEditorDialog> createState() => _ItemEditorDialogState();
+}
+
+class _ItemEditorDialogState extends State<ItemEditorDialog> {
+  late final Map<String, dynamic> _item = {
+    'kind': 'weapon',
+    'qty': 1,
+    ...?widget.initial?.map((k, v) => MapEntry(k, v is List ? List.of(v) : v)),
+  };
+  late final _name = TextEditingController(text: _item['name'] as String? ?? '');
+  late final _notes = TextEditingController(text: _item['notes'] as String? ?? '');
+
+  RulesEngine get e => widget.engine;
+  String get kind => _item['kind'] as String;
+
+  List<Map<String, dynamic>> _list(String key) {
+    final l = ((_item[key] as List?) ?? []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+    _item[key] = l;
+    return l;
+  }
+
+  Widget _num(String key, String label, {bool decimal = false, double width = 110}) => SizedBox(
+        width: width,
+        child: TextFormField(
+          initialValue: _item[key] == null ? '' : '${_item[key]}',
+          keyboardType: TextInputType.numberWithOptions(decimal: decimal, signed: true),
+          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,-]'))],
+          decoration: InputDecoration(labelText: label, isDense: true),
+          onChanged: (v) {
+            final n = num.tryParse(v.replaceAll(',', '.'));
+            setState(() => n == null ? _item.remove(key) : _item[key] = n);
+          },
+        ),
+      );
+
+  Widget _chips(String key, int max, {List<Object?>? names, String prefix = '+'}) {
+    final s = context.strings;
+    final value = (_item[key] as num?)?.toInt() ?? 0;
+    return Wrap(spacing: 6, children: [
+      for (var i = 0; i <= max; i++)
+        ChoiceChip(
+          label: Text(names != null && i < names.length ? s.pick(names[i]) : (i == 0 ? '—' : '$prefix$i')),
+          selected: value == i,
+          onSelected: (_) => setState(() => i == 0 ? _item.remove(key) : _item[key] = i),
+        ),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final weapon = e.weaponBase(_item['baseId']);
+    final traitNames = (e.weaponsCfg['traitNames'] as Map?) ?? const {};
+    final baseTraits = ((weapon?['traits'] as List?) ?? const []).cast<String>();
+    final extraTraits = ((_item['traits'] as List?) ?? const []).cast<String>().toSet();
+    final damageTypes = (e.system.raw['damageTypes'] as Map?) ?? const {};
+    final magic = e.magicCfg;
+
+    return AlertDialog(
+      title: Text(s.t(widget.initial == null ? 'item.new' : 'item.edit')),
+      content: SizedBox(
+        width: 600,
+        child: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            TextField(
+              controller: _name,
+              autofocus: true,
+              maxLength: 60,
+              decoration: InputDecoration(labelText: s.t('inv.name')),
+              onChanged: (_) => setState(() {}),
+            ),
+            Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.end, children: [
+              SizedBox(
+                width: 200,
+                child: DropdownButtonFormField<String>(
+                  initialValue: kind,
+                  decoration: InputDecoration(labelText: s.t('item.kind'), isDense: true),
+                  items: [
+                    for (final k in itemKinds) DropdownMenuItem(value: k, child: Text(s.t('item.kind.$k'))),
+                  ],
+                  onChanged: (v) => setState(() {
+                    _item['kind'] = v;
+                    _item.remove('baseId');
+                  }),
+                ),
+              ),
+              if (kind == 'weapon' && e.weaponBases.isNotEmpty)
+                SizedBox(
+                  width: 300,
+                  child: DropdownButtonFormField<String>(
+                    key: const ValueKey('weaponBase'),
+                    initialValue: weapon?['id'] as String?,
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: s.t('item.baseWeapon'), isDense: true),
+                    items: [
+                      for (final w in e.weaponBases)
+                        DropdownMenuItem(
+                          value: w['id'] as String,
+                          child: Text('${s.pick(w['name'])} · ${w['damage']}', overflow: TextOverflow.ellipsis),
+                        ),
+                    ],
+                    onChanged: (v) => setState(() => _item['baseId'] = v),
+                  ),
+                ),
+              if (kind == 'armor' && e.armorItems.isNotEmpty)
+                SizedBox(
+                  width: 300,
+                  child: DropdownButtonFormField<String>(
+                    key: const ValueKey('armorBase'),
+                    initialValue: _item['baseId'] as String?,
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: s.t('item.baseArmor'), isDense: true),
+                    items: [
+                      for (final a in e.armorItems)
+                        DropdownMenuItem(value: a['id'] as String, child: Text(s.pick(a['name']))),
+                    ],
+                    onChanged: (v) => setState(() => _item['baseId'] = v),
+                  ),
+                ),
+            ]),
+            if (weapon != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  '${weapon['damage']} ${s.pick(damageTypes[weapon['damageType']] ?? weapon['damageType'])}'
+                  ' · ${s.pick((e.weaponsCfg['categories'] as List?)?.whereType<Map>().where((c) => c['id'] == weapon['category']).firstOrNull?['name'] ?? weapon['category'])}',
+                  style: const TextStyle(color: HubColors.textMuted),
+                ),
+              ),
+
+            // ---------- Magia / nível ----------
+            SectionTitle(s.t('item.magic')),
+            Text(s.pick(magic['rules']), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+            const SizedBox(height: 8),
+            if (e.runeModel) ...[
+              Wrap(spacing: 12, runSpacing: 12, children: [_num('level', s.t('item.level'))]),
+              const SizedBox(height: 8),
+              if (kind == 'weapon' || kind == 'armor' || kind == 'shield') ...[
+                Text(s.t('item.potency')),
+                _chips('potency', (magic['maxPotency'] as num?)?.toInt() ?? 3),
+              ],
+              if (kind == 'weapon') ...[
+                const SizedBox(height: 6),
+                Text(s.t('item.striking')),
+                _chips('striking', (magic['maxStriking'] as num?)?.toInt() ?? 3,
+                    names: magic['strikingNames'] as List?),
+              ],
+            ] else if (kind == 'weapon' || kind == 'armor' || kind == 'shield') ...[
+              Text(s.t('item.enhancement')),
+              _chips('enhancement', (magic['maxEnhancement'] as num?)?.toInt() ?? 3),
+            ],
+            const SizedBox(height: 8),
+            SizedBox(
+              width: 220,
+              child: DropdownButtonFormField<String?>(
+                initialValue: _item['rarity'] as String?,
+                decoration: InputDecoration(labelText: s.t('item.rarity'), isDense: true),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('—')),
+                  for (final r in ((magic['rarities'] as List?) ?? const []).whereType<Map>())
+                    DropdownMenuItem(value: r['id'] as String, child: Text(s.pick(r['name']))),
+                ],
+                onChanged: (v) => setState(() => v == null ? _item.remove('rarity') : _item['rarity'] = v),
+              ),
+            ),
+
+            // ---------- Características da arma ----------
+            if (kind == 'weapon' && traitNames.isNotEmpty) ...[
+              SectionTitle(s.t('item.traits')),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final t in traitNames.keys.cast<String>())
+                  FilterChip(
+                    label: Text(s.pick(traitNames[t])),
+                    selected: baseTraits.contains(t) || extraTraits.contains(t),
+                    onSelected: baseTraits.contains(t)
+                        ? null
+                        : (on) => setState(() {
+                              final l = extraTraits..toggle(t, on);
+                              _item['traits'] = l.toList();
+                            }),
+                  ),
+              ]),
+            ],
+
+            // ---------- Dano extra ----------
+            if (kind == 'weapon') ...[
+              SectionTitle(s.t('item.extraDamage')),
+              for (final x in _list('extraDamage'))
+                Row(children: [
+                  SizedBox(
+                    width: 100,
+                    child: TextFormField(
+                      initialValue: '${x['dice'] ?? '1d6'}',
+                      decoration: InputDecoration(labelText: s.t('item.dice'), isDense: true),
+                      onChanged: (v) => x['dice'] = v.trim(),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: x['type'] as String?,
+                      isExpanded: true,
+                      decoration: InputDecoration(labelText: s.t('item.damageType'), isDense: true),
+                      items: [
+                        for (final t in damageTypes.keys.cast<String>())
+                          DropdownMenuItem(value: t, child: Text(s.pick(damageTypes[t]))),
+                      ],
+                      onChanged: (v) => setState(() => x['type'] = v),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => setState(() => _list('extraDamage').remove(x)),
+                  ),
+                ]),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _item['extraDamage'] = [
+                        ..._list('extraDamage'),
+                        {'dice': '1d6', 'type': damageTypes.keys.contains('fire') ? 'fire' : null},
+                      ]),
+                  icon: const Icon(Icons.add),
+                  label: Text(s.t('item.addDamage')),
+                ),
+              ),
+
+              // ---------- Efeitos ao acertar ----------
+              SectionTitle(s.t('item.onHit')),
+              for (final h in _list('onHit'))
+                Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.end, children: [
+                  SizedBox(
+                    width: 190,
+                    child: DropdownButtonFormField<String>(
+                      initialValue: h['condition'] as String?,
+                      isExpanded: true,
+                      decoration: InputDecoration(labelText: s.t('item.condition'), isDense: true),
+                      items: [
+                        for (final c in e.system.conditions)
+                          DropdownMenuItem(value: c['id'] as String, child: Text(s.pick(c['name']))),
+                      ],
+                      onChanged: (v) => setState(() => h['condition'] = v),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 70,
+                    child: TextFormField(
+                      initialValue: '${h['value'] ?? 1}',
+                      decoration: InputDecoration(labelText: s.t('item.value'), isDense: true),
+                      onChanged: (v) => h['value'] = int.tryParse(v) ?? 1,
+                    ),
+                  ),
+                  SizedBox(
+                    width: 130,
+                    child: DropdownButtonFormField<String?>(
+                      initialValue: (h['save'] as Map?)?['attribute'] as String?,
+                      isExpanded: true,
+                      decoration: InputDecoration(labelText: s.t('item.save'), isDense: true),
+                      items: [
+                        DropdownMenuItem(value: null, child: Text(s.t('item.noSave'))),
+                        for (final sv in e.saves)
+                          DropdownMenuItem(value: sv['id'] as String, child: Text(s.pick(sv['name']))),
+                      ],
+                      onChanged: (v) => setState(() => v == null
+                          ? h.remove('save')
+                          : h['save'] = {...?(h['save'] as Map?), 'attribute': v}),
+                    ),
+                  ),
+                  if (h['save'] != null)
+                    SizedBox(
+                      width: 70,
+                      child: TextFormField(
+                        initialValue: '${(h['save'] as Map)['dc'] ?? 13}',
+                        decoration: InputDecoration(labelText: s.t('item.dc'), isDense: true),
+                        onChanged: (v) => (h['save'] as Map)['dc'] = int.tryParse(v) ?? 13,
+                      ),
+                    ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => setState(() => _list('onHit').remove(h)),
+                  ),
+                ]),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _item['onHit'] = [
+                        ..._list('onHit'),
+                        {'condition': e.system.conditions.firstOrNull?['id'], 'value': 1},
+                      ]),
+                  icon: const Icon(Icons.add),
+                  label: Text(s.t('item.addEffect')),
+                ),
+              ),
+            ],
+
+            // ---------- Outros ----------
+            SectionTitle(s.t('item.other')),
+            Wrap(spacing: 12, runSpacing: 12, children: [
+              _num('qty', s.t('inv.qty'), width: 80),
+              _num('weight', s.t('inv.weight'), decimal: true),
+              if (kind != 'weapon') _num('acBonus', s.t('inv.acBonus')),
+            ]),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _notes,
+              minLines: 2,
+              maxLines: 6,
+              decoration: InputDecoration(labelText: s.t('inv.notes')),
+            ),
+          ]),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(s.t('common.cancel'))),
+        FilledButton(
+          onPressed: _name.text.trim().isEmpty || (kind == 'weapon' && weapon == null && e.weaponBases.isNotEmpty)
+              ? null
+              : () {
+                  final out = {
+                    ..._item,
+                    'id': _item['id'] ?? Character.newId(),
+                    'name': _name.text.trim(),
+                    if (_notes.text.trim().isNotEmpty) 'notes': _notes.text.trim(),
+                  };
+                  if (_notes.text.trim().isEmpty) out.remove('notes');
+                  for (final k in ['extraDamage', 'onHit', 'traits']) {
+                    if ((out[k] as List?)?.isEmpty ?? false) out.remove(k);
+                  }
+                  Navigator.pop(context, out);
+                },
+          child: Text(s.t('common.save')),
+        ),
+      ],
+    );
+  }
+}
+
+extension on Set<String> {
+  void toggle(String v, bool on) => on ? add(v) : remove(v);
+}

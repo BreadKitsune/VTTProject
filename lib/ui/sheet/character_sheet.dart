@@ -108,6 +108,8 @@ class CharacterSheet extends StatelessWidget {
       }
       if (p.label.startsWith('equip:')) return s.t('equip.${p.label.substring(6)}');
       if (p.label == 'prof') return s.t('sheet.prof');
+      if (p.label == 'item') return s.t('sheet.item');
+      if (p.label == 'map') return s.t('sheet.map');
       if (p.label == 'base') return s.t('sheet.base');
       return attrAbbr(s, p.label);
     }

@@ -16,7 +16,7 @@ void main() {
   for (final id in ['dnd5e', 'pf2e']) {
     for (final size in [const Size(1600, 1000), const Size(420, 900), const Size(860, 400)]) {
       testWidgets('ficha $id renderiza e rola em ${size.width.toInt()}px', (tester) async {
-        SharedPreferences.setMockInitialValues({'language': 'pt'});
+        SharedPreferences.setMockInitialValues({'language': 'pt', 'dice3d': false});
         final settings = await AppSettings.load();
         final system = GameSystem.fromJson(
           jsonDecode(File('games/$id/system.json').readAsStringSync()) as Map<String, dynamic>,

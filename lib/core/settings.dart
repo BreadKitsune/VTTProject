@@ -29,6 +29,13 @@ class AppSettings extends ChangeNotifier {
   late WindowMode _windowMode;
   late int _windowSizeIndex;
 
+  // Configurações dentro do jogo (por jogador, neste aparelho).
+  late bool _dice3d;
+  late int _diceFill;
+  late int _diceEdge;
+  late double _diceEdgeWidth;
+  late String _distanceUnit;
+
   static Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
     final s = AppSettings._(prefs);
@@ -45,6 +52,11 @@ class AppSettings extends ChangeNotifier {
     );
     s._windowSizeIndex =
         (prefs.getInt('windowSize') ?? 0).clamp(0, windowSizes.length - 1);
+    s._dice3d = prefs.getBool('dice3d') ?? true;
+    s._diceFill = prefs.getInt('diceFill') ?? 0xFF6A3FD0;
+    s._diceEdge = prefs.getInt('diceEdge') ?? 0xFFE8C26A;
+    s._diceEdgeWidth = prefs.getDouble('diceEdgeWidth') ?? 2;
+    s._distanceUnit = prefs.getString('distanceUnit') ?? 'm';
     return s;
   }
 
@@ -54,6 +66,44 @@ class AppSettings extends ChangeNotifier {
   WindowMode get windowMode => _windowMode;
   int get windowSizeIndex => _windowSizeIndex;
   Size get windowSize => windowSizes[_windowSizeIndex];
+
+  bool get dice3d => _dice3d;
+  int get diceFill => _diceFill;
+  int get diceEdge => _diceEdge;
+  double get diceEdgeWidth => _diceEdgeWidth;
+
+  /// Unidade da régua da mesa: "m" ou "ft".
+  String get distanceUnit => _distanceUnit;
+
+  set dice3d(bool v) {
+    _dice3d = v;
+    _prefs.setBool('dice3d', v);
+    notifyListeners();
+  }
+
+  set diceFill(int v) {
+    _diceFill = v;
+    _prefs.setInt('diceFill', v);
+    notifyListeners();
+  }
+
+  set diceEdge(int v) {
+    _diceEdge = v;
+    _prefs.setInt('diceEdge', v);
+    notifyListeners();
+  }
+
+  set diceEdgeWidth(double v) {
+    _diceEdgeWidth = v;
+    _prefs.setDouble('diceEdgeWidth', v);
+    notifyListeners();
+  }
+
+  set distanceUnit(String v) {
+    _distanceUnit = v;
+    _prefs.setString('distanceUnit', v);
+    notifyListeners();
+  }
 
   /// Volume efetivo da música do menu (geral × menu).
   double get effectiveMenuVolume => _masterVolume * _menuVolume;

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/dice.dart';
 import '../core/l10n.dart';
 import '../core/platform.dart';
+import '../core/settings.dart';
 import '../games/game_system.dart';
 import '../net/net_session.dart';
 import '../rules/character.dart';
@@ -16,6 +17,8 @@ import 'items/item_editor.dart';
 import 'sheet/action_bar.dart';
 import 'sheet/character_sheet.dart';
 import 'sheet/new_character_dialog.dart';
+import 'dice/dice3d.dart';
+import 'game_settings_panel.dart';
 import 'rules_panel.dart';
 import 'sheet/inventory_grid.dart';
 import 'table/map_editor_panel.dart';
@@ -296,6 +299,26 @@ class _CampaignScreenState extends State<CampaignScreen> {
       'detail': r.breakdown,
       'crit': natural == 20 ? 'nat20' : (natural == 1 ? 'nat1' : null),
     });
+    _show3d(who, r);
+  }
+
+  /// Dado 3D para testes (d20); dano e outras rolagens não animam.
+  void _show3d(String label, DiceResult r, {String? extra}) {
+    final st = AppSettingsScope.of(context);
+    if (!st.dice3d || r.groups.isEmpty || r.groups.first.sides != 20) return;
+    final g = r.groups.first;
+    final natural = g.kept.length == 1 ? g.kept.first : null;
+    final mod = r.total - g.subtotal;
+    showDiceRoll(
+      context,
+      naturals: g.rolls.take(2).toList(),
+      sides: 20,
+      label: label,
+      resultText: '${g.kept.join('+')}${mod == 0 ? '' : (mod > 0 ? ' + $mod' : ' − ${-mod}')} = ${r.total}${extra ?? ''}',
+      style: DiceStyle(fill: Color(st.diceFill), edge: Color(st.diceEdge), edgeWidth: st.diceEdgeWidth),
+      critical: natural == 20,
+      fumble: natural == 1,
+    );
   }
 
   /// Ataque com arma: rola acerto e dano juntos (crítico natural da 5e dobra
@@ -325,6 +348,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       'damageDetail': '$dmgExpr = ${dmg.breakdown} ${s.pick(types[atk.damageType] ?? atk.damageType)}',
       if (atk.onHit.isNotEmpty) 'onHit': atk.onHit,
     });
+    _show3d('${c.name} · $label', r, extra: '  ·  ${s.t('atk.damage')} ${dmg.total}');
   }
 
   Future<void> _applyEffect(Map effect) async {
@@ -514,7 +538,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// Painéis da barra lateral. No desktop abrem como janelas flutuantes
   /// sobre a mesa; no celular, como painel ao lado da mesa (sem nova página).
-  static const _panels = ['sheets', 'inventory', 'rules', 'dice', 'items', 'map'];
+  static const _panels = ['sheets', 'inventory', 'rules', 'dice', 'settings', 'items', 'map'];
   final List<String> _openWindows = [];
   final Map<String, Rect> _windowRects = {};
   String? _mobilePanel;
@@ -529,6 +553,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         'dice' => Icons.casino_outlined,
         'items' => Icons.auto_fix_high,
         'map' => Icons.edit_location_alt_outlined,
+        'settings' => Icons.tune,
         _ => Icons.circle,
       };
 
@@ -584,6 +609,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
         return _dicePanel();
       case 'items':
         return ItemLibraryPanel(engine: _engine, library: _itemLibrary, characters: _characters, onChanged: _changed);
+      case 'settings':
+        return const GameSettingsPanel();
       case 'map':
         return MapEditorPanel(controller: _table);
     }

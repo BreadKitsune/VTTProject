@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/dice.dart';
 import '../../core/l10n.dart';
+import '../../core/settings.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
 import '../../table/table_map.dart';
@@ -73,7 +74,7 @@ class _TableViewState extends State<TableView> {
   bool get _playerView => !widget.isDm || ctl.playerView;
   Map<String, dynamic> get _combat =>
       (widget.campaign['combat'] as Map<String, dynamic>?) ?? (widget.campaign['combat'] = <String, dynamic>{});
-  String get _unit => ((widget.campaign['settings'] as Map?)?['distanceUnit'] as String?) ?? 'm';
+  String get _unit => AppSettingsScope.of(context).distanceUnit;
 
   @override
   void initState() {
@@ -457,10 +458,8 @@ class _TableViewState extends State<TableView> {
         const SizedBox(width: 8),
         TextButton(
           onPressed: () {
-            final settings =
-                (widget.campaign['settings'] as Map?) ?? (widget.campaign['settings'] = <String, dynamic>{});
-            settings['distanceUnit'] = _unit == 'm' ? 'ft' : 'm';
-            ctl.save();
+            final settings = AppSettingsScope.of(context);
+            settings.distanceUnit = settings.distanceUnit == 'm' ? 'ft' : 'm';
           },
           child: Text(_unit == 'm' ? s.t('table.meters') : s.t('table.feet')),
         ),

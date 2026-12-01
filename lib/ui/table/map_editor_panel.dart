@@ -322,15 +322,10 @@ class MapEditorPanel extends StatelessWidget {
     final nh = (int.tryParse(h.text) ?? m.height).clamp(5, 120);
     if (nw != m.width || nh != m.height) m.resize(nw, nh);
     if (create) {
-      for (final k in m.tiles.keys.toList()) {
-        m.tiles[k] = fill;
-      }
-      if (nw != 30 || nh != 20) {
-        m.tiles.clear();
-        for (var y = 0; y < m.height; y++) {
-          for (var x = 0; x < m.width; x++) {
-            m.tiles[m.key(x, y)] = fill;
-          }
+      m.tiles.clear();
+      for (var y = 0; y < m.height; y++) {
+        for (var x = 0; x < m.width; x++) {
+          m.tiles[m.key(x, y)] = fill;
         }
       }
       ctl.maps.add(m);

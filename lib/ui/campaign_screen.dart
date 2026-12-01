@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/dice.dart';
 import '../core/l10n.dart';
+import '../core/menu_music.dart';
 import '../core/platform.dart';
 import '../core/settings.dart';
 import '../games/game_system.dart';
@@ -20,7 +21,6 @@ import 'sheet/new_character_dialog.dart';
 import 'dice/dice3d.dart';
 import 'game_settings_panel.dart';
 import 'rules_panel.dart';
-import 'sheet/inventory_grid.dart';
 import 'table/map_editor_panel.dart';
 import 'table/table_view.dart';
 import 'widgets/floating_window.dart';
@@ -90,10 +90,13 @@ class _CampaignScreenState extends State<CampaignScreen> {
       orElse: () => TableMode.exploration,
     );
     _lastSaved = widget.save.updatedAt;
+    // A música do Hub fica só no Hub (mestre e jogadores).
+    MenuMusic.instance?.suspend();
     if (widget.isDm) _autosave.start();
     final client = widget.client;
     if (client != null) {
       _clientSub = client.states.listen(_applyRemoteState);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkPlayerSheet());
       client.closed.then((_) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('net.disconnected'))));
@@ -119,6 +122,113 @@ class _CampaignScreenState extends State<CampaignScreen> {
     };
   }
 
+  /// Mestre: jogadores que pediram para esperar uma ficha.
+  final Set<String> _waitingPlayers = {};
+  bool _askedSheet = false;
+  bool _waitingForSheet = false;
+
+  bool _hasOwnSheet(String player) => _characters.any(
+      (c) => c.owner == player || c.name.trim().toLowerCase() == player.trim().toLowerCase());
+
+  /// Jogador sem ficha: pergunta se cria uma ou espera a do mestre.
+  Future<void> _checkPlayerSheet() async {
+    if (widget.isDm || _askedSheet || !mounted || _hasOwnSheet(widget.playerName)) return;
+    _askedSheet = true;
+    final s = context.strings;
+    final choice = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t('player.noSheetTitle')),
+        content: Text(s.t('player.noSheetText')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, 'wait'), child: Text(s.t('player.wait'))),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(ctx, 'create'),
+            icon: const Icon(Icons.person_add),
+            label: Text(s.t('player.create')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (choice == 'create') {
+      final created = await showDialog<Character>(
+        context: context,
+        builder: (_) => NewCharacterDialog(engine: _engine, owner: widget.playerName, lockOwner: true),
+      );
+      if (created != null) {
+        created.owner = widget.playerName;
+        setState(() {
+          _characters.add(created);
+          _selectedId = created.id;
+          _sync();
+        });
+        widget.client?.send({'newCharacter': created.toJson()});
+        return;
+      }
+    }
+    setState(() => _waitingForSheet = true);
+    widget.client?.send({'waiting': true});
+  }
+
+  /// Mestre: cria (ou entrega) uma ficha para quem está esperando.
+  Future<void> _giveSheetTo(String player) async {
+    final s = context.strings;
+    final free = _characters.where((c) => c.owner == 'DM').toList();
+    final choice = free.isEmpty
+        ? '__new'
+        : await showDialog<String>(
+            context: context,
+            builder: (ctx) => SimpleDialog(
+              title: Text(s.t('player.giveTitle', {'name': player})),
+              children: [
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(ctx, '__new'),
+                  child: Text(s.t('player.createFor', {'name': player}), style: const TextStyle(color: HubColors.gold)),
+                ),
+                for (final c in free) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, c.id), child: Text(c.name)),
+              ],
+            ),
+          );
+    if (choice == null || !mounted) return;
+    if (choice == '__new') {
+      final created = await showDialog<Character>(
+        context: context,
+        builder: (_) => NewCharacterDialog(engine: _engine, owner: player, lockOwner: true),
+      );
+      if (created == null) return;
+      created.owner = player;
+      _characters.add(created);
+    } else {
+      _characters.firstWhere((c) => c.id == choice).owner = player;
+    }
+    _waitingPlayers.remove(player);
+    _changed();
+  }
+
+  /// Mestre: ao entrar alguém cujo nome é igual ao de uma ficha do mestre,
+  /// a ficha passa para os cuidados dele.
+  void _onPlayersChanged() {
+    var changed = false;
+    for (final player in _host?.players.value ?? const <String>[]) {
+      if (_characters.any((c) => c.owner == player)) continue;
+      final match = _characters
+          .where((c) => c.owner == 'DM' && c.name.trim().toLowerCase() == player.trim().toLowerCase())
+          .firstOrNull;
+      if (match != null) {
+        match.owner = player;
+        changed = true;
+      }
+    }
+    _waitingPlayers.retainWhere((p) => _host?.players.value.contains(p) ?? false);
+    if (changed) {
+      _changed();
+    } else if (mounted) {
+      setState(() {});
+    }
+  }
+
   /// Jogador: aplica o estado enviado pelo mestre (sem reenviar).
   void _applyRemoteState(Map<String, dynamic> campaign) {
     if (!mounted) return;
@@ -134,12 +244,30 @@ class _CampaignScreenState extends State<CampaignScreen> {
       _mode = TableMode.values.firstWhere((m) => m.name == _campaign['tableMode'], orElse: () => TableMode.exploration);
     });
     _table.reload(_campaign);
+    if (_hasOwnSheet(widget.playerName)) {
+      _waitingForSheet = false;
+    } else {
+      _checkPlayerSheet();
+    }
   }
 
   /// Mestre: aplica a ação de um jogador, só no que é dele.
   void _applyPlayerAction(String player, Map<String, dynamic> msg) {
     if (!mounted) return;
     var touched = false;
+    if (msg['waiting'] == true && !_characters.any((c) => c.owner == player)) {
+      setState(() => _waitingPlayers.add(player));
+    }
+    final newChar = msg['newCharacter'];
+    if (newChar is Map) {
+      final c = Character.fromJson(Map<String, dynamic>.from(newChar));
+      if (!_characters.any((x) => x.id == c.id) && !_characters.any((x) => x.owner == player)) {
+        c.owner = player;
+        _characters.add(c);
+        _waitingPlayers.remove(player);
+        touched = true;
+      }
+    }
     for (final raw in ((msg['characters'] as List?) ?? const []).whereType<Map>()) {
       final incoming = Character.fromJson(Map<String, dynamic>.from(raw));
       final i = _characters.indexWhere((c) => c.id == incoming.id);
@@ -524,6 +652,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
               onAction: _applyPlayerAction,
             );
             await h.start();
+            h.players.addListener(_onPlayersChanged);
             setState(() => _host = h);
             return h;
           },
@@ -538,7 +667,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// Painéis da barra lateral. No desktop abrem como janelas flutuantes
   /// sobre a mesa; no celular, como painel ao lado da mesa (sem nova página).
-  static const _panels = ['sheets', 'inventory', 'rules', 'dice', 'settings', 'items', 'map'];
+  static const _panels = ['sheets', 'rules', 'dice', 'settings', 'items', 'map'];
   final List<String> _openWindows = [];
   final Map<String, Rect> _windowRects = {};
   String? _mobilePanel;
@@ -585,24 +714,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
   String _panelTitle(AppStrings s, String id) => s.t('side.$id');
 
   Widget _panelContent(String id, {required bool desktop}) {
-    final c = _selected;
     switch (id) {
       case 'sheets':
         return _buildSheets(context, desktop);
-      case 'inventory':
-        if (c == null) return Center(child: Text(context.tr('sheet.none')));
-        return Column(children: [
-          _characterPicker(),
-          Expanded(
-            child: InventoryGrid(
-              key: ValueKey('inv-${c.id}'),
-              engine: _engine,
-              character: c,
-              onChanged: _changed,
-              isDm: _isDm,
-            ),
-          ),
-        ]);
       case 'rules':
         return RulesPanel(system: widget.system);
       case 'dice':
@@ -831,6 +945,43 @@ class _CampaignScreenState extends State<CampaignScreen> {
                   alignment: Alignment.centerLeft,
                   child: Chip(label: Text('${s.t('mode.title')}: ${s.t('mode.${_mode.name}')}')),
                 ),
+              if (_isDm)
+                for (final player in _waitingPlayers)
+                  Container(
+                    margin: const EdgeInsets.only(top: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: HubColors.arcane.withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(children: [
+                      const Icon(Icons.hourglass_top, size: 18, color: HubColors.gold),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(s.t('player.waitingDm', {'name': player}))),
+                      FilledButton.tonal(onPressed: () => _giveSheetTo(player), child: Text(s.t('player.giveSheet'))),
+                    ]),
+                  ),
+              if (!_isDm && _waitingForSheet && !_hasOwnSheet(widget.playerName))
+                Container(
+                  margin: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: HubColors.arcane.withValues(alpha: 0.25),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(children: [
+                    const Icon(Icons.hourglass_top, size: 18, color: HubColors.gold),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(s.t('player.waitingSelf'))),
+                    TextButton(
+                      onPressed: () {
+                        _askedSheet = false;
+                        _checkPlayerSheet();
+                      },
+                      child: Text(s.t('player.create')),
+                    ),
+                  ]),
+                ),
               const SizedBox(height: 6),
               Expanded(child: main),
               bar,
@@ -871,6 +1022,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
             onLevelUp: () => _offerLevelUp(c),
             onDelete: () => _deleteCharacter(c),
             onLog: _log,
+            isDm: _isDm,
           );
 
     if (!wide) {

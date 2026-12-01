@@ -97,7 +97,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Future<void> _open(Widget page) async {
     await Navigator.push(context, fadeRoute(page));
     if (mounted) {
-      widget.music.play(); // retoma se algum jogo pausou a música
+      widget.music.resumeHub(); // volta a tocar ao retornar de um jogo
       _focus.requestFocus();
     }
   }

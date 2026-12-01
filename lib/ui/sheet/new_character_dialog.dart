@@ -12,8 +12,12 @@ import 'character_sheet.dart' show signed;
 /// se o sistema definir `abilityGeneration`, o método de atributos
 /// (compra de pontos, 4d6, arranjo padrão ou manual) com bônus +2/+1.
 class NewCharacterDialog extends StatefulWidget {
-  const NewCharacterDialog({super.key, required this.engine});
+  const NewCharacterDialog({super.key, required this.engine, this.owner, this.lockOwner = false});
   final RulesEngine engine;
+
+  /// Jogador já definido (ex.: jogador criando a própria ficha).
+  final String? owner;
+  final bool lockOwner;
 
   @override
   State<NewCharacterDialog> createState() => _NewCharacterDialogState();
@@ -21,7 +25,7 @@ class NewCharacterDialog extends StatefulWidget {
 
 class _NewCharacterDialogState extends State<NewCharacterDialog> {
   final _name = TextEditingController();
-  final _owner = TextEditingController(text: 'DM');
+  late final _owner = TextEditingController(text: widget.owner ?? 'DM');
   final _roller = DiceRoller();
   String? _classId;
   String? _ancestryId;
@@ -169,6 +173,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
               ],
               TextField(
                 controller: _owner,
+                enabled: !widget.lockOwner,
                 maxLength: 24,
                 decoration: InputDecoration(labelText: s.t('sheet.owner')),
               ),

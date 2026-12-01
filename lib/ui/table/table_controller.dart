@@ -43,8 +43,10 @@ class TableController extends ChangeNotifier {
     notifyListeners();
   }
 
-  TableMap blankMap(String name, {String fill = 'stone'}) {
-    final m = TableMap(id: TableMap.newId(), name: name);
+  /// Mapa novo: começa pequeno (8×8) para entrar rápido; o mestre aumenta
+  /// em "Configurar mapa" se quiser.
+  TableMap blankMap(String name, {String fill = 'stone', int width = 8, int height = 8}) {
+    final m = TableMap(id: TableMap.newId(), name: name, width: width, height: height);
     for (var y = 0; y < m.height; y++) {
       for (var x = 0; x < m.width; x++) {
         m.tiles[m.key(x, y)] = fill;

@@ -118,9 +118,11 @@ void main() {
           expect(tester.takeException(), isNull);
 
 
-          // Inventário (painel próprio): adicionar um item pela grade.
-          await tester.tap(find.byKey(const ValueKey('side-inventory')));
-          await tester.pump(const Duration(milliseconds: 300));
+          // Inventário (aba da ficha): adicionar um item pela grade.
+          await tester.tap(find.descendant(of: find.byType(TabBar), matching: find.text('Inventário')));
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
           await tester.tap(find.byTooltip('Adicionar item').last);
           await tester.pump(const Duration(milliseconds: 300));
           await tester.enterText(

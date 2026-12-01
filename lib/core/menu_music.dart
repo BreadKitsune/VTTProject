@@ -8,7 +8,14 @@ import 'settings.dart';
 class MenuMusic {
   MenuMusic(this.settings) {
     settings.addListener(_syncVolume);
+    instance = this;
   }
+
+  /// Instância atual (para o jogo silenciar a música do Hub).
+  static MenuMusic? instance;
+
+  /// Dentro de um jogo a música do Hub fica suspensa até voltar ao menu.
+  bool _suspended = false;
 
   final AppSettings settings;
   final AudioPlayer _player = AudioPlayer(playerId: 'menu_music');
@@ -16,6 +23,7 @@ class MenuMusic {
   double _fade = 1;
 
   Future<void> play() async {
+    if (_suspended) return;
     if (_started) {
       await _player.resume();
       return;
@@ -24,6 +32,10 @@ class MenuMusic {
     try {
       await _player.setReleaseMode(ReleaseMode.loop);
       await _player.setVolume(settings.effectiveMenuVolume);
+      if (_suspended) {
+        _started = false; // entrou num jogo enquanto preparava: não começa
+        return;
+      }
       await _player.play(AssetSource('audio/menu_theme.mp3'));
     } catch (e) {
       // Sem áudio disponível (ex.: Linux sem GStreamer): o app segue sem música.
@@ -38,6 +50,20 @@ class MenuMusic {
   }
 
   Future<void> pause() => _player.pause();
+
+  /// Entrou num jogo: para a música do Hub (o jogo terá as próprias playlists).
+  Future<void> suspend() async {
+    _suspended = true;
+    try {
+      await _player.pause();
+    } catch (_) {}
+  }
+
+  /// Voltou ao Hub: a música pode tocar de novo.
+  Future<void> resumeHub() async {
+    _suspended = false;
+    await play();
+  }
 
   void _syncVolume() {
     if (!_started) return;

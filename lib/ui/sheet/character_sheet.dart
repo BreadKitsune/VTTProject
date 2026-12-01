@@ -9,6 +9,7 @@ import '../widgets/hub_widgets.dart';
 import '../widgets/rule_term.dart';
 import 'action_bar.dart';
 import 'class_tab.dart';
+import 'inventory_grid.dart';
 import 'spells_tab.dart';
 
 /// Pedido de rolagem vindo da ficha.
@@ -26,6 +27,7 @@ class CharacterSheet extends StatelessWidget {
     required this.onLevelUp,
     required this.onDelete,
     this.onLog,
+    this.isDm = true,
   });
 
   final RulesEngine engine;
@@ -38,6 +40,9 @@ class CharacterSheet extends StatelessWidget {
 
   /// Registra algo no log de rolagens (ex.: magia conjurada).
   final void Function(Map<String, dynamic> entry)? onLog;
+
+  /// Mestre usa o criador de itens completo no inventário.
+  final bool isDm;
 
   @override
   Widget build(BuildContext context) {
@@ -91,12 +96,13 @@ class CharacterSheet extends StatelessWidget {
 
     return Card(
       child: DefaultTabController(
-        length: 3,
+        length: 4,
         child: Column(children: [
           TabBar(tabs: [
             Tab(text: s.t('sheet.tab.general')),
             Tab(text: s.t('sheet.tab.class')),
             Tab(text: s.t('sheet.tab.spells')),
+            Tab(text: s.t('side.inventory')),
           ]),
           Expanded(
             child: TabBarView(
@@ -105,6 +111,13 @@ class CharacterSheet extends StatelessWidget {
                 general,
                 ClassFeaturesTab(sheet: this),
                 SpellsTab(sheet: this),
+                InventoryGrid(
+                  key: ValueKey('inv-${character.id}'),
+                  engine: engine,
+                  character: character,
+                  onChanged: onChanged,
+                  isDm: isDm,
+                ),
               ],
             ),
           ),

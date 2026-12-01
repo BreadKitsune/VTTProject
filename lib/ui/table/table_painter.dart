@@ -10,6 +10,7 @@ const double cellSize = 48;
 /// Desenha os tiles, a grade, as luzes e a névoa de guerra.
 class TablePainter extends CustomPainter {
   TablePainter({
+    required this.version,
     required this.map,
     required this.visible,
     required this.playerView,
@@ -17,6 +18,8 @@ class TablePainter extends CustomPainter {
     this.hoverCell,
   });
 
+  /// Versão do mapa: só redesenha quando ela (ou a névoa) muda.
+  final int version;
   final TableMap map;
 
   /// Quadrados visíveis agora (null = névoa desligada).
@@ -150,7 +153,13 @@ class TablePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant TablePainter old) => true;
+  bool shouldRepaint(covariant TablePainter old) =>
+      old.version != version ||
+      !identical(old.map, map) ||
+      !identical(old.visible, visible) ||
+      old.playerView != playerView ||
+      old.showLights != showLights ||
+      old.hoverCell != hoverCell;
 }
 
 /// Régua de movimento: linha do quadrado inicial até o atual com a distância.

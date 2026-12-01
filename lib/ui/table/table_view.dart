@@ -108,7 +108,15 @@ class _TableViewState extends State<TableView> {
     return m;
   }
 
+  /// Muda a cada alteração do mapa; a névoa e a camada do mapa só são
+  /// recalculadas/redesenhadas quando ela muda (não a cada quadro de arrasto).
+  int _version = 0;
+  String? _visKey;
+  Set<int>? _visCache;
+  final Map<String, bool> _imageExists = {};
+
   void _save() {
+    _version++;
     widget.campaign['maps'] = _maps.map((m) => m.toJson()).toList();
     widget.campaign['activeMap'] = _activeId;
     widget.onChanged();
@@ -135,10 +143,15 @@ class _TableViewState extends State<TableView> {
     if (!map.fog) return null;
     final viewers = _viewers.toList();
     if (viewers.isEmpty) return _playerView ? <int>{} : null;
+    final key = '$_version|$_activeId|${viewers.map((t) => '${t.id}@${t.x},${t.y}').join(';')}';
+    if (key == _visKey && _visCache != null) return _visCache;
     final v = visibleCells(map, viewers);
     map.explored.addAll(v);
-    return v;
+    _visKey = key;
+    return _visCache = v;
   }
+
+  bool _hasImage(String path) => _imageExists[path] ??= File(path).existsSync();
 
   // ---------------------------------------------------------------- Ferramentas
 
@@ -166,7 +179,7 @@ class _TableViewState extends State<TableView> {
         setState(() => _selectedToken = null);
         return;
     }
-    setState(() {});
+    setState(() => _version++);
   }
 
   // ---------------------------------------------------------------- Tokens
@@ -400,12 +413,16 @@ class _TableViewState extends State<TableView> {
                             ? null
                             : (d) => _applyTool(d.localPosition),
                         onPanEnd: _tool == TableTool.move ? null : (_) => _save(),
-                        child: CustomPaint(
-                          painter: TablePainter(
-                            map: m,
-                            visible: visible,
-                            playerView: _playerView,
-                            showLights: !_playerView,
+                        // Camada própria: arrastar tokens não redesenha o mapa.
+                        child: RepaintBoundary(
+                          child: CustomPaint(
+                            painter: TablePainter(
+                              version: _version,
+                              map: m,
+                              visible: visible,
+                              playerView: _playerView,
+                              showLights: !_playerView,
+                            ),
                           ),
                         ),
                       ),
@@ -566,7 +583,7 @@ class _TableViewState extends State<TableView> {
         boxShadow: [
           BoxShadow(color: (isTurn ? Colors.white : Colors.black).withValues(alpha: 0.6), blurRadius: isTurn ? 12 : 4),
         ],
-        image: t.image != null && File(t.image!).existsSync()
+        image: t.image != null && _hasImage(t.image!)
             ? DecorationImage(image: FileImage(File(t.image!)), fit: BoxFit.cover)
             : null,
       ),

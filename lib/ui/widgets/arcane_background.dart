@@ -7,11 +7,13 @@ import 'package:material_ui/material_ui.dart';
 import '../theme.dart';
 
 /// Fundo animado: névoa colorida, brasas subindo e dados (d20) flutuando.
-/// [blur] desfoca tudo (usado na introdução).
+/// [blur] desfoca tudo (usado na introdução). Com [animate] falso, o fundo é
+/// desenhado uma única vez (sem custo por quadro).
 class ArcaneBackground extends StatefulWidget {
-  const ArcaneBackground({super.key, this.blur = 0});
+  const ArcaneBackground({super.key, this.blur = 0, this.animate = true});
 
   final double blur;
+  final bool animate;
 
   @override
   State<ArcaneBackground> createState() => _ArcaneBackgroundState();
@@ -20,13 +22,13 @@ class ArcaneBackground extends StatefulWidget {
 class _ArcaneBackgroundState extends State<ArcaneBackground>
     with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
-  final ValueNotifier<double> _time = ValueNotifier(0);
+  final ValueNotifier<double> _time = ValueNotifier(12);
 
   @override
   void initState() {
     super.initState();
-    _ticker = createTicker((d) => _time.value = d.inMicroseconds / 1e6)
-      ..start();
+    _ticker = createTicker((d) => _time.value = 12 + d.inMicroseconds / 1e6);
+    if (widget.animate) _ticker.start();
   }
 
   @override
@@ -137,14 +139,10 @@ class _ArcanePainter extends CustomPainter {
       final y = size.height * (1.05 - prog * 1.1);
       final x = e.x * size.width + sin(t * 0.8 + e.sway) * 18;
       final alpha = sin(prog * pi).clamp(0.0, 1.0) * 0.8;
-      canvas.drawCircle(
-        Offset(x, y),
-        e.size,
-        Paint()
-          ..color = Color.lerp(HubColors.gold, HubColors.ember, e.phase)!
-              .withValues(alpha: alpha)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
-      );
+      // Halo + núcleo (mais barato que MaskFilter.blur em cada brasa).
+      final color = Color.lerp(HubColors.gold, HubColors.ember, e.phase)!;
+      canvas.drawCircle(Offset(x, y), e.size * 2.4, Paint()..color = color.withValues(alpha: alpha * 0.18));
+      canvas.drawCircle(Offset(x, y), e.size, Paint()..color = color.withValues(alpha: alpha));
     }
 
     // Vinheta.

@@ -155,6 +155,7 @@ class HubScaffold extends StatelessWidget {
     required this.child,
     this.actions = const [],
     this.maxWidth = 900,
+    this.inGame = false,
   });
 
   final String title;
@@ -162,12 +163,30 @@ class HubScaffold extends StatelessWidget {
   final List<Widget> actions;
   final double maxWidth;
 
+  /// Dentro do jogo o fundo é um gradiente fixo: nada de animação do Hub
+  /// competindo com a mesa e as fichas.
+  final bool inGame;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: Stack(
         children: [
-          const Positioned.fill(child: ArcaneBackground(blur: 10)),
+          Positioned.fill(
+            child: inGame
+                ? const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFF120A24), HubColors.background, Color(0xFF140808)],
+                      ),
+                    ),
+                  )
+                // Menus: animação leve, sem desfoque em tempo real (o desfoque
+                // fica só na introdução da tela inicial).
+                : const RepaintBoundary(child: ArcaneBackground()),
+          ),
           SafeArea(
             child: Column(
               children: [

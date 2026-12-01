@@ -376,6 +376,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     return DefaultTabController(
       length: wide ? 3 : 4,
       child: HubScaffold(
+        inGame: true,
         title: '${widget.save.campaignName} · ${sys.shortName}',
         maxWidth: 1600,
         actions: [

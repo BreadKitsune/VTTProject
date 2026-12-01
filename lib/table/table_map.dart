@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 import 'dart:ui' show Offset, Size;
 
@@ -83,6 +84,7 @@ class MapToken {
     this.darkvision = 0,
     this.hidden = false,
     this.translucent = false,
+    this.creature,
   });
 
   final String id;
@@ -107,6 +109,18 @@ class MapToken {
   /// Translúcido (fantasmas): atravessa e pode ficar em tiles sólidos.
   bool translucent;
 
+  /// Ficha de criatura do compêndio (já com ajuste fraco/forte) e os PV
+  /// atuais em `hpNow`. Null para tokens comuns e de personagens.
+  Map<String, dynamic>? creature;
+
+  /// Cópia com outro id e posição (Ctrl+C / Ctrl+V do mestre).
+  MapToken copyAt(int nx, int ny, String newId) => MapToken.fromJson({
+        ...jsonDecode(jsonEncode(toJson())) as Map<String, dynamic>,
+        'id': newId,
+        'x': nx,
+        'y': ny,
+      });
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
@@ -119,6 +133,7 @@ class MapToken {
         'darkvision': darkvision,
         'hidden': hidden,
         'translucent': translucent,
+        if (creature != null) 'creature': creature,
       };
 
   factory MapToken.fromJson(Map<String, dynamic> j) => MapToken(
@@ -133,6 +148,7 @@ class MapToken {
         darkvision: (j['darkvision'] as num?)?.toInt() ?? 0,
         hidden: j['hidden'] == true,
         translucent: j['translucent'] == true,
+        creature: j['creature'] is Map ? Map<String, dynamic>.from(j['creature'] as Map) : null,
       );
 }
 

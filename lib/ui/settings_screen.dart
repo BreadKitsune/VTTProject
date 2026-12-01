@@ -6,6 +6,7 @@ import '../core/platform.dart';
 import '../core/settings.dart';
 import 'credits_screen.dart';
 import 'theme.dart';
+import 'update_dialog.dart';
 import 'widgets/hub_widgets.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -107,6 +108,7 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 24),
           SectionTitle(context.tr('settings.storage')),
           const _TempCard(),
+          const UpdateCheckTile(),
           const SizedBox(height: 24),
           FilledButton.tonalIcon(
             style: FilledButton.styleFrom(

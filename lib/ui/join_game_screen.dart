@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../core/l10n.dart';
 import '../games/game_system.dart';
+import '../core/app_version.dart';
 import '../net/net_session.dart';
 import '../saves/save_repository.dart';
 import 'campaign_screen.dart';
@@ -210,7 +211,9 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
         )),
       );
     } on JoinRejected catch (e) {
-      if (mounted) setState(() => _error = s.t('net.reject.${e.reason}'));
+      if (mounted) {
+        setState(() => _error = s.t('net.reject.${e.reason}', {'host': e.hostVersion ?? '?', 'mine': appVersion}));
+      }
     } catch (e) {
       if (mounted) setState(() => _error = e is Exception ? '$e'.replaceFirst('Exception: ', '') : '$e');
     }

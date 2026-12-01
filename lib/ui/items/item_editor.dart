@@ -53,8 +53,10 @@ String describeItem(AppStrings s, RulesEngine e, Map<String, dynamic> item) {
   final armor = e.armorItems.where((a) => a['id'] == item['baseId']).firstOrNull;
   if (weapon != null) parts.add(s.pick(weapon['name']));
   if (armor != null) parts.add(s.pick(armor['name']));
+  final grade = e.gradeOf(item);
+  if (grade != null) parts.add(s.pick(grade['name']));
   final magic = e.magicBonus(item);
-  if (magic != 0) parts.add('+$magic');
+  if (magic != 0 && grade == null) parts.add('+$magic');
   if ((item['striking'] as num? ?? 0) > 0) {
     final names = (e.magicCfg['strikingNames'] as List?) ?? const [];
     final i = (item['striking'] as num).toInt();
@@ -67,6 +69,15 @@ String describeItem(AppStrings s, RulesEngine e, Map<String, dynamic> item) {
   for (final h in ((item['onHit'] as List?) ?? const []).whereType<Map>()) {
     final cond = e.conditionDef('${h['condition']}');
     parts.add(s.t('item.onHitShort', {'cond': s.pick(cond?['name'] ?? h['condition'])}));
+  }
+  for (final m in ((item['skillMods'] as List?) ?? const []).whereType<Map>()) {
+    final sk = e.system.skills.where((x) => x['id'] == m['skill']).firstOrNull;
+    final n = (m['amount'] as num?) ?? 0;
+    parts.add('${n >= 0 ? '+' : ''}$n ${s.pick(sk?['name'] ?? m['skill'])}');
+  }
+  for (final g in ((item['grants'] as List?) ?? const []).whereType<Map>()) {
+    final sp = g['kind'] == 'spell' ? e.spellById(g['spellId']) : null;
+    parts.add('${g['kind'] == 'spell' ? '✦' : '⚡'} ${sp != null ? s.pick(sp['name']) : g['name'] ?? ''}');
   }
   return parts.join(' · ');
 }
@@ -328,7 +339,40 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
             SectionTitle(s.t('item.magic')),
             Text(s.pick(magic['rules']), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
             const SizedBox(height: 8),
-            if (e.runeModel) ...[
+            if (e.gradeModel) ...[
+              Wrap(spacing: 12, runSpacing: 12, children: [_num('level', s.t('item.level'))]),
+              if (kind == 'weapon' || kind == 'armor' || kind == 'shield') ...[
+                const SizedBox(height: 8),
+                Text(s.t('item.grade')),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final g in e.grades)
+                    ChoiceChip(
+                      label: Text(s.pick(g['name'])),
+                      tooltip: kind == 'weapon'
+                          ? s.t('item.gradeWeapon', {
+                              'lvl': '${g['weaponLevel']}',
+                              'trk': '${g['tracking']}',
+                              'dice': '${g['dice']}',
+                            })
+                          : s.t('item.gradeArmor', {
+                              'lvl': '${g['armorLevel']}',
+                              'ac': '${g['ac']}',
+                              'res': '${g['resilient']}',
+                            }),
+                      selected: (_item['grade'] ?? 'commercial') == g['id'],
+                      onSelected: (_) => setState(() {
+                        if (g['id'] == 'commercial') {
+                          _item.remove('grade');
+                        } else {
+                          _item['grade'] = g['id'];
+                        }
+                        final lvl = g[kind == 'weapon' ? 'weaponLevel' : 'armorLevel'];
+                        if (lvl is num && lvl > ((_item['level'] as num?) ?? 0)) _item['level'] = lvl;
+                      }),
+                    ),
+                ]),
+              ],
+            ] else if (e.runeModel) ...[
               Wrap(spacing: 12, runSpacing: 12, children: [_num('level', s.t('item.level'))]),
               const SizedBox(height: 8),
               if (kind == 'weapon' || kind == 'armor' || kind == 'shield') ...[
@@ -489,6 +533,74 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
               ),
             ],
 
+            // ---------- Perícias alteradas ----------
+            SectionTitle(s.t('item.skillMods')),
+            Text(s.t('item.skillModsHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+            for (final m in _list('skillMods'))
+              Row(children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue: m['skill'] as String?,
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: s.t('item.skill'), isDense: true),
+                    items: [
+                      for (final sk in e.system.skills)
+                        DropdownMenuItem(value: sk['id'] as String, child: Text(s.pick(sk['name']))),
+                    ],
+                    onChanged: (v) => setState(() => m['skill'] = v),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 80,
+                  child: TextFormField(
+                    initialValue: '${m['amount'] ?? 1}',
+                    keyboardType: const TextInputType.numberWithOptions(signed: true),
+                    decoration: InputDecoration(labelText: s.t('item.amount'), isDense: true),
+                    onChanged: (v) => m['amount'] = int.tryParse(v.replaceAll('+', '')) ?? 0,
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => setState(() => _list('skillMods').remove(m)),
+                ),
+              ]),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => setState(() => _item['skillMods'] = [
+                      ..._list('skillMods'),
+                      {'skill': e.system.skills.firstOrNull?['id'], 'amount': 1},
+                    ]),
+                icon: const Icon(Icons.add),
+                label: Text(s.t('item.addSkillMod')),
+              ),
+            ),
+
+            // ---------- Ações e magias concedidas ----------
+            SectionTitle(s.t('item.grants')),
+            Text(s.t('item.grantsHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+            for (final g in _list('grants')) _grantRow(g),
+            Wrap(spacing: 8, children: [
+              TextButton.icon(
+                onPressed: () => setState(() => _item['grants'] = [
+                      ..._list('grants'),
+                      {'kind': 'action', 'name': '', 'cost': e.runeModel ? 1 : 'action'},
+                    ]),
+                icon: const Icon(Icons.bolt),
+                label: Text(s.t('item.addAction')),
+              ),
+              if (e.allSpells.isNotEmpty)
+                TextButton.icon(
+                  onPressed: () => setState(() => _item['grants'] = [
+                        ..._list('grants'),
+                        {'kind': 'spell'},
+                      ]),
+                  icon: const Icon(Icons.auto_fix_high),
+                  label: Text(s.t('item.addSpell')),
+                ),
+            ]),
+
             // ---------- Tags ----------
             SectionTitle(s.t('item.tags')),
             Text(s.t('item.tagsHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
@@ -537,7 +649,11 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
                     if (_notes.text.trim().isNotEmpty) 'notes': _notes.text.trim(),
                   };
                   if (_notes.text.trim().isEmpty) out.remove('notes');
-                  for (final k in ['extraDamage', 'onHit', 'traits']) {
+                  out['grants'] = [
+                    for (final g in _list('grants'))
+                      if (g['kind'] == 'spell' ? g['spellId'] != null : '${g['name'] ?? ''}'.trim().isNotEmpty) g,
+                  ];
+                  for (final k in ['extraDamage', 'onHit', 'traits', 'skillMods', 'grants']) {
                     if ((out[k] as List?)?.isEmpty ?? false) out.remove(k);
                   }
                   Navigator.pop(context, out);
@@ -547,6 +663,106 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
       ],
     );
   }
+
+  /// Linha de uma ação/magia concedida pelo item.
+  Widget _grantRow(Map<String, dynamic> g) {
+    final s = context.strings;
+    final costs = e.runeModel
+        ? const <Object>[1, 2, 3, 'reaction', 'free']
+        : [
+            for (final a in ((e.system.combat['actions'] as List?) ?? const []).whereType<Map>()) '${a['id']}',
+            'free',
+          ];
+    Widget uses() => SizedBox(
+          width: 90,
+          child: TextFormField(
+            initialValue: g['uses'] == null ? '' : '${g['uses']}',
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: s.t('item.usesPerDay'), isDense: true),
+            onChanged: (v) => int.tryParse(v) == null ? g.remove('uses') : g['uses'] = int.parse(v),
+          ),
+        );
+    final remove = IconButton(
+      icon: const Icon(Icons.close),
+      onPressed: () => setState(() => _list('grants').remove(g)),
+    );
+    if (g['kind'] == 'spell') {
+      final current = e.spellById(g['spellId']);
+      return Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Row(children: [
+          const Icon(Icons.auto_fix_high, size: 18, color: Color(0xFF9B7BFF)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Autocomplete<Map<String, dynamic>>(
+              initialValue: TextEditingValue(text: current == null ? '' : s.pick(current['name'])),
+              displayStringForOption: (o) => '${s.pick(o['name'])} (${o['level'] == 0 ? s.t('spell.cantrip') : o['level']})',
+              optionsBuilder: (v) {
+                final q = v.text.toLowerCase();
+                if (q.isEmpty) return const [];
+                return e.allSpells.where((sp) => s.pick(sp['name']).toLowerCase().contains(q)).take(30);
+              },
+              onSelected: (o) => setState(() => g['spellId'] = o['id']),
+              fieldViewBuilder: (context, ctl, focus, onSubmit) => TextField(
+                controller: ctl,
+                focusNode: focus,
+                decoration: InputDecoration(labelText: s.t('item.spell'), isDense: true),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          uses(),
+          remove,
+        ]),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(children: [
+        Row(children: [
+          const Icon(Icons.bolt, size: 18, color: HubColors.gold),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextFormField(
+              initialValue: '${g['name'] ?? ''}',
+              decoration: InputDecoration(labelText: s.t('item.actionName'), isDense: true),
+              onChanged: (v) => g['name'] = v,
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 120,
+            child: DropdownButtonFormField<Object>(
+              initialValue: costs.contains(g['cost']) ? g['cost'] : costs.first,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: s.t('item.cost'), isDense: true),
+              items: [for (final c in costs) DropdownMenuItem(value: c, child: Text(costLabel(s, e, c)))],
+              onChanged: (v) => setState(() => g['cost'] = v),
+            ),
+          ),
+          const SizedBox(width: 8),
+          uses(),
+          remove,
+        ]),
+        TextFormField(
+          initialValue: '${g['description'] ?? ''}',
+          minLines: 1,
+          maxLines: 3,
+          decoration: InputDecoration(labelText: s.t('item.actionEffect'), isDense: true),
+          onChanged: (v) => g['description'] = v,
+        ),
+      ]),
+    );
+  }
+}
+
+/// Custo de uma ação: "1 ação", "Reação", "Livre", "Ação bônus"...
+String costLabel(AppStrings s, RulesEngine e, Object? cost) {
+  if (cost is num) return s.t(cost == 1 ? 'cost.one' : 'cost.n', {'n': '$cost'});
+  if (cost == 'free') return s.t('cost.free');
+  if (cost == 'reaction' && e.runeModel) return s.t('cost.reaction');
+  final a = ((e.system.combat['actions'] as List?) ?? const []).whereType<Map>().where((a) => a['id'] == cost).firstOrNull;
+  return a == null ? '$cost' : s.pick(a['name']);
 }
 
 extension on Set<String> {

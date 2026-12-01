@@ -306,6 +306,8 @@ class _Header extends StatelessWidget {
               ),
             ),
           ]),
+        // Só o mestre dá XP e marcos; o jogador sobe de nível quando liberado.
+        if (sheet.isDm)
         Wrap(alignment: WrapAlignment.end, children: [
           if (next != null)
             TextButton(

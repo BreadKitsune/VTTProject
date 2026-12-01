@@ -3,14 +3,16 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
+import '../items/item_editor.dart' show costLabel, itemIcon;
 import '../theme.dart';
 import '../widgets/rule_term.dart';
 import 'character_sheet.dart';
 
-/// Barra de ações inferior central (estilo BG3) do personagem selecionado:
-/// atributos (abrem o menu de perícias), iniciativa, salvaguardas e, fora da
-/// exploração, a economia de ações do turno. No celular começa recolhida e
-/// abre/fecha por um botão de seta.
+/// Hotbar inferior central (estilo BG3) do personagem selecionado: retrato,
+/// testes (atributos, perícias, salvaguardas), ações básicas (Passada,
+/// Esconder-se...), ataques com a mão principal e a secundária, magias e as
+/// ações/magias que os itens equipados concedem. Fora da exploração, usar um
+/// atalho gasta as ações do turno. No celular começa recolhida (seta).
 class ActionBar extends StatefulWidget {
   const ActionBar({
     super.key,
@@ -21,6 +23,7 @@ class ActionBar extends StatefulWidget {
     required this.onChanged,
     required this.collapsible,
     required this.onAttack,
+    this.onLog,
   });
 
   final RulesEngine engine;
@@ -32,6 +35,9 @@ class ActionBar extends StatefulWidget {
 
   /// Rola um ataque com arma (acerto + dano + efeitos).
   final void Function(Attack attack, String label) onAttack;
+
+  /// Registra no histórico da mesa (uso de ação, magia...).
+  final void Function(Map<String, dynamic> entry)? onLog;
 
   @override
   State<ActionBar> createState() => _ActionBarState();
@@ -74,116 +80,187 @@ class _ActionBarState extends State<ActionBar> {
     );
   }
 
+  // ---------------------------------------------------------------- Custos
+
+  /// Custo de uma magia pelo tempo de conjuração.
+  Object _spellCost(Map<String, dynamic> sp) {
+    final t = '${sp['castingTime'] ?? ''}'.toLowerCase();
+    if (widget.engine.runeModel) {
+      if (t.contains('reaction')) return 'reaction';
+      if (t.contains('free')) return 'free';
+      if (t.contains('three')) return 3;
+      if (t.contains('two') || t.contains('to ')) return 2;
+      return 1;
+    }
+    if (t.contains('bonus')) return 'bonus';
+    if (t.contains('reaction')) return 'reaction';
+    return 'action';
+  }
+
+  /// Gasta o custo no turno (fora da exploração). Falso se não há ações.
+  bool _spend(Object? cost) {
+    if (widget.mode == TableMode.exploration || cost == null || cost == 'free') return true;
+    final c = widget.character;
+    final defs = ((widget.engine.system.combat['actions'] as List?) ?? const []).whereType<Map>();
+    final id = cost is num ? 'action' : '$cost';
+    final n = cost is num ? cost.toInt() : 1;
+    final def = defs.where((d) => d['id'] == id && d['perTurn'] != null).firstOrNull;
+    if (def == null) return true;
+    final used = c.actionsUsed[id] ?? 0;
+    if (used + n > (def['perTurn'] as num)) {
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(context.strings.t('bar.noActions'))));
+      return false;
+    }
+    c.actionsUsed[id] = used + n;
+    return true;
+  }
+
+  void _logUse(String name, Object? cost, String detail) {
+    final s = context.strings;
+    widget.onLog?.call({
+      'label': '${widget.character.name} · $name',
+      'expr': costLabel(s, widget.engine, cost),
+      'total': '⚡',
+      'detail': detail,
+    });
+  }
+
+  StatLine? _rollFor(Map? roll) {
+    if (roll == null) return null;
+    final e = widget.engine, c = widget.character;
+    final id = roll['skill'] ?? roll['save'];
+    final skill = e.system.skills.where((x) => x['id'] == id).firstOrNull;
+    if (skill != null) return e.skill(c, skill);
+    final sv = [...e.saves, ...e.otherChecks].where((x) => x['id'] == id).firstOrNull;
+    return sv == null ? null : e.save(c, sv);
+  }
+
+  // ---------------------------------------------------------------- Barra
+
   Widget _bar(BuildContext context) {
     final s = context.strings;
     final e = widget.engine;
     final c = widget.character;
-    final derived = e.derived(c);
-    final initiative = e.derivedDefs.where((d) => d['affectedAs'] == 'initiative').firstOrNull;
-    final explicitSaves = e.system.listOf('saves');
     final actions = ((e.system.combat['actions'] as List?) ?? const [])
         .whereType<Map>()
-        .where((a) => a['perTurn'] != null)
+        .where((a) => a['perTurn'] != null && a['id'] != 'map')
         .toList();
+
+    // Testes: atributos, iniciativa e salvaguardas num menu.
+    final checks = _Slot(
+      icon: Icons.casino,
+      label: s.t('bar.checks'),
+      tooltip: s.t('bar.checksHint'),
+      onTap: () => _showChecks(context),
+    );
+
+    // Ações básicas do sistema.
+    final basics = [
+      for (final a in e.basicActions)
+        if (a['needsShield'] != true || e.hasShield(c))
+          _Slot(
+            icon: hotbarIcon('${a['icon']}'),
+            label: s.pick(a['name']),
+            tooltip: '${s.pick(a['name'])} · ${costLabel(s, e, a['cost'])}\n${s.pick(a['description'])}',
+            cost: a['cost'],
+            runeModel: e.runeModel,
+            onTap: () {
+              if (!_spend(a['cost'])) return;
+              final line = _rollFor(a['roll'] as Map?);
+              if (line != null) {
+                widget.onRoll(s.pick(a['name']), line);
+              } else {
+                _logUse(s.pick(a['name']), a['cost'], s.pick(a['description']));
+              }
+              widget.onChanged();
+            },
+          ),
+    ];
+
+    // Ataques: mão principal e secundária (sem arma, ataque desarmado).
+    Map<String, dynamic>? weaponIn(String slot) {
+      final i = c.item(c.equipped[slot]);
+      return i != null && i['kind'] == 'weapon' && e.weaponBase(i['baseId']) != null ? i : null;
+    }
+
+    final unarmed = e.weaponBases.where((w) => w['category'] == 'unarmed').firstOrNull;
+    final main = weaponIn('mainHand') ??
+        (unarmed == null ? null : {'kind': 'weapon', 'baseId': unarmed['id'], 'name': s.pick(unarmed['name'])});
+    final off = weaponIn('offHand');
+    final attackCost = e.runeModel ? 1 : 'action';
+    final attacks = [
+      if (main != null) _attackSlot(context, main, s.t('bar.mainHand'), Icons.gavel, attackCost),
+      if (off != null && off['id'] != main?['id'])
+        _attackSlot(context, off, s.t('bar.offHand'), Icons.content_cut, e.runeModel ? 1 : 'bonus'),
+    ];
+
+    // Magias da ficha.
+    final spells = [
+      for (final k in c.spells)
+        if ((k['custom'] == true ? k : e.spellById(k['id'])) case final sp?)
+          _spellSlot(context, Map<String, dynamic>.from(sp), prepared: k['prepared'] == true),
+    ];
+
+    // Concedidas pelos itens equipados.
+    final granted = [
+      for (final (item, g) in e.itemGrants(c))
+        if (g['kind'] == 'spell')
+          if (e.spellById(g['spellId']) case final sp?)
+            _spellSlot(context, sp, fromItem: item, grant: g)
+          else
+            const SizedBox.shrink()
+        else
+          _Slot(
+            icon: Icons.bolt,
+            label: '${g['name']}',
+            badge: itemIcon(item),
+            tooltip: '${g['name']} · ${costLabel(s, e, g['cost'])}\n${g['description'] ?? ''}\n(${item['name']})'
+                '${g['uses'] != null ? '\n${s.t('bar.usesLeft', {'n': '${_usesLeft(item, g)}'})}' : ''}',
+            cost: g['cost'],
+            runeModel: e.runeModel,
+            dim: g['uses'] != null && _usesLeft(item, g) <= 0,
+            onTap: () {
+              if (g['uses'] != null && _usesLeft(item, g) <= 0) return;
+              if (!_spend(g['cost'])) return;
+              _consumeUse(item, g);
+              _logUse('${g['name']}', g['cost'], '${g['description'] ?? ''} (${item['name']})');
+              widget.onChanged();
+            },
+          ),
+    ];
+
+    final groups = <List<Widget>>[
+      [checks],
+      if (attacks.isNotEmpty) attacks,
+      basics,
+      if (spells.isNotEmpty) spells,
+      if (granted.isNotEmpty) granted,
+    ];
 
     final items = <Widget>[
       _Portrait(engine: e, character: c),
-      const _Divider(),
-      for (final a in e.system.attributes)
-        Builder(builder: (context) {
-          final id = a['id'] as String;
-          final line = e.attributeCheck(c, id);
-          return _SlotButton(
-            top: s.pick(a['abbr']),
-            main: signed(e.modifier(c, id)),
-            hot: line.affectedByCondition,
-            tooltip: s.pick(a['name']),
-            onTap: () => showAttributeMenu(
-              context,
-              engine: e,
-              character: c,
-              attributeId: id,
-              onRoll: widget.onRoll,
-              onChanged: widget.onChanged,
-            ),
-          );
-        }),
-      const _Divider(),
-      for (final w in e.equippedWeapons(c))
-        Builder(builder: (context) {
-          final first = e.attack(c, w);
-          final name = '${w['name']}';
-          return _SlotButton(
-            icon: Icons.gavel,
-            top: name.length > 8 ? '${name.substring(0, 7)}…' : name,
-            main: signed(first.line.total),
-            hot: first.line.affectedByCondition,
-            tooltip: '$name · ${first.damage}',
-            onTap: () async {
-              if (!e.runeModel) {
-                widget.onAttack(first, name);
-                return;
-              }
-              // PF2e/SF2e: escolher 1º, 2º ou 3º ataque (penalidade de ataques múltiplos).
-              final box = context.findRenderObject() as RenderBox;
-              final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
-              final pos = box.localToGlobal(Offset.zero, ancestor: overlay);
-              final strike = await showMenu<int>(
-                context: context,
-                position: RelativeRect.fromRect(pos & box.size, Offset.zero & overlay.size),
-                items: [
-                  for (var i = 0; i < 3; i++)
-                    PopupMenuItem(
-                      value: i,
-                      child: Text('${s.t('atk.strike', {'n': '${i + 1}'})}  ${signed(e.attack(c, w, strike: i).line.total)}'),
-                    ),
-                ],
-              );
-              if (strike != null) widget.onAttack(e.attack(c, w, strike: strike), name);
-            },
-          );
-        }),
-      if (e.equippedWeapons(c).isNotEmpty) const _Divider(),
-      if (initiative != null)
-        Builder(builder: (context) {
-          final line = e.derivedLine(c, initiative, derived);
-          return _SlotButton(
-            icon: Icons.bolt,
-            main: signed(line.total),
-            hot: line.affectedByCondition,
-            tooltip: s.pick(initiative['name']),
-            onTap: () => widget.onRoll(s.pick(initiative['name']), line),
-          );
-        }),
-      for (final sv in explicitSaves)
-        Builder(builder: (context) {
-          final line = e.save(c, sv);
-          return _SlotButton(
-            top: s.pick(sv['abbr']),
-            main: signed(line.total),
-            hot: line.affectedByCondition,
-            tooltip: s.pick(sv['name']),
-            onTap: () => widget.onRoll(s.pick(sv['name']), line),
-          );
-        }),
+      for (final g in groups) ...[const _Divider(), _TwoRows(children: g)],
       if (widget.mode != TableMode.exploration && actions.isNotEmpty) ...[
         const _Divider(),
-        for (final a in actions) _ActionPips(def: a, character: c, onChanged: widget.onChanged),
-        TextButton.icon(
-          onPressed: () {
-            c.actionsUsed.clear();
-            widget.onChanged();
-          },
-          icon: const Icon(Icons.skip_next),
-          label: Text(s.t('bar.endTurn')),
-        ),
+        Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final a in actions) _ActionPips(def: a, character: c, onChanged: widget.onChanged),
+          TextButton.icon(
+            onPressed: () {
+              c.actionsUsed.clear();
+              widget.onChanged();
+            },
+            icon: const Icon(Icons.skip_next),
+            label: Text(s.t('bar.endTurn')),
+          ),
+        ]),
       ],
     ];
 
     return Container(
       key: const ValueKey('open'),
       margin: const EdgeInsets.only(top: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -200,6 +277,324 @@ class _ActionBarState extends State<ActionBar> {
       ),
     );
   }
+
+  int _usesLeft(Map<String, dynamic> item, Map<String, dynamic> g) =>
+      ((g['uses'] as num?) ?? 0).toInt() - ((item['usesSpent'] as Map?)?['${g['name'] ?? g['spellId']}'] as num? ?? 0).toInt();
+
+  void _consumeUse(Map<String, dynamic> item, Map<String, dynamic> g) {
+    if (g['uses'] == null) return;
+    final spent = Map<String, dynamic>.from((item['usesSpent'] as Map?) ?? const {});
+    final k = '${g['name'] ?? g['spellId']}';
+    spent[k] = ((spent[k] as num?) ?? 0) + 1;
+    item['usesSpent'] = spent;
+  }
+
+  Widget _attackSlot(BuildContext context, Map<String, dynamic> w, String hand, IconData icon, Object cost) {
+    final s = context.strings;
+    final e = widget.engine;
+    final c = widget.character;
+    final first = e.attack(c, w);
+    final name = '${w['name']}';
+    return Builder(builder: (context) {
+      return _Slot(
+        icon: icon,
+        label: name,
+        value: signed(first.line.total),
+        hot: first.line.affectedByCondition,
+        tooltip: '$hand: $name\n${signed(first.line.total)} · ${first.damage}',
+        cost: cost,
+        runeModel: e.runeModel,
+        onTap: () async {
+          if (!e.runeModel) {
+            if (!_spend(cost)) return;
+            widget.onAttack(first, name);
+            widget.onChanged();
+            return;
+          }
+          // Paizo: o nº do Golpe no turno define a penalidade de ataques múltiplos.
+          final made = c.actionsUsed['strikes'] ?? 0;
+          final box = context.findRenderObject() as RenderBox;
+          final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+          final pos = box.localToGlobal(Offset.zero, ancestor: overlay);
+          final strike = await showMenu<int>(
+            context: context,
+            position: RelativeRect.fromRect(pos & box.size, Offset.zero & overlay.size),
+            items: [
+              for (var i = 0; i < 3; i++)
+                PopupMenuItem(
+                  value: i,
+                  child: Text(
+                    '${s.t('atk.strike', {'n': '${i + 1}'})}  ${signed(e.attack(c, w, strike: i).line.total)}',
+                    style: TextStyle(fontWeight: i == made.clamp(0, 2) ? FontWeight.w800 : null),
+                  ),
+                ),
+            ],
+          );
+          if (strike == null || !_spend(cost)) return;
+          if (widget.mode != TableMode.exploration) c.actionsUsed['strikes'] = made + 1;
+          widget.onAttack(e.attack(c, w, strike: strike), name);
+          widget.onChanged();
+        },
+      );
+    });
+  }
+
+  Widget _spellSlot(BuildContext context, Map<String, dynamic> sp,
+      {bool prepared = true, Map<String, dynamic>? fromItem, Map<String, dynamic>? grant}) {
+    final s = context.strings;
+    final e = widget.engine;
+    final c = widget.character;
+    final level = (sp['level'] as num?)?.toInt() ?? 0;
+    final cost = _spellCost(sp);
+    final prepares = e.casterClasses(c).any((x) => (x.$1['spellcasting'] as Map)['prepared'] == true);
+    final dim = fromItem == null && level > 0 && prepares && !prepared ||
+        (grant != null && grant['uses'] != null && _usesLeft(fromItem!, grant) <= 0);
+    return _Slot(
+      icon: level == 0 ? Icons.auto_awesome : Icons.auto_fix_high,
+      color: const Color(0xFF9B7BFF),
+      label: s.pick(sp['name']),
+      value: level == 0 ? null : '$level',
+      badge: fromItem == null ? null : itemIcon(fromItem),
+      dim: dim,
+      cost: cost,
+      runeModel: e.runeModel,
+      tooltip: [
+        s.pick(sp['name']),
+        '${level == 0 ? s.t('spell.cantrip') : s.t(e.spellCfg['model'] == 'ranks' ? 'spell.castRank' : 'spell.castLevel', {'n': '$level'})} · ${costLabel(s, e, cost)}',
+        s.pick(sp['description']),
+        if (fromItem != null) '(${fromItem['name']})',
+      ].where((t) => t.isNotEmpty).join('\n'),
+      onTap: () {
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        if (dim) {
+          messenger?.showSnackBar(SnackBar(content: Text(s.t(fromItem != null ? 'bar.noUses' : 'spell.notPrepared'))));
+          return;
+        }
+        int? used;
+        if (fromItem == null && level > 0) {
+          used = e.useSlot(c, level);
+          if (used == null) {
+            messenger?.showSnackBar(SnackBar(content: Text(s.t('spell.noSlots'))));
+            return;
+          }
+        }
+        if (!_spend(cost)) return;
+        if (grant != null) _consumeUse(fromItem!, grant);
+        widget.onLog?.call({
+          'label': '${c.name} · ${s.pick(sp['name'])}',
+          'expr': level == 0
+              ? s.t('spell.cantrips')
+              : s.t(e.spellCfg['model'] == 'ranks' ? 'spell.castRank' : 'spell.castLevel', {'n': '${used ?? level}'}),
+          'total': '✦',
+          'detail': [s.pick(sp['description']), if (fromItem != null) '(${fromItem['name']})'].join(' '),
+        });
+        widget.onChanged();
+      },
+    );
+  }
+
+  Future<void> _showChecks(BuildContext context) async {
+    final s = context.strings;
+    final e = widget.engine;
+    final c = widget.character;
+    final derived = e.derived(c);
+    final initiative = e.derivedDefs.where((d) => d['affectedAs'] == 'initiative').firstOrNull;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t('bar.checks')),
+        content: SizedBox(
+          width: 420,
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final a in e.system.attributes)
+              _SlotButton(
+                top: s.pick(a['abbr']),
+                main: signed(e.modifier(c, a['id'] as String)),
+                hot: e.attributeCheck(c, a['id'] as String).affectedByCondition,
+                tooltip: s.pick(a['name']),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  showAttributeMenu(context,
+                      engine: e,
+                      character: c,
+                      attributeId: a['id'] as String,
+                      onRoll: widget.onRoll,
+                      onChanged: widget.onChanged);
+                },
+              ),
+            if (initiative != null)
+              Builder(builder: (_) {
+                final line = e.derivedLine(c, initiative, derived);
+                return _SlotButton(
+                  icon: Icons.bolt,
+                  main: signed(line.total),
+                  hot: line.affectedByCondition,
+                  tooltip: s.pick(initiative['name']),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    widget.onRoll(s.pick(initiative['name']), line);
+                  },
+                );
+              }),
+            for (final sv in e.system.listOf('saves'))
+              Builder(builder: (_) {
+                final line = e.save(c, sv);
+                return _SlotButton(
+                  top: s.pick(sv['abbr']),
+                  main: signed(line.total),
+                  hot: line.affectedByCondition,
+                  tooltip: s.pick(sv['name']),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    widget.onRoll(s.pick(sv['name']), line);
+                  },
+                );
+              }),
+          ]),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close')))],
+      ),
+    );
+  }
+}
+
+/// Ícone da hotbar pelo nome no JSON (`basicActions[].icon`).
+IconData hotbarIcon(String name) => switch (name) {
+      'directions_run' => Icons.directions_run,
+      'transfer_within_a_station' => Icons.transfer_within_a_station,
+      'shield' => Icons.shield,
+      'pan_tool' => Icons.pan_tool,
+      'visibility' => Icons.visibility,
+      'visibility_off' => Icons.visibility_off,
+      'do_not_step' => Icons.do_not_step,
+      'volunteer_activism' => Icons.volunteer_activism,
+      'hourglass_top' => Icons.hourglass_top,
+      'psychology' => Icons.psychology,
+      'schedule' => Icons.schedule,
+      'back_hand' => Icons.back_hand,
+      _ => Icons.bolt,
+    };
+
+/// Coloca os atalhos em duas fileiras (coluna por coluna), como a hotbar do BG3.
+class _TwoRows extends StatelessWidget {
+  const _TwoRows({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final cols = <Widget>[];
+    for (var i = 0; i < children.length; i += 2) {
+      cols.add(Column(mainAxisSize: MainAxisSize.min, children: [
+        children[i],
+        if (i + 1 < children.length) children[i + 1] else const SizedBox(width: 56, height: 56),
+      ]));
+    }
+    return Row(mainAxisSize: MainAxisSize.min, children: cols);
+  }
+}
+
+/// Um quadrado da hotbar: ícone, nome curto, valor e o custo em ações.
+class _Slot extends StatelessWidget {
+  const _Slot({
+    required this.icon,
+    required this.label,
+    required this.tooltip,
+    required this.onTap,
+    this.value,
+    this.cost,
+    this.runeModel = true,
+    this.hot = false,
+    this.dim = false,
+    this.badge,
+    this.color = HubColors.gold,
+  });
+
+  final IconData icon;
+  final String label;
+  final String tooltip;
+  final VoidCallback onTap;
+  final String? value;
+  final Object? cost;
+  final bool runeModel;
+  final bool hot;
+  final bool dim;
+  final IconData? badge;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final short = label.length > 9 ? '${label.substring(0, 8)}…' : label;
+    final pips = cost is num ? (cost as num).toInt() : 0;
+    return Padding(
+      padding: const EdgeInsets.all(2),
+      child: Tooltip(
+        message: tooltip,
+        waitDuration: const Duration(milliseconds: 300),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: onTap,
+          child: Opacity(
+            opacity: dim ? 0.4 : 1,
+            child: Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.4),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: hot ? HubColors.ember : color.withValues(alpha: 0.45)),
+              ),
+              child: Stack(children: [
+                Positioned.fill(
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Icon(icon, size: 20, color: hot ? HubColors.ember : color),
+                      if (value != null) ...[
+                        const SizedBox(width: 2),
+                        Text(value!,
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w800, color: hot ? HubColors.ember : HubColors.text)),
+                      ],
+                    ]),
+                    const SizedBox(height: 2),
+                    Text(short,
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
+                        style: const TextStyle(fontSize: 9, color: HubColors.textMuted)),
+                  ]),
+                ),
+                // Custo: bolinhas (ações) ou quadrado (reação) no canto.
+                if (runeModel && (pips > 0 || cost == 'reaction'))
+                  Positioned(
+                    right: 3,
+                    top: 3,
+                    child: Row(children: [
+                      if (cost == 'reaction')
+                        Container(width: 6, height: 6, decoration: BoxDecoration(border: Border.all(color: color)))
+                      else
+                        for (var i = 0; i < pips; i++)
+                          Container(
+                            width: 5,
+                            height: 5,
+                            margin: const EdgeInsets.only(left: 1),
+                            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                          ),
+                    ]),
+                  ),
+                if (!runeModel && cost == 'bonus')
+                  Positioned(
+                    right: 3,
+                    top: 2,
+                    child: Icon(Icons.change_history, size: 8, color: color),
+                  ),
+                if (badge != null)
+                  Positioned(left: 3, top: 3, child: Icon(badge, size: 10, color: HubColors.textMuted)),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _Divider extends StatelessWidget {
@@ -208,7 +603,7 @@ class _Divider extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         width: 1,
-        height: 44,
+        height: 100,
         margin: const EdgeInsets.symmetric(horizontal: 8),
         color: HubColors.gold.withValues(alpha: 0.3),
       );

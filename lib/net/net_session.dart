@@ -5,6 +5,8 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
+
+import '../core/app_version.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// Multiplayer em topologia estrela: o computador do mestre é o servidor
@@ -126,8 +128,10 @@ class HostSession {
         if (msg['password'] != password) error = 'password';
         if (name.isEmpty || name.toUpperCase() == 'DM') error = 'name';
         if (_clients.any((c) => c.name.toLowerCase() == name.toLowerCase())) error = 'nameTaken';
+        // Versões diferentes não entram: regras e formato da mesa podem mudar.
+        if (error == null && '${msg['version'] ?? ''}' != appVersion) error = 'version';
         if (error != null) {
-          socket.add(jsonEncode({'type': 'reject', 'reason': error}));
+          socket.add(jsonEncode({'type': 'reject', 'reason': error, 'hostVersion': appVersion}));
           socket.close();
           return;
         }
@@ -279,7 +283,7 @@ class ClientSession {
     final host = address.contains(':') ? address : '$address:${NetConfig.defaultPort}';
     final socket = await WebSocket.connect('ws://$host').timeout(const Duration(seconds: 8));
     socket.pingInterval = const Duration(seconds: 5);
-    socket.add(jsonEncode({'type': 'hello', 'name': name, 'code': code, 'password': password}));
+    socket.add(jsonEncode({'type': 'hello', 'name': name, 'code': code, 'password': password, 'version': appVersion}));
     final first = Completer<Map<String, dynamic>>();
     final queue = <Map<String, dynamic>>[];
     late StreamSubscription sub;
@@ -303,7 +307,7 @@ class ClientSession {
     if (msg['type'] == 'reject') {
       await sub.cancel();
       await socket.close();
-      throw JoinRejected('${msg['reason']}');
+      throw JoinRejected('${msg['reason']}', hostVersion: msg['hostVersion'] as String?);
     }
     Directory tmp;
     try {
@@ -391,8 +395,11 @@ class ClientSession {
 }
 
 class JoinRejected implements Exception {
-  JoinRejected(this.reason);
+  JoinRejected(this.reason, {this.hostVersion});
 
-  /// code, password, name, nameTaken, protocol
+  /// code, password, name, nameTaken, protocol, version
   final String reason;
+
+  /// Versão do app do mestre (para explicar o "versões diferentes").
+  final String? hostVersion;
 }

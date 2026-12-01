@@ -27,6 +27,37 @@ class ClassFeaturesTab extends StatelessWidget {
           padding: const EdgeInsets.only(top: 4),
           child: Text(s.t('class.multiclassHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
         ),
+      if (c.feats.isNotEmpty) ...[
+        SectionTitle(s.t('lvl.chosenFeats')),
+        for (final f in c.feats)
+          Card(
+            child: ExpansionTile(
+              dense: true,
+              leading: const Icon(Icons.stars, color: HubColors.gold),
+              title: Text('${f['name']}'),
+              subtitle: Text(
+                '${s.t('lvl.feat.${f['type'] ?? 'any'}')} · ${s.t('sheet.level', {'n': '${f['level'] ?? '?'}'})}',
+                style: const TextStyle(fontSize: 11),
+              ),
+              children: [
+                if ('${f['summary'] ?? ''}'.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Align(alignment: Alignment.centerLeft, child: Text('${f['summary']}')),
+                  ),
+                if (sheet.isDm)
+                  TextButton.icon(
+                    onPressed: () {
+                      c.feats.remove(f);
+                      sheet.onChanged();
+                    },
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    label: Text(s.t('saves.delete')),
+                  ),
+              ],
+            ),
+          ),
+      ],
       SectionTitle(e.allowsMulticlass ? s.t('class.extraFeats') : s.t('class.extraFeatsPaizo')),
       for (final f in c.features)
         Card(

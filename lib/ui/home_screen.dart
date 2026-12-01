@@ -5,6 +5,7 @@ import 'dart:ui' show AppExitType;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_version.dart';
 import '../core/l10n.dart';
 import '../core/menu_music.dart';
 import '../core/platform.dart';
@@ -12,6 +13,7 @@ import 'game_select_screen.dart';
 import 'join_game_screen.dart';
 import 'settings_screen.dart';
 import 'theme.dart';
+import 'update_dialog.dart';
 import 'widgets/arcane_background.dart';
 import 'widgets/hub_widgets.dart';
 
@@ -53,10 +55,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   final FocusNode _focus = FocusNode();
   bool _musicStarted = false;
 
+  /// Versão nova no GitHub (só avisa; atualizar depende do usuário).
+  ReleaseInfo? _update;
+
   @override
   void initState() {
     super.initState();
     _intro.forward();
+    UpdateChecker.newer().then((r) {
+      if (mounted && r != null) setState(() => _update = r);
+    });
   }
 
   @override
@@ -226,6 +234,30 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   icon: const Icon(Icons.settings),
                 ),
               ),
+            ),
+          ),
+        if (menuT > 0 && _update != null)
+          Positioned(
+            top: 12,
+            left: 12,
+            child: SafeArea(
+              child: Opacity(
+                opacity: menuT,
+                child: FilledButton.icon(
+                  onPressed: _introDone ? () => showUpdateDialog(context, _update!) : null,
+                  icon: const Icon(Icons.system_update_alt),
+                  label: Text(context.tr('update.badge', {'v': _update!.version})),
+                ),
+              ),
+            ),
+          ),
+        if (menuT > 0)
+          Positioned(
+            right: 12,
+            bottom: 8,
+            child: Opacity(
+              opacity: menuT * 0.6,
+              child: const Text('v$appVersion', style: TextStyle(fontSize: 11, color: HubColors.textMuted)),
             ),
           ),
         if (!_introDone && ms > 1200)

@@ -100,6 +100,12 @@ class Character {
   /// com `custom: true` e os campos da magia).
   final List<Map<String, dynamic>> spells = [];
 
+  /// Talentos escolhidos no level up: {id?, name, type, level, summary}.
+  final List<Map<String, dynamic>> feats = [];
+
+  /// Aumentos parciais (Paizo, acima de +4): atributo → já tem meio aumento.
+  final Set<String> partialBoosts = {};
+
   /// Espaços de magia gastos por nível/círculo ("1".."10"), pactos e foco.
   final Map<String, int> slotsUsed = {};
   int hp;
@@ -145,6 +151,8 @@ class Character {
         'classLevels': classLevels,
         'features': features,
         'spells': spells,
+        'feats': feats,
+        'partialBoosts': partialBoosts.toList(),
         'slotsUsed': slotsUsed,
         'hp': hp,
         'tempHp': tempHp,
@@ -195,6 +203,8 @@ class Character {
     c.classLevels.addAll(maps(j['classLevels']));
     c.features.addAll(maps(j['features']));
     c.spells.addAll(maps(j['spells']));
+    c.feats.addAll(maps(j['feats']));
+    c.partialBoosts.addAll(((j['partialBoosts'] as List?) ?? const []).map((e) => '$e'));
     c.slotsUsed.addAll(ints(j['slotsUsed']));
     ((j['equipped'] as Map?) ?? const {})
         .forEach((k, v) => c.equipped[k.toString()] = v.toString());

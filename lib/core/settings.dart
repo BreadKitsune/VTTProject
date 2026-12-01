@@ -31,6 +31,7 @@ class AppSettings extends ChangeNotifier {
 
   // Configurações dentro do jogo (por jogador, neste aparelho).
   late bool _dice3d;
+  late bool _clearOnPaste;
   late int _diceFill;
   late int _diceEdge;
   late double _diceEdgeWidth;
@@ -54,6 +55,7 @@ class AppSettings extends ChangeNotifier {
     s._windowSizeIndex =
         (prefs.getInt('windowSize') ?? 0).clamp(0, windowSizes.length - 1);
     s._dice3d = prefs.getBool('dice3d') ?? true;
+    s._clearOnPaste = prefs.getBool('clearOnPaste') ?? false;
     s._diceFill = prefs.getInt('diceFill') ?? 0xFF6A3FD0;
     s._diceEdge = prefs.getInt('diceEdge') ?? 0xFFE8C26A;
     s._diceEdgeWidth = prefs.getDouble('diceEdgeWidth') ?? 2;
@@ -70,6 +72,15 @@ class AppSettings extends ChangeNotifier {
   Size get windowSize => windowSizes[_windowSizeIndex];
 
   bool get dice3d => _dice3d;
+
+  /// Mestre: ao colar um token (Ctrl+V), tira a seleção e esvazia a cópia,
+  /// obrigando um novo Ctrl+C para cada colagem.
+  bool get clearOnPaste => _clearOnPaste;
+  set clearOnPaste(bool v) {
+    _clearOnPaste = v;
+    _prefs.setBool('clearOnPaste', v);
+    notifyListeners();
+  }
   int get diceFill => _diceFill;
   int get diceEdge => _diceEdge;
   double get diceEdgeWidth => _diceEdgeWidth;

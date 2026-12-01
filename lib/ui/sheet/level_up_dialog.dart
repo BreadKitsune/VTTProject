@@ -1,0 +1,506 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/l10n.dart';
+import '../../rules/character.dart';
+import '../../rules/rules_engine.dart';
+import '../theme.dart';
+import '../widgets/hub_widgets.dart';
+import 'character_sheet.dart' show signed;
+
+/// Lista de talentos de um sistema (`games/<id>/_feats.json`), carregada sob demanda.
+class FeatCatalog {
+  static final Map<String, List<Map<String, dynamic>>> _cache = {};
+
+  static Future<List<Map<String, dynamic>>> load(String systemId) async {
+    final c = _cache[systemId];
+    if (c != null) return c;
+    try {
+      final j = jsonDecode(await rootBundle.loadString('games/$systemId/_feats.json')) as Map<String, dynamic>;
+      return _cache[systemId] = ((j['feats'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((m) => Map<String, dynamic>.from(m))
+          .toList();
+    } catch (_) {
+      return _cache[systemId] = [];
+    }
+  }
+}
+
+/// Resultado do assistente de level up.
+class LevelUpChoices {
+  String? classId;
+  String? subclassId;
+  final Map<String, int> attributeDelta = {};
+  final List<Map<String, dynamic>> feats = [];
+}
+
+/// Assistente de subir de nível: mostra as habilidades de classe do novo
+/// nível, as escolhas (subclasse como estilo de luta), os talentos (com busca)
+/// e os aumentos de atributo com + e -. Devolve null se cancelar.
+Future<LevelUpChoices?> showLevelUpDialog(BuildContext context, {required RulesEngine engine, required Character character}) {
+  return showDialog<LevelUpChoices>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _LevelUpDialog(engine: engine, character: character),
+  );
+}
+
+class _LevelUpDialog extends StatefulWidget {
+  const _LevelUpDialog({required this.engine, required this.character});
+  final RulesEngine engine;
+  final Character character;
+
+  @override
+  State<_LevelUpDialog> createState() => _LevelUpDialogState();
+}
+
+class _LevelUpDialogState extends State<_LevelUpDialog> {
+  late final RulesEngine e = widget.engine;
+  late final Character c = widget.character;
+  late final LevelUpChoices _ch = LevelUpChoices()
+    ..classId = e.classEntries(c).firstOrNull?['classId'] as String? ?? c.classId;
+
+  /// Tipo de talento → talento escolhido (Paizo).
+  final Map<String, Map<String, dynamic>?> _featSlots = {};
+
+  /// 5e: trocou o aumento de atributo por um talento.
+  bool _asiAsFeat = false;
+  Map<String, dynamic>? _asiFeat;
+
+  Map<String, dynamic> get _cfg => e.system.mapOf('levelUp');
+  bool get _paizo => e.runeModel;
+  int get _newLevel => c.level + 1;
+
+  /// Nível que a classe escolhida terá depois de subir.
+  int get _newClassLevel {
+    final entry = e.classEntries(c).where((x) => x['classId'] == _ch.classId).firstOrNull;
+    return ((entry?['level'] as num?)?.toInt() ?? 0) + 1;
+  }
+
+  Map<String, dynamic>? get _class => e.classById(_ch.classId);
+
+  List<Map<String, dynamic>> get _newFeatures => [
+        for (final f in ((_class?['features'] as List?) ?? const []).whereType<Map>())
+          if ((f['level'] as num?)?.toInt() == _newClassLevel) Map<String, dynamic>.from(f),
+      ];
+
+  bool get _needsSubclass {
+    final cls = _class;
+    if (cls == null || ((cls['subclasses'] as List?) ?? const []).isEmpty) return false;
+    final entry = e.classEntries(c).where((x) => x['classId'] == _ch.classId).firstOrNull;
+    if (entry?['subclassId'] != null) return false;
+    return _newClassLevel >= ((cls['subclassLevel'] as num?)?.toInt() ?? 3);
+  }
+
+  /// Tipos de talento ganhos neste nível (Paizo).
+  List<String> get _featTypes => [
+        for (final f in ((_cfg['feats'] as List?) ?? const []).whereType<Map>())
+          if (((f['levels'] as List?) ?? const []).contains(_newLevel)) '${f['type']}',
+      ];
+
+  /// Aumentos de atributo neste nível: (quantidade, máximo por atributo).
+  (int, int)? get _boosts {
+    if (_paizo) {
+      final b = _cfg['attributeBoosts'] as Map?;
+      if (b == null || !((b['levels'] as List?) ?? const []).contains(_newLevel)) return null;
+      return ((b['count'] as num?)?.toInt() ?? 4, (b['maxPerAttribute'] as num?)?.toInt() ?? 1);
+    }
+    final asi = _cfg['asi'] as Map?;
+    if (asi == null) return null;
+    final levels = ((asi['byClass'] as Map?)?[_ch.classId] as List?) ?? (asi['classLevels'] as List?) ?? const [];
+    if (!levels.contains(_newClassLevel)) return null;
+    return ((asi['points'] as num?)?.toInt() ?? 2, (asi['points'] as num?)?.toInt() ?? 2);
+  }
+
+  int get _spent => _ch.attributeDelta.values.fold(0, (a, b) => a + b);
+
+  bool get _ready {
+    if (_needsSubclass && _ch.subclassId == null) return false;
+    final b = _boosts;
+    if (b != null && !(!_paizo && _asiAsFeat) && _spent != b.$1) return false;
+    if (!_paizo && _asiAsFeat && _asiFeat == null) return false;
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final boosts = _boosts;
+    return AlertDialog(
+      title: Text(s.t('lvl.title', {'name': c.name, 'from': '${c.level}', 'to': '$_newLevel'})),
+      content: SizedBox(
+        width: 620,
+        child: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            if (e.allowsMulticlass && e.classes.isNotEmpty)
+              DropdownButtonFormField<String?>(
+                initialValue: _ch.classId,
+                decoration: InputDecoration(labelText: s.t('class.levelIn')),
+                items: [
+                  for (final k in e.classes)
+                    DropdownMenuItem(
+                      value: k['id'] as String,
+                      child: Text(
+                          '${s.pick(k['name'])}${e.classEntries(c).any((x) => x['classId'] == k['id']) ? '' : '  (${s.t('class.newMulticlass')})'}'),
+                    ),
+                ],
+                onChanged: (v) => setState(() {
+                  _ch.classId = v;
+                  _ch.subclassId = null;
+                  _ch.attributeDelta.clear();
+                }),
+              ),
+
+            // Habilidades de classe.
+            SectionTitle(s.t('lvl.features', {'cls': s.pick(_class?['name']), 'n': '$_newClassLevel'})),
+            if (_newFeatures.isEmpty)
+              Text(s.t('lvl.noFeatures'), style: const TextStyle(color: HubColors.textMuted))
+            else
+              for (final f in _newFeatures)
+                ExpansionTile(
+                  dense: true,
+                  tilePadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.workspace_premium, color: HubColors.gold),
+                  title: Text(s.pick(f['name'])),
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 40, bottom: 8),
+                        child: Text(s.pick(f['description']), style: const TextStyle(fontSize: 13)),
+                      ),
+                    ),
+                  ],
+                ),
+            for (final t in e.system
+                .listOf('levelFeatures')
+                .where((f) => ((f['levels'] as List?) ?? const []).contains(_newLevel)))
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.auto_awesome, color: HubColors.gold),
+                title: Text(s.pick(t['text'])),
+              ),
+
+            // Subclasse (estilo de luta, conexão...).
+            if (_needsSubclass) ...[
+              SectionTitle(s.pick(_class?['subclassLabel'] ?? {'pt': 'Subclasse', 'en': 'Subclass'})),
+              RadioGroup<String>(
+                groupValue: _ch.subclassId,
+                onChanged: (v) => setState(() => _ch.subclassId = v),
+                child: Column(children: [
+                  for (final sc in ((_class?['subclasses'] as List?) ?? const []).whereType<Map>())
+                    RadioListTile<String>(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: '${sc['id']}',
+                      title: Text(s.pick(sc['name'])),
+                      subtitle: sc['description'] == null
+                          ? null
+                          : Text(s.pick(sc['description']), style: const TextStyle(fontSize: 12)),
+                    ),
+                ]),
+              ),
+            ],
+
+            // Talentos (Paizo).
+            if (_paizo && _featTypes.isNotEmpty) ...[
+              SectionTitle(s.t('lvl.feats')),
+              for (final type in _featTypes) _featRow(type, _featSlots[type], (f) => setState(() => _featSlots[type] = f)),
+            ],
+
+            // Aumentos de atributo (ou talento no lugar, na 5e).
+            if (boosts != null) ...[
+              SectionTitle(s.t(_paizo ? 'lvl.boostsPaizo' : 'lvl.asi', {'n': '${boosts.$1}'})),
+              if (!_paizo && _cfg['asi']?['featAlternative'] == true)
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(s.t('lvl.asiAsFeat')),
+                  value: _asiAsFeat,
+                  onChanged: (v) => setState(() {
+                    _asiAsFeat = v;
+                    _ch.attributeDelta.clear();
+                  }),
+                ),
+              if (!_paizo && _asiAsFeat)
+                _featRow('any', _asiFeat, (f) => setState(() => _asiFeat = f))
+              else ...[
+                Text(s.t('lvl.pointsLeft', {'n': '${boosts.$1 - _spent}'}),
+                    style: TextStyle(color: boosts.$1 - _spent == 0 ? HubColors.textMuted : HubColors.gold)),
+                const SizedBox(height: 6),
+                for (final a in e.system.attributes) _attrRow(a, boosts),
+              ],
+            ],
+          ]),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(s.t('sheet.later'))),
+        FilledButton.icon(
+          onPressed: _ready
+              ? () {
+                  _ch.feats
+                    ..clear()
+                    ..addAll([
+                      for (final e in _featSlots.entries)
+                        if (e.value != null) {...e.value!, 'type': e.key, 'level': _newLevel},
+                      if (_asiFeat != null) {..._asiFeat!, 'type': 'asi', 'level': _newLevel},
+                    ]);
+                  Navigator.pop(context, _ch);
+                }
+              : null,
+          icon: const Icon(Icons.upgrade),
+          label: Text(s.t('lvl.confirm')),
+        ),
+      ],
+    );
+  }
+
+  Widget _featRow(String type, Map<String, dynamic>? chosen, ValueChanged<Map<String, dynamic>?> onPick) {
+    final s = context.strings;
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.stars, color: HubColors.gold),
+        title: Text(chosen == null ? s.t('lvl.feat.$type') : '${chosen['name']}'),
+        subtitle: Text(
+          chosen == null ? s.t('lvl.pickFeat') : '${s.t('lvl.feat.$type')} · ${chosen['summary'] ?? ''}',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 12),
+        ),
+        trailing: chosen == null
+            ? const Icon(Icons.search)
+            : IconButton(icon: const Icon(Icons.close), onPressed: () => onPick(null)),
+        onTap: () async {
+          final f = await showFeatPicker(context, engine: e, character: c, type: type, level: _newLevel);
+          if (f != null) onPick(f);
+        },
+      ),
+    );
+  }
+
+  Widget _attrRow(Map<String, dynamic> a, (int, int) boosts) {
+    final s = context.strings;
+    final id = a['id'] as String;
+    final delta = _ch.attributeDelta[id] ?? 0;
+    final current = _paizo ? e.modifier(c, id) : (c.scores[id] ?? e.scoreDefault);
+    final max = _paizo ? 99 : ((_cfg['asi']?['maxScore'] as num?)?.toInt() ?? 20);
+    final canAdd = _spent < boosts.$1 && delta < boosts.$2 && current + delta < max;
+    final partial = _paizo && current >= ((_cfg['attributeBoosts']?['partialAbove'] as num?) ?? 4);
+    return Row(children: [
+      SizedBox(width: 140, child: Text(s.pick(a['name']))),
+      IconButton(
+        icon: const Icon(Icons.remove_circle_outline),
+        onPressed: delta > 0 ? () => setState(() => _ch.attributeDelta[id] = delta - 1) : null,
+      ),
+      SizedBox(
+        width: 90,
+        child: Text(
+          _paizo ? '${signed(current)}${delta > 0 ? ' → ${signed(current + (partial ? 0 : delta))}' : ''}' : '$current${delta > 0 ? ' → ${current + delta}' : ''}',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontWeight: FontWeight.w800, color: delta > 0 ? HubColors.gold : HubColors.text),
+        ),
+      ),
+      IconButton(
+        icon: const Icon(Icons.add_circle_outline),
+        onPressed: canAdd ? () => setState(() => _ch.attributeDelta[id] = delta + 1) : null,
+      ),
+      if (partial && delta > 0)
+        Expanded(
+          child: Text(s.t(c.partialBoosts.contains(id) ? 'lvl.partialDone' : 'lvl.partial'),
+              style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+        ),
+    ]);
+  }
+}
+
+/// Aplica as escolhas depois de [RulesEngine.levelUp].
+void applyLevelUpChoices(RulesEngine e, Character c, LevelUpChoices ch) {
+  if (ch.subclassId != null) {
+    e.ensureClassLevels(c);
+    final entry = c.classLevels.where((x) => x['classId'] == (ch.classId ?? c.classId)).firstOrNull;
+    entry?['subclassId'] = ch.subclassId;
+  }
+  final partialAbove = ((e.system.mapOf('levelUp')['attributeBoosts'] as Map?)?['partialAbove'] as num?) ?? 4;
+  for (final entry in ch.attributeDelta.entries) {
+    if (entry.value <= 0) continue;
+    if (e.runeModel) {
+      // Paizo: acima de +4 cada aumento vale meio (dois aumentos = +1).
+      var v = c.scores[entry.key] ?? 0;
+      for (var i = 0; i < entry.value; i++) {
+        if (v >= partialAbove) {
+          if (c.partialBoosts.remove(entry.key)) {
+            v++;
+          } else {
+            c.partialBoosts.add(entry.key);
+          }
+        } else {
+          v++;
+        }
+      }
+      c.scores[entry.key] = v;
+    } else {
+      c.scores[entry.key] = (c.scores[entry.key] ?? e.scoreDefault) + entry.value;
+    }
+  }
+  c.feats.addAll(ch.feats);
+}
+
+/// Pop-up de busca de talentos. [type]: class, skill, general, ancestry ou any.
+Future<Map<String, dynamic>?> showFeatPicker(BuildContext context,
+    {required RulesEngine engine, required Character character, required String type, required int level}) {
+  return showDialog<Map<String, dynamic>>(
+    context: context,
+    builder: (_) => _FeatPicker(engine: engine, character: character, type: type, level: level),
+  );
+}
+
+class _FeatPicker extends StatefulWidget {
+  const _FeatPicker({required this.engine, required this.character, required this.type, required this.level});
+  final RulesEngine engine;
+  final Character character;
+  final String type;
+  final int level;
+
+  @override
+  State<_FeatPicker> createState() => _FeatPickerState();
+}
+
+class _FeatPickerState extends State<_FeatPicker> {
+  List<Map<String, dynamic>>? _all;
+  String _q = '';
+  bool _anyType = false;
+
+  @override
+  void initState() {
+    super.initState();
+    FeatCatalog.load(widget.engine.system.id).then((l) {
+      if (mounted) setState(() => _all = l);
+    });
+  }
+
+  bool _matchesType(Map<String, dynamic> f) {
+    if (_anyType || widget.type == 'any') return true;
+    final traits = ((f['traits'] as List?) ?? const []).map((t) => '$t').toList();
+    final e = widget.engine;
+    final c = widget.character;
+    switch (widget.type) {
+      case 'class':
+        final names = e.classEntries(c).map((x) => '${(e.classById(x['classId'])?['name'] as Map?)?['en']}');
+        return traits.any(names.contains) || traits.contains('Archetype');
+      case 'skill':
+        return traits.contains('Skill');
+      case 'general':
+        return traits.contains('General');
+      case 'ancestry':
+        final anc = '${(e.ancestries.where((a) => a['id'] == c.ancestryId).firstOrNull?['name'] as Map?)?['en'] ?? ''}';
+        return anc.isNotEmpty ? traits.contains(anc) : ((f['groups'] as List?) ?? const []).contains('Ancestry');
+    }
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final all = _all;
+    final taken = widget.character.feats.map((f) => f['id']).toSet();
+    final q = _q.toLowerCase();
+    final list = all == null
+        ? const <Map<String, dynamic>>[]
+        : all
+            .where((f) =>
+                ((f['level'] as num?) ?? 1) <= widget.level &&
+                _matchesType(f) &&
+                (q.isEmpty ||
+                    '${f['name']}'.toLowerCase().contains(q) ||
+                    ((f['traits'] as List?) ?? const []).any((t) => '$t'.toLowerCase().contains(q))))
+            .toList();
+    return AlertDialog(
+      title: Text(s.t('lvl.featPickerTitle', {'type': s.t('lvl.feat.${widget.type}')})),
+      content: SizedBox(
+        width: 640,
+        height: 560,
+        child: Column(children: [
+          TextField(
+            autofocus: true,
+            decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: s.t('lvl.searchFeat'), isDense: true),
+            onChanged: (v) => setState(() => _q = v),
+          ),
+          if (widget.type != 'any')
+            SwitchListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(s.t('lvl.allTypes'), style: const TextStyle(fontSize: 12)),
+              value: _anyType,
+              onChanged: (v) => setState(() => _anyType = v),
+            ),
+          Expanded(
+            child: all == null
+                ? const Center(child: CircularProgressIndicator())
+                : ListView.builder(
+                    itemCount: list.length,
+                    itemBuilder: (context, i) {
+                      final f = list[i];
+                      final has = taken.contains(f['id']);
+                      return Card(
+                        child: ListTile(
+                          enabled: !has,
+                          title: Text('${f['name']}  ${f['actions'] ?? ''}'.trim()),
+                          subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(
+                              '${s.t('lvl.featLevel', {'n': '${f['level']}'})} · ${((f['traits'] as List?) ?? const []).join(', ')}',
+                              style: const TextStyle(fontSize: 11, color: HubColors.gold),
+                            ),
+                            if ('${f['prereq'] ?? ''}'.isNotEmpty)
+                              Text('${s.t('lvl.prereq')}: ${f['prereq']}', style: const TextStyle(fontSize: 11)),
+                            Text('${f['summary'] ?? ''}', style: const TextStyle(fontSize: 12)),
+                          ]),
+                          trailing: has ? const Icon(Icons.check, color: HubColors.textMuted) : null,
+                          onTap: has ? null : () => Navigator.pop(context, {
+                                'id': f['id'],
+                                'name': f['name'],
+                                'summary': f['summary'],
+                                'traits': f['traits'],
+                              }),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ]),
+      ),
+      actions: [
+        TextButton.icon(
+          icon: const Icon(Icons.edit_note),
+          label: Text(s.t('lvl.customFeat')),
+          onPressed: () async {
+            final name = TextEditingController();
+            final desc = TextEditingController();
+            final ok = await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: Text(s.t('lvl.customFeat')),
+                content: Column(mainAxisSize: MainAxisSize.min, children: [
+                  TextField(controller: name, autofocus: true, decoration: InputDecoration(labelText: s.t('inv.name'))),
+                  TextField(controller: desc, minLines: 2, maxLines: 5, decoration: InputDecoration(labelText: s.t('planet.description'))),
+                ]),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('common.cancel'))),
+                  FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('common.save'))),
+                ],
+              ),
+            );
+            if (ok == true && name.text.trim().isNotEmpty && context.mounted) {
+              Navigator.pop(context, {'name': name.text.trim(), 'summary': desc.text.trim(), 'custom': true});
+            }
+          },
+        ),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(s.t('common.cancel'))),
+      ],
+    );
+  }
+}

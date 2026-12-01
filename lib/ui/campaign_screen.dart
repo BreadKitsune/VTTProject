@@ -23,8 +23,10 @@ import 'items/item_editor.dart';
 import 'join_game_screen.dart' show ConnectionErrorScreen;
 import 'sheet/action_bar.dart';
 import 'sheet/character_sheet.dart';
+import 'sheet/level_up_dialog.dart';
 import 'sheet/new_character_dialog.dart';
 import 'dice/dice3d.dart';
+import 'bestiary_panel.dart';
 import 'music_panel.dart';
 import 'table/maps_list_panel.dart';
 import 'world/world_map.dart';
@@ -791,45 +793,12 @@ class _CampaignScreenState extends State<CampaignScreen> {
           SnackBar(content: Text(s.t('sheet.levelUpLater', {'name': c.name}))));
       return;
     }
-    // Na 5e o jogador escolhe em qual classe sobe (multiclasse).
-    String? classChoice = _engine.classEntries(c).firstOrNull?['classId'] as String? ?? c.classId;
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: Text(s.t('sheet.levelUp')),
-          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(s.t('sheet.levelUpAsk', {'name': c.name, 'level': '${c.level + 1}'})),
-            if (_engine.allowsMulticlass && _engine.classes.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String?>(
-                initialValue: classChoice,
-                decoration: InputDecoration(labelText: s.t('class.levelIn')),
-                items: [
-                  for (final k in _engine.classes)
-                    DropdownMenuItem(
-                      value: k['id'] as String,
-                      child: Text(
-                          '${s.pick(k['name'])}${_engine.classEntries(c).any((x) => x['classId'] == k['id']) ? '' : '  (${s.t('class.newMulticlass')})'}'),
-                    ),
-                ],
-                onChanged: (v) => setLocal(() => classChoice = v),
-              ),
-            ],
-          ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('sheet.later'))),
-            FilledButton.icon(
-              onPressed: () => Navigator.pop(ctx, true),
-              icon: const Icon(Icons.upgrade),
-              label: Text(s.t('sheet.now')),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (go != true || !mounted) return;
+    // Assistente: habilidades, escolhas, talentos e aumentos de atributo.
+    final choices = await showLevelUpDialog(context, engine: _engine, character: c);
+    if (choices == null || !mounted) return;
+    final classChoice = choices.classId;
     final result = _engine.levelUp(c, _mode, classId: _engine.allowsMulticlass ? classChoice : null);
+    applyLevelUpChoices(_engine, c, choices);
     // Habilidades de classe novas neste nível.
     final entry = _engine.classEntries(c).where((x) => x['classId'] == (classChoice ?? c.classId)).firstOrNull;
     final newFeatures = entry == null
@@ -910,7 +879,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// Painéis da barra lateral. No desktop abrem como janelas flutuantes
   /// sobre a mesa; no celular, como painel ao lado da mesa (sem nova página).
-  static const _panels = ['sheets', 'rules', 'dice', 'settings', 'items', 'maps', 'map', 'world', 'music'];
+  static const _panels = ['sheets', 'rules', 'dice', 'bestiary', 'settings', 'items', 'maps', 'map', 'world', 'music'];
   static const _dmPanels = {'items', 'maps', 'map', 'world', 'music'};
   final List<String> _openWindows = [];
   final Map<String, Rect> _windowRects = {};
@@ -930,6 +899,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         'maps' => Icons.collections_outlined,
         'world' => _starMap ? Icons.public : Icons.travel_explore,
         'music' => Icons.queue_music,
+        'bestiary' => Icons.pest_control_outlined,
         _ => Icons.circle,
       };
 
@@ -971,7 +941,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       case 'items':
         return ItemLibraryPanel(engine: _engine, library: _itemLibrary, characters: _characters, onChanged: _changed);
       case 'settings':
-        return const GameSettingsPanel();
+        return GameSettingsPanel(isDm: _isDm);
       case 'maps':
         return MapsListPanel(controller: _table);
       case 'world':
@@ -990,6 +960,19 @@ class _CampaignScreenState extends State<CampaignScreen> {
         return MusicPanel(music: _music, onPlay: _playTrack, onStop: _stopMusic, onChanged: _changed);
       case 'map':
         return MapEditorPanel(controller: _table);
+      case 'bestiary':
+        return ListenableBuilder(
+          listenable: _table,
+          builder: (context, _) => BestiaryPanel(
+            systemId: widget.system.id,
+            isDm: _isDm,
+            present: [
+              for (final t in _table.map.tokens)
+                if (t.creature != null && !t.hidden) {...t.creature!, 'hpNow': t.creature!['hpNow'] ?? t.creature!['hp']},
+            ],
+            onRoll: (label, expr) => _roll(expr, label: label),
+          ),
+        );
     }
     return const SizedBox.shrink();
   }
@@ -1065,6 +1048,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
             onChanged: _changed,
             collapsible: !desktop,
             onAttack: (atk, label) => _rollAttack(c, atk, label),
+            onLog: _log,
           );
 
     final showWorld = _isDm ? _dmWorldView : _world.shown;

@@ -10,7 +10,10 @@ import 'widgets/hub_widgets.dart';
 /// Configurações dentro do jogo (mestre e jogadores, salvas neste aparelho):
 /// som, visual dos dados 3D, mesa e interface. Novas opções entram aqui.
 class GameSettingsPanel extends StatelessWidget {
-  const GameSettingsPanel({super.key});
+  const GameSettingsPanel({super.key, this.isDm = false});
+
+  /// Mostra as opções só do mestre (ex.: colar tokens).
+  final bool isDm;
 
   static const fills = [0xFF6A3FD0, 0xFF1E1E24, 0xFFB3261E, 0xFF1F6F8B, 0xFF2E7D32, 0xFFEDE6D6, 0xFFB0812F, 0xFF8E24AA];
   static const edges = [0xFFE8C26A, 0xFF00E5FF, 0xFFFF2BD6, 0xFF76FF03, 0xFFFFFFFF, 0xFF000000, 0xFFFF6D00, 0xFFFFEA00];
@@ -47,6 +50,16 @@ class GameSettingsPanel extends StatelessWidget {
         ]);
 
     return ListView(padding: const EdgeInsets.all(14), children: [
+      if (isDm) ...[
+        SectionTitle(s.t('gs.dmOptions')),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(s.t('gs.clearOnPaste')),
+          subtitle: Text(s.t('gs.clearOnPasteHint'), style: const TextStyle(fontSize: 12)),
+          value: st.clearOnPaste,
+          onChanged: (v) => st.clearOnPaste = v,
+        ),
+      ],
       SectionTitle(s.t('settings.audio')),
       _slider(s.t('settings.masterVolume'), st.masterVolume, (v) => st.masterVolume = v),
       _slider(s.t('settings.menuVolume'), st.menuVolume, (v) => st.menuVolume = v),

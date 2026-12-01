@@ -530,9 +530,29 @@ class RulesEngine {
 
   bool hasShield(Character c) => c.shield || shieldItemOf(c) != null;
 
-  /// Bônus mágico de um item: +X (5e) ou runa de potência (Paizo).
-  num magicBonus(Map<String, dynamic>? item) =>
-      (item?['enhancement'] as num?) ?? (item?['potency'] as num?) ?? 0;
+  /// Bônus mágico de um item: +X (5e), runa de potência (PF2e) ou grau (SF2e:
+  /// rastreamento em armas, bônus de item na CA em armaduras).
+  num magicBonus(Map<String, dynamic>? item) {
+    if (item == null) return 0;
+    if (gradeModel) {
+      final g = gradeOf(item);
+      if (g == null || item['kind'] == 'shield') return 0;
+      return ((item['kind'] == 'weapon' ? g['tracking'] : g['ac']) as num?) ?? 0;
+    }
+    return (item['enhancement'] as num?) ?? (item['potency'] as num?) ?? 0;
+  }
+
+  /// Grau do item (SF2e), ou null.
+  Map<String, dynamic>? gradeOf(Map<String, dynamic>? item) {
+    final id = item?['grade'];
+    if (id == null) return null;
+    return grades.where((g) => g['id'] == id).firstOrNull;
+  }
+
+  List<Map<String, dynamic>> get grades => ((magicCfg['grades'] as List?) ?? const [])
+      .whereType<Map>()
+      .map((e) => Map<String, dynamic>.from(e))
+      .toList();
 
   /// Modelo de CA: "5e" (CA base da armadura) ou "pf2e" (bônus de item +
   /// proficiência, penalidade de teste e de deslocamento).
@@ -587,8 +607,33 @@ class RulesEngine {
 
   /// Efeitos automáticos do equipamento (rótulo, efeitos no formato das condições).
   List<(String, Map)> equipmentEffects(Character c) {
-    if (!hasArmorRules) return const [];
     final out = <(String, Map)>[];
+    // Itens equipados que alteram perícias (bônus/penalidade de item).
+    for (final item in equippedItems(c)) {
+      final mods = [
+        for (final m in ((item['skillMods'] as List?) ?? const []).whereType<Map>())
+          if (m['skill'] != null && (m['amount'] as num? ?? 0) != 0)
+            {
+              'to': ['checks'],
+              'skills': [m['skill']],
+              'amount': m['amount'],
+              'type': 'item',
+            },
+      ];
+      if (mods.isNotEmpty) out.add(('item:${item['name']}', {'modifiers': mods}));
+    }
+    // SF2e: grau da armadura dá bônus resiliente nas salvaguardas.
+    if (gradeModel) {
+      final resilient = (gradeOf(armorItemOf(c))?['resilient'] as num?) ?? 0;
+      if (resilient > 0) {
+        out.add(('resilient', {
+          'modifiers': [
+            {'to': ['saves'], 'amount': resilient, 'type': 'item'},
+          ],
+        }));
+      }
+    }
+    if (!hasArmorRules) return out;
     final armor = armorOf(c);
     final traits = ((armor?['traits'] as List?) ?? const []).cast<String>();
     final nonProf = (armorCfg['nonProficientEffects'] as Map?) ?? const {};
@@ -832,8 +877,30 @@ class RulesEngine {
 
   Map<String, dynamic> get magicCfg => system.mapOf('magicItems');
 
-  /// Paizo: runas de potência/golpeadora e nível; 5e: +X.
-  bool get runeModel => magicCfg['model'] == 'runes';
+  /// Paizo: runas (PF2e) ou graus (SF2e), com nível e ataques múltiplos; 5e: +X.
+  bool get runeModel => magicCfg['model'] == 'runes' || gradeModel;
+
+  /// SF2e: graus Comercial → Paragão em vez de runas.
+  bool get gradeModel => magicCfg['model'] == 'grades';
+
+  /// Itens equipados em qualquer espaço (sem repetir os de duas mãos).
+  List<Map<String, dynamic>> equippedItems(Character c) {
+    final seen = <Object?>{};
+    return [
+      for (final id in c.equipped.values)
+        if (seen.add(id)) ?c.item(id),
+    ];
+  }
+
+  /// Ações básicas da hotbar (`basicActions` no JSON).
+  List<Map<String, dynamic>> get basicActions => system.listOf('basicActions');
+
+  /// Ações e magias concedidas pelos itens equipados: (item, concessão).
+  List<(Map<String, dynamic>, Map<String, dynamic>)> itemGrants(Character c) => [
+        for (final item in equippedItems(c))
+          for (final g in ((item['grants'] as List?) ?? const []).whereType<Map>())
+            (item, Map<String, dynamic>.from(g)),
+      ];
 
   List<String> weaponTraits(Map<String, dynamic> item) => {
         ...((weaponBase(item['baseId'])?['traits'] as List?) ?? const []).cast<String>(),
@@ -885,7 +952,9 @@ class RulesEngine {
 
     // Dano: dados da arma (+ golpeadora no PF2e) + atributo + mágico (5e).
     final m = RegExp(r'^(\d+)d(\d+)$').firstMatch('${base['damage']}');
-    final striking = runeModel ? ((item['striking'] as num?) ?? 0).toInt() : 0;
+    final striking = gradeModel
+        ? ((gradeOf(item)?['dice'] as num?) ?? 0).toInt()
+        : (runeModel ? ((item['striking'] as num?) ?? 0).toInt() : 0);
     final dice = m == null ? '${base['damage']}' : '${int.parse(m[1]!) + striking}d${m[2]}';
     num dmgMod;
     if (!runeModel) {

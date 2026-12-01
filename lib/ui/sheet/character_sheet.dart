@@ -1,6 +1,9 @@
 import 'package:flutter/services.dart';
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/image_store.dart';
 import '../../core/l10n.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
@@ -230,6 +233,12 @@ class _Header extends StatelessWidget {
       children: [
         Row(
           children: [
+            _CharacterImage(sheet: sheet, portrait: true),
+            const SizedBox(width: 8),
+            if (MediaQuery.sizeOf(context).width > 700) ...[
+              _CharacterImage(sheet: sheet, portrait: false),
+              const SizedBox(width: 12),
+            ],
             Expanded(
               child: Text(
                 c.name,
@@ -490,6 +499,9 @@ class _Attributes extends StatelessWidget {
               sheet.onChanged();
             }
 
+            // Atributo-chave da classe (Paizo): brilho e estrela.
+            final isKey = id == (c.keyAttribute ?? e.keyAttributes(c.classId).firstOrNull) &&
+                e.keyAttributes(c.classId).isNotEmpty;
             return Container(
               width: 104,
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -499,16 +511,20 @@ class _Attributes extends StatelessWidget {
                 border: Border.all(
                   color: line.affectedByCondition
                       ? HubColors.ember
-                      : HubColors.gold.withValues(alpha: 0.3),
+                      : (isKey ? HubColors.gold : HubColors.gold.withValues(alpha: 0.3)),
+                  width: isKey ? 2 : 1,
                 ),
+                boxShadow: isKey ? [BoxShadow(color: HubColors.gold.withValues(alpha: 0.5), blurRadius: 14)] : null,
               ),
               child: Column(children: [
                 RuleTooltip(
                   title: s.pick(a['name']),
                   explanation: s.pick(a['description']),
-                  child: Text(s.pick(a['abbr']),
-                      style: const TextStyle(
-                          letterSpacing: 2, color: HubColors.gold, fontWeight: FontWeight.w700)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (isKey) const Icon(Icons.star, size: 13, color: HubColors.gold),
+                    Text(s.pick(a['abbr']),
+                        style: const TextStyle(letterSpacing: 2, color: HubColors.gold, fontWeight: FontWeight.w700)),
+                  ]),
                 ),
                 Tooltip(
                   message: '${s.t('sheet.clickToRoll')}\n${sheet.breakdown(s, line)}',
@@ -1035,4 +1051,71 @@ class _Notes extends StatelessWidget {
           sheet.onChanged();
         },
       );
+}
+
+/// Retrato (ou imagem do token) na ficha: clique para ver grande, trocar a imagem.
+class _CharacterImage extends StatelessWidget {
+  const _CharacterImage({required this.sheet, required this.portrait});
+  final CharacterSheet sheet;
+  final bool portrait;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final c = sheet.character;
+    final path = portrait ? c.portraitImage : c.tokenImage;
+    final file = path != null && File(path).existsSync() ? File(path) : null;
+    Future<void> change() async {
+      final dest = await ImageStore.pickAndImport('characters');
+      if (dest == null) return;
+      if (portrait) {
+        c.portraitImage = dest;
+      } else {
+        c.tokenImage = dest;
+      }
+      sheet.onChanged();
+    }
+
+    return Tooltip(
+      message: s.t(portrait ? 'gen.portrait' : 'gen.tokenImage'),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(portrait ? 8 : 40),
+        onTap: file == null
+            ? change
+            : () => showDialog<void>(
+                  context: context,
+                  builder: (ctx) => Dialog(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 620),
+                        child: Image.file(file, fit: BoxFit.contain),
+                      ),
+                      TextButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          change();
+                        },
+                        icon: const Icon(Icons.image_outlined),
+                        label: Text(s.t('gen.changeImage')),
+                      ),
+                    ]),
+                  ),
+                ),
+        child: Container(
+          width: portrait ? 48 : 44,
+          height: portrait ? 64 : 44,
+          decoration: BoxDecoration(
+            shape: portrait ? BoxShape.rectangle : BoxShape.circle,
+            borderRadius: portrait ? BorderRadius.circular(8) : null,
+            color: Colors.black26,
+            border: Border.all(color: HubColors.gold.withValues(alpha: 0.5)),
+            image: file != null ? DecorationImage(image: FileImage(file), fit: BoxFit.cover) : null,
+          ),
+          child: file == null
+              ? Icon(portrait ? Icons.portrait : Icons.account_circle_outlined, size: 20, color: HubColors.textMuted)
+              : null,
+        ),
+      ),
+    );
+  }
 }

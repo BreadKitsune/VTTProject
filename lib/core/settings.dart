@@ -35,6 +35,7 @@ class AppSettings extends ChangeNotifier {
   late int _diceEdge;
   late double _diceEdgeWidth;
   late String _distanceUnit;
+  late double _musicVolume;
 
   static Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -57,6 +58,7 @@ class AppSettings extends ChangeNotifier {
     s._diceEdge = prefs.getInt('diceEdge') ?? 0xFFE8C26A;
     s._diceEdgeWidth = prefs.getDouble('diceEdgeWidth') ?? 2;
     s._distanceUnit = prefs.getString('distanceUnit') ?? 'm';
+    s._musicVolume = prefs.getDouble('musicVolume') ?? 0.8;
     return s;
   }
 
@@ -71,6 +73,15 @@ class AppSettings extends ChangeNotifier {
   int get diceFill => _diceFill;
   int get diceEdge => _diceEdge;
   double get diceEdgeWidth => _diceEdgeWidth;
+
+  /// Volume das músicas da mesa (playlists), só neste aparelho.
+  double get musicVolume => _musicVolume;
+
+  set musicVolume(double v) {
+    _musicVolume = v;
+    _prefs.setDouble('musicVolume', v);
+    notifyListeners();
+  }
 
   /// Unidade da régua da mesa: "m" ou "ft".
   String get distanceUnit => _distanceUnit;

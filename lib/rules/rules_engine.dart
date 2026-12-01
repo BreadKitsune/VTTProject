@@ -987,6 +987,48 @@ class RulesEngine {
     c.equipped.removeWhere((_, v) => v == itemId);
   }
 
+  // ---------- Aumentos de atributo (PF2e/SF2e) ----------
+
+  /// Atributos-chave possíveis da classe (ex.: guerreiro FOR ou DES).
+  List<String> keyAttributes(String? classId) {
+    final cls = classById(classId);
+    final list = (cls?['keyAttributes'] as List?)?.map((e) => '$e').toList();
+    if (list != null && list.isNotEmpty) return list;
+    final single = cls?['keyAttribute'] as String?;
+    return single == null ? const [] : [single];
+  }
+
+  /// Modificadores de atributo pelos aumentos da criação (Paizo): +1 por
+  /// aumento (até [max]), −1 por falha. Grupos: ancestralidade (fixos e
+  /// livres), antecedente, classe (atributo-chave) e livres.
+  Map<String, int> boostedModifiers({
+    String? ancestryId,
+    List<String?> ancestryFree = const [],
+    List<String?> background = const [],
+    String? classKey,
+    Iterable<String> free = const [],
+  }) {
+    final cfg = (generationCfg['boosts'] as Map?) ?? const {};
+    final max = (cfg['max'] as num?)?.toInt() ?? 4;
+    final mods = {for (final a in system.attributes) a['id'] as String: 0};
+    final anc = ancestries.where((a) => a['id'] == ancestryId).firstOrNull;
+    void add(String? id, int v) {
+      if (id == null || !mods.containsKey(id)) return;
+      mods[id] = (mods[id]! + v).clamp(-5, max);
+    }
+
+    for (final b in ((anc?['boosts'] as List?) ?? const []).map((e) => '$e')) {
+      if (b != 'free') add(b, 1);
+    }
+    for (final f in ((anc?['flaws'] as List?) ?? const []).map((e) => '$e')) {
+      add(f, -1);
+    }
+    for (final b in [...ancestryFree, ...background, classKey, ...free]) {
+      add(b, 1);
+    }
+    return mods;
+  }
+
   // ---------- Geração de atributos (`abilityGeneration` no JSON) ----------
 
   Map<String, dynamic> get generationCfg => system.mapOf('abilityGeneration');

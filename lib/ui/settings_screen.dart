@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/l10n.dart';
+import '../core/temp_cleaner.dart';
 import '../core/platform.dart';
 import '../core/settings.dart';
 import 'credits_screen.dart';
@@ -104,6 +105,9 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
+          SectionTitle(context.tr('settings.storage')),
+          const _TempCard(),
+          const SizedBox(height: 24),
           FilledButton.tonalIcon(
             style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 18),
@@ -155,6 +159,60 @@ class _VolumeSlider extends StatelessWidget {
           child: Text('${(value * 100).round()}%', textAlign: TextAlign.end),
         ),
       ],
+    );
+  }
+}
+
+/// Limpeza dos arquivos temporários (partidas remotas, imagens recebidas).
+class _TempCard extends StatefulWidget {
+  const _TempCard();
+
+  @override
+  State<_TempCard> createState() => _TempCardState();
+}
+
+class _TempCardState extends State<_TempCard> {
+  int? _size;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    TempCleaner.size().then((v) {
+      if (mounted) setState(() => _size = v);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.cleaning_services_outlined, color: HubColors.gold),
+        title: Text(s.t('settings.cleanTemp')),
+        subtitle: Text(
+          '${s.t('settings.cleanTempHint')}\n${s.t('settings.tempSize', {'size': _size == null ? '…' : TempCleaner.format(_size!)})}',
+        ),
+        isThreeLine: true,
+        trailing: FilledButton(
+          onPressed: _busy || (_size ?? 0) == 0
+              ? null
+              : () async {
+                  setState(() => _busy = true);
+                  final messenger = ScaffoldMessenger.of(context);
+                  final freed = await TempCleaner.clean();
+                  final left = await TempCleaner.size();
+                  if (!mounted) return;
+                  setState(() {
+                    _busy = false;
+                    _size = left;
+                  });
+                  messenger.showSnackBar(SnackBar(
+                      content: Text(s.t('settings.tempCleaned', {'size': TempCleaner.format(freed)}))));
+                },
+          child: Text(s.t('settings.clean')),
+        ),
+      ),
     );
   }
 }

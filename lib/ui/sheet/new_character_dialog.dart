@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/dice.dart';
+import '../../core/image_store.dart';
 import '../../core/l10n.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
@@ -42,6 +45,16 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
   /// Bônus +2/+1: atributo escolhido para cada bônus.
   List<String?> _bonusTargets = [];
 
+  /// Aumentos (Paizo): livres da ancestralidade, antecedente, chave e livres.
+  List<String?> _ancFree = [];
+  final List<String?> _bgBoosts = [null, null];
+  String? _classKey;
+  final Set<String> _freeBoosts = {};
+
+  /// Imagens escolhidas (token e retrato).
+  String? _tokenImage;
+  String? _portraitImage;
+
   RulesEngine get e => widget.engine;
   List<String> get _attrIds => [for (final a in e.system.attributes) a['id'] as String];
 
@@ -82,13 +95,39 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
   }
 
   bool get _usesPool => _method == 'standardArray' || _method == 'random';
-  bool get _usesBonuses => _method != 'manual' && e.generationBonuses.isNotEmpty;
+  bool get _usesBonuses => _method != 'manual' && _method != 'boosts' && e.generationBonuses.isNotEmpty;
+
+  Map<String, dynamic>? get _ancestry => e.ancestries.where((a) => a['id'] == _ancestryId).firstOrNull;
+  List<String> get _ancFixed =>
+      ((_ancestry?['boosts'] as List?) ?? const []).map((x) => '$x').where((x) => x != 'free').toList();
+  List<String> get _ancFlaws => ((_ancestry?['flaws'] as List?) ?? const []).map((x) => '$x').toList();
+  int get _ancFreeCount => ((_ancestry?['boosts'] as List?) ?? const []).where((x) => x == 'free').length;
+  int get _freeCount => (((e.generationCfg['boosts'] as Map?)?['free']) as num?)?.toInt() ?? 4;
+
+  /// Ao trocar ancestralidade/classe, ajusta as escolhas dependentes.
+  void _syncBoostSlots() {
+    _ancFree = List.generate(_ancFreeCount, (i) => i < _ancFree.length ? _ancFree[i] : null);
+    for (var i = 0; i < _ancFree.length; i++) {
+      if (_ancFixed.contains(_ancFree[i])) _ancFree[i] = null;
+    }
+    final keys = e.keyAttributes(_classId);
+    if (!keys.contains(_classKey)) _classKey = keys.firstOrNull;
+  }
 
   int get _budget => (e.pointBuyCfg['budget'] as num?)?.toInt() ?? 27;
   int get _spent => e.pointBuyCost(_scores) ?? 999;
 
   /// Valores finais (antes do bônus) de cada atributo.
   Map<String, int> get _baseScores {
+    if (_method == 'boosts') {
+      return e.boostedModifiers(
+        ancestryId: _ancestryId,
+        ancestryFree: _ancFree,
+        background: _bgBoosts,
+        classKey: _classKey,
+        free: _freeBoosts,
+      );
+    }
     if (!_usesPool) return _scores;
     return {
       for (final id in _attrIds)
@@ -111,6 +150,11 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
     if (_name.text.trim().isEmpty) return false;
     if (_method == 'pointBuy' && _spent > _budget) return false;
     if (_usesPool && _assign.values.any((v) => v == null)) return false;
+    if (_method == 'boosts') {
+      if (_ancFree.any((x) => x == null) || _bgBoosts.any((x) => x == null)) return false;
+      if (_freeBoosts.length != _freeCount) return false;
+      if (e.keyAttributes(_classId).isNotEmpty && _classKey == null) return false;
+    }
     return true;
   }
 
@@ -123,6 +167,9 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       ancestryId: _ancestryId,
     );
     c.scores.addAll(_finalScores);
+    c.tokenImage = _tokenImage;
+    c.keyAttribute = _classKey ?? e.keyAttributes(_classId).firstOrNull;
+    c.portraitImage = _portraitImage;
     c.hp = e.maxHp(c);
     Navigator.pop<Character>(context, c);
   }
@@ -162,13 +209,17 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
                 onSubmitted: (_) => _create(),
               ),
               if (e.classes.isNotEmpty) ...[
-                dropdown(s.t('sheet.class'), _classId, e.classes,
-                    (v) => setState(() => _classId = v)),
+                dropdown(s.t('sheet.class'), _classId, e.classes, (v) => setState(() {
+                      _classId = v;
+                      _syncBoostSlots();
+                    })),
                 const SizedBox(height: 12),
               ],
               if (e.ancestries.isNotEmpty) ...[
-                dropdown(s.t('sheet.ancestry'), _ancestryId, e.ancestries,
-                    (v) => setState(() => _ancestryId = v)),
+                dropdown(s.t('sheet.ancestry'), _ancestryId, e.ancestries, (v) => setState(() {
+                      _ancestryId = v;
+                      _syncBoostSlots();
+                    })),
                 const SizedBox(height: 12),
               ],
               TextField(
@@ -177,6 +228,12 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
                 maxLength: 24,
                 decoration: InputDecoration(labelText: s.t('sheet.owner')),
               ),
+              SectionTitle(s.t('gen.images')),
+              Row(children: [
+                Expanded(child: _imagePicker(s, s.t('gen.tokenImage'), _tokenImage, true, (v) => _tokenImage = v)),
+                const SizedBox(width: 10),
+                Expanded(child: _imagePicker(s, s.t('gen.portrait'), _portraitImage, false, (v) => _portraitImage = v)),
+              ]),
               if (e.generationMethods.isNotEmpty) ..._generation(s),
             ],
           ),
@@ -187,6 +244,115 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         FilledButton(onPressed: _valid ? _create : null, child: Text(s.t('common.confirm'))),
       ],
     );
+  }
+
+  Widget _imagePicker(AppStrings s, String label, String? path, bool round, ValueChanged<String?> set) {
+    final file = path == null ? null : File(path);
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () async {
+        final dest = await ImageStore.pickAndImport('characters');
+        if (dest != null) setState(() => set(dest));
+      },
+      child: Container(
+        height: round ? 96 : 120,
+        decoration: BoxDecoration(
+          color: HubColors.panelLight.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: HubColors.gold.withValues(alpha: 0.35)),
+        ),
+        child: Row(children: [
+          const SizedBox(width: 10),
+          Container(
+            width: round ? 64 : 72,
+            height: round ? 64 : 96,
+            decoration: BoxDecoration(
+              shape: round ? BoxShape.circle : BoxShape.rectangle,
+              borderRadius: round ? null : BorderRadius.circular(8),
+              color: Colors.black26,
+              image: file != null ? DecorationImage(image: FileImage(file), fit: BoxFit.cover) : null,
+            ),
+            child: file == null ? const Icon(Icons.add_photo_alternate_outlined, color: HubColors.textMuted) : null,
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 13))),
+          if (file != null)
+            IconButton(icon: const Icon(Icons.close, size: 16), onPressed: () => setState(() => set(null))),
+        ]),
+      ),
+    );
+  }
+
+  List<Widget> _boostsSection(AppStrings s, String Function(String) attrName, Map<String, int> finals) {
+    final keys = e.keyAttributes(_classId);
+    Widget pick(String? value, Set<String> exclude, ValueChanged<String?> on, {String label = '+1'}) => SizedBox(
+          width: 150,
+          child: DropdownButtonFormField<String?>(
+            initialValue: value,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: label, isDense: true),
+            items: [
+              const DropdownMenuItem(value: null, child: Text('—')),
+              for (final id in _attrIds)
+                if (id == value || !exclude.contains(id)) DropdownMenuItem(value: id, child: Text(attrName(id))),
+            ],
+            onChanged: (v) => setState(() => on(v)),
+          ),
+        );
+    return [
+      Text(s.t('gen.boosts.hint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+      const SizedBox(height: 8),
+      Text(s.t('gen.boosts.ancestry'), style: const TextStyle(color: HubColors.gold)),
+      if (_ancestry == null)
+        Text(s.t('gen.boosts.pickAncestry'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted))
+      else
+        Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          for (final b in _ancFixed) Chip(label: Text('+1 ${attrName(b)}')),
+          for (final f in _ancFlaws)
+            Chip(label: Text('−1 ${attrName(f)}'), backgroundColor: HubColors.ember.withValues(alpha: 0.25)),
+          for (var i = 0; i < _ancFree.length; i++)
+            pick(_ancFree[i], {..._ancFixed, for (var j = 0; j < _ancFree.length; j++) if (j != i) ?_ancFree[j]},
+                (v) => _ancFree[i] = v, label: s.t('gen.boosts.freeOne')),
+        ]),
+      const SizedBox(height: 10),
+      Text(s.t('gen.boosts.background'), style: const TextStyle(color: HubColors.gold)),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (var i = 0; i < 2; i++)
+          pick(_bgBoosts[i], {if (_bgBoosts[1 - i] != null) _bgBoosts[1 - i]!}, (v) => _bgBoosts[i] = v),
+      ]),
+      const SizedBox(height: 10),
+      Text(s.t('gen.boosts.class'), style: const TextStyle(color: HubColors.gold)),
+      if (keys.isEmpty)
+        Text(s.t('gen.boosts.pickClass'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted))
+      else
+        Wrap(spacing: 8, children: [
+          for (final k in keys)
+            ChoiceChip(
+              avatar: const Icon(Icons.star, size: 16, color: HubColors.gold),
+              label: Text('+1 ${attrName(k)}'),
+              selected: _classKey == k,
+              onSelected: (_) => setState(() => _classKey = k),
+            ),
+        ]),
+      const SizedBox(height: 10),
+      Text(s.t('gen.boosts.free', {'n': '${_freeBoosts.length}', 'max': '$_freeCount'}),
+          style: const TextStyle(color: HubColors.gold)),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final id in _attrIds)
+          FilterChip(
+            label: Text(attrName(id)),
+            selected: _freeBoosts.contains(id),
+            onSelected: (on) => setState(() {
+              if (on && _freeBoosts.length < _freeCount) _freeBoosts.add(id);
+              if (!on) _freeBoosts.remove(id);
+            }),
+          ),
+      ]),
+      const SizedBox(height: 12),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final id in _attrIds) KeyAttributeBox(label: attrName(id), value: signed(finals[id]!), isKey: id == _classKey),
+      ]),
+    ];
   }
 
   List<Widget> _generation(AppStrings s) {
@@ -227,6 +393,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       Text(s.t('gen.$_method.hint'),
           style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
       const SizedBox(height: 8),
+      if (_method == 'boosts') ..._boostsSection(s, attrName, finals),
       if (_method == 'pointBuy') ...[
         Text(
           s.t('gen.points', {'left': '${_budget - _spent}', 'total': '$_budget'}),
@@ -326,5 +493,34 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         ]),
       ],
     ];
+  }
+}
+
+/// Caixa de atributo; o atributo-chave da classe brilha e ganha uma estrela.
+class KeyAttributeBox extends StatelessWidget {
+  const KeyAttributeBox({super.key, required this.label, required this.value, required this.isKey});
+  final String label;
+  final String value;
+  final bool isKey;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 104,
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+      decoration: BoxDecoration(
+        color: HubColors.panelLight.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: isKey ? HubColors.gold : HubColors.gold.withValues(alpha: 0.25), width: isKey ? 2 : 1),
+        boxShadow: isKey ? [BoxShadow(color: HubColors.gold.withValues(alpha: 0.55), blurRadius: 14)] : null,
+      ),
+      child: Column(children: [
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          if (isKey) const Icon(Icons.star, size: 14, color: HubColors.gold),
+          Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
+        ]),
+        Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+      ]),
+    );
   }
 }

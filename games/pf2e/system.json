@@ -1128,6 +1128,9 @@
      },
      "features": []
     }
+   ],
+   "keyAttributes": [
+    "int"
    ]
   },
   {
@@ -1417,6 +1420,9 @@
      },
      "features": []
     }
+   ],
+   "keyAttributes": [
+    "str"
    ]
   },
   {
@@ -1678,7 +1684,10 @@
     "prepared": false,
     "list": "occult",
     "slotsPerRank": 3
-   }
+   },
+   "keyAttributes": [
+    "cha"
+   ]
   },
   {
    "id": "champion",
@@ -1985,6 +1994,10 @@
      },
      "features": []
     }
+   ],
+   "keyAttributes": [
+    "str",
+    "dex"
    ]
   },
   {
@@ -2169,7 +2182,10 @@
     "prepared": true,
     "list": "divine",
     "slotsPerRank": 3
-   }
+   },
+   "keyAttributes": [
+    "wis"
+   ]
   },
   {
    "id": "druid",
@@ -2430,7 +2446,10 @@
     "prepared": true,
     "list": "primal",
     "slotsPerRank": 3
-   }
+   },
+   "keyAttributes": [
+    "wis"
+   ]
   },
   {
    "id": "fighter",
@@ -2649,7 +2668,11 @@
     }
    ],
    "subclassLevel": 1,
-   "subclasses": []
+   "subclasses": [],
+   "keyAttributes": [
+    "str",
+    "dex"
+   ]
   },
   {
    "id": "investigator",
@@ -2939,6 +2962,9 @@
      },
      "features": []
     }
+   ],
+   "keyAttributes": [
+    "int"
    ]
   },
   {
@@ -3170,7 +3196,11 @@
     }
    ],
    "subclassLevel": 1,
-   "subclasses": []
+   "subclasses": [],
+   "keyAttributes": [
+    "str",
+    "dex"
+   ]
   },
   {
    "id": "oracle",
@@ -3501,7 +3531,10 @@
     "prepared": false,
     "list": "divine",
     "slotsPerRank": 3
-   }
+   },
+   "keyAttributes": [
+    "cha"
+   ]
   },
   {
    "id": "ranger",
@@ -3778,6 +3811,10 @@
      },
      "features": []
     }
+   ],
+   "keyAttributes": [
+    "str",
+    "dex"
    ]
   },
   {
@@ -4059,6 +4096,9 @@
      },
      "features": []
     }
+   ],
+   "keyAttributes": [
+    "dex"
    ]
   },
   {
@@ -4374,7 +4414,10 @@
     "prepared": false,
     "list": "any",
     "slotsPerRank": 4
-   }
+   },
+   "keyAttributes": [
+    "cha"
+   ]
   },
   {
    "id": "swashbuckler",
@@ -4701,6 +4744,9 @@
      },
      "features": []
     }
+   ],
+   "keyAttributes": [
+    "dex"
    ]
   },
   {
@@ -4986,7 +5032,10 @@
     "prepared": true,
     "list": "any",
     "slotsPerRank": 3
-   }
+   },
+   "keyAttributes": [
+    "int"
+   ]
   },
   {
    "id": "wizard",
@@ -5271,7 +5320,10 @@
     "prepared": true,
     "list": "arcane",
     "slotsPerRank": 3
-   }
+   },
+   "keyAttributes": [
+    "int"
+   ]
   }
  ],
  "classDefaults": {
@@ -5287,7 +5339,12 @@
    "fields": {
     "hp": 8,
     "speed": 7.5
-   }
+   },
+   "boosts": [
+    "free",
+    "free"
+   ],
+   "flaws": []
   },
   {
    "id": "elf",
@@ -5298,7 +5355,15 @@
    "fields": {
     "hp": 6,
     "speed": 9
-   }
+   },
+   "boosts": [
+    "dex",
+    "int",
+    "free"
+   ],
+   "flaws": [
+    "con"
+   ]
   },
   {
    "id": "dwarf",
@@ -5309,7 +5374,15 @@
    "fields": {
     "hp": 10,
     "speed": 6
-   }
+   },
+   "boosts": [
+    "con",
+    "wis",
+    "free"
+   ],
+   "flaws": [
+    "cha"
+   ]
   },
   {
    "id": "gnome",
@@ -5320,7 +5393,15 @@
    "fields": {
     "hp": 8,
     "speed": 7.5
-   }
+   },
+   "boosts": [
+    "con",
+    "cha",
+    "free"
+   ],
+   "flaws": [
+    "str"
+   ]
   },
   {
    "id": "goblin",
@@ -5331,7 +5412,15 @@
    "fields": {
     "hp": 6,
     "speed": 7.5
-   }
+   },
+   "boosts": [
+    "dex",
+    "cha",
+    "free"
+   ],
+   "flaws": [
+    "wis"
+   ]
   },
   {
    "id": "halfling",
@@ -5342,7 +5431,15 @@
    "fields": {
     "hp": 6,
     "speed": 7.5
-   }
+   },
+   "boosts": [
+    "dex",
+    "wis",
+    "free"
+   ],
+   "flaws": [
+    "str"
+   ]
   },
   {
    "id": "leshy",
@@ -5353,7 +5450,15 @@
    "fields": {
     "hp": 8,
     "speed": 7.5
-   }
+   },
+   "boosts": [
+    "con",
+    "wis",
+    "free"
+   ],
+   "flaws": [
+    "int"
+   ]
   },
   {
    "id": "orc",
@@ -5364,7 +5469,12 @@
    "fields": {
     "hp": 10,
     "speed": 7.5
-   }
+   },
+   "boosts": [
+    "free",
+    "free"
+   ],
+   "flaws": []
   }
  ],
  "ancestryDefaults": {
@@ -18963,5 +19073,18 @@
     }
    ]
   }
- ]
+ ],
+ "abilityGeneration": {
+  "methods": [
+   "boosts",
+   "manual"
+  ],
+  "boosts": {
+   "background": 2,
+   "free": 4,
+   "max": 4,
+   "partialAbove": 4
+  }
+ },
+ "worldMap": "image"
 }

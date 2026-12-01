@@ -54,6 +54,12 @@ void main() {
             find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)).first,
             'Tora');
         await tester.pump();
+        // PF2e/SF2e abrem nos aumentos de atributo; o teste usa o modo manual.
+        if (find.text('Manual').evaluate().isNotEmpty) {
+          await tester.ensureVisible(find.text('Manual'));
+          await tester.tap(find.text('Manual'));
+          await tester.pump();
+        }
         await tester.tap(find.text('Confirmar'));
         await tester.pump(const Duration(milliseconds: 400));
 

@@ -57,11 +57,11 @@ class MapEditorPanel extends StatelessWidget {
             ),
           ),
           IconButton(
-              tooltip: s.t('table.mapSettings'), icon: const Icon(Icons.tune), onPressed: () => _mapSettings(context)),
+              tooltip: s.t('table.mapSettings'), icon: const Icon(Icons.tune), onPressed: () => mapSettings(context)),
           IconButton(
               tooltip: s.t('table.newMap'),
               icon: const Icon(Icons.add_box_outlined),
-              onPressed: () => _mapSettings(context, create: true)),
+              onPressed: () => mapSettings(context, create: true)),
         ]),
         SectionTitle(s.t('editor.tools')),
         Wrap(spacing: 6, runSpacing: 6, children: [
@@ -126,6 +126,20 @@ class MapEditorPanel extends StatelessWidget {
             label: Text(s.t('editor.newTile')),
           ),
         ),
+        SectionTitle(s.t('editor.mood')),
+        Text(s.t('editor.moodHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+        const SizedBox(height: 6),
+        Wrap(spacing: 6, children: [
+          for (final mood in const ['calm', 'city', 'exploration'])
+            ChoiceChip(
+              label: Text(s.t('mood.$mood')),
+              selected: m.mood == mood,
+              onSelected: (on) {
+                m.mood = on ? mood : null;
+                ctl.save();
+              },
+            ),
+        ]),
         SectionTitle(s.t('editor.light')),
         DropdownButton<Ambient>(
           value: m.ambient,
@@ -262,7 +276,7 @@ class MapEditorPanel extends StatelessWidget {
     controller.save();
   }
 
-  Future<void> _mapSettings(BuildContext context, {bool create = false}) async {
+  Future<void> mapSettings(BuildContext context, {bool create = false}) async {
     final s = context.strings;
     final ctl = controller;
     var fill = 'stone';

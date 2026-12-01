@@ -372,6 +372,22 @@ void main() {
     expect(e.classById('sorcerer')!['subclasses'], isNotEmpty);
   });
 
+  test('PF2e/SF2e: aumentos de atributo da criação', () {
+    final e = RulesEngine(loadSystem('pf2e'));
+    final mods = e.boostedModifiers(
+      ancestryId: 'elf', // DES e INT fixos, livre, falha em CON
+      ancestryFree: ['wis'],
+      background: ['dex', 'str'],
+      classKey: 'int',
+      free: ['dex', 'int', 'con', 'cha'],
+    );
+    expect(mods, {'str': 1, 'dex': 3, 'con': 0, 'int': 3, 'wis': 1, 'cha': 1});
+    expect(e.keyAttributes('fighter'), ['str', 'dex']);
+    final sf = RulesEngine(loadSystem('sf2e'));
+    expect(sf.keyAttributes('witchwarper'), ['int', 'cha']);
+    expect(sf.boostedModifiers(ancestryId: 'vesk')['wis'], -1);
+  });
+
   test('inventário: equipar, bônus de CA, carga e investidos', () {
     final e = RulesEngine(loadSystem('pf2e'));
     final c = e.createCharacter(name: 'Inv', classId: 'fighter');

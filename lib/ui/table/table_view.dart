@@ -471,6 +471,8 @@ class _TableViewState extends State<TableView> {
     final initials =
         t.name.trim().split(RegExp(r'\s+')).take(2).map((w) => w.isEmpty ? '' : w[0]).join().toUpperCase();
     final movable = _canMove(t) && !_editing;
+    // Imagem do token: a do token, ou a imagem de token da ficha ligada.
+    final tokenImg = t.image ?? c?.tokenImage;
 
     final avatar = Container(
       width: cellSize - 6,
@@ -486,12 +488,12 @@ class _TableViewState extends State<TableView> {
           BoxShadow(
               color: (isTurn ? Colors.white : Colors.black).withValues(alpha: 0.6), blurRadius: isTurn ? 12 : 4),
         ],
-        image: t.image != null && _hasImage(t.image!)
-            ? DecorationImage(image: FileImage(File(t.image!)), fit: BoxFit.cover)
+        image: tokenImg != null && _hasImage(tokenImg)
+            ? DecorationImage(image: FileImage(File(tokenImg)), fit: BoxFit.cover)
             : null,
       ),
       alignment: Alignment.center,
-      child: t.image == null
+      child: tokenImg == null
           ? Text(initials, style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white))
           : null,
     );

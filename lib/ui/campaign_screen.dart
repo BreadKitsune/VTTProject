@@ -1,10 +1,16 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:path/path.dart' as p;
 
 import '../core/dice.dart';
+import '../audio/music_engine.dart';
+import '../core/image_store.dart';
 import '../core/l10n.dart';
 import '../core/menu_music.dart';
 import '../core/platform.dart';
@@ -20,6 +26,10 @@ import 'sheet/action_bar.dart';
 import 'sheet/character_sheet.dart';
 import 'sheet/new_character_dialog.dart';
 import 'dice/dice3d.dart';
+import 'music_panel.dart';
+import 'table/maps_list_panel.dart';
+import 'world/world_map.dart';
+import 'world/world_panel.dart';
 import 'game_settings_panel.dart';
 import 'rules_panel.dart';
 import 'table/map_editor_panel.dart';
@@ -112,12 +122,193 @@ class _CampaignScreenState extends State<CampaignScreen> {
     }
   }
 
+  // ---------------------------------------------------------------- Mapa-mundi e músicas
+
+  late final WorldState _world = WorldState(_campaign);
+  bool get _starMap => widget.system.raw['worldMap'] == 'stars' || widget.system.id == 'sf2e';
+  bool _dmWorldView = false;
+  String? _worldSelected;
+  String? _drawingRegion;
+
+  late final MusicEngine _engine3 = MusicEngine(onComplete: _onTrackComplete)..init();
+  bool? _musicConsent; // jogador: null = ainda não perguntado
+  String? _waitUntilChange;
+  Set<String> _downedPlayers = {};
+  Set<String> _downedFoes = {};
+  final _rnd = Random();
+
+  Map<String, dynamic> get _music =>
+      (_campaign['music'] as Map<String, dynamic>?) ?? (_campaign['music'] = <String, dynamic>{});
+
+  List<Map<String, dynamic>> get _tracks => ((_music['tracks'] as List?) ?? const [])
+      .whereType<Map>()
+      .map((m) => Map<String, dynamic>.from(m))
+      .toList();
+
+  double get _musicVolume {
+    final st = AppSettingsScope.of(context);
+    return st.masterVolume * st.musicVolume * (((_music['volume'] as num?) ?? 0.8).toDouble());
+  }
+
+  /// Toca (ou para) o que o estado da campanha diz que está tocando.
+  void _syncMusic() {
+    if (!mounted) return;
+    final now = _music['now'] as Map?;
+    _engine3.volume = _musicVolume;
+    if (now == null) {
+      if (_engine3.currentKey != null) _engine3.stop();
+      return;
+    }
+    final key = '${now['trackId']}@${now['startedAt']}';
+    if (key == _engine3.currentKey) return;
+    if (!_isDm) {
+      if (_musicConsent == null) {
+        _askMusicConsent();
+        return;
+      }
+      if (_musicConsent == false && _waitUntilChange == '${now['trackId']}') return;
+    }
+    final isFile = now['kind'] == 'file';
+    var source = '${now['source']}';
+    if (isFile && widget.client != null) {
+      final local = widget.client!.localAsset(source);
+      if (local == null) return; // ainda baixando
+      source = local;
+    }
+    if (!isFile && !isDirectAudioUrl(source)) return; // link externo: só o mestre abre
+    final started = (now['startedAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch;
+    final offset = _isDm ? Duration.zero : Duration(milliseconds: DateTime.now().millisecondsSinceEpoch - started);
+    _engine3.muted = false;
+    _engine3.play(key, source, isFile: isFile, offset: offset.isNegative ? Duration.zero : offset);
+  }
+
+  /// Jogador entrando com música tocando: ouvir agora ou esperar a próxima.
+  Future<void> _askMusicConsent() async {
+    if (_musicConsent != null) return;
+    _musicConsent = false; // silenciado até responder
+    final now = _music['now'] as Map?;
+    if (now == null || !mounted) return;
+    final s = context.strings;
+    final listen = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t('music.consentTitle')),
+        content: Text(s.t('music.consentText', {'title': '${now['title']}'})),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('music.waitNext'))),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.headphones),
+            label: Text(s.t('music.listenNow')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    _musicConsent = listen ?? false;
+    _waitUntilChange = _musicConsent! ? null : '${(_music['now'] as Map?)?['trackId']}';
+    setState(() {});
+    _syncMusic();
+  }
+
+  /// Mestre: toca uma faixa (manual ou automático).
+  Future<void> _playTrack(Map<String, dynamic> t) async {
+    if (t['kind'] == 'url' && !isDirectAudioUrl('${t['source']}')) {
+      final uri = Uri.tryParse('${t['source']}');
+      if (uri != null) await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+    _music['now'] = {
+      'trackId': t['id'],
+      'title': t['title'],
+      'category': t['category'],
+      'kind': t['kind'],
+      'source': t['source'],
+      'startedAt': DateTime.now().millisecondsSinceEpoch,
+    };
+    _changed();
+    _syncMusic();
+  }
+
+  void _stopMusic() {
+    _music.remove('now');
+    _changed();
+    _syncMusic();
+  }
+
+  /// Categoria que o automático quer agora.
+  String _desiredCategory() {
+    if (_mode == TableMode.combat) {
+      return switch (_music['combatState']) {
+        'advantage' => 'combat_advantage',
+        'disadvantage' => 'combat_disadvantage',
+        _ => 'combat_normal',
+      };
+    }
+    return switch (_table.map.mood) { 'calm' || 'city' => 'calm', _ => 'exploration' };
+  }
+
+  /// Automático: toca uma faixa aleatória da categoria (se houver), sem repetir a atual.
+  void _autoPlay({bool force = false}) {
+    if (!_isDm || _music['auto'] != true) return;
+    final cat = _desiredCategory();
+    final now = _music['now'] as Map?;
+    if (!force && now?['category'] == cat) return;
+    final options = _tracks
+        .where((t) => t['category'] == cat && (t['kind'] == 'file' || isDirectAudioUrl('${t['source']}')))
+        .toList();
+    if (options.isEmpty) return;
+    final pick = options.length > 1 ? options.where((t) => t['id'] != now?['trackId']).toList() : options;
+    _playTrack(pick[_rnd.nextInt(pick.length)]);
+  }
+
+  /// Fim da faixa: depois de um momento vantajoso/desvantajoso, volta ao combate comum.
+  void _onTrackComplete() {
+    if (!_isDm) return;
+    if (_music['combatState'] == 'advantage' || _music['combatState'] == 'disadvantage') {
+      _music['combatState'] = 'normal';
+    }
+    if (_music['auto'] == true) {
+      _autoPlay(force: true);
+    } else {
+      _stopMusic();
+    }
+  }
+
+  /// Mestre: reage a PV zerados no combate (jogador caído / inimigo derrotado).
+  void _checkCombatMusic() {
+    final downP = {for (final c in _characters) if (c.owner != 'DM' && c.hp <= 0) c.id};
+    final downF = {for (final c in _characters) if (c.owner == 'DM' && c.hp <= 0) c.id};
+    if (_mode == TableMode.combat && _music['auto'] == true) {
+      if (downP.difference(_downedPlayers).isNotEmpty) {
+        _music['combatState'] = 'disadvantage';
+        _downedPlayers = downP;
+        _downedFoes = downF;
+        _autoPlay(force: true);
+        return;
+      }
+      if (downF.difference(_downedFoes).isNotEmpty && _music['combatState'] != 'disadvantage') {
+        _music['combatState'] = 'advantage';
+        _downedPlayers = downP;
+        _downedFoes = downF;
+        _autoPlay(force: true);
+        return;
+      }
+    }
+    _downedPlayers = downP;
+    _downedFoes = downF;
+  }
+
   // ---------------------------------------------------------------- Multiplayer
 
   HostSession? _host;
   StreamSubscription<Map<String, dynamic>>? _clientSub;
   Timer? _broadcastTimer;
   final List<Map<String, dynamic>> _pendingLog = [];
+  final Set<String> _uploaded = {};
+
+  /// Mestre: caminho no jogador → cópia gravada aqui.
+  final Map<String, String> _playerUploads = {};
   late final String _roomCode = generateRoomCode();
 
   Map<String, dynamic> _welcome() {
@@ -172,6 +363,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
           _sync();
         });
         widget.client?.send({'newCharacter': created.toJson()});
+        _sendToHost(); // envia as imagens da ficha nova
         return;
       }
     }
@@ -251,6 +443,12 @@ class _CampaignScreenState extends State<CampaignScreen> {
       _mode = TableMode.values.firstWhere((m) => m.name == _campaign['tableMode'], orElse: () => TableMode.exploration);
     });
     _table.reload(_campaign);
+    final nowId = '${(_music['now'] as Map?)?['trackId']}';
+    if (_musicConsent == false && _waitUntilChange != null && _waitUntilChange != nowId) {
+      _waitUntilChange = null; // a música mudou: agora toca
+      _musicConsent = true;
+    }
+    _syncMusic();
     if (_hasOwnSheet(widget.playerName)) {
       _waitingForSheet = false;
     } else {
@@ -259,9 +457,18 @@ class _CampaignScreenState extends State<CampaignScreen> {
   }
 
   /// Mestre: aplica a ação de um jogador, só no que é dele.
-  void _applyPlayerAction(String player, Map<String, dynamic> msg) {
+  Future<void> _applyPlayerAction(String player, Map<String, dynamic> msg) async {
     if (!mounted) return;
     var touched = false;
+    final uploads = (msg['uploads'] as Map?) ?? const {};
+    for (final e in uploads.entries) {
+      try {
+        final dest = await ImageStore.saveBytes(base64Decode('${e.value}'), 'players', p.extension('${e.key}'));
+        _playerUploads['$player|${e.key}'] = dest;
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    String? mapImage(String? path) => path == null ? null : (_playerUploads['$player|$path'] ?? path);
     if (msg['waiting'] == true && !_characters.any((c) => c.owner == player)) {
       setState(() => _waitingPlayers.add(player));
     }
@@ -270,6 +477,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
       final c = Character.fromJson(Map<String, dynamic>.from(newChar));
       if (!_characters.any((x) => x.id == c.id) && !_characters.any((x) => x.owner == player)) {
         c.owner = player;
+        c.tokenImage = mapImage(c.tokenImage);
+        c.portraitImage = mapImage(c.portraitImage);
         _characters.add(c);
         _waitingPlayers.remove(player);
         touched = true;
@@ -280,6 +489,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
       final i = _characters.indexWhere((c) => c.id == incoming.id);
       if (i < 0 || _characters[i].owner != player) continue;
       incoming.owner = player; // o jogador não pode passar a ficha para outro
+      incoming.tokenImage = mapImage(incoming.tokenImage);
+      incoming.portraitImage = mapImage(incoming.portraitImage);
       _characters[i] = incoming;
       touched = true;
     }
@@ -309,6 +520,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     final host = _host;
     if (host == null || !host.running) return;
     _broadcastTimer?.cancel();
+    _engine3.dispose();
     _broadcastTimer = Timer(const Duration(milliseconds: 120), () => host.broadcastState(_campaign));
   }
 
@@ -318,7 +530,19 @@ class _CampaignScreenState extends State<CampaignScreen> {
     if (client == null) return;
     final mine = _characters.where((c) => c.owner == widget.playerName).toList();
     final ids = mine.map((c) => c.id).toSet();
+    // Imagens novas das fichas do jogador vão junto (o mestre guarda uma cópia).
+    final uploads = <String, String>{};
+    for (final c in mine) {
+      for (final path in [c.tokenImage, c.portraitImage]) {
+        if (path == null || _uploaded.contains(path)) continue;
+        final f = File(path);
+        if (!f.existsSync() || f.lengthSync() > 8 * 1024 * 1024) continue;
+        uploads[path] = base64Encode(f.readAsBytesSync());
+        _uploaded.add(path);
+      }
+    }
     client.send({
+      if (uploads.isNotEmpty) 'uploads': uploads,
       'characters': [for (final c in mine) c.toJson()],
       'tokens': [
         for (final m in _table.maps)
@@ -353,6 +577,13 @@ class _CampaignScreenState extends State<CampaignScreen> {
   void _changed() {
     setState(_sync);
     if (widget.isDm) {
+      _campaign['assetPaths'] = [
+        ..._world.assetPaths,
+        for (final t in _tracks) if (t['kind'] == 'file') '${t['source']}',
+      ];
+      _checkCombatMusic();
+      _autoPlay();
+      _syncMusic();
       _broadcastSoon();
     } else {
       _sendToHost();
@@ -638,7 +869,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   Future<void> _setMode(TableMode mode) async {
     setState(() => _mode = mode);
+    _music['combatState'] = 'normal';
     _sync();
+    _autoPlay(force: true);
     if (mode == TableMode.exploration) {
       for (final c in List.of(_characters)) {
         await _offerLevelUp(c);
@@ -674,7 +907,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// Painéis da barra lateral. No desktop abrem como janelas flutuantes
   /// sobre a mesa; no celular, como painel ao lado da mesa (sem nova página).
-  static const _panels = ['sheets', 'rules', 'dice', 'settings', 'items', 'map'];
+  static const _panels = ['sheets', 'rules', 'dice', 'settings', 'items', 'maps', 'map', 'world', 'music'];
+  static const _dmPanels = {'items', 'maps', 'map', 'world', 'music'};
   final List<String> _openWindows = [];
   final Map<String, Rect> _windowRects = {};
   String? _mobilePanel;
@@ -690,10 +924,13 @@ class _CampaignScreenState extends State<CampaignScreen> {
         'items' => Icons.auto_fix_high,
         'map' => Icons.edit_location_alt_outlined,
         'settings' => Icons.tune,
+        'maps' => Icons.collections_outlined,
+        'world' => _starMap ? Icons.public : Icons.travel_explore,
+        'music' => Icons.queue_music,
         _ => Icons.circle,
       };
 
-  bool _panelAllowed(String id) => (id != 'items' && id != 'map') || _isDm;
+  bool _panelAllowed(String id) => !_dmPanels.contains(id) || _isDm;
 
   void _togglePanel(String id, {required bool desktop}) {
     setState(() {
@@ -711,14 +948,14 @@ class _CampaignScreenState extends State<CampaignScreen> {
   }
 
   Rect _defaultRect(String id, Size area) {
-    final w = switch (id) { 'sheets' => 940.0, 'inventory' => 860.0, 'rules' => 820.0, 'items' => 520.0, _ => 380.0 };
+    final w = switch (id) { 'sheets' => 940.0, 'rules' => 820.0, 'items' => 520.0, 'world' => 400.0, 'music' => 420.0, _ => 380.0 };
     final h = switch (id) { 'map' => area.height - 24, 'items' => 560.0, _ => 620.0 };
     final x = id == 'map' ? area.width - w - 12 : 24.0 + _openWindows.indexOf(id) * 28;
     return Rect.fromLTWH(x.clamp(0, area.width - 200), 12.0 + (id == 'map' ? 0 : _openWindows.indexOf(id) * 28),
         w.clamp(320, area.width - 16), h.clamp(240, area.height - 16));
   }
 
-  String _panelTitle(AppStrings s, String id) => s.t('side.$id');
+  String _panelTitle(AppStrings s, String id) => id == 'world' && _starMap ? s.t('side.stars') : s.t('side.$id');
 
   Widget _panelContent(String id, {required bool desktop}) {
     switch (id) {
@@ -732,6 +969,22 @@ class _CampaignScreenState extends State<CampaignScreen> {
         return ItemLibraryPanel(engine: _engine, library: _itemLibrary, characters: _characters, onChanged: _changed);
       case 'settings':
         return const GameSettingsPanel();
+      case 'maps':
+        return MapsListPanel(controller: _table);
+      case 'world':
+        return WorldPanel(
+          world: _world,
+          stars: _starMap,
+          viewing: _dmWorldView,
+          onView: (v) => setState(() => _dmWorldView = v),
+          selectedId: _worldSelected,
+          onSelect: (id) => setState(() => _worldSelected = id),
+          drawingRegion: _drawingRegion,
+          onDraw: (id) => setState(() => _drawingRegion = id),
+          onChanged: _changed,
+        );
+      case 'music':
+        return MusicPanel(music: _music, onPlay: _playTrack, onStop: _stopMusic, onChanged: _changed);
       case 'map':
         return MapEditorPanel(controller: _table);
     }
@@ -771,11 +1024,28 @@ class _CampaignScreenState extends State<CampaignScreen> {
   List<Character> get _visibleCharacters =>
       _isDm ? _characters : _characters.where((c) => c.owner == widget.playerName).toList();
 
+  Widget _tableView(Character? c) => TableView(
+        controller: _table,
+        engine: _engine,
+        campaign: _campaign,
+        campaignId: widget.save.id,
+        characters: _characters,
+        mode: _mode,
+        selectedCharacterId: c?.id,
+        onSelectCharacter: (id) => setState(() => _selectedId = id),
+        onLog: _log,
+        isDm: _isDm,
+        playerName: widget.playerName,
+      );
+
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
     final sys = widget.system;
     final size = MediaQuery.sizeOf(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _engine3.volume = _musicVolume;
+    });
     final desktop = !isMobile && size.width > 1000;
     final t = _lastSaved;
     final savedLabel = t == null ? '' : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
@@ -794,19 +1064,27 @@ class _CampaignScreenState extends State<CampaignScreen> {
             onAttack: (atk, label) => _rollAttack(c, atk, label),
           );
 
-    final table = TableView(
-      controller: _table,
-      engine: _engine,
-      campaign: _campaign,
-      campaignId: widget.save.id,
-      characters: _characters,
-      mode: _mode,
-      selectedCharacterId: c?.id,
-      onSelectCharacter: (id) => setState(() => _selectedId = id),
-      onLog: _log,
-      isDm: _isDm,
-      playerName: widget.playerName,
-    );
+    final showWorld = _isDm ? _dmWorldView : _world.shown;
+    final table = showWorld
+        ? WorldMapView(
+            key: ValueKey('world-${_world.data.hashCode}'),
+            world: _world,
+            stars: _starMap,
+            isDm: _isDm,
+            onChanged: _changed,
+            resolve: widget.client?.localAsset,
+            drawingRegion: _isDm ? _drawingRegion : null,
+            onRegionPoint: (pt) {
+              final r = _world.regions.where((x) => x['id'] == _drawingRegion).firstOrNull;
+              if (r == null) return;
+              final pts = ((r['points'] as List?) ?? const []).toList()..add([pt.dx, pt.dy]);
+              r['points'] = pts;
+              _changed();
+            },
+            selectedId: _worldSelected,
+            onSelect: (id) => setState(() => _worldSelected = id),
+          )
+        : _tableView(c);
 
     final sidebar = Container(
       width: 60,
@@ -822,7 +1100,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
           for (final id in _panels.where(_panelAllowed)) ...[
             if (id == 'items') const Divider(indent: 12, endIndent: 12),
             Tooltip(
-              message: '${_panelTitle(s, id)}${id == 'items' || id == 'map' ? ' · ${s.t('side.dmOnly')}' : ''}',
+              message: '${_panelTitle(s, id)}${_dmPanels.contains(id) ? ' · ${s.t('side.dmOnly')}' : ''}',
               child: IconButton(
                 key: ValueKey('side-$id'),
                 isSelected: desktop
@@ -835,7 +1113,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
                       ? HubColors.gold.withValues(alpha: 0.22)
                       : null,
                 ),
-                icon: Icon(_panelIcon(id), color: id == 'items' || id == 'map' ? const Color(0xFFE8A0FF) : HubColors.gold),
+                icon: Icon(_panelIcon(id), color: _dmPanels.contains(id) ? const Color(0xFFE8A0FF) : HubColors.gold),
                 onPressed: () => _togglePanel(id, desktop: desktop),
               ),
             ),
@@ -988,6 +1266,22 @@ class _CampaignScreenState extends State<CampaignScreen> {
                       child: Text(s.t('player.create')),
                     ),
                   ]),
+                ),
+              if (_music['now'] is Map)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Chip(
+                      avatar: Icon(_engine3.muted ? Icons.volume_off : Icons.graphic_eq, size: 16, color: HubColors.gold),
+                      label: Text('♪ ${(_music['now'] as Map)['title']}'),
+                    ),
+                  ),
+                ),
+              if (!_isDm && _world.shown)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(s.t('world.playersHint'), style: const TextStyle(color: HubColors.textMuted, fontSize: 12)),
                 ),
               const SizedBox(height: 6),
               Expanded(child: main),

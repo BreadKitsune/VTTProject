@@ -78,6 +78,13 @@ class Character {
   /// Espaço de equipamento (id em `inventory.slots` do JSON) → id do item.
   final Map<String, String> equipped = {};
 
+  /// Imagem do token e retrato completo do personagem (caminhos locais).
+  String? tokenImage;
+  String? portraitImage;
+
+  /// Atributo-chave escolhido (Paizo), destacado na ficha.
+  String? keyAttribute;
+
   /// Tags especiais da criatura (ex.: `translucent` para fantasmas).
   final Set<String> tags = {};
 
@@ -132,6 +139,9 @@ class Character {
         'inventory': inventory,
         'equipped': equipped,
         'tags': tags.toList(),
+        'tokenImage': tokenImage,
+        'portraitImage': portraitImage,
+        'keyAttribute': keyAttribute,
         'classLevels': classLevels,
         'features': features,
         'spells': spells,
@@ -177,6 +187,9 @@ class Character {
         .whereType<Map>()
         .map((m) => Map<String, dynamic>.from(m)));
     c.tags.addAll(((j['tags'] as List?) ?? const []).map((e) => '$e'));
+    c.tokenImage = j['tokenImage'] as String?;
+    c.portraitImage = j['portraitImage'] as String?;
+    c.keyAttribute = j['keyAttribute'] as String?;
     List<Map<String, dynamic>> maps(Object? l) =>
         ((l as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
     c.classLevels.addAll(maps(j['classLevels']));

@@ -167,6 +167,7 @@ class TableMap {
     Set<int>? explored,
     this.ambient = Ambient.bright,
     this.fog = true,
+    this.mood,
     List<TileType>? customTiles,
   })  : customTiles = customTiles ?? [],
         tiles = tiles ?? {},
@@ -186,6 +187,9 @@ class TableMap {
   final Set<int> explored;
   Ambient ambient;
   bool fog;
+
+  /// Clima do mapa para a playlist automática: calm, city ou exploration.
+  String? mood;
 
   /// Tiles criados pelo mestre neste mapa (com nome, cor e tags próprios).
   final List<TileType> customTiles;
@@ -261,6 +265,7 @@ class TableMap {
         'explored': explored.toList(),
         'ambient': ambient.name,
         'fog': fog,
+        'mood': mood,
         'customTiles': customTiles.map((t) => t.toJson()).toList(),
       };
 
@@ -283,6 +288,7 @@ class TableMap {
         explored: ((j['explored'] as List?) ?? const []).map((e) => (e as num).toInt()).toSet(),
         ambient: Ambient.values.firstWhere((a) => a.name == j['ambient'], orElse: () => Ambient.bright),
         fog: j['fog'] != false,
+        mood: j['mood'] as String?,
         customTiles: ((j['customTiles'] as List?) ?? const [])
             .whereType<Map>()
             .map((m) => TileType.fromJson(Map<String, dynamic>.from(m)))

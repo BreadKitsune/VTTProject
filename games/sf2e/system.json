@@ -883,7 +883,10 @@
    "fields": {
     "hp": 8
    },
-   "keyAttribute": "cha"
+   "keyAttribute": "cha",
+   "keyAttributes": [
+    "cha"
+   ]
   },
   {
    "id": "mystic",
@@ -894,7 +897,10 @@
    "fields": {
     "hp": 6
    },
-   "keyAttribute": "wis"
+   "keyAttribute": "wis",
+   "keyAttributes": [
+    "wis"
+   ]
   },
   {
    "id": "operative",
@@ -905,7 +911,10 @@
    "fields": {
     "hp": 8
    },
-   "keyAttribute": "dex"
+   "keyAttribute": "dex",
+   "keyAttributes": [
+    "dex"
+   ]
   },
   {
    "id": "solarian",
@@ -916,7 +925,10 @@
    "fields": {
     "hp": 10
    },
-   "keyAttribute": "str"
+   "keyAttribute": "str",
+   "keyAttributes": [
+    "str"
+   ]
   },
   {
    "id": "soldier",
@@ -927,7 +939,10 @@
    "fields": {
     "hp": 10
    },
-   "keyAttribute": "con"
+   "keyAttribute": "con",
+   "keyAttributes": [
+    "con"
+   ]
   },
   {
    "id": "witchwarper",
@@ -938,7 +953,11 @@
    "fields": {
     "hp": 8
    },
-   "keyAttribute": "int"
+   "keyAttribute": "int",
+   "keyAttributes": [
+    "int",
+    "cha"
+   ]
   }
  ],
  "classDefaults": {
@@ -954,7 +973,15 @@
    "fields": {
     "hp": 8,
     "speed": 7.5
-   }
+   },
+   "boosts": [
+    "dex",
+    "int",
+    "free"
+   ],
+   "flaws": [
+    "cha"
+   ]
   },
   {
    "id": "barathu",
@@ -965,7 +992,15 @@
    "fields": {
     "hp": 8,
     "speed": 1.5
-   }
+   },
+   "boosts": [
+    "con",
+    "wis",
+    "free"
+   ],
+   "flaws": [
+    "dex"
+   ]
   },
   {
    "id": "human",
@@ -976,7 +1011,12 @@
    "fields": {
     "hp": 8,
     "speed": 7.5
-   }
+   },
+   "boosts": [
+    "free",
+    "free"
+   ],
+   "flaws": []
   },
   {
    "id": "kasatha",
@@ -987,7 +1027,15 @@
    "fields": {
     "hp": 8,
     "speed": 7.5
-   }
+   },
+   "boosts": [
+    "str",
+    "wis",
+    "free"
+   ],
+   "flaws": [
+    "cha"
+   ]
   },
   {
    "id": "lashunta",
@@ -998,7 +1046,12 @@
    "fields": {
     "hp": 6,
     "speed": 7.5
-   }
+   },
+   "boosts": [
+    "cha",
+    "free"
+   ],
+   "flaws": []
   },
   {
    "id": "pahtra",
@@ -1009,7 +1062,15 @@
    "fields": {
     "hp": 8,
     "speed": 7.5
-   }
+   },
+   "boosts": [
+    "cha",
+    "dex",
+    "free"
+   ],
+   "flaws": [
+    "con"
+   ]
   },
   {
    "id": "shirren",
@@ -1020,7 +1081,15 @@
    "fields": {
     "hp": 10,
     "speed": 7.5
-   }
+   },
+   "boosts": [
+    "con",
+    "wis",
+    "free"
+   ],
+   "flaws": [
+    "cha"
+   ]
   },
   {
    "id": "skittermander",
@@ -1031,7 +1100,15 @@
    "fields": {
     "hp": 6,
     "speed": 7.5
-   }
+   },
+   "boosts": [
+    "cha",
+    "dex",
+    "free"
+   ],
+   "flaws": [
+    "wis"
+   ]
   },
   {
    "id": "vesk",
@@ -1042,7 +1119,15 @@
    "fields": {
     "hp": 10,
     "speed": 6
-   }
+   },
+   "boosts": [
+    "con",
+    "str",
+    "free"
+   ],
+   "flaws": [
+    "wis"
+   ]
   },
   {
    "id": "ysoki",
@@ -1053,7 +1138,15 @@
    "fields": {
     "hp": 6,
     "speed": 7.5
-   }
+   },
+   "boosts": [
+    "dex",
+    "int",
+    "free"
+   ],
+   "flaws": [
+    "str"
+   ]
   }
  ],
  "ancestryDefaults": {
@@ -2394,5 +2487,18 @@
     }
    ]
   }
- ]
+ ],
+ "abilityGeneration": {
+  "methods": [
+   "boosts",
+   "manual"
+  ],
+  "boosts": {
+   "background": 2,
+   "free": 4,
+   "max": 4,
+   "partialAbove": 4
+  }
+ },
+ "worldMap": "stars"
 }

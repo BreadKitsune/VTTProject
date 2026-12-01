@@ -155,15 +155,22 @@ class HostSession {
   /// Imagens de token que os jogadores ainda não receberam (base64).
   Map<String, String> _assetsFor(Map<String, dynamic> campaign, {bool all = false}) {
     final out = <String, String>{};
-    for (final m in ((campaign['maps'] as List?) ?? const []).whereType<Map>()) {
-      for (final t in ((m['tokens'] as List?) ?? const []).whereType<Map>()) {
-        final path = t['image'] as String?;
-        if (path == null || (!all && _sentAssets.contains(path))) continue;
-        final f = File(path);
-        if (!f.existsSync() || f.lengthSync() > 4 * 1024 * 1024) continue;
-        out[path] = base64Encode(f.readAsBytesSync());
-        _sentAssets.add(path);
-      }
+    final paths = <String?>[
+      for (final m in ((campaign['maps'] as List?) ?? const []).whereType<Map>())
+        for (final t in ((m['tokens'] as List?) ?? const []).whereType<Map>()) t['image'] as String?,
+      for (final c in ((campaign['characters'] as List?) ?? const []).whereType<Map>()) ...[
+        c['tokenImage'] as String?,
+        c['portraitImage'] as String?,
+      ],
+      ...((campaign['assetPaths'] as List?) ?? const []).map((e) => e as String?),
+    ];
+    for (final path in paths) {
+      if (path == null || (!all && _sentAssets.contains(path))) continue;
+      final f = File(path);
+      // Imagens e músicas (mp3) até 25 MB cada.
+      if (!f.existsSync() || f.lengthSync() > 25 * 1024 * 1024) continue;
+      out[path] = base64Encode(f.readAsBytesSync());
+      _sentAssets.add(path);
     }
     return out;
   }
@@ -349,7 +356,20 @@ class ClientSession {
         if (img != null) t['image'] = _assetPaths[img];
       }
     }
+    for (final c in ((campaign['characters'] as List?) ?? const []).whereType<Map>()) {
+      for (final k in const ['tokenImage', 'portraitImage']) {
+        final img = c[k];
+        if (img != null) c[k] = _assetPaths[img] ?? (File('$img').existsSync() ? img : null);
+      }
+    }
+    rewriteExtra?.call(campaign, (path) => _assetPaths[path]);
   }
+
+  /// Gancho para trocar outros caminhos de imagem (mapa-mundi, músicas...).
+  void Function(Map<String, dynamic> campaign, String? Function(String remote) local)? rewriteExtra;
+
+  /// Caminho local de um arquivo enviado pelo mestre.
+  String? localAsset(String remote) => _assetPaths[remote];
 
   /// Envia uma ação do jogador (fichas próprias, tokens próprios, rolagens).
   void send(Map<String, dynamic> action) {

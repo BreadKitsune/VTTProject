@@ -41,6 +41,7 @@ void main() {
     };
     final host = HostSession(
       openRouter: false,
+      p2p: false,
       code: 'ABCD2345',
       password: 'segredo',
       welcome: () => {'system': {'id': 'dnd5e'}, 'campaign': campaign, 'campaignName': 'Teste'},
@@ -62,6 +63,7 @@ void main() {
   test('jogador entra por IPv6 quando o sistema tem IPv6', () async {
     final host = HostSession(
       openRouter: false,
+      p2p: false,
       code: 'ABCD2345',
       password: 'segredo',
       welcome: () => {'system': {'id': 'dnd5e'}, 'campaign': <String, dynamic>{'maps': []}, 'campaignName': 'T'},
@@ -87,6 +89,7 @@ void main() {
     };
     final host = HostSession(
       openRouter: false,
+      p2p: false,
       code: 'ABCD2345',
       password: 'segredo',
       welcome: () => {'system': {'id': 'meu-sistema', 'name': 'Custom'}, 'campaign': campaign, 'campaignName': 'T'},
@@ -112,5 +115,43 @@ void main() {
     expect(state['tableMode'], 'combat');
     expect(state.containsKey('notes'), isFalse);
     expect(((state['characters'] as List).single as Map)['name'], 'Tora');
+  });
+
+  test('jogador entra pelo túnel UDP (mesmo protocolo do WebSocket)', () async {
+    final campaign = <String, dynamic>{
+      'characters': [
+        {'id': 'c1', 'name': 'Tora', 'owner': 'Ana'},
+      ],
+      'maps': [],
+    };
+    final actions = <Map<String, dynamic>>[];
+    final host = HostSession(
+      openRouter: false,
+      p2p: false,
+      code: 'ABCD2345',
+      password: 'segredo',
+      welcome: () => {'system': {'id': 'meu', 'name': 'X'}, 'campaign': campaign, 'campaignName': 'T'},
+      onAction: (_, m) => actions.add(m),
+    );
+    await host.start();
+    addTearDown(host.stop);
+    for (var i = 0; i < 50 && host.udpPort == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    await expectLater(
+      ClientSession.connectUdp(
+          address: InternetAddress.loopbackIPv4, port: host.udpPort!, name: 'Ana', code: 'ABCD2345', password: 'x'),
+      throwsA(isA<JoinRejected>()),
+    );
+    final client = await ClientSession.connectUdp(
+        address: InternetAddress.loopbackIPv4, port: host.udpPort!, name: 'Ana', code: 'ABCD2345', password: 'segredo');
+    addTearDown(client.close);
+    expect(client.welcome['campaignName'], 'T');
+    client.send({'log': [{'total': 12}]});
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(actions.single['log'], isNotNull);
+    final next = client.states.first;
+    host.broadcastState({...campaign, 'tableMode': 'combat'});
+    expect((await next.timeout(const Duration(seconds: 3)))['tableMode'], 'combat');
   });
 }

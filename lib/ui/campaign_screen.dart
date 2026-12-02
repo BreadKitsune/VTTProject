@@ -1787,6 +1787,21 @@ class _HostDialogState extends State<_HostDialog> {
                           onPressed: () => Clipboard.setData(ClipboardData(text: addr)),
                         ),
                       ]),
+                    ValueListenableBuilder<String>(
+                      valueListenable: _session!.p2pStatus,
+                      builder: (context, p2p, _) => Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Row(children: [
+                          Icon(
+                            p2p == 'ready' ? Icons.check_circle : (p2p == 'starting' ? Icons.hourglass_top : Icons.error_outline),
+                            size: 16,
+                            color: p2p == 'ready' ? const Color(0xFF4CAF50) : (p2p == 'starting' ? HubColors.textMuted : HubColors.ember),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(child: Text(s.t('net.p2p.$p2p'), style: const TextStyle(fontSize: 12))),
+                        ]),
+                      ),
+                    ),
                     if (_ipv6.isNotEmpty) ...[
                       Text(s.t('net.ipv6'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
                       SelectableText(

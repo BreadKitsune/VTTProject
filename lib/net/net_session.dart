@@ -8,6 +8,9 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart' as p;
 
 import '../core/app_version.dart';
+import 'dht.dart';
+import 'link.dart';
+import 'udp_link.dart';
 import 'upnp.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -33,7 +36,7 @@ String generateRoomCode() {
 class _Player {
   _Player(this.name, this.socket);
   final String name;
-  final WebSocket socket;
+  final Link socket;
 
   /// O que este jogador já tem de cada parte da campanha (JSON por chave):
   /// só o que mudou é reenviado.
@@ -75,7 +78,21 @@ class HostSession {
     required this.welcome,
     required this.onAction,
     this.openRouter = true,
+    this.p2p = true,
   });
+
+  /// Aceita jogadores pela internet sem abrir porta: anúncio na DHT pública
+  /// pelo código da partida + túnel UDP direto. Desligado nos testes.
+  final bool p2p;
+
+  /// Conexão direta pela internet: starting, ready ou failed (sem DHT).
+  final ValueNotifier<String> p2pStatus = ValueNotifier('starting');
+  UdpMux? _mux;
+  Timer? _dhtTimer;
+
+  /// Porta do túnel UDP (a mesma da partida quando possível).
+  int? get udpPort => _mux?.port;
+  final Set<String> _punched = {};
 
   /// Tenta abrir a porta no roteador (UPnP). Desligado nos testes.
   final bool openRouter;
@@ -125,6 +142,50 @@ class HostSession {
       unawaited(_openRouter());
     } else {
       routerStatus.value = 'failed';
+    }
+    unawaited(_startP2P());
+  }
+
+  /// Túnel direto: escuta UDP, anuncia na DHT e abre o caminho no roteador
+  /// para cada jogador que aparece procurando a mesma partida.
+  Future<void> _startP2P() async {
+    try {
+      final mux = await UdpMux.bind(port: port);
+      _mux = mux
+        ..hostKey = UdpMux.roomKey(code, password)
+        ..onAccept = (link) => _handleLink(link);
+      if (!p2p) {
+        p2pStatus.value = 'failed';
+        return;
+      }
+      final dht = DhtNode(mux);
+      final room = DhtNode.roomHash(code);
+      await dht.lookup(room);
+      final ok = await dht.announce(room);
+      if (_server == null) return;
+      p2pStatus.value = ok > 0 ? 'ready' : 'failed';
+      var ticks = 0;
+      _dhtTimer = Timer.periodic(const Duration(seconds: 4), (_) async {
+        if (_server == null) return;
+        ticks++;
+        // Reanuncia a cada ~4 min (os nós esquecem anúncios antigos).
+        if (ticks % 60 == 0) {
+          await dht.lookup(room);
+          final ok = await dht.announce(room);
+          p2pStatus.value = ok > 0 ? 'ready' : 'failed';
+        }
+        for (final (addr, p) in await dht.refresh(room)) {
+          final key = '${addr.address}:$p';
+          if (!_punched.add(key)) continue;
+          // Abre o caminho até o jogador por alguns segundos (ele faz o mesmo).
+          for (var i = 0; i < 12; i++) {
+            Future<void>.delayed(Duration(milliseconds: 250 * i), () => _mux?.punch(addr, p));
+          }
+          Future<void>.delayed(const Duration(seconds: 40), () => _punched.remove(key));
+        }
+      });
+    } catch (_) {
+      p2pStatus.value = 'failed';
     }
   }
 
@@ -223,11 +284,16 @@ class HostSession {
         ..close();
       return;
     }
-    final socket = await WebSocketTransformer.upgrade(req);
+    final ws = await WebSocketTransformer.upgrade(req);
     // Ping periódico: conexões mortas são detectadas e fechadas (sem sala fantasma).
-    socket.pingInterval = const Duration(seconds: 5);
+    ws.pingInterval = const Duration(seconds: 5);
+    _handleLink(WebSocketLink(ws, '${req.connectionInfo?.remoteAddress.address}'));
+  }
+
+  /// Um jogador conectado (WebSocket ou túnel UDP): mesmo protocolo.
+  void _handleLink(Link socket) {
     _Player? me;
-    socket.listen((raw) {
+    socket.stream.listen((raw) {
       final Map<String, dynamic> msg;
       try {
         msg = jsonDecode(raw as String) as Map<String, dynamic>;
@@ -309,9 +375,13 @@ class HostSession {
   }
 
   /// Manda os arquivos um por mensagem, cedendo a vez entre eles.
-  Future<void> _sendAssets(WebSocket socket, Map<String, String> assets) async {
+  Future<void> _sendAssets(Link socket, Map<String, String> assets) async {
     for (final e in assets.entries) {
-      if (socket.closeCode != null) return;
+      if (socket.isClosed) return;
+      // Túnel UDP: não empilha arquivos demais de uma vez.
+      while (socket is UdpLink && socket.backlog > 4 * 1024 * 1024 && !socket.isClosed) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
       try {
         socket.add(jsonEncode({'type': 'asset', 'path': e.key, 'data': e.value}));
       } catch (_) {
@@ -352,6 +422,7 @@ class HostSession {
   Future<void> stop() async {
     _beacon?.cancel();
     _udp?.close();
+    _dhtTimer?.cancel();
     if (_mapped) {
       _mapped = false;
       unawaited(_upnp?.deletePortMapping(port));
@@ -366,6 +437,8 @@ class HostSession {
     players.value = const [];
     await _server?.close(force: true);
     _server = null;
+    await _mux?.close();
+    _mux = null;
   }
 }
 
@@ -373,7 +446,8 @@ class HostSession {
 class ClientSession {
   ClientSession._(this._socket, this.name, this.welcome, this._assetDir);
 
-  final WebSocket _socket;
+  final Link _socket;
+  UdpMux? _mux;
   final String name;
 
   /// Dados para tentar reconectar.
@@ -442,9 +516,11 @@ class ClientSession {
     required String password,
   }) async {
     final host = normalizeAddress(address);
-    final WebSocket socket;
+    final Link socket;
     try {
-      socket = await WebSocket.connect('ws://$host').timeout(const Duration(seconds: 12));
+      final ws = await WebSocket.connect('ws://$host').timeout(const Duration(seconds: 12));
+      ws.pingInterval = const Duration(seconds: 5);
+      socket = WebSocketLink(ws, host);
     } on TimeoutException {
       throw ConnectFailed('timeout', host);
     } on SocketException catch (e) {
@@ -459,14 +535,101 @@ class ClientSession {
     } on HttpException {
       throw ConnectFailed('notHub', host);
     }
-    socket.pingInterval = const Duration(seconds: 5);
+    return _join(socket, host: host, name: name, code: code, password: password);
+  }
+
+  /// Entra pela internet sem endereço: acha o mestre na DHT pelo código e
+  /// abre o túnel UDP direto (os dois roteadores abrem o caminho juntos).
+  static Future<ClientSession> connectP2P({
+    required String name,
+    required String code,
+    required String password,
+    void Function(String step)? onStep,
+  }) async {
+    final mux = await UdpMux.bind();
+    try {
+      final dht = DhtNode(mux);
+      final room = DhtNode.roomHash(code);
+      final key = UdpMux.roomKey(code, password);
+      onStep?.call('search');
+      var peers = await dht.lookup(room);
+      // Anuncia-se também: assim o mestre descobre este endereço e abre o caminho.
+      await dht.announce(room);
+      onStep?.call('punch');
+      final tried = <String>{};
+      final winner = Completer<UdpLink>();
+      var rejected = false;
+      void tryPeers(Set<(InternetAddress, int)> list) {
+        for (final (addr, p) in list) {
+          if (!tried.add('${addr.address}:$p')) continue;
+          mux.connect(addr, p, key, timeout: const Duration(seconds: 35)).then((l) {
+            if (!winner.isCompleted) winner.complete(l);
+          }, onError: (Object e) {
+            if (e is UdpRejected) rejected = true;
+          });
+        }
+      }
+
+      tryPeers(peers);
+      final deadline = DateTime.now().add(const Duration(seconds: 40));
+      while (!winner.isCompleted && DateTime.now().isBefore(deadline)) {
+        await Future.any([winner.future, Future<void>.delayed(const Duration(seconds: 4))]);
+        if (winner.isCompleted) break;
+        if (rejected) throw JoinRejected('password');
+        peers = await dht.refresh(room);
+        tryPeers(peers);
+      }
+      if (!winner.isCompleted) {
+        throw ConnectFailed(tried.isEmpty ? 'p2pNotFound' : 'p2pBlocked', code);
+      }
+      final link = await winner.future;
+      mux.onOther = null; // a DHT não é mais necessária
+      final session = await _join(link, host: link.remote, name: name, code: code, password: password);
+      session._mux = mux;
+      return session;
+    } catch (_) {
+      await mux.close();
+      rethrow;
+    }
+  }
+
+  /// Túnel UDP direto até um endereço conhecido (rede local ou testes).
+  static Future<ClientSession> connectUdp({
+    required InternetAddress address,
+    required int port,
+    required String name,
+    required String code,
+    required String password,
+  }) async {
+    final mux = await UdpMux.bind();
+    try {
+      final link = await mux.connect(address, port, UdpMux.roomKey(code, password), timeout: const Duration(seconds: 10));
+      final session = await _join(link, host: link.remote, name: name, code: code, password: password);
+      session._mux = mux;
+      return session;
+    } on UdpRejected {
+      await mux.close();
+      throw JoinRejected('password');
+    } catch (_) {
+      await mux.close();
+      rethrow;
+    }
+  }
+
+  static Future<ClientSession> _join(
+    Link socket, {
+    required String host,
+    required String name,
+    required String code,
+    required String password,
+  }) async {
     socket.add(jsonEncode({'type': 'hello', 'name': name, 'code': code, 'password': password, 'version': appVersion}));
     final first = Completer<Map<String, dynamic>>();
     final queue = <Map<String, dynamic>>[];
     late StreamSubscription sub;
     ClientSession? session;
     Completer<Map<String, dynamic>>? pendingSystem;
-    sub = socket.listen((raw) {
+    sub = socket.stream.listen((raw) {
       final msg = jsonDecode(raw as String) as Map<String, dynamic>;
       if (!first.isCompleted) {
         first.complete(msg);
@@ -660,6 +823,7 @@ class ClientSession {
   Future<void> close() async {
     _userClosed = true;
     await _socket.close();
+    await _mux?.close();
     _finish();
   }
 }

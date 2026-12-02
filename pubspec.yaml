@@ -42,6 +42,8 @@ dependencies:
   path: ^1.9.1
   file_picker: ^13.4.1
   url_launcher: ^6.3.3
+  crypto: ^3.0.8
+  cryptography: ^2.9.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

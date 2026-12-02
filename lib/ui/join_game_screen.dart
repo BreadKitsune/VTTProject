@@ -180,6 +180,7 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
   static const _steps = ['loading.step.find', 'loading.step.connect', 'loading.step.system', 'loading.step.maps'];
   int _step = 0;
   String? _error;
+  bool _p2p = false;
 
   @override
   void initState() {
@@ -191,18 +192,30 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
     final s = context.strings;
     try {
       var address = widget.address;
-      if (address == null) {
-        address = await ClientSession.discover(widget.code);
-        if (address == null) throw Exception(s.t('net.notFound'));
-      }
+      // Sem endereço: procura na rede local; se não achar, pela internet
+      // (conexão direta pela DHT, só com o código e a senha).
+      address ??= await ClientSession.discover(widget.code, timeout: const Duration(seconds: 3));
       if (!mounted) return;
-      setState(() => _step = 1);
-      final client = await ClientSession.connect(
-        address: address,
-        name: widget.name,
-        code: widget.code,
-        password: widget.password,
-      );
+      final ClientSession client;
+      if (address == null) {
+        setState(() => _p2p = true);
+        client = await ClientSession.connectP2P(
+          name: widget.name,
+          code: widget.code,
+          password: widget.password,
+          onStep: (step) {
+            if (mounted && step == 'punch') setState(() => _step = 1);
+          },
+        );
+      } else {
+        setState(() => _step = 1);
+        client = await ClientSession.connect(
+          address: address,
+          name: widget.name,
+          code: widget.code,
+          password: widget.password,
+        );
+      }
       if (!mounted) return;
       setState(() => _step = 2);
       final welcome = client.welcome;
@@ -263,7 +276,7 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
                   i < _step ? Icons.check_circle : (i == _step && _error == null ? Icons.downloading : Icons.radio_button_unchecked),
                   color: i <= _step ? HubColors.gold : HubColors.textMuted,
                 ),
-                title: Text(s.t(_steps[i])),
+                title: Text(s.t(_p2p && i < 2 ? '${_steps[i]}.p2p' : _steps[i])),
               ),
           if (_error != null) ...[
             const SizedBox(height: 16),

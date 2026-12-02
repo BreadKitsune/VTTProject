@@ -38,6 +38,7 @@ class AppSettings extends ChangeNotifier {
   late double _diceEdgeWidth;
   late String _distanceUnit;
   late double _musicVolume;
+  late double _sfxVolume;
 
   static Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -63,6 +64,7 @@ class AppSettings extends ChangeNotifier {
     s._diceEdgeWidth = prefs.getDouble('diceEdgeWidth') ?? 2;
     s._distanceUnit = prefs.getString('distanceUnit') ?? 'm';
     s._musicVolume = prefs.getDouble('musicVolume') ?? 0.8;
+    s._sfxVolume = prefs.getDouble('sfxVolume') ?? 0.8;
     return s;
   }
 
@@ -98,6 +100,17 @@ class AppSettings extends ChangeNotifier {
 
   /// Volume das músicas da mesa (playlists), só neste aparelho.
   double get musicVolume => _musicVolume;
+
+  /// Volume dos efeitos sonoros (dados e outros sons curtos).
+  double get sfxVolume => _sfxVolume;
+  set sfxVolume(double v) {
+    _sfxVolume = v;
+    _prefs.setDouble('sfxVolume', v);
+    notifyListeners();
+  }
+
+  /// Volume final dos efeitos (geral × efeitos).
+  double get effectiveSfxVolume => _masterVolume * _sfxVolume;
 
   set musicVolume(double v) {
     _musicVolume = v;

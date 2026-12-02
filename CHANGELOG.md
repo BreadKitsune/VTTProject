@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1.0
+
+### Principais adições
+- **Efeitos sonoros de dados:** som de rolagem sempre que um d20 é rolado e um som especial no 20 natural.
+- **Volume de efeitos sonoros** nas configurações do hub e dentro do jogo.
+
 ## 1.3.0.3
 
 ### Correções

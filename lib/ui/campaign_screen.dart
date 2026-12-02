@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../audio/sfx.dart';
 import '../core/dice.dart';
 import '../audio/music_engine.dart';
 import '../core/image_store.dart';
@@ -630,6 +631,12 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   void _log(Map<String, dynamic> entry) {
     final e = {...entry, 'at': DateTime.now().toIso8601String()};
+    // Som de rolagem quando um d20 é rolado.
+    if (RegExp(r'd20', caseSensitive: false).hasMatch('${entry['expr'] ?? ''}')) {
+      Sfx.diceRoll(AppSettingsScope.of(context).effectiveSfxVolume);
+    }
+    // 20 natural: som de crítico.
+    if (entry['crit'] == 'nat20') Sfx.criticalHit(AppSettingsScope.of(context).effectiveSfxVolume);
     setState(() {
       _rollLog.insert(0, e);
       if (_rollLog.length > 100) _rollLog.removeRange(100, _rollLog.length);

@@ -109,6 +109,12 @@ class SettingsScreen extends StatelessWidget {
                     value: s.menuVolume,
                     onChanged: (v) => s.menuVolume = v,
                   ),
+                  _VolumeSlider(
+                    icon: Icons.graphic_eq,
+                    label: context.tr('settings.sfxVolume'),
+                    value: s.sfxVolume,
+                    onChanged: (v) => s.sfxVolume = v,
+                  ),
                 ],
               ),
             ),

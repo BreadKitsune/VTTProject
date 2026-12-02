@@ -64,6 +64,7 @@ class GameSettingsPanel extends StatelessWidget {
       _slider(s.t('settings.masterVolume'), st.masterVolume, (v) => st.masterVolume = v),
       _slider(s.t('settings.menuVolume'), st.menuVolume, (v) => st.menuVolume = v),
       _slider(s.t('gs.musicVolume'), st.musicVolume, (v) => st.musicVolume = v),
+      _slider(s.t('settings.sfxVolume'), st.sfxVolume, (v) => st.sfxVolume = v),
       SectionTitle(s.t('gs.dice')),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,

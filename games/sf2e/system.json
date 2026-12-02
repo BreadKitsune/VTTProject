@@ -895,7 +895,8 @@
             "pt": "Aumentos de atributo"
           },
           "description": {
-            "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ..."
+            "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ...",
+            "pt": "Além do que a classe dá no 1º nível, você tem quatro aumentos livres em atributos diferentes. No 5º nível e a cada 5 níveis..."
           }
         },
         {
@@ -905,7 +906,8 @@
             "pt": "Diretivas do enviado"
           },
           "description": {
-            "en": "Envoys encourage their allies with directives. A directive is an order that benefits allies who follow it. Envoy directives include a way for the ..."
+            "en": "Envoys encourage their allies with directives. A directive is an order that benefits allies who follow it. Envoy directives include a way for the ...",
+            "pt": "Enviados incentivam os aliados com diretivas: ordens que beneficiam quem as segue. As diretivas do enviado incluem uma forma de..."
           }
         },
         {
@@ -915,7 +917,8 @@
             "pt": "Talentos de enviado"
           },
           "description": {
-            "en": "At 1st level and every even-numbered level, you gain an envoy class feat."
+            "en": "At 1st level and every even-numbered level, you gain an envoy class feat.",
+            "pt": "No 1º nível e em todo nível par, você ganha um talento de enviado."
           }
         },
         {
@@ -925,7 +928,8 @@
             "pt": "Estilo de liderança"
           },
           "description": {
-            "en": "Whether it comes naturally, or you trained for it, you've developed a personal style of leading others. At 1st level, select a leadership style. You ..."
+            "en": "Whether it comes naturally, or you trained for it, you've developed a personal style of leading others. At 1st level, select a leadership style. You ...",
+            "pt": "Por talento natural ou treino, você desenvolveu um estilo próprio de liderar. No 1º nível, escolha um estilo de liderança..."
           }
         },
         {
@@ -935,7 +939,8 @@
             "pt": "Talentos de perícia"
           },
           "description": {
-            "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. You must be trained or better in the corresponding skill to select a skill feat."
+            "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. You must be trained or better in the corresponding skill to select a skill feat.",
+            "pt": "No 2º nível e a cada 2 níveis, você ganha um talento de perícia. Você precisa ser treinado ou melhor na perícia correspondente."
           }
         },
         {
@@ -945,7 +950,8 @@
             "pt": "Aumentos de perícia"
           },
           "description": {
-            "en": "You gain more skill increases than members of other classes. At 2nd level and every level thereafter, you gain a skill increase. You can use this ..."
+            "en": "You gain more skill increases than members of other classes. At 2nd level and every level thereafter, you gain a skill increase. You can use this ...",
+            "pt": "Você ganha mais aumentos de perícia que as outras classes: no 2º nível e em todo nível seguinte, ganha um aumento de perícia..."
           }
         },
         {
@@ -955,7 +961,8 @@
             "pt": "Talento adaptável"
           },
           "description": {
-            "en": "You're quick thinking and adaptable, capable of picking up new skills and talents with little practice or training. During your daily preparations, ..."
+            "en": "You're quick thinking and adaptable, capable of picking up new skills and talents with little practice or training. During your daily preparations, ...",
+            "pt": "Você pensa rápido e se adapta, pegando novas habilidades com pouca prática. Durante as preparações diárias..."
           }
         },
         {
@@ -965,7 +972,8 @@
             "pt": "Talentos gerais"
           },
           "description": {
-            "en": "At 3rd level and every 4 levels thereafter, you gain a general feat."
+            "en": "At 3rd level and every 4 levels thereafter, you gain a general feat.",
+            "pt": "No 3º nível e a cada 4 níveis, você ganha um talento geral."
           }
         },
         {
@@ -975,7 +983,8 @@
             "pt": "Esperto no jogo"
           },
           "description": {
-            "en": "Using your words to influence others is what you do, and you easily recognize when others attempt to use the same tactics against you. You gain a +1 ..."
+            "en": "Using your words to influence others is what you do, and you easily recognize when others attempt to use the same tactics against you. You gain a +1 ...",
+            "pt": "Influenciar os outros com palavras é o que você faz, e você percebe quando tentam o mesmo com você. Você ganha +1..."
           }
         },
         {
@@ -985,7 +994,8 @@
             "pt": "Talentos de ancestralidade"
           },
           "description": {
-            "en": "In addition to the initial ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter."
+            "en": "In addition to the initial ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter.",
+            "pt": "Além do talento de ancestralidade inicial, você ganha um talento de ancestralidade no 5º nível e a cada 4 níveis."
           }
         },
         {
@@ -995,7 +1005,8 @@
             "pt": "Maestria improvisada"
           },
           "description": {
-            "en": "Whether by luck or instinct, you display impressive talent on the fly. You gain the Improvised Mastery action."
+            "en": "Whether by luck or instinct, you display impressive talent on the fly. You gain the Improvised Mastery action.",
+            "pt": "Por sorte ou instinto, você mostra talento impressionante de improviso. Você ganha a ação Maestria improvisada."
           }
         },
         {
@@ -1005,7 +1016,8 @@
             "pt": "Especialização em Percepção"
           },
           "description": {
-            "en": "You have a keen eye for details and always manage to remain alert to threats around you. Your proficiency rank for Perception increases to expert."
+            "en": "You have a keen eye for details and always manage to remain alert to threats around you. Your proficiency rank for Perception increases to expert.",
+            "pt": "Você tem olho para detalhes e fica sempre atento às ameaças. Sua proficiência em Percepção sobe para especialista."
           }
         },
         {
@@ -1015,7 +1027,8 @@
             "pt": "Especialização em armas"
           },
           "description": {
-            "en": "You've learned a few tricks with your weapons. Your proficiency ranks for simple weapons, martial weapons, and unarmed attacks increase to expert. ..."
+            "en": "You've learned a few tricks with your weapons. Your proficiency ranks for simple weapons, martial weapons, and unarmed attacks increase to expert. ...",
+            "pt": "Você aprendeu alguns truques com suas armas. Sua proficiência em armas simples, marciais e ataques desarmados sobe para especialista..."
           }
         },
         {
@@ -1025,7 +1038,8 @@
             "pt": "Especialização em Fortitude"
           },
           "description": {
-            "en": "Your physique is incredibly hardy. Your proficiency rank for Fortitude saves increases to expert."
+            "en": "Your physique is incredibly hardy. Your proficiency rank for Fortitude saves increases to expert.",
+            "pt": "Seu físico é incrivelmente resistente. Sua proficiência em salvamentos de Fortitude sobe para especialista."
           }
         },
         {
@@ -1035,7 +1049,8 @@
             "pt": "Confiança do líder"
           },
           "description": {
-            "en": "Whether you're calm and collected or projecting confidence through gritted teeth, you don't let your team see you lose your cool. You gain the Steel ..."
+            "en": "Whether you're calm and collected or projecting confidence through gritted teeth, you don't let your team see you lose your cool. You gain the Steel ...",
+            "pt": "Calmo ou confiante entre dentes cerrados, você não deixa o grupo te ver perder a cabeça. Você ganha..."
           }
         },
         {
@@ -1045,7 +1060,8 @@
             "pt": "Especialização em armas (dano)"
           },
           "description": {
-            "en": "You've learned how to inflict greater injuries with the weapons you know best. You deal 2 additional damage with weapons and unarmed attacks in which ..."
+            "en": "You've learned how to inflict greater injuries with the weapons you know best. You deal 2 additional damage with weapons and unarmed attacks in which ...",
+            "pt": "Você aprendeu a causar ferimentos maiores com as armas que mais domina. Causa 2 de dano extra com armas e ataques desarmados em que..."
           }
         },
         {
@@ -1055,7 +1071,8 @@
             "pt": "Especialização de enviado"
           },
           "description": {
-            "en": "You've come a long way, and your hands-on experience has improved your skills. Your proficiency rank for your envoy class DC increases to expert."
+            "en": "You've come a long way, and your hands-on experience has improved your skills. Your proficiency rank for your envoy class DC increases to expert.",
+            "pt": "Sua experiência prática melhorou suas habilidades. Sua proficiência na CD de classe de enviado sobe para especialista."
           }
         },
         {
@@ -1065,7 +1082,8 @@
             "pt": "Agenda oculta"
           },
           "description": {
-            "en": "You've become an expert at veiling your schemes. When a creature rolls a critical success to Sense Motive against you, or a skill check to Gather ..."
+            "en": "You've become an expert at veiling your schemes. When a creature rolls a critical success to Sense Motive against you, or a skill check to Gather ...",
+            "pt": "Você virou especialista em esconder seus planos. Quando uma criatura tira sucesso crítico para Perceber Intenção contra você..."
           }
         },
         {
@@ -1075,7 +1093,8 @@
             "pt": "Maestria em Percepção"
           },
           "description": {
-            "en": "Through your adventures, you've developed keen awareness and attention to detail. Your proficiency rank for Perception increases to master."
+            "en": "Through your adventures, you've developed keen awareness and attention to detail. Your proficiency rank for Perception increases to master.",
+            "pt": "Suas aventuras te deram atenção aguçada aos detalhes. Sua proficiência em Percepção sobe para mestre."
           }
         },
         {
@@ -1085,7 +1104,8 @@
             "pt": "Determinação"
           },
           "description": {
-            "en": "You've strengthened your mind with an inner reservoir of determination. Your proficiency rank for Will saves increases to master. When you roll a ..."
+            "en": "You've strengthened your mind with an inner reservoir of determination. Your proficiency rank for Will saves increases to master. When you roll a ...",
+            "pt": "Você fortaleceu a mente com uma reserva interna de determinação. Sua proficiência em Vontade sobe para mestre. Quando você rola..."
           }
         },
         {
@@ -1095,7 +1115,8 @@
             "pt": "Improvisador sagaz"
           },
           "description": {
-            "en": "You can use Improvised Mastery twice per day. Additionally, the first time per day when you roll a natural 1 on a Deception, Diplomacy, or ..."
+            "en": "You can use Improvised Mastery twice per day. Additionally, the first time per day when you roll a natural 1 on a Deception, Diplomacy, or ...",
+            "pt": "Você pode usar Maestria improvisada duas vezes por dia. Além disso, a primeira vez no dia que tirar 1 natural em Enganação, Diplomacia ou..."
           }
         },
         {
@@ -1105,7 +1126,8 @@
             "pt": "Especialização em armadura leve"
           },
           "description": {
-            "en": "You've learned how to dodge while wearing light or no armor. Your proficiency ranks for light armor and unarmored defense increase to expert."
+            "en": "You've learned how to dodge while wearing light or no armor. Your proficiency ranks for light armor and unarmored defense increase to expert.",
+            "pt": "Você aprendeu a se esquivar com armadura leve ou sem armadura. Sua proficiência em armadura leve e defesa sem armadura sobe para especialista."
           }
         },
         {
@@ -1115,7 +1137,8 @@
             "pt": "Estrategista"
           },
           "description": {
-            "en": "When you aren't directing allies, you focus on a situation's shifting circumstances, readying to react. At the end of each of your turns, you gain ..."
+            "en": "When you aren't directing allies, you focus on a situation's shifting circumstances, readying to react. At the end of each of your turns, you gain ...",
+            "pt": "Quando não está dirigindo aliados, você observa a situação e se prepara para reagir. No fim de cada turno, você ganha..."
           }
         },
         {
@@ -1125,7 +1148,8 @@
             "pt": "Maestria em armas"
           },
           "description": {
-            "en": "You know your weapons like you know yourself. Your proficiency ranks for simple and martial weapons and unarmed attacks increase to master."
+            "en": "You know your weapons like you know yourself. Your proficiency ranks for simple and martial weapons and unarmed attacks increase to master.",
+            "pt": "Você conhece suas armas como a si mesmo. Sua proficiência em armas simples, marciais e ataques desarmados sobe para mestre."
           }
         },
         {
@@ -1135,7 +1159,8 @@
             "pt": "Especialização em armas maior"
           },
           "description": {
-            "en": "Your damage from weapon specialization increases to 4 with weapons and unarmed attacks in which you're an expert, 6 if you're a master, and 8 if ..."
+            "en": "Your damage from weapon specialization increases to 4 with weapons and unarmed attacks in which you're an expert, 6 if you're a master, and 8 if ...",
+            "pt": "O dano da especialização em armas sobe para 4 com armas em que você é especialista, 6 se mestre e 8 se..."
           }
         },
         {
@@ -1145,7 +1170,8 @@
             "pt": "Improvisação lendária"
           },
           "description": {
-            "en": "Your improvisation skills have dramatically improved. Improvised Mastery triggers on skill checks using a skill that you don't have legendary ..."
+            "en": "Your improvisation skills have dramatically improved. Improvised Mastery triggers on skill checks using a skill that you don't have legendary ...",
+            "pt": "Sua improvisação melhorou muito. Maestria improvisada passa a funcionar em testes de perícias em que você não é lendário..."
           }
         },
         {
@@ -1155,7 +1181,8 @@
             "pt": "Maestria em Reflexos"
           },
           "description": {
-            "en": "You've learned to move quickly to avoid explosions, dragon's breath, and worse. Your proficiency rank for Reflex saves increases to master. When you ..."
+            "en": "You've learned to move quickly to avoid explosions, dragon's breath, and worse. Your proficiency rank for Reflex saves increases to master. When you ...",
+            "pt": "Você aprendeu a se mover rápido para escapar de explosões, sopros de dragão e coisa pior. Sua proficiência em Reflexos sobe para mestre. Quando..."
           }
         },
         {
@@ -1165,7 +1192,8 @@
             "pt": "Determinação maior"
           },
           "description": {
-            "en": "Your ambition and stubbornness grant you mental resiliency. Your proficiency rank for Will saves increases to legendary. When you roll a success on a ..."
+            "en": "Your ambition and stubbornness grant you mental resiliency. Your proficiency rank for Will saves increases to legendary. When you roll a success on a ...",
+            "pt": "Sua ambição e teimosia dão resiliência mental. Sua proficiência em Vontade sobe para lendário. Quando tira sucesso num..."
           }
         },
         {
@@ -1175,7 +1203,8 @@
             "pt": "Sentidos incríveis"
           },
           "description": {
-            "en": "You notice things that are almost impossible for an ordinary person to detect. Your proficiency rank for Perception increases to legendary."
+            "en": "You notice things that are almost impossible for an ordinary person to detect. Your proficiency rank for Perception increases to legendary.",
+            "pt": "Você nota coisas quase impossíveis de perceber. Sua proficiência em Percepção sobe para lendário."
           }
         },
         {
@@ -1185,7 +1214,8 @@
             "pt": "Inescrutável"
           },
           "description": {
-            "en": "It's nigh impossible for your enemies to unravel your schemes or your long-term plans. When a creature rolls a critical success or success on a ..."
+            "en": "It's nigh impossible for your enemies to unravel your schemes or your long-term plans. When a creature rolls a critical success or success on a ...",
+            "pt": "É quase impossível para os inimigos desvendar seus planos de longo prazo. Quando uma criatura tira sucesso crítico ou sucesso num..."
           }
         },
         {
@@ -1195,7 +1225,8 @@
             "pt": "Maestria em armadura leve"
           },
           "description": {
-            "en": "Your skill with light armor improves, increasing your ability to dodge blows. Your proficiency ranks for light armor and unarmored defense increase ..."
+            "en": "Your skill with light armor improves, increasing your ability to dodge blows. Your proficiency ranks for light armor and unarmored defense increase ...",
+            "pt": "Sua técnica com armadura leve melhora, ajudando a desviar golpes. Sua proficiência em armadura leve e defesa sem armadura sobe..."
           }
         },
         {
@@ -1205,7 +1236,8 @@
             "pt": "Língua de prata"
           },
           "description": {
-            "en": "Your savvy and skill are unparalleled. Your proficiency rank for your envoy class DC increases to master. You gain the following action:"
+            "en": "Your savvy and skill are unparalleled. Your proficiency rank for your envoy class DC increases to master. You gain the following action:",
+            "pt": "Sua astúcia e habilidade não têm igual. Sua proficiência na CD de classe de enviado sobe para mestre. Você ganha a seguinte ação:"
           }
         }
       ],
@@ -1304,7 +1336,8 @@
             "pt": "Ancestralidade e antecedente"
           },
           "description": {
-            "en": "In addition to what you get from your class at 1st level, you have the benefits of your selected ancestry and background."
+            "en": "In addition to what you get from your class at 1st level, you have the benefits of your selected ancestry and background.",
+            "pt": "Além do que a classe dá no 1º nível, você tem os benefícios da ancestralidade e do antecedente escolhidos."
           }
         },
         {
@@ -1314,7 +1347,8 @@
             "pt": "Aumentos de atributo"
           },
           "description": {
-            "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ..."
+            "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ...",
+            "pt": "Além do que a classe dá no 1º nível, você tem quatro aumentos livres em atributos diferentes. No 5º nível e a cada 5 níveis..."
           }
         },
         {
@@ -1324,7 +1358,8 @@
             "pt": "Equipamento personalizado"
           },
           "description": {
-            "en": "You begin with a specialized toolkit called a custom rig. Your custom rig has 1 Bulk and counts as both a commercial repair toolkit plus any one of ..."
+            "en": "You begin with a specialized toolkit called a custom rig. Your custom rig has 1 Bulk and counts as both a commercial repair toolkit plus any one of ...",
+            "pt": "Você começa com um kit especializado chamado equipamento personalizado. Ele tem Volume 1 e conta como um kit de reparos comercial mais um de..."
           }
         },
         {
@@ -1334,7 +1369,8 @@
             "pt": "Exocórtex"
           },
           "description": {
-            "en": "You've constructed a sophisticated program synchronized with your brain that you can use to remotely control a complex device of your own design. ..."
+            "en": "You've constructed a sophisticated program synchronized with your brain that you can use to remotely control a complex device of your own design. ...",
+            "pt": "Você criou um programa sofisticado sincronizado com seu cérebro para controlar à distância um dispositivo complexo projetado por você..."
           }
         },
         {
@@ -1344,7 +1380,8 @@
             "pt": "Talentos de mecânico"
           },
           "description": {
-            "en": "At 1st level and every even-numbered level, you gain a mechanic class feat."
+            "en": "At 1st level and every even-numbered level, you gain a mechanic class feat.",
+            "pt": "No 1º nível e em todo nível par, você ganha um talento de mecânico."
           }
         },
         {
@@ -1354,7 +1391,8 @@
             "pt": "Modificar"
           },
           "description": {
-            "en": "Your custom rig allows you to customize items in your possession on the fly, increasing their effectiveness or versatility for a limited time. You ..."
+            "en": "Your custom rig allows you to customize items in your possession on the fly, increasing their effectiveness or versatility for a limited time. You ...",
+            "pt": "Seu equipamento personalizado permite modificar itens na hora, aumentando a eficácia ou a versatilidade por um tempo. Você..."
           }
         },
         {
@@ -1364,7 +1402,8 @@
             "pt": "Talentos de perícia"
           },
           "description": {
-            "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. You must be trained or better in the corresponding skill to select a skill feat."
+            "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. You must be trained or better in the corresponding skill to select a skill feat.",
+            "pt": "No 2º nível e a cada 2 níveis, você ganha um talento de perícia. Você precisa ser treinado ou melhor na perícia correspondente."
           }
         },
         {
@@ -1374,7 +1413,8 @@
             "pt": "Talentos gerais"
           },
           "description": {
-            "en": "At 3rd level and every 4 levels thereafter, you gain a general feat."
+            "en": "At 3rd level and every 4 levels thereafter, you gain a general feat.",
+            "pt": "No 3º nível e a cada 4 níveis, você ganha um talento geral."
           }
         },
         {
@@ -1384,7 +1424,8 @@
             "pt": "Engenhosidade do mecânico"
           },
           "description": {
-            "en": "At 3rd, 7th, and 15th level, you gain an additional skill increase you can apply only to Computers or Crafting. You also gain an additional skill ..."
+            "en": "At 3rd, 7th, and 15th level, you gain an additional skill increase you can apply only to Computers or Crafting. You also gain an additional skill ...",
+            "pt": "No 3º, 7º e 15º níveis, você ganha um aumento de perícia extra que só pode ir para Computação ou Fabricação. Também ganha outro..."
           }
         },
         {
@@ -1394,7 +1435,8 @@
             "pt": "Exocórtex móvel"
           },
           "description": {
-            "en": "You've upgraded your exocortex, making devices connected to it more mobile or nimble. This effect depends on the exocortex you selected. If you have ..."
+            "en": "You've upgraded your exocortex, making devices connected to it more mobile or nimble. This effect depends on the exocortex you selected. If you have ...",
+            "pt": "Você melhorou seu exocórtex, deixando os dispositivos ligados a ele mais móveis ou ágeis. O efeito depende do exocórtex escolhido..."
           }
         },
         {
@@ -1404,7 +1446,8 @@
             "pt": "Aumentos de perícia"
           },
           "description": {
-            "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use this increase to either become trained in one skill you’re ..."
+            "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use this increase to either become trained in one skill you’re ...",
+            "pt": "No 3º nível e a cada 2 níveis, você ganha um aumento de perícia. Use para ficar treinado numa perícia que você não tem..."
           }
         },
         {
@@ -1414,7 +1457,8 @@
             "pt": "Especialização em Vontade"
           },
           "description": {
-            "en": "Your mental defenses grow stronger. Your proficiency rank for Will saves increases to expert."
+            "en": "Your mental defenses grow stronger. Your proficiency rank for Will saves increases to expert.",
+            "pt": "Suas defesas mentais ficam mais fortes. Sua proficiência em Vontade sobe para especialista."
           }
         },
         {
@@ -1424,7 +1468,8 @@
             "pt": "Talentos de ancestralidade"
           },
           "description": {
-            "en": "In addition to the ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter."
+            "en": "In addition to the ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter.",
+            "pt": "Além do talento de ancestralidade inicial, você ganha um talento de ancestralidade no 5º nível e a cada 4 níveis."
           }
         },
         {
@@ -1434,7 +1479,8 @@
             "pt": "Personalizações de dano"
           },
           "description": {
-            "en": "You've developed the tools to transmute energy from one type to another and solved the complex calculations required to add versatility to your ..."
+            "en": "You've developed the tools to transmute energy from one type to another and solved the complex calculations required to add versatility to your ...",
+            "pt": "Você desenvolveu ferramentas para transformar um tipo de energia em outro e resolveu os cálculos para dar versatilidade ao seu..."
           }
         },
         {
@@ -1444,7 +1490,8 @@
             "pt": "Especialização em armas de mecânico"
           },
           "description": {
-            "en": "You know how to use weapons to your best advantage. Your proficiency ranks for simple weapons, martial weapons, and unarmed attacks increase to ..."
+            "en": "You know how to use weapons to your best advantage. Your proficiency ranks for simple weapons, martial weapons, and unarmed attacks increase to ...",
+            "pt": "Você sabe tirar o melhor das armas. Sua proficiência em armas simples, marciais e ataques desarmados sobe para..."
           }
         },
         {
@@ -1454,7 +1501,8 @@
             "pt": "Especialização em Reflexos"
           },
           "description": {
-            "en": "More than a few mishaps in the garage have taught you the value of moving quickly. Your proficiency rank for Reflex saves increases to master. When ..."
+            "en": "More than a few mishaps in the garage have taught you the value of moving quickly. Your proficiency rank for Reflex saves increases to master. When ...",
+            "pt": "Vários acidentes na oficina te ensinaram o valor de se mover rápido. Sua proficiência em Reflexos sobe para mestre. Quando..."
           }
         },
         {
@@ -1464,7 +1512,8 @@
             "pt": "Especialização em armas (dano)"
           },
           "description": {
-            "en": "Your weapons hurt. You deal 2 additional damage with weapons and unarmed attacks in which you’re an expert. This damage increases to 3 if you’re a ..."
+            "en": "Your weapons hurt. You deal 2 additional damage with weapons and unarmed attacks in which you’re an expert. This damage increases to 3 if you’re a ...",
+            "pt": "Suas armas machucam. Você causa 2 de dano extra com armas e ataques desarmados em que é especialista. Sobe para 3 se for..."
           }
         },
         {
@@ -1474,7 +1523,8 @@
             "pt": "Especialização mecânica"
           },
           "description": {
-            "en": "Your skill as a mechanic has improved. Your proficiency rank for your mechanic class DC increases to expert."
+            "en": "Your skill as a mechanic has improved. Your proficiency rank for your mechanic class DC increases to expert.",
+            "pt": "Sua técnica de mecânico melhorou. Sua proficiência na CD de classe de mecânico sobe para especialista."
           }
         },
         {
@@ -1484,7 +1534,8 @@
             "pt": "Modificações remotas"
           },
           "description": {
-            "en": "You can remotely mod your exocortex. The range at which you can Modify your exocortex (and its weapons, if applicable) increases to 60 feet. At 15th ..."
+            "en": "You can remotely mod your exocortex. The range at which you can Modify your exocortex (and its weapons, if applicable) increases to 60 feet. At 15th ...",
+            "pt": "Você pode modificar seu exocórtex à distância. O alcance para Modificar o exocórtex (e as armas dele) sobe para 18 m. No 15º..."
           }
         },
         {
@@ -1494,7 +1545,8 @@
             "pt": "Especialização em armadura média"
           },
           "description": {
-            "en": "You’ve learned to better defend yourself against attacks. Your proficiency ranks for light armor, medium armor, and unarmored defense increase to ..."
+            "en": "You’ve learned to better defend yourself against attacks. Your proficiency ranks for light armor, medium armor, and unarmored defense increase to ...",
+            "pt": "Você aprendeu a se defender melhor. Sua proficiência em armadura leve, média e defesa sem armadura sobe para..."
           }
         },
         {
@@ -1504,7 +1556,8 @@
             "pt": "Maestria em Percepção"
           },
           "description": {
-            "en": "Your attention to detail keeps you alert to threats around you. Your proficiency rank for Perception increases to master."
+            "en": "Your attention to detail keeps you alert to threats around you. Your proficiency rank for Perception increases to master.",
+            "pt": "Sua atenção aos detalhes te deixa alerta às ameaças. Sua proficiência em Percepção sobe para mestre."
           }
         },
         {
@@ -1514,7 +1567,8 @@
             "pt": "Modificações duradouras"
           },
           "description": {
-            "en": "You build your customizations to last. Each day, during your daily preparations, Modify one item. This mod is an enduring mod and lasts for 24 hours."
+            "en": "You build your customizations to last. Each day, during your daily preparations, Modify one item. This mod is an enduring mod and lasts for 24 hours.",
+            "pt": "Suas modificações são feitas para durar. Todo dia, nas preparações diárias, Modifique um item: essa modificação dura 24 horas."
           }
         },
         {
@@ -1524,7 +1578,8 @@
             "pt": "Resistência impressionante"
           },
           "description": {
-            "en": "You’re accustomed to working long hours in cramped or extreme conditions. Your proficiency rank for Fortitude saves increases to master. When you ..."
+            "en": "You’re accustomed to working long hours in cramped or extreme conditions. Your proficiency rank for Fortitude saves increases to master. When you ...",
+            "pt": "Você está acostumado a longas horas em condições apertadas ou extremas. Sua proficiência em Fortitude sobe para mestre. Quando..."
           }
         },
         {
@@ -1534,7 +1589,8 @@
             "pt": "Maestria em armas de mecânico"
           },
           "description": {
-            "en": "You fully understand the intricacies of weapons. Your proficiency ranks for simple weapons, martial weapons, and unarmed attacks increase to master."
+            "en": "You fully understand the intricacies of weapons. Your proficiency ranks for simple weapons, martial weapons, and unarmed attacks increase to master.",
+            "pt": "Você entende a fundo o funcionamento das armas. Sua proficiência em armas simples, marciais e ataques desarmados sobe para mestre."
           }
         },
         {
@@ -1544,7 +1600,8 @@
             "pt": "Especialização em armas maior"
           },
           "description": {
-            "en": "Your damage from weapon specialization increases to 4 with weapons and unarmed attacks in which you’re an expert, 6 if you’re master, and 8 if you’re ..."
+            "en": "Your damage from weapon specialization increases to 4 with weapons and unarmed attacks in which you’re an expert, 6 if you’re master, and 8 if you’re ...",
+            "pt": "O dano da especialização em armas sobe para 4 com armas em que você é especialista, 6 se mestre e 8 se..."
           }
         },
         {
@@ -1554,7 +1611,8 @@
             "pt": "Modificações múltiplas"
           },
           "description": {
-            "en": "You’ve learned to install multiple mods at once. Whenever you Modify an item, you can select two mods you know, instead of one, to apply to an item."
+            "en": "You’ve learned to install multiple mods at once. Whenever you Modify an item, you can select two mods you know, instead of one, to apply to an item.",
+            "pt": "Você aprendeu a instalar várias modificações de uma vez. Ao Modificar um item, escolha duas modificações que conhece em vez de uma."
           }
         },
         {
@@ -1564,7 +1622,8 @@
             "pt": "Olho crítico"
           },
           "description": {
-            "en": "You’ve got an eye for detail and notice the almost imperceptible. Your proficiency rank for Perception increases to legendary."
+            "en": "You’ve got an eye for detail and notice the almost imperceptible. Your proficiency rank for Perception increases to legendary.",
+            "pt": "Você tem olho para detalhes e nota o quase imperceptível. Sua proficiência em Percepção sobe para lendário."
           }
         },
         {
@@ -1574,7 +1633,8 @@
             "pt": "Maestria mecânica"
           },
           "description": {
-            "en": "You’re one of the most skilled mechanics out there. Your proficiency rank for your mechanic class DC increases to master."
+            "en": "You’re one of the most skilled mechanics out there. Your proficiency rank for your mechanic class DC increases to master.",
+            "pt": "Você é um dos mecânicos mais habilidosos que existem. Sua proficiência na CD de classe de mecânico sobe para mestre."
           }
         },
         {
@@ -1584,7 +1644,8 @@
             "pt": "Modificações instantâneas"
           },
           "description": {
-            "en": "You can customize objects on the fly. Once per round, you can Modify as a free action, rather than as 1 action."
+            "en": "You can customize objects on the fly. Once per round, you can Modify as a free action, rather than as 1 action.",
+            "pt": "Você personaliza objetos na hora. Uma vez por rodada, pode Modificar como ação livre em vez de 1 ação."
           }
         },
         {
@@ -1594,7 +1655,8 @@
             "pt": "Maestria em armadura média"
           },
           "description": {
-            "en": "Your skill with armor improves, helping you mitigate more blows. Your proficiency ranks for light and medium armor, as well as for unarmored defense, ..."
+            "en": "Your skill with armor improves, helping you mitigate more blows. Your proficiency ranks for light and medium armor, as well as for unarmored defense, ...",
+            "pt": "Sua técnica com armadura melhora, amortecendo mais golpes. Sua proficiência em armadura leve, média e defesa sem armadura..."
           }
         }
       ],
@@ -1660,7 +1722,8 @@
             "pt": "Aumentos de atributo"
           },
           "description": {
-            "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ..."
+            "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ...",
+            "pt": "Além do que a classe dá no 1º nível, você tem quatro aumentos livres em atributos diferentes. No 5º nível e a cada 5 níveis..."
           }
         },
         {
@@ -1670,7 +1733,8 @@
             "pt": "Conexão"
           },
           "description": {
-            "en": "All mystics have a supernatural connection with a cosmic force that grants magical powers. The exact nature of your connection can vary widely—you ..."
+            "en": "All mystics have a supernatural connection with a cosmic force that grants magical powers. The exact nature of your connection can vary widely—you ...",
+            "pt": "Todo místico tem uma conexão sobrenatural com uma força cósmica que dá poderes mágicos. A natureza exata da conexão varia muito..."
           }
         },
         {
@@ -1680,7 +1744,8 @@
             "pt": "Epifania inicial"
           },
           "description": {
-            "en": "You discover the basic truth of your connection. You learn your chosen connection's initial epiphany spell. Epiphany spells are a type of focus ..."
+            "en": "You discover the basic truth of your connection. You learn your chosen connection's initial epiphany spell. Epiphany spells are a type of focus ...",
+            "pt": "Você descobre a verdade básica da sua conexão e aprende a magia de epifania inicial dela. Epifanias são um tipo de magia de foco..."
           }
         },
         {
@@ -1690,7 +1755,8 @@
             "pt": "Vínculo místico"
           },
           "description": {
-            "en": "You form a bond between yourself and others, most typically your closest companions. Forming bonds is different for every mystic but always involves ..."
+            "en": "You form a bond between yourself and others, most typically your closest companions. Forming bonds is different for every mystic but always involves ...",
+            "pt": "Você forma um vínculo entre você e outros, em geral os companheiros mais próximos. Cada místico faz isso de um jeito, mas sempre envolve..."
           }
         },
         {
@@ -1700,7 +1766,8 @@
             "pt": "Conjuração do místico"
           },
           "description": {
-            "en": "You are a spellcaster and can cast spells using the Cast a Spell activity. As a mystic, when you cast spells, you might intone a prayer or hum a song ..."
+            "en": "You are a spellcaster and can cast spells using the Cast a Spell activity. As a mystic, when you cast spells, you might intone a prayer or hum a song ...",
+            "pt": "Você é um conjurador e pode Conjurar uma Magia. Ao conjurar, o místico pode entoar uma prece ou cantarolar..."
           }
         },
         {
@@ -1710,7 +1777,8 @@
             "pt": "Repertório de magias"
           },
           "description": {
-            "en": "The collection of spells you can cast is called your spell repertoire. At 1st level, you learn two 1st-rank spells of your choice and four cantrips ..."
+            "en": "The collection of spells you can cast is called your spell repertoire. At 1st level, you learn two 1st-rank spells of your choice and four cantrips ...",
+            "pt": "As magias que você sabe conjurar formam seu repertório. No 1º nível, você aprende duas magias de 1º grau à sua escolha e quatro truques..."
           }
         },
         {
@@ -1720,7 +1788,8 @@
             "pt": "Rede de vitalidade"
           },
           "description": {
-            "en": "Your soul supports a network of energy that connects and heals those in your bond. Your vitality network has a maximum capacity equal to 6 + 4 Hit ..."
+            "en": "Your soul supports a network of energy that connects and heals those in your bond. Your vitality network has a maximum capacity equal to 6 + 4 Hit ...",
+            "pt": "Sua alma sustenta uma rede de energia que liga e cura quem está no seu vínculo. A rede de vitalidade tem capacidade de 6 + 4 PV..."
           }
         },
         {
@@ -1730,7 +1799,8 @@
             "pt": "Talentos de místico"
           },
           "description": {
-            "en": "At 2nd level and every even-numbered level, you gain a mystic class feat."
+            "en": "At 2nd level and every even-numbered level, you gain a mystic class feat.",
+            "pt": "No 2º nível e em todo nível par, você ganha um talento de místico."
           }
         },
         {
@@ -1740,7 +1810,8 @@
             "pt": "Talentos de perícia"
           },
           "description": {
-            "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. You must be trained or better in the corresponding skill to select a skill feat."
+            "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. You must be trained or better in the corresponding skill to select a skill feat.",
+            "pt": "No 2º nível e a cada 2 níveis, você ganha um talento de perícia. Você precisa ser treinado ou melhor na perícia correspondente."
           }
         },
         {
@@ -1750,7 +1821,8 @@
             "pt": "Talentos gerais"
           },
           "description": {
-            "en": "At 3rd level and every 4 levels thereafter, you gain a general feat. General feats are listed in Chapter 5."
+            "en": "At 3rd level and every 4 levels thereafter, you gain a general feat. General feats are listed in Chapter 5.",
+            "pt": "No 3º nível e a cada 4 níveis, você ganha um talento geral."
           }
         },
         {
@@ -1760,7 +1832,8 @@
             "pt": "Chat em grupo"
           },
           "description": {
-            "en": "Creatures in your bond can communicate telepathically while within 120 feet of one another. As long as two bonded creatures are on the same plane of ..."
+            "en": "Creatures in your bond can communicate telepathically while within 120 feet of one another. As long as two bonded creatures are on the same plane of ...",
+            "pt": "As criaturas do seu vínculo podem se comunicar por telepatia a até 36 m umas das outras. Desde que duas estejam no mesmo plano..."
           }
         },
         {
@@ -1770,7 +1843,8 @@
             "pt": "Especialização em Reflexos"
           },
           "description": {
-            "en": "Your connection blesses you with insight that helps you dodge danger. Your proficiency rank for Reflex saves increases to expert."
+            "en": "Your connection blesses you with insight that helps you dodge danger. Your proficiency rank for Reflex saves increases to expert.",
+            "pt": "Sua conexão te abençoa com intuição para escapar do perigo. Sua proficiência em Reflexos sobe para especialista."
           }
         },
         {
@@ -1780,7 +1854,8 @@
             "pt": "Magias marcantes"
           },
           "description": {
-            "en": "You've learned to cast some of your spells more flexibly, granting you extra control over your spellcasting. For each spell rank you have access to, ..."
+            "en": "You've learned to cast some of your spells more flexibly, granting you extra control over your spellcasting. For each spell rank you have access to, ...",
+            "pt": "Você aprendeu a conjurar algumas magias com mais flexibilidade. Para cada grau de magia a que tem acesso..."
           }
         },
         {
@@ -1790,7 +1865,8 @@
             "pt": "Aumentos de perícia"
           },
           "description": {
-            "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use an increase to either become trained in one skill you're untrained ..."
+            "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use an increase to either become trained in one skill you're untrained ...",
+            "pt": "No 3º nível e a cada 2 níveis, você ganha um aumento de perícia. Use para ficar treinado numa perícia em que é destreinado..."
           }
         },
         {
@@ -1800,7 +1876,8 @@
             "pt": "Talentos de ancestralidade"
           },
           "description": {
-            "en": "In addition to the initial ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter. The list of ancestry ..."
+            "en": "In addition to the initial ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter. The list of ancestry ...",
+            "pt": "Além do talento de ancestralidade inicial, você ganha um talento de ancestralidade no 5º nível e a cada 4 níveis..."
           }
         },
         {
@@ -1810,7 +1887,8 @@
             "pt": "Especialização em Fortitude"
           },
           "description": {
-            "en": "Your physique has grown hardier from your adventures. Your proficiency rank for Fortitude saves increases to expert."
+            "en": "Your physique has grown hardier from your adventures. Your proficiency rank for Fortitude saves increases to expert.",
+            "pt": "Seu físico ficou mais resistente com as aventuras. Sua proficiência em Fortitude sobe para especialista."
           }
         },
         {
@@ -1820,7 +1898,8 @@
             "pt": "Conjurador especialista"
           },
           "description": {
-            "en": "You've formed a more powerful bond with your connection. Your proficiency ranks for spell attack modifiers and spell DCs increase to expert."
+            "en": "You've formed a more powerful bond with your connection. Your proficiency ranks for spell attack modifiers and spell DCs increase to expert.",
+            "pt": "Seu vínculo com a conexão ficou mais forte. Sua proficiência em ataque e CD de magia sobe para especialista."
           }
         },
         {
@@ -1830,7 +1909,8 @@
             "pt": "Alma resiliente"
           },
           "description": {
-            "en": "The links to your connection and your bonded companions bolster your soul against doubt. Your proficiency rank for Will saves increases to master. ..."
+            "en": "The links to your connection and your bonded companions bolster your soul against doubt. Your proficiency rank for Will saves increases to master. ...",
+            "pt": "As ligações com a conexão e com os companheiros fortalecem sua alma contra a dúvida. Sua proficiência em Vontade sobe para mestre..."
           }
         },
         {
@@ -1840,7 +1920,8 @@
             "pt": "Especialização em Percepção"
           },
           "description": {
-            "en": "You remain alert to threats around you. Your proficiency rank for Perception increases to expert."
+            "en": "You remain alert to threats around you. Your proficiency rank for Perception increases to expert.",
+            "pt": "Você fica atento às ameaças ao redor. Sua proficiência em Percepção sobe para especialista."
           }
         },
         {
@@ -1850,7 +1931,8 @@
             "pt": "Especialização em armas"
           },
           "description": {
-            "en": "You win battles with basic weapons. Your proficiency rank for simple weapons and unarmed attacks increases to expert."
+            "en": "You win battles with basic weapons. Your proficiency rank for simple weapons and unarmed attacks increases to expert.",
+            "pt": "Você vence batalhas com armas básicas. Sua proficiência em armas simples e ataques desarmados sobe para especialista."
           }
         },
         {
@@ -1860,7 +1942,8 @@
             "pt": "Especialização em armadura"
           },
           "description": {
-            "en": "The bonds you've forged protect you like supernatural armor. Your proficiency rank in light armor and unarmored defense increases to expert."
+            "en": "The bonds you've forged protect you like supernatural armor. Your proficiency rank in light armor and unarmored defense increases to expert.",
+            "pt": "Os vínculos que você criou te protegem como uma armadura sobrenatural. Sua proficiência em armadura leve e defesa sem armadura sobe para especialista."
           }
         },
         {
@@ -1870,7 +1953,8 @@
             "pt": "Especialização em armas (dano)"
           },
           "description": {
-            "en": "You've learned to protect yourself and your allies with your weapons. You deal 2 additional damage with weapons and unarmed attacks in which you're ..."
+            "en": "You've learned to protect yourself and your allies with your weapons. You deal 2 additional damage with weapons and unarmed attacks in which you're ...",
+            "pt": "Você aprendeu a proteger a si e aos aliados com suas armas. Causa 2 de dano extra com armas e ataques desarmados em que..."
           }
         },
         {
@@ -1880,7 +1964,8 @@
             "pt": "Conjurador mestre"
           },
           "description": {
-            "en": "You channel magic through your connection. Your proficiency ranks for spell attack modifiers and spell DCs increase to master."
+            "en": "You channel magic through your connection. Your proficiency ranks for spell attack modifiers and spell DCs increase to master.",
+            "pt": "Você canaliza magia pela sua conexão. Sua proficiência em ataque e CD de magia sobe para mestre."
           }
         },
         {
@@ -1890,7 +1975,8 @@
             "pt": "Conjurador lendário"
           },
           "description": {
-            "en": "Magic flows through your every pore. Your proficiency ranks for spell attack modifiers and spell DCs increase to legendary."
+            "en": "Magic flows through your every pore. Your proficiency ranks for spell attack modifiers and spell DCs increase to legendary.",
+            "pt": "A magia flui por todos os seus poros. Sua proficiência em ataque e CD de magia sobe para lendário."
           }
         },
         {
@@ -1900,7 +1986,8 @@
             "pt": "Harmonia perfeita"
           },
           "description": {
-            "en": "You discover the ultimate truth of your connection and its role as a foundation of the cosmos. You learn your chosen connection's perfect harmony."
+            "en": "You discover the ultimate truth of your connection and its role as a foundation of the cosmos. You learn your chosen connection's perfect harmony.",
+            "pt": "Você descobre a verdade suprema da sua conexão e seu papel como base do cosmos. Aprende a harmonia perfeita da sua conexão."
           }
         },
         {
@@ -1910,7 +1997,8 @@
             "pt": "Transcendência"
           },
           "description": {
-            "en": "You're an embodiment of your connection and manifest your transcendence with miraculous spells. Add two common 10th-rank spells of your tradition to ..."
+            "en": "You're an embodiment of your connection and manifest your transcendence with miraculous spells. Add two common 10th-rank spells of your tradition to ...",
+            "pt": "Você encarna sua conexão e manifesta a transcendência com magias milagrosas. Adicione duas magias comuns de 10º grau da sua tradição..."
           }
         }
       ],
@@ -2005,7 +2093,8 @@
             "pt": "Aumentos de atributo"
           },
           "description": {
-            "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ..."
+            "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ...",
+            "pt": "Além do que a classe dá no 1º nível, você tem quatro aumentos livres em atributos diferentes. No 5º nível e a cada 5 níveis..."
           }
         },
         {
@@ -2015,7 +2104,8 @@
             "pt": "Talentos de operativo"
           },
           "description": {
-            "en": "At 1st level and every even-numbered level, you gain an operative class feat."
+            "en": "At 1st level and every even-numbered level, you gain an operative class feat.",
+            "pt": "No 1º nível e em todo nível par, você ganha um talento de operativo."
           }
         },
         {
@@ -2025,7 +2115,8 @@
             "pt": "Especialização do operativo"
           },
           "description": {
-            "en": "As an operative, you have a particular set of skills based on your tactical style. These different specializations help define your character and the ..."
+            "en": "As an operative, you have a particular set of skills based on your tactical style. These different specializations help define your character and the ...",
+            "pt": "Como operativo, você tem um conjunto de perícias baseado no seu estilo tático. Essas especializações definem seu personagem e..."
           }
         },
         {
@@ -2035,7 +2126,8 @@
             "pt": "Atirador de precisão"
           },
           "description": {
-            "en": "You can spot a target's weak points, letting you deal additional precision damage with most types of ranged weapons. You gain the Aim action."
+            "en": "You can spot a target's weak points, letting you deal additional precision damage with most types of ranged weapons. You gain the Aim action.",
+            "pt": "Você enxerga os pontos fracos do alvo e causa dano de precisão extra com a maioria das armas à distância. Você ganha a ação Mirar."
           }
         },
         {
@@ -2045,7 +2137,8 @@
             "pt": "Talentos de perícia"
           },
           "description": {
-            "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. You must be trained or better in the corresponding skill to select a skill feat."
+            "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. You must be trained or better in the corresponding skill to select a skill feat.",
+            "pt": "No 2º nível e a cada 2 níveis, você ganha um talento de perícia. Você precisa ser treinado ou melhor na perícia correspondente."
           }
         },
         {
@@ -2055,7 +2148,8 @@
             "pt": "Focado"
           },
           "description": {
-            "en": "You're highly focused on your target and able to discern their moves. When you roll a success on a Reflex or Will save against your mark, you get a ..."
+            "en": "You're highly focused on your target and able to discern their moves. When you roll a success on a Reflex or Will save against your mark, you get a ...",
+            "pt": "Você foca no alvo e prevê os movimentos dele. Quando tira sucesso em Reflexos ou Vontade contra sua marca, você obtém..."
           }
         },
         {
@@ -2065,7 +2159,8 @@
             "pt": "Talentos gerais"
           },
           "description": {
-            "en": "At 3rd level and every 4 levels thereafter, you gain a general feat."
+            "en": "At 3rd level and every 4 levels thereafter, you gain a general feat.",
+            "pt": "No 3º nível e a cada 4 níveis, você ganha um talento geral."
           }
         },
         {
@@ -2075,7 +2170,8 @@
             "pt": "Aumentos de perícia"
           },
           "description": {
-            "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use this increase to either become trained in one skill you're ..."
+            "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use this increase to either become trained in one skill you're ...",
+            "pt": "No 3º nível e a cada 2 níveis, você ganha um aumento de perícia. Use para ficar treinado numa perícia..."
           }
         },
         {
@@ -2085,7 +2181,8 @@
             "pt": "Conjunto de perícias especializado"
           },
           "description": {
-            "en": "At 3rd level, 7th level, and 15th level, you gain a skill feat. This feat must be for the trained skill from your operative's specialization."
+            "en": "At 3rd level, 7th level, and 15th level, you gain a skill feat. This feat must be for the trained skill from your operative's specialization.",
+            "pt": "No 3º, 7º e 15º níveis, você ganha um talento de perícia, que precisa ser da perícia treinada da sua especialização."
           }
         },
         {
@@ -2095,7 +2192,8 @@
             "pt": "Talentos de ancestralidade"
           },
           "description": {
-            "en": "In addition to the initial ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter."
+            "en": "In addition to the initial ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter.",
+            "pt": "Além do talento de ancestralidade inicial, você ganha um talento de ancestralidade no 5º nível e a cada 4 níveis."
           }
         },
         {
@@ -2105,7 +2203,8 @@
             "pt": "Atirador mestre"
           },
           "description": {
-            "en": "You are a highly skilled sharpshooter and never go anywhere without your gun. Your proficiency rank increases to master with simple and martial guns, ..."
+            "en": "You are a highly skilled sharpshooter and never go anywhere without your gun. Your proficiency rank increases to master with simple and martial guns, ...",
+            "pt": "Você é um atirador muito habilidoso e nunca sai sem sua arma. Sua proficiência sobe para mestre com armas de fogo simples e marciais..."
           }
         },
         {
@@ -2115,7 +2214,8 @@
             "pt": "Operador urbano"
           },
           "description": {
-            "en": "You are accustomed to urban environments and can move swiftly through a crowded cityscape. You ignore difficult terrain in urban environments, and ..."
+            "en": "You are accustomed to urban environments and can move swiftly through a crowded cityscape. You ignore difficult terrain in urban environments, and ...",
+            "pt": "Você está acostumado a cidades e se move rápido em meio à multidão. Ignora terreno difícil em ambientes urbanos e..."
           }
         },
         {
@@ -2125,7 +2225,8 @@
             "pt": "Vantagem do operativo"
           },
           "description": {
-            "en": "You've developed keen awareness and attention to detail. Your proficiency rank for Perception increases to master. In addition, you gain a +2 ..."
+            "en": "You've developed keen awareness and attention to detail. Your proficiency rank for Perception increases to master. In addition, you gain a +2 ...",
+            "pt": "Você desenvolveu atenção aguçada aos detalhes. Sua proficiência em Percepção sobe para mestre. Além disso, ganha +2..."
           }
         },
         {
@@ -2135,7 +2236,8 @@
             "pt": "Maestria em Reflexos"
           },
           "description": {
-            "en": "You've learned to move quickly to avoid explosions, sentry turrets, and worse. Your proficiency rank for Reflex saves increases to master. When you ..."
+            "en": "You've learned to move quickly to avoid explosions, sentry turrets, and worse. Your proficiency rank for Reflex saves increases to master. When you ...",
+            "pt": "Você aprendeu a se mover rápido para fugir de explosões, torretas e coisa pior. Sua proficiência em Reflexos sobe para mestre. Quando..."
           }
         },
         {
@@ -2145,7 +2247,8 @@
             "pt": "Especialização em armas (dano)"
           },
           "description": {
-            "en": "You've learned how to inflict greater injuries with the weapons you know best. You deal 2 additional damage with weapons and unarmed attacks in which ..."
+            "en": "You've learned how to inflict greater injuries with the weapons you know best. You deal 2 additional damage with weapons and unarmed attacks in which ...",
+            "pt": "Você aprendeu a causar ferimentos maiores com as armas que mais domina. Causa 2 de dano extra com armas e ataques desarmados em que..."
           }
         },
         {
@@ -2155,7 +2258,8 @@
             "pt": "Resiliência do operativo"
           },
           "description": {
-            "en": "You have a hardy physique. Your proficiency rank for Fortitude saves increases to expert."
+            "en": "You have a hardy physique. Your proficiency rank for Fortitude saves increases to expert.",
+            "pt": "Seu físico é resistente. Sua proficiência em Fortitude sobe para especialista."
           }
         },
         {
@@ -2165,7 +2269,8 @@
             "pt": "Em movimento"
           },
           "description": {
-            "en": "You gain a +5-foot status bonus to your Speed. This increases to a +10-foot status bonus to your Speed at 16th level."
+            "en": "You gain a +5-foot status bonus to your Speed. This increases to a +10-foot status bonus to your Speed at 16th level.",
+            "pt": "Você ganha +1,5 m de bônus de estado no Deslocamento, que sobe para +3 m no 16º nível."
           }
         },
         {
@@ -2175,7 +2280,8 @@
             "pt": "Especialização de operativo"
           },
           "description": {
-            "en": "Your techniques are now harder to resist. Your proficiency rank for your operative class DC increases to expert."
+            "en": "Your techniques are now harder to resist. Your proficiency rank for your operative class DC increases to expert.",
+            "pt": "Suas técnicas ficam mais difíceis de resistir. Sua proficiência na CD de classe de operativo sobe para especialista."
           }
         },
         {
@@ -2185,7 +2291,8 @@
             "pt": "Atirador lendário"
           },
           "description": {
-            "en": "You're a local legend who's known for your prowess with weaponry. Your proficiency rank increases to legendary with simple and martial guns, and to ..."
+            "en": "You're a local legend who's known for your prowess with weaponry. Your proficiency rank increases to legendary with simple and martial guns, and to ...",
+            "pt": "Você é uma lenda local pela habilidade com armas. Sua proficiência sobe para lendário com armas de fogo simples e marciais, e para..."
           }
         },
         {
@@ -2195,7 +2302,8 @@
             "pt": "Especialização em armadura leve"
           },
           "description": {
-            "en": "You've learned how to dodge while wearing light or no armor. Your proficiency ranks for light armor and unarmored defense increase to expert."
+            "en": "You've learned how to dodge while wearing light or no armor. Your proficiency ranks for light armor and unarmored defense increase to expert.",
+            "pt": "Você aprendeu a se esquivar com armadura leve ou sem armadura. Sua proficiência em armadura leve e defesa sem armadura sobe para especialista."
           }
         },
         {
@@ -2205,7 +2313,8 @@
             "pt": "Mira crítica"
           },
           "description": {
-            "en": "The first time in each round when you Aim and successfully make a ranged Strike against your mark, add your weapon's critical specialization effect ..."
+            "en": "The first time in each round when you Aim and successfully make a ranged Strike against your mark, add your weapon's critical specialization effect ...",
+            "pt": "A primeira vez em cada rodada que você Mirar e acertar um Golpe à distância na sua marca, adicione o efeito de especialização crítica da arma..."
           }
         },
         {
@@ -2215,7 +2324,8 @@
             "pt": "Especialização em armas maior"
           },
           "description": {
-            "en": "Your damage from weapon specialization increases to 4 with weapons and unarmed attacks in which you're an expert, 6 if you're a master, and 8 if ..."
+            "en": "Your damage from weapon specialization increases to 4 with weapons and unarmed attacks in which you're an expert, 6 if you're a master, and 8 if ...",
+            "pt": "O dano da especialização em armas sobe para 4 com armas em que você é especialista, 6 se mestre e 8 se..."
           }
         },
         {
@@ -2225,7 +2335,8 @@
             "pt": "Determinação"
           },
           "description": {
-            "en": "You've steeled your mind with resolve. Your proficiency rank for Will saves increases to master. When you roll a success on a Will save, you get a ..."
+            "en": "You've steeled your mind with resolve. Your proficiency rank for Will saves increases to master. When you roll a success on a Will save, you get a ...",
+            "pt": "Você fortaleceu a mente com determinação. Sua proficiência em Vontade sobe para mestre. Quando tira sucesso em Vontade, obtém..."
           }
         },
         {
@@ -2235,7 +2346,8 @@
             "pt": "Barragem tática"
           },
           "description": {
-            "en": "You unleash a devastating barrage of attacks upon your mark. Your multiple attack penalty for attacks against your mark is –3 (–2 with an agile ..."
+            "en": "You unleash a devastating barrage of attacks upon your mark. Your multiple attack penalty for attacks against your mark is –3 (–2 with an agile ...",
+            "pt": "Você despeja uma barragem devastadora sobre sua marca. Sua penalidade de ataques múltiplos contra a marca é −3 (−2 com arma ágil)..."
           }
         },
         {
@@ -2245,7 +2357,8 @@
             "pt": "Renome galáctico"
           },
           "description": {
-            "en": "Your reputation as a shooter precedes you wherever you go in the galaxy. Your proficiency rank increases to legendary with advanced guns. Your ..."
+            "en": "Your reputation as a shooter precedes you wherever you go in the galaxy. Your proficiency rank increases to legendary with advanced guns. Your ...",
+            "pt": "Sua fama de atirador corre a galáxia. Sua proficiência sobe para lendário com armas de fogo avançadas. Sua..."
           }
         },
         {
@@ -2255,7 +2368,8 @@
             "pt": "Sentidos incríveis"
           },
           "description": {
-            "en": "Your eyes are incredibly sharp even without a scope. Your proficiency rank for Perception increases to legendary."
+            "en": "Your eyes are incredibly sharp even without a scope. Your proficiency rank for Perception increases to legendary.",
+            "pt": "Seus olhos são incrivelmente afiados, mesmo sem mira. Sua proficiência em Percepção sobe para lendário."
           }
         },
         {
@@ -2265,7 +2379,8 @@
             "pt": "Mestre em armadura leve"
           },
           "description": {
-            "en": "Your skill with light armor improves, increasing your ability to dodge blows. Your proficiency ranks for light armor and unarmored defense increase ..."
+            "en": "Your skill with light armor improves, increasing your ability to dodge blows. Your proficiency ranks for light armor and unarmored defense increase ...",
+            "pt": "Sua técnica com armadura leve melhora, ajudando a desviar golpes. Sua proficiência em armadura leve e defesa sem armadura sobe..."
           }
         }
       ],
@@ -2353,7 +2468,8 @@
             "pt": "Aumentos de atributo"
           },
           "description": {
-            "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ..."
+            "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ...",
+            "pt": "Além do que a classe dá no 1º nível, você tem quatro aumentos livres em atributos diferentes. No 5º nível e a cada 5 níveis..."
           }
         },
         {
@@ -2363,7 +2479,8 @@
             "pt": "Manifestações solares"
           },
           "description": {
-            "en": "Your deep understanding of the stellar forces of the universe manifests in a variety of tangible ways. You can create and maintain three different ..."
+            "en": "Your deep understanding of the stellar forces of the universe manifests in a variety of tangible ways. You can create and maintain three different ...",
+            "pt": "Seu entendimento profundo das forças estelares do universo se manifesta de vários jeitos. Você pode criar e manter três..."
           }
         },
         {
@@ -2373,7 +2490,8 @@
             "pt": "Talentos de solariano"
           },
           "description": {
-            "en": "At 1st level and every even-numbered level, you gain a solarian class feat."
+            "en": "At 1st level and every even-numbered level, you gain a solarian class feat.",
+            "pt": "No 1º nível e em todo nível par, você ganha um talento de solariano."
           }
         },
         {
@@ -2383,7 +2501,8 @@
             "pt": "Sintonia estelar"
           },
           "description": {
-            "en": "As a solarian, your existence cycles between the aspects of stars. You begin with two aspects: photon (the power of stars to emit heat, light, and ..."
+            "en": "As a solarian, your existence cycles between the aspects of stars. You begin with two aspects: photon (the power of stars to emit heat, light, and ...",
+            "pt": "Como solariano, sua existência alterna entre os aspectos das estrelas. Você começa com dois: fóton (o poder das estrelas de emitir calor, luz e..."
           }
         },
         {
@@ -2393,7 +2512,8 @@
             "pt": "Talentos de perícia"
           },
           "description": {
-            "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. Skill feats can be found in Chapter 5 and have the skill trait. You must be ..."
+            "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. Skill feats can be found in Chapter 5 and have the skill trait. You must be ...",
+            "pt": "No 2º nível e a cada 2 níveis, você ganha um talento de perícia (com o traço perícia). Você precisa ser..."
           }
         },
         {
@@ -2403,7 +2523,8 @@
             "pt": "Talentos gerais"
           },
           "description": {
-            "en": "At 3rd level and every 4 levels thereafter, you gain a general feat. General feats are listed in Chapter 5."
+            "en": "At 3rd level and every 4 levels thereafter, you gain a general feat. General feats are listed in Chapter 5.",
+            "pt": "No 3º nível e a cada 4 níveis, você ganha um talento geral."
           }
         },
         {
@@ -2413,7 +2534,8 @@
             "pt": "Aumentos de perícia"
           },
           "description": {
-            "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use this increase either to increase your proficiency rank to trained ..."
+            "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use this increase either to increase your proficiency rank to trained ...",
+            "pt": "No 3º nível e a cada 2 níveis, você ganha um aumento de perícia. Use para subir sua proficiência para treinado..."
           }
         },
         {
@@ -2423,7 +2545,8 @@
             "pt": "Resiliência estelar"
           },
           "description": {
-            "en": "Stellar energy flows throughout your entire being like an unstoppable tidal wave, strengthening both body and mind. Your proficiency rank in ..."
+            "en": "Stellar energy flows throughout your entire being like an unstoppable tidal wave, strengthening both body and mind. Your proficiency rank in ...",
+            "pt": "A energia estelar flui por todo o seu ser como uma onda imparável, fortalecendo corpo e mente. Sua proficiência em..."
           }
         },
         {
@@ -2433,7 +2556,8 @@
             "pt": "Talentos de ancestralidade"
           },
           "description": {
-            "en": "In addition to the initial ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter. The list of ancestry ..."
+            "en": "In addition to the initial ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter. The list of ancestry ...",
+            "pt": "Além do talento de ancestralidade inicial, você ganha um talento de ancestralidade no 5º nível e a cada 4 níveis..."
           }
         },
         {
@@ -2443,7 +2567,8 @@
             "pt": "Especialização em arma solar"
           },
           "description": {
-            "en": "Your connection to stellar forces make your weapons lethal. Your proficiency ranks for simple weapons, martial weapons, and unarmed attacks increase ..."
+            "en": "Your connection to stellar forces make your weapons lethal. Your proficiency ranks for simple weapons, martial weapons, and unarmed attacks increase ...",
+            "pt": "Sua ligação com as forças estelares torna suas armas letais. Sua proficiência em armas simples, marciais e ataques desarmados sobe..."
           }
         },
         {
@@ -2453,7 +2578,8 @@
             "pt": "Sentidos estelares"
           },
           "description": {
-            "en": "Your careful training and honed senses give you increased awareness of your surroundings. Your proficiency rank for Perception increases to master. ..."
+            "en": "Your careful training and honed senses give you increased awareness of your surroundings. Your proficiency rank for Perception increases to master. ...",
+            "pt": "Seu treino e sentidos afiados aumentam sua noção do ambiente. Sua proficiência em Percepção sobe para mestre..."
           }
         },
         {
@@ -2463,7 +2589,8 @@
             "pt": "Especialização em armas (dano)"
           },
           "description": {
-            "en": "You've learned how to inflict greater injuries with the weapons you've practiced with most. You deal 2 additional damage with weapons and unarmed ..."
+            "en": "You've learned how to inflict greater injuries with the weapons you've practiced with most. You deal 2 additional damage with weapons and unarmed ...",
+            "pt": "Você aprendeu a causar ferimentos maiores com as armas que mais pratica. Causa 2 de dano extra com armas e ataques desarmados..."
           }
         },
         {
@@ -2473,7 +2600,8 @@
             "pt": "Especialização de solariano"
           },
           "description": {
-            "en": "Your ability to manipulate stellar forces has improved. Your proficiency rank for your solarian class DC increases to expert."
+            "en": "Your ability to manipulate stellar forces has improved. Your proficiency rank for your solarian class DC increases to expert.",
+            "pt": "Sua capacidade de manipular as forças estelares melhorou. Sua proficiência na CD de classe de solariano sobe para especialista."
           }
         },
         {
@@ -2483,7 +2611,8 @@
             "pt": "Partição estelar"
           },
           "description": {
-            "en": "Your solar nimbus protects you against mental intrusions. Your proficiency rank for Will saves increases to master. When you roll a success on a Will ..."
+            "en": "Your solar nimbus protects you against mental intrusions. Your proficiency rank for Will saves increases to master. When you roll a success on a Will ...",
+            "pt": "Seu nimbo solar te protege contra intrusões mentais. Sua proficiência em Vontade sobe para mestre. Quando tira sucesso em Vontade..."
           }
         },
         {
@@ -2493,7 +2622,8 @@
             "pt": "Especialização em armadura"
           },
           "description": {
-            "en": "You've spent so much time in armor that you know how to make the most of its protection. Your proficiency ranks for light armor, medium armor, and ..."
+            "en": "You've spent so much time in armor that you know how to make the most of its protection. Your proficiency ranks for light armor, medium armor, and ...",
+            "pt": "Você passou tanto tempo de armadura que sabe aproveitar toda a proteção. Sua proficiência em armadura leve, média e..."
           }
         },
         {
@@ -2503,7 +2633,8 @@
             "pt": "Maestria em armas de solariano"
           },
           "description": {
-            "en": "Your weapon becomes an extension of yourself. Your proficiency ranks for simple weapons, martial weapons, and unarmed attacks increases to master."
+            "en": "Your weapon becomes an extension of yourself. Your proficiency ranks for simple weapons, martial weapons, and unarmed attacks increases to master.",
+            "pt": "Sua arma vira uma extensão de você. Sua proficiência em armas simples, marciais e ataques desarmados sobe para mestre."
           }
         },
         {
@@ -2513,7 +2644,8 @@
             "pt": "Gravitas"
           },
           "description": {
-            "en": "You avoid harm by manipulating gravitational forces to protect your body. Your proficiency rank for Reflex saves increases to master. When you roll a ..."
+            "en": "You avoid harm by manipulating gravitational forces to protect your body. Your proficiency rank for Reflex saves increases to master. When you roll a ...",
+            "pt": "Você evita danos manipulando forças gravitacionais para proteger o corpo. Sua proficiência em Reflexos sobe para mestre. Quando tira..."
           }
         },
         {
@@ -2523,7 +2655,8 @@
             "pt": "Especialização em armas maior"
           },
           "description": {
-            "en": "Your damage from weapon specialization increases to 4 with weapons and unarmed attacks in which you're an expert, 6 if you're a master, and 8 if ..."
+            "en": "Your damage from weapon specialization increases to 4 with weapons and unarmed attacks in which you're an expert, 6 if you're a master, and 8 if ...",
+            "pt": "O dano da especialização em armas sobe para 4 com armas em que você é especialista, 6 se mestre e 8 se..."
           }
         },
         {
@@ -2533,7 +2666,8 @@
             "pt": "Maestria em armadura"
           },
           "description": {
-            "en": "You deftly protect yourself in almost any situation. Your proficiency ranks for light armor, medium armor, and unarmored defense increase to master."
+            "en": "You deftly protect yourself in almost any situation. Your proficiency ranks for light armor, medium armor, and unarmored defense increase to master.",
+            "pt": "Você se protege com destreza em quase qualquer situação. Sua proficiência em armadura leve, média e defesa sem armadura sobe para mestre."
           }
         },
         {
@@ -2543,7 +2677,8 @@
             "pt": "Maestria de solariano"
           },
           "description": {
-            "en": "Your ability to manipulate stellar forces is unparalleled. Your proficiency rank for your solarian class DC increases to master."
+            "en": "Your ability to manipulate stellar forces is unparalleled. Your proficiency rank for your solarian class DC increases to master.",
+            "pt": "Sua capacidade de manipular forças estelares não tem igual. Sua proficiência na CD de classe de solariano sobe para mestre."
           }
         },
         {
@@ -2553,7 +2688,8 @@
             "pt": "Paragão estelar"
           },
           "description": {
-            "en": "You're a paragon among solarians, capable of shaping stellar forces into powerful weapons that bend to your will. Your proficiency ranks for your ..."
+            "en": "You're a paragon among solarians, capable of shaping stellar forces into powerful weapons that bend to your will. Your proficiency ranks for your ...",
+            "pt": "Você é um paradigma entre os solarianos, moldando forças estelares em armas poderosas que obedecem à sua vontade. Sua proficiência em..."
           }
         }
       ],
@@ -2619,7 +2755,8 @@
             "pt": "Aumentos de atributo"
           },
           "description": {
-            "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ..."
+            "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ...",
+            "pt": "Além do que a classe dá no 1º nível, você tem quatro aumentos livres em atributos diferentes. No 5º nível e a cada 5 níveis..."
           }
         },
         {
@@ -2629,7 +2766,8 @@
             "pt": "Alvo principal"
           },
           "description": {
-            "en": "You can focus fire on a single target when unleashing the full devastation of your powerful area weaponry. Before you make an area attack with a ..."
+            "en": "You can focus fire on a single target when unleashing the full devastation of your powerful area weaponry. Before you make an area attack with a ...",
+            "pt": "Você concentra o fogo num único alvo ao liberar toda a devastação das suas armas de área. Antes de fazer um ataque de área com..."
           }
         },
         {
@@ -2639,7 +2777,8 @@
             "pt": "Talentos de soldado"
           },
           "description": {
-            "en": "At 1st level and every even-numbered level, you gain a soldier class feat."
+            "en": "At 1st level and every even-numbered level, you gain a soldier class feat.",
+            "pt": "No 1º nível e em todo nível par, você ganha um talento de soldado."
           }
         },
         {
@@ -2649,7 +2788,8 @@
             "pt": "Estilo de combate do soldado"
           },
           "description": {
-            "en": "As a soldier, you train using a specific style of fighting. Your style determines how you approach combat and often changes how you take advantage of ..."
+            "en": "As a soldier, you train using a specific style of fighting. Your style determines how you approach combat and often changes how you take advantage of ...",
+            "pt": "Como soldado, você treina um estilo de combate específico. O estilo define como você encara o combate e muda como aproveita..."
           }
         },
         {
@@ -2659,7 +2799,8 @@
             "pt": "Fogo de supressão"
           },
           "description": {
-            "en": "You have a knack for using powerful weapons to harry your foes and hinder their movement, preventing them from operating at their peak. When you make ..."
+            "en": "You have a knack for using powerful weapons to harry your foes and hinder their movement, preventing them from operating at their peak. When you make ...",
+            "pt": "Você tem jeito para usar armas pesadas para atormentar os inimigos e atrapalhar o movimento deles, impedindo que deem o seu melhor. Quando você faz..."
           }
         },
         {
@@ -2669,7 +2810,8 @@
             "pt": "Arsenal ambulante"
           },
           "description": {
-            "en": "Your endurance training empowers you to carry a load of heavy equipment. When determining your Strength for using armor, you can instead choose to ..."
+            "en": "Your endurance training empowers you to carry a load of heavy equipment. When determining your Strength for using armor, you can instead choose to ...",
+            "pt": "Seu treino de resistência permite carregar equipamento pesado. Para a Força exigida por armaduras, você pode usar..."
           }
         },
         {
@@ -2679,7 +2821,8 @@
             "pt": "Talentos de perícia"
           },
           "description": {
-            "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. Skill feats can be found in Chapter 5 and have the skill trait. You must be ..."
+            "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. Skill feats can be found in Chapter 5 and have the skill trait. You must be ...",
+            "pt": "No 2º nível e a cada 2 níveis, você ganha um talento de perícia (com o traço perícia). Você precisa ser..."
           }
         },
         {
@@ -2689,7 +2832,8 @@
             "pt": "Baluarte temível"
           },
           "description": {
-            "en": "Your sheer bulk terrifies foes, clearing a path for you on the battlefield. You can use your Constitution modifier instead of your Charisma modifier ..."
+            "en": "Your sheer bulk terrifies foes, clearing a path for you on the battlefield. You can use your Constitution modifier instead of your Charisma modifier ...",
+            "pt": "Seu porte assusta os inimigos e abre caminho no campo de batalha. Você pode usar o modificador de Constituição no lugar do de Carisma..."
           }
         },
         {
@@ -2699,7 +2843,8 @@
             "pt": "Talentos gerais"
           },
           "description": {
-            "en": "At 3rd level and every 4 levels thereafter, you gain a general feat. General feats are listed in Chapter 5."
+            "en": "At 3rd level and every 4 levels thereafter, you gain a general feat. General feats are listed in Chapter 5.",
+            "pt": "No 3º nível e a cada 4 níveis, você ganha um talento geral."
           }
         },
         {
@@ -2709,7 +2854,8 @@
             "pt": "Especialização em Reflexos"
           },
           "description": {
-            "en": "You've developed a knack for dodging danger. Your proficiency rank for Reflex saves increases to expert."
+            "en": "You've developed a knack for dodging danger. Your proficiency rank for Reflex saves increases to expert.",
+            "pt": "Você pegou o jeito de escapar do perigo. Sua proficiência em Reflexos sobe para especialista."
           }
         },
         {
@@ -2719,7 +2865,8 @@
             "pt": "Aumentos de perícia"
           },
           "description": {
-            "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use this increase either to increase your proficiency rank to trained ..."
+            "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use this increase either to increase your proficiency rank to trained ...",
+            "pt": "No 3º nível e a cada 2 níveis, você ganha um aumento de perícia. Use para subir sua proficiência para treinado..."
           }
         },
         {
@@ -2729,7 +2876,8 @@
             "pt": "Talentos de ancestralidade"
           },
           "description": {
-            "en": "In addition to the initial ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter. The list of ancestry ..."
+            "en": "In addition to the initial ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter. The list of ancestry ...",
+            "pt": "Além do talento de ancestralidade inicial, você ganha um talento de ancestralidade no 5º nível e a cada 4 níveis..."
           }
         },
         {
@@ -2739,7 +2887,8 @@
             "pt": "Especialização em Percepção"
           },
           "description": {
-            "en": "You remain alert to threats around you. Your proficiency rank for Perception increases to expert."
+            "en": "You remain alert to threats around you. Your proficiency rank for Perception increases to expert.",
+            "pt": "Você fica atento às ameaças ao redor. Sua proficiência em Percepção sobe para especialista."
           }
         },
         {
@@ -2749,7 +2898,8 @@
             "pt": "Especialização em armas de soldado"
           },
           "description": {
-            "en": "Through practical experience, you've learned how to use your weapons in a way that both pulverizes your foes and best takes advantage of your area ..."
+            "en": "Through practical experience, you've learned how to use your weapons in a way that both pulverizes your foes and best takes advantage of your area ...",
+            "pt": "Com a prática, você aprendeu a usar suas armas para pulverizar os inimigos e aproveitar melhor seus ataques de área..."
           }
         },
         {
@@ -2759,7 +2909,8 @@
             "pt": "Especialização em armadura"
           },
           "description": {
-            "en": "You have grown accustomed to wearing armor and can make the most of its protection. Your proficiency ranks for light armor, medium armor, heavy ..."
+            "en": "You have grown accustomed to wearing armor and can make the most of its protection. Your proficiency ranks for light armor, medium armor, heavy ...",
+            "pt": "Você se acostumou com armadura e aproveita toda a proteção. Sua proficiência em armadura leve, média, pesada e..."
           }
         },
         {
@@ -2769,7 +2920,8 @@
             "pt": "Especialização de soldado"
           },
           "description": {
-            "en": "Your ability to unleash area attacks and utilize your equipment improves. Your proficiency rank for your soldier class DC increases to expert."
+            "en": "Your ability to unleash area attacks and utilize your equipment improves. Your proficiency rank for your soldier class DC increases to expert.",
+            "pt": "Sua capacidade de soltar ataques de área e usar o equipamento melhora. Sua proficiência na CD de classe de soldado sobe para especialista."
           }
         },
         {
@@ -2779,7 +2931,8 @@
             "pt": "Duro na queda"
           },
           "description": {
-            "en": "Your proficiency rank for Fortitude saves increases to master. When you roll a success on a Fortitude save, you get a critical success instead."
+            "en": "Your proficiency rank for Fortitude saves increases to master. When you roll a success on a Fortitude save, you get a critical success instead.",
+            "pt": "Sua proficiência em Fortitude sobe para mestre. Quando tira sucesso em Fortitude, obtém sucesso crítico."
           }
         },
         {
@@ -2789,7 +2942,8 @@
             "pt": "Especialização em armas (dano)"
           },
           "description": {
-            "en": "You inflict greater injuries with the weapons you know best. You deal 2 additional damage with weapons and unarmed attacks in which you're an expert. ..."
+            "en": "You inflict greater injuries with the weapons you know best. You deal 2 additional damage with weapons and unarmed attacks in which you're an expert. ...",
+            "pt": "Você causa ferimentos maiores com as armas que mais domina. Causa 2 de dano extra com armas e ataques desarmados em que é especialista..."
           }
         },
         {
@@ -2799,7 +2953,8 @@
             "pt": "Resolução do soldado"
           },
           "description": {
-            "en": "Your proficiency rank for Will saves increases to master. When you roll a success on a Will save, you get a critical success instead."
+            "en": "Your proficiency rank for Will saves increases to master. When you roll a success on a Will save, you get a critical success instead.",
+            "pt": "Sua proficiência em Vontade sobe para mestre. Quando tira sucesso em Vontade, obtém sucesso crítico."
           }
         },
         {
@@ -2809,7 +2964,8 @@
             "pt": "Maestria em armadura"
           },
           "description": {
-            "en": "Your skill with armor further improves. Your proficiency ranks for light armor, medium armor, heavy armor, and unarmored defense increase to master."
+            "en": "Your skill with armor further improves. Your proficiency ranks for light armor, medium armor, heavy armor, and unarmored defense increase to master.",
+            "pt": "Sua técnica com armadura melhora ainda mais. Sua proficiência em armadura leve, média, pesada e defesa sem armadura sobe para mestre."
           }
         },
         {
@@ -2819,7 +2975,8 @@
             "pt": "Maestria em armas de soldado"
           },
           "description": {
-            "en": "Through skill and dedication, you've mastered devastating weapons. Your proficiency rank for your soldier class DC increases to master. Your ..."
+            "en": "Through skill and dedication, you've mastered devastating weapons. Your proficiency rank for your soldier class DC increases to master. Your ...",
+            "pt": "Com dedicação, você dominou armas devastadoras. Sua proficiência na CD de classe de soldado sobe para mestre. Sua..."
           }
         },
         {
@@ -2829,7 +2986,8 @@
             "pt": "Colosso inabalável"
           },
           "description": {
-            "en": "Your proficiency rank for Fortitude saves increases to legendary. When you roll a critical failure on a Fortitude save, you get a failure instead. ..."
+            "en": "Your proficiency rank for Fortitude saves increases to legendary. When you roll a critical failure on a Fortitude save, you get a failure instead. ...",
+            "pt": "Sua proficiência em Fortitude sobe para lendário. Quando tira falha crítica em Fortitude, obtém falha..."
           }
         },
         {
@@ -2839,7 +2997,8 @@
             "pt": "Armadura lendária"
           },
           "description": {
-            "en": "Your skill with armor is unparalleled. Your proficiency ranks for light armor, medium armor, heavy armor, and unarmored defense increase to legendary."
+            "en": "Your skill with armor is unparalleled. Your proficiency ranks for light armor, medium armor, heavy armor, and unarmored defense increase to legendary.",
+            "pt": "Sua técnica com armadura não tem igual. Sua proficiência em armadura leve, média, pesada e defesa sem armadura sobe para lendário."
           }
         },
         {
@@ -2849,7 +3008,8 @@
             "pt": "Soldado lendário"
           },
           "description": {
-            "en": "You're a legendary hero (or outlaw) of the galaxy renowned for the rain of destruction you unleash on a battlefield. Your proficiency rank for your ..."
+            "en": "You're a legendary hero (or outlaw) of the galaxy renowned for the rain of destruction you unleash on a battlefield. Your proficiency rank for your ...",
+            "pt": "Você é um herói (ou fora da lei) lendário da galáxia, famoso pela chuva de destruição que solta no campo de batalha. Sua proficiência em..."
           }
         }
       ],
@@ -2937,7 +3097,8 @@
             "pt": "Ancestralidade e antecedente"
           },
           "description": {
-            "en": "In addition to what you get from your class at 1st level, you have the benefits of your selected ancestry and background."
+            "en": "In addition to what you get from your class at 1st level, you have the benefits of your selected ancestry and background.",
+            "pt": "Além do que a classe dá no 1º nível, você tem os benefícios da ancestralidade e do antecedente escolhidos."
           }
         },
         {
@@ -2947,7 +3108,8 @@
             "pt": "Aumentos de atributo"
           },
           "description": {
-            "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ..."
+            "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ...",
+            "pt": "Além do que a classe dá no 1º nível, você tem quatro aumentos livres em atributos diferentes. No 5º nível e a cada 5 níveis..."
           }
         },
         {
@@ -2957,7 +3119,8 @@
             "pt": "Sobrecarga"
           },
           "description": {
-            "en": "You can unleash the true potential of your tech with raw magic energy. You gain the Overclock Gear action."
+            "en": "You can unleash the true potential of your tech with raw magic energy. You gain the Overclock Gear action.",
+            "pt": "Você libera o verdadeiro potencial da sua tecnologia com energia mágica pura. Você ganha a ação Sobrecarregar equipamento."
           }
         },
         {
@@ -2967,7 +3130,8 @@
             "pt": "Linguagem de programação"
           },
           "description": {
-            "en": "Each technomancer specializes in combining the programming language of a specific variety of equipment with their arcane magic. At 1st level, you ..."
+            "en": "Each technomancer specializes in combining the programming language of a specific variety of equipment with their arcane magic. At 1st level, you ...",
+            "pt": "Cada tecnomante se especializa em combinar a linguagem de programação de um tipo de equipamento com magia arcana. No 1º nível..."
           }
         },
         {
@@ -2977,7 +3141,8 @@
             "pt": "Esconderijo de magias"
           },
           "description": {
-            "en": "You use magical shorthand to store your favorite spells in a repository called a spell cache. The spells in your cache are determined by your ..."
+            "en": "You use magical shorthand to store your favorite spells in a repository called a spell cache. The spells in your cache are determined by your ...",
+            "pt": "Você usa uma taquigrafia mágica para guardar suas magias favoritas num repositório chamado esconderijo de magias. As magias dele dependem do seu..."
           }
         },
         {
@@ -2987,7 +3152,8 @@
             "pt": "Conjuração do tecnomante"
           },
           "description": {
-            "en": "You are a spellcaster and can cast spells of the arcane tradition using the Cast a Spell activity. As a technomancer, when you cast spells, you use ..."
+            "en": "You are a spellcaster and can cast spells of the arcane tradition using the Cast a Spell activity. As a technomancer, when you cast spells, you use ...",
+            "pt": "Você é um conjurador e pode Conjurar uma Magia da tradição arcana. Ao conjurar, o tecnomante usa..."
           }
         },
         {
@@ -2997,7 +3163,8 @@
             "pt": "Talentos de perícia"
           },
           "description": {
-            "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. Skill feats have the skill trait. You must be trained or better in the ..."
+            "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. Skill feats have the skill trait. You must be trained or better in the ...",
+            "pt": "No 2º nível e a cada 2 níveis, você ganha um talento de perícia (com o traço perícia). Você precisa ser treinado ou melhor na..."
           }
         },
         {
@@ -3007,7 +3174,8 @@
             "pt": "Talentos de tecnomante"
           },
           "description": {
-            "en": "At 2nd level and every even-numbered level thereafter, you gain a technomancer class feat."
+            "en": "At 2nd level and every even-numbered level thereafter, you gain a technomancer class feat.",
+            "pt": "No 2º nível e em todo nível par seguinte, você ganha um talento de tecnomante."
           }
         },
         {
@@ -3017,7 +3185,8 @@
             "pt": "Talentos gerais"
           },
           "description": {
-            "en": "At 3rd level and every 4 levels thereafter you gain a general feat."
+            "en": "At 3rd level and every 4 levels thereafter you gain a general feat.",
+            "pt": "No 3º nível e a cada 4 níveis, você ganha um talento geral."
           }
         },
         {
@@ -3027,7 +3196,8 @@
             "pt": "Magia desbloqueada"
           },
           "description": {
-            "en": "You gain the Jailbreak Spell action, which channels power from your overclocked gear to enhance a spell."
+            "en": "You gain the Jailbreak Spell action, which channels power from your overclocked gear to enhance a spell.",
+            "pt": "Você ganha a ação Magia desbloqueada, que canaliza energia do equipamento sobrecarregado para fortalecer uma magia."
           }
         },
         {
@@ -3037,7 +3207,8 @@
             "pt": "Aumentos de perícia"
           },
           "description": {
-            "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use this increase to either become trained in one skill you’re ..."
+            "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use this increase to either become trained in one skill you’re ...",
+            "pt": "No 3º nível e a cada 2 níveis, você ganha um aumento de perícia. Use para ficar treinado numa perícia que você não tem..."
           }
         },
         {
@@ -3047,7 +3218,8 @@
             "pt": "Talentos de ancestralidade"
           },
           "description": {
-            "en": "In addition to the ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter."
+            "en": "In addition to the ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter.",
+            "pt": "Além do talento de ancestralidade inicial, você ganha um talento de ancestralidade no 5º nível e a cada 4 níveis."
           }
         },
         {
@@ -3057,7 +3229,8 @@
             "pt": "Especialização em Reflexos"
           },
           "description": {
-            "en": "You’ve developed a knack for dodging danger. Your proficiency rank for Reflex saves increases to expert."
+            "en": "You’ve developed a knack for dodging danger. Your proficiency rank for Reflex saves increases to expert.",
+            "pt": "Você pegou o jeito de escapar do perigo. Sua proficiência em Reflexos sobe para especialista."
           }
         },
         {
@@ -3067,7 +3240,8 @@
             "pt": "Conjurador especialista"
           },
           "description": {
-            "en": "Extended practice of the arcane has improved your capabilities. Your proficiency ranks for spell attack modifier and spell DC increase to expert."
+            "en": "Extended practice of the arcane has improved your capabilities. Your proficiency ranks for spell attack modifier and spell DC increase to expert.",
+            "pt": "A prática constante do arcano melhorou suas capacidades. Sua proficiência em ataque e CD de magia sobe para especialista."
           }
         },
         {
@@ -3077,7 +3251,8 @@
             "pt": "Fortitude mágica"
           },
           "description": {
-            "en": "Magical power has improved your body’s resiliency. Your proficiency rank for Fortitude saves increases to expert."
+            "en": "Magical power has improved your body’s resiliency. Your proficiency rank for Fortitude saves increases to expert.",
+            "pt": "O poder mágico deixou seu corpo mais resistente. Sua proficiência em Fortitude sobe para especialista."
           }
         },
         {
@@ -3087,7 +3262,8 @@
             "pt": "Especialização em Percepção"
           },
           "description": {
-            "en": "You remain alert to threats around you. Your proficiency rank for Perception increases to expert."
+            "en": "You remain alert to threats around you. Your proficiency rank for Perception increases to expert.",
+            "pt": "Você fica atento às ameaças ao redor. Sua proficiência em Percepção sobe para especialista."
           }
         },
         {
@@ -3097,7 +3273,8 @@
             "pt": "Especialização em armas"
           },
           "description": {
-            "en": "Through sheer experience, you’ve improved your technique with your weapons. Your proficiency ranks for simple weapons and unarmed attacks increase to ..."
+            "en": "Through sheer experience, you’ve improved your technique with your weapons. Your proficiency ranks for simple weapons and unarmed attacks increase to ...",
+            "pt": "Pela experiência, você melhorou sua técnica com armas. Sua proficiência em armas simples e ataques desarmados sobe para..."
           }
         },
         {
@@ -3107,7 +3284,8 @@
             "pt": "Medidas defensivas"
           },
           "description": {
-            "en": "The residual magic in your armor and your training combine to help you avoid and deflect otherwise dangerous attacks. Your proficiency rank in light ..."
+            "en": "The residual magic in your armor and your training combine to help you avoid and deflect otherwise dangerous attacks. Your proficiency rank in light ...",
+            "pt": "A magia residual da armadura e seu treino te ajudam a evitar e desviar ataques perigosos. Sua proficiência em armadura leve..."
           }
         },
         {
@@ -3117,7 +3295,8 @@
             "pt": "Especialização em armas (dano)"
           },
           "description": {
-            "en": "You’ve learned how to inflict greater injuries with the weapons you know best. You deal an additional 2 damage with weapons and unarmed attacks in ..."
+            "en": "You’ve learned how to inflict greater injuries with the weapons you know best. You deal an additional 2 damage with weapons and unarmed attacks in ...",
+            "pt": "Você aprendeu a causar ferimentos maiores com as armas que mais domina. Causa 2 de dano extra com armas e ataques desarmados em..."
           }
         },
         {
@@ -3127,7 +3306,8 @@
             "pt": "Conjurador mestre"
           },
           "description": {
-            "en": "You command superlative spellcasting ability. Your proficiency ranks for spell attack modifier and spell DC increase to master."
+            "en": "You command superlative spellcasting ability. Your proficiency ranks for spell attack modifier and spell DC increase to master.",
+            "pt": "Você comanda uma conjuração excepcional. Sua proficiência em ataque e CD de magia sobe para mestre."
           }
         },
         {
@@ -3137,7 +3317,8 @@
             "pt": "Vontade prodigiosa"
           },
           "description": {
-            "en": "Your mind is simply too complex and sophisticated to be tampered with. Your proficiency rank for Will saves increases to master. When you roll a ..."
+            "en": "Your mind is simply too complex and sophisticated to be tampered with. Your proficiency rank for Will saves increases to master. When you roll a ...",
+            "pt": "Sua mente é complexa e sofisticada demais para ser manipulada. Sua proficiência em Vontade sobe para mestre. Quando você tira..."
           }
         },
         {
@@ -3147,7 +3328,8 @@
             "pt": "Privilégios de administrador"
           },
           "description": {
-            "en": "You command the most potent arcane magic and can cast a spell of truly incredible power. You gain a single 10th-rank spell slot and can prepare a ..."
+            "en": "You command the most potent arcane magic and can cast a spell of truly incredible power. You gain a single 10th-rank spell slot and can prepare a ...",
+            "pt": "Você comanda a magia arcana mais poderosa e pode conjurar uma magia de poder incrível. Ganha um espaço de magia de 10º grau e pode preparar..."
           }
         },
         {
@@ -3157,7 +3339,8 @@
             "pt": "Conjurador lendário"
           },
           "description": {
-            "en": "You’re a consummate spellcaster, blending both arcane theory and practical spellcraft. Your proficiency ranks for spell attack modifier and spell DC ..."
+            "en": "You’re a consummate spellcaster, blending both arcane theory and practical spellcraft. Your proficiency ranks for spell attack modifier and spell DC ...",
+            "pt": "Você é um conjurador completo, unindo teoria arcana e prática. Sua proficiência em ataque e CD de magia..."
           }
         }
       ],
@@ -3192,7 +3375,8 @@
             "pt": "Âncora"
           },
           "description": {
-            "en": "Whatever paradox altered the course of your existence, something helps keep you anchored to reality. This might be a physical object you carry, ..."
+            "en": "Whatever paradox altered the course of your existence, something helps keep you anchored to reality. This might be a physical object you carry, ...",
+            "pt": "Seja qual for o paradoxo que mudou sua existência, algo te mantém ancorado à realidade. Pode ser um objeto que você carrega..."
           }
         },
         {
@@ -3202,7 +3386,8 @@
             "pt": "Aumentos de atributo"
           },
           "description": {
-            "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ..."
+            "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ...",
+            "pt": "Além do que a classe dá no 1º nível, você tem quatro aumentos livres em atributos diferentes. No 5º nível e a cada 5 níveis..."
           }
         },
         {
@@ -3212,7 +3397,8 @@
             "pt": "Paradoxo"
           },
           "description": {
-            "en": "Your existence is contrary to the status quo of the universe, causing quantum ripples that empower your spellcasting talent and open doorways to ..."
+            "en": "Your existence is contrary to the status quo of the universe, causing quantum ripples that empower your spellcasting talent and open doorways to ...",
+            "pt": "Sua existência contraria o estado do universo, causando ondas quânticas que fortalecem sua conjuração e abrem portas para..."
           }
         },
         {
@@ -3222,7 +3408,8 @@
             "pt": "Campo quântico"
           },
           "description": {
-            "en": "You can draw on paradoxical forces to create a reality-warping quantum field. It might manifest as a haze in the air that shows shimmers of alternate ..."
+            "en": "You can draw on paradoxical forces to create a reality-warping quantum field. It might manifest as a haze in the air that shows shimmers of alternate ...",
+            "pt": "Você usa forças paradoxais para criar um campo quântico que distorce a realidade. Ele pode aparecer como uma névoa com reflexos de realidades alternativas..."
           }
         },
         {
@@ -3232,7 +3419,8 @@
             "pt": "Repertório de magias"
           },
           "description": {
-            "en": "The collection of spells you can cast is called your spell repertoire. At 1st level, you learn two 1st-rank spells of your choice and four cantrips ..."
+            "en": "The collection of spells you can cast is called your spell repertoire. At 1st level, you learn two 1st-rank spells of your choice and four cantrips ...",
+            "pt": "As magias que você sabe conjurar formam seu repertório. No 1º nível, você aprende duas magias de 1º grau à sua escolha e quatro truques..."
           }
         },
         {
@@ -3242,7 +3430,8 @@
             "pt": "Conjuração do distorcedor"
           },
           "description": {
-            "en": "Your paradox grants you magical power. You can cast spells using the Cast a Spell activity. As a witchwarper, when you cast spells, you might ..."
+            "en": "Your paradox grants you magical power. You can cast spells using the Cast a Spell activity. As a witchwarper, when you cast spells, you might ...",
+            "pt": "Seu paradoxo te dá poder mágico e você pode Conjurar uma Magia. Ao conjurar, o distorcedor pode..."
           }
         },
         {
@@ -3252,7 +3441,8 @@
             "pt": "Talentos de perícia"
           },
           "description": {
-            "en": "At 2nd level and every even-numbered level thereafter, you gain a skill feat. Skill feats can be found in Chapter 5 and have the skill trait. You ..."
+            "en": "At 2nd level and every even-numbered level thereafter, you gain a skill feat. Skill feats can be found in Chapter 5 and have the skill trait. You ...",
+            "pt": "No 2º nível e em todo nível par seguinte, você ganha um talento de perícia (com o traço perícia). Você..."
           }
         },
         {
@@ -3262,7 +3452,8 @@
             "pt": "Talentos de distorcedor"
           },
           "description": {
-            "en": "At 2nd level and every even-numbered level thereafter, you gain a witchwarper class feat."
+            "en": "At 2nd level and every even-numbered level thereafter, you gain a witchwarper class feat.",
+            "pt": "No 2º nível e em todo nível par seguinte, você ganha um talento de distorcedor."
           }
         },
         {
@@ -3272,7 +3463,8 @@
             "pt": "Talentos gerais"
           },
           "description": {
-            "en": "At 3rd level and every 4 levels thereafter, you gain a general feat. General feats are listed in Chapter 5."
+            "en": "At 3rd level and every 4 levels thereafter, you gain a general feat. General feats are listed in Chapter 5.",
+            "pt": "No 3º nível e a cada 4 níveis, você ganha um talento geral."
           }
         },
         {
@@ -3282,7 +3474,8 @@
             "pt": "Matriz de magia isolada"
           },
           "description": {
-            "en": "You can cast spells directly into your quantum field. You gain the Isolated Spell Matrix action."
+            "en": "You can cast spells directly into your quantum field. You gain the Isolated Spell Matrix action.",
+            "pt": "Você pode conjurar magias direto no seu campo quântico. Você ganha a ação Matriz de magia isolada."
           }
         },
         {
@@ -3292,7 +3485,8 @@
             "pt": "Magias marcantes"
           },
           "description": {
-            "en": "You've learned to cast some of your spells more flexibly. For each spell rank you have access to, choose one spell of that rank to be a signature ..."
+            "en": "You've learned to cast some of your spells more flexibly. For each spell rank you have access to, choose one spell of that rank to be a signature ...",
+            "pt": "Você aprendeu a conjurar algumas magias com mais flexibilidade. Para cada grau de magia a que tem acesso, escolha uma magia desse grau como magia marcante..."
           }
         },
         {
@@ -3302,7 +3496,8 @@
             "pt": "Aumentos de perícia"
           },
           "description": {
-            "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use this increase either to increase your proficiency rank to trained ..."
+            "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use this increase either to increase your proficiency rank to trained ...",
+            "pt": "No 3º nível e a cada 2 níveis, você ganha um aumento de perícia. Use para subir sua proficiência para treinado..."
           }
         },
         {
@@ -3312,7 +3507,8 @@
             "pt": "Talentos de ancestralidade"
           },
           "description": {
-            "en": "In addition to the ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter. The list of ancestry feats ..."
+            "en": "In addition to the ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter. The list of ancestry feats ...",
+            "pt": "Além do talento de ancestralidade inicial, você ganha um talento de ancestralidade no 5º nível e a cada 4 níveis..."
           }
         },
         {
@@ -3322,7 +3518,8 @@
             "pt": "Especialização em Reflexos"
           },
           "description": {
-            "en": "Your awareness of possible dangers, through incredible analysis or an understanding of the wider multiverse, increases your reflexes. Your ..."
+            "en": "Your awareness of possible dangers, through incredible analysis or an understanding of the wider multiverse, increases your reflexes. Your ...",
+            "pt": "Sua noção de perigos possíveis, por análise incrível ou por entender o multiverso, aumenta seus reflexos. Sua..."
           }
         },
         {
@@ -3332,7 +3529,8 @@
             "pt": "Conjurador especialista"
           },
           "description": {
-            "en": "Extended practice of magic has improved your capabilities. Your proficiency ranks for class DC, spell attack modifier, and spell DC increase to ..."
+            "en": "Extended practice of magic has improved your capabilities. Your proficiency ranks for class DC, spell attack modifier, and spell DC increase to ...",
+            "pt": "A prática constante da magia melhorou suas capacidades. Sua proficiência em CD de classe, ataque e CD de magia sobe para..."
           }
         },
         {
@@ -3342,7 +3540,8 @@
             "pt": "Fortitude mágica"
           },
           "description": {
-            "en": "Magical power has improved your body's resiliency. Your proficiency rank for Fortitude saves increases to expert."
+            "en": "Magical power has improved your body's resiliency. Your proficiency rank for Fortitude saves increases to expert.",
+            "pt": "O poder mágico deixou seu corpo mais resistente. Sua proficiência em Fortitude sobe para especialista."
           }
         },
         {
@@ -3352,7 +3551,8 @@
             "pt": "Especialização em Percepção"
           },
           "description": {
-            "en": "You remain alert to threats. Your proficiency rank for Perception increases to expert."
+            "en": "You remain alert to threats. Your proficiency rank for Perception increases to expert.",
+            "pt": "Você fica atento às ameaças. Sua proficiência em Percepção sobe para especialista."
           }
         },
         {
@@ -3362,7 +3562,8 @@
             "pt": "Especialização em armas"
           },
           "description": {
-            "en": "You've gained a broader understanding of conventional weaponry to augment your unconventional spellcasting. Your proficiency rank for simple weapons ..."
+            "en": "You've gained a broader understanding of conventional weaponry to augment your unconventional spellcasting. Your proficiency rank for simple weapons ...",
+            "pt": "Você ampliou o entendimento das armas convencionais para complementar sua conjuração incomum. Sua proficiência em armas simples..."
           }
         },
         {
@@ -3372,7 +3573,8 @@
             "pt": "Defesas quânticas"
           },
           "description": {
-            "en": "The flow of your spellcasting and your defensive training combine to help you avoid attacks. Your proficiency ranks in light armor and unarmored ..."
+            "en": "The flow of your spellcasting and your defensive training combine to help you avoid attacks. Your proficiency ranks in light armor and unarmored ...",
+            "pt": "O fluxo da sua conjuração e o treino defensivo te ajudam a evitar ataques. Sua proficiência em armadura leve e defesa sem armadura..."
           }
         },
         {
@@ -3382,7 +3584,8 @@
             "pt": "Especialização em armas (dano)"
           },
           "description": {
-            "en": "You've learned how to inflict greater injuries with the weapons you know best. You deal 2 additional damage with weapons and unarmed attacks in which ..."
+            "en": "You've learned how to inflict greater injuries with the weapons you know best. You deal 2 additional damage with weapons and unarmed attacks in which ...",
+            "pt": "Você aprendeu a causar ferimentos maiores com as armas que mais domina. Causa 2 de dano extra com armas e ataques desarmados em que..."
           }
         },
         {
@@ -3392,7 +3595,8 @@
             "pt": "Conjurador mestre"
           },
           "description": {
-            "en": "Your spells are among the most potent across all possible worlds. Your proficiency ranks for class DC, spell attack modifier, and spell DC increase ..."
+            "en": "Your spells are among the most potent across all possible worlds. Your proficiency ranks for class DC, spell attack modifier, and spell DC increase ...",
+            "pt": "Suas magias estão entre as mais potentes de todos os mundos possíveis. Sua proficiência em CD de classe, ataque e CD de magia sobe..."
           }
         },
         {
@@ -3402,7 +3606,8 @@
             "pt": "Vontade quântica"
           },
           "description": {
-            "en": "The intense experiences you've accumulated through your studies or travels have strengthened your mental fortitude. Your proficiency rank for Will ..."
+            "en": "The intense experiences you've accumulated through your studies or travels have strengthened your mental fortitude. Your proficiency rank for Will ...",
+            "pt": "As experiências intensas dos estudos e viagens fortaleceram sua mente. Sua proficiência em Vontade..."
           }
         },
         {
@@ -3412,7 +3617,8 @@
             "pt": "Conjurador lendário"
           },
           "description": {
-            "en": "You push way past the boundaries of magical theory to embody the pinnacle of spellcasting. Your proficiency ranks for spell attack modifier and spell ..."
+            "en": "You push way past the boundaries of magical theory to embody the pinnacle of spellcasting. Your proficiency ranks for spell attack modifier and spell ...",
+            "pt": "Você vai muito além da teoria mágica e encarna o auge da conjuração. Sua proficiência em ataque e CD de magia..."
           }
         },
         {
@@ -3422,7 +3628,8 @@
             "pt": "Tese quântica"
           },
           "description": {
-            "en": "You command the most potent magic and can cast spells of truly incredible power. Add two common 10th-rank spells of your tradition to your ..."
+            "en": "You command the most potent magic and can cast spells of truly incredible power. Add two common 10th-rank spells of your tradition to your ...",
+            "pt": "Você comanda a magia mais poderosa e conjura magias de poder incrível. Adicione duas magias comuns de 10º grau da sua tradição ao seu..."
           }
         },
         {
@@ -3432,7 +3639,8 @@
             "pt": "Infinitos distorcidos"
           },
           "description": {
-            "en": "You've mastered your reality and a thousand realities beyond. The radius of your quantum field becomes 100 feet. When you activate or Sustain your ..."
+            "en": "You've mastered your reality and a thousand realities beyond. The radius of your quantum field becomes 100 feet. When you activate or Sustain your ...",
+            "pt": "Você domina sua realidade e mil outras além dela. O raio do seu campo quântico vira 30 m. Ao ativar ou Sustentar seu..."
           }
         }
       ],

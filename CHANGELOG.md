@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0.3
+
+### Correções
+- **Linux (Ubuntu com Wayland):** o desenho ficava preso no tamanho inicial, num canto inferior esquerdo da janela, com o resto preto e os cliques fora do lugar. A causa era o app mudar o tamanho da janela (tamanho salvo ou tela cheia) antes de desenhar o primeiro quadro; agora isso só acontece depois. O renderizador Skia passa a ser usado no Linux por ser mais estável nos drivers de vídeo.
+- Removido o ajuste de escala forçada da 1.3.0.2 (não era a causa); a opção Escala da interface continua nas configurações.
+
 ## 1.3.0.2
 
 ### Correções

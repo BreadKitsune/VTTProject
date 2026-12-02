@@ -36,6 +36,10 @@ static void my_application_activate(GApplication* application) {
   gtk_window_set_title(window, "hub_augusto_vtt");
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
+  // O renderizador Impeller (OpenGL) no Linux não acompanha o redimensionamento
+  // da janela em alguns drivers: o quadro ficava preso no tamanho inicial, no
+  // canto inferior esquerdo, com o resto da tela preto. O Skia não tem isso.
+  fl_dart_project_set_enable_impeller(project, FALSE);
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
 

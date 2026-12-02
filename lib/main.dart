@@ -19,7 +19,13 @@ Future<void> main() async {
         [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
   }
 
+  runApp(HubApp(settings: settings, music: MenuMusic(settings)));
+
   if (isDesktop) {
+    // Tamanho/tela cheia só depois do primeiro quadro: no Linux, redimensionar
+    // antes do runApp deixava o desenho preso no tamanho inicial (num canto da
+    // janela, com o resto preto).
+    await WidgetsBinding.instance.endOfFrame;
     final window = WindowManager.instance.getCurrent();
     if (window != null) {
       window.title = AppStrings.appTitle;
@@ -29,8 +35,6 @@ Future<void> main() async {
       window.focus();
     }
   }
-
-  runApp(HubApp(settings: settings, music: MenuMusic(settings)));
 }
 
 class HubApp extends StatelessWidget {

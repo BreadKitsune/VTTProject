@@ -1,5 +1,6 @@
 #include "my_application.h"
 
+#include <epoxy/gl.h>
 #include <flutter_linux/flutter_linux.h>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -37,6 +38,22 @@ static void diag_size_cb(GtkWidget* widget, GdkRectangle* alloc, gpointer name) 
               g.width, g.height, g.x, g.y, gdk_monitor_get_scale_factor(m), gdk_display_get_n_monitors(display));
     }
   }
+}
+
+// Correção do quadro preso no canto inferior esquerdo (Linux com NVIDIA e
+// dois monitores). O GTK compõe a janela com o contexto OpenGL que estiver
+// ativo, sem redefinir a área de desenho (viewport), e nesses sistemas ela
+// ficava com metade do tamanho: o app aparecia ampliado e espremido num canto.
+// O overlay da Steam "consertava" porque redefine a viewport a cada quadro;
+// aqui fazemos o mesmo depois de desenhar a janela. HUB_NO_VIEWPORT_FIX=1 desliga.
+static gboolean viewport_fix_cb(GtkWidget* widget, cairo_t* cr, gpointer data) {
+  GdkGLContext* ctx = gdk_gl_context_get_current();
+  GdkWindow* window = gtk_widget_get_window(widget);
+  if (ctx == nullptr || window == nullptr) return FALSE;
+  gint scale = gdk_window_get_scale_factor(window);
+  glViewport(0, 0, gdk_window_get_width(window) * scale,
+             gdk_window_get_height(window) * scale);
+  return FALSE;
 }
 
 // Implements GApplication::activate.
@@ -82,6 +99,10 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+  if (g_strcmp0(g_getenv("HUB_NO_VIEWPORT_FIX"), "1") != 0) {
+    g_signal_connect_after(window, "draw", G_CALLBACK(viewport_fix_cb), nullptr);
+  }
 
   if (g_strcmp0(g_getenv("HUB_DEBUG_METRICS"), "1") == 0) {
     g_signal_connect(view, "size-allocate", G_CALLBACK(diag_size_cb), (gpointer) "FlView");

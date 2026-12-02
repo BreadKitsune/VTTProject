@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.3.0.0
+
+### Principais adições
+- **Iluminação estilo Minecraft:** cada fonte começa em 15 e perde 1 por casa; num mapa escuro, 1–7 é penumbra e 8–15 é luz clara. Tiles podem emitir luz com a tag "luz:X" (a lava emite 8). Calculada só quando o mapa ou as tochas mudam.
+- **Disposição das criaturas** (Amigável, Neutro, Hostil) e novas regras de combate: só começa com jogadores no mapa; entram jogadores, aliados, hostis a até 12 casas e neutros forçados pelo mestre. Cores na iniciativa (verde, vermelho, amarelo).
+- **Caminhos programados:** pelo duplo clique o mestre grava pontos; o token anda a cada 6 s na exploração, um passo por turno no modo de turnos e um passo no próprio turno em combate.
+- **Tokens com tamanho:** minúsculo menor, grande 2x2, enorme 3x3, colossal 4x4.
+- **Itens de cura e de nave:** medkits tratam ferimentos, medpatches e elixires curam PV, soros dão PV temporários (botão Usar); seção própria de itens de nave no Starfinder.
+- **Executável para Linux (x86_64).**
+
+### Outras adições
+- Correção do travamento ao criar NPCs.
+- Tiles novos: vidro (barra a passagem, deixa ver), chão de metal, parede de aço e lava. A árvore saiu da paleta (vai para a futura camada de objetos).
+- Ícones de iluminação (sol, meio sol, sol apagado) e de penumbra nos tokens; no escuro, os jogadores só veem aliados e outros jogadores.
+- O mestre arrasta a ficha do jogador para o mapa para criar o token (o botão "Adicionar token" saiu).
+- Gerador de masmorras escolhe chão e muros e marca o mapa como exploração.
+- A régua de movimento não fica mais escondida atrás da barra superior.
+- Seção de Ajuda na barra lateral, para jogadores e mestre.
+- Tradução para o português dos nomes das habilidades de classe e das magias do Starfinder 2e.
+
 ## 1.2.0.0
 
 ### Principais adições

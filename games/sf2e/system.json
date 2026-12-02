@@ -891,7 +891,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Attribute Boosts"
+            "en": "Attribute Boosts",
+            "pt": "Aumentos de atributo"
           },
           "description": {
             "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ..."
@@ -900,7 +901,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Envoy Directives"
+            "en": "Envoy Directives",
+            "pt": "Diretivas do enviado"
           },
           "description": {
             "en": "Envoys encourage their allies with directives. A directive is an order that benefits allies who follow it. Envoy directives include a way for the ..."
@@ -909,7 +911,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Envoy Feats"
+            "en": "Envoy Feats",
+            "pt": "Talentos de enviado"
           },
           "description": {
             "en": "At 1st level and every even-numbered level, you gain an envoy class feat."
@@ -918,7 +921,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Leadership Style"
+            "en": "Leadership Style",
+            "pt": "Estilo de liderança"
           },
           "description": {
             "en": "Whether it comes naturally, or you trained for it, you've developed a personal style of leading others. At 1st level, select a leadership style. You ..."
@@ -927,7 +931,8 @@
         {
           "level": 2,
           "name": {
-            "en": "Skill Feats"
+            "en": "Skill Feats",
+            "pt": "Talentos de perícia"
           },
           "description": {
             "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. You must be trained or better in the corresponding skill to select a skill feat."
@@ -936,7 +941,8 @@
         {
           "level": 2,
           "name": {
-            "en": "Skill Increases"
+            "en": "Skill Increases",
+            "pt": "Aumentos de perícia"
           },
           "description": {
             "en": "You gain more skill increases than members of other classes. At 2nd level and every level thereafter, you gain a skill increase. You can use this ..."
@@ -945,7 +951,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Adaptive Talent"
+            "en": "Adaptive Talent",
+            "pt": "Talento adaptável"
           },
           "description": {
             "en": "You're quick thinking and adaptable, capable of picking up new skills and talents with little practice or training. During your daily preparations, ..."
@@ -954,7 +961,8 @@
         {
           "level": 3,
           "name": {
-            "en": "General Feats"
+            "en": "General Feats",
+            "pt": "Talentos gerais"
           },
           "description": {
             "en": "At 3rd level and every 4 levels thereafter, you gain a general feat."
@@ -963,7 +971,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Wise to the Game"
+            "en": "Wise to the Game",
+            "pt": "Esperto no jogo"
           },
           "description": {
             "en": "Using your words to influence others is what you do, and you easily recognize when others attempt to use the same tactics against you. You gain a +1 ..."
@@ -972,7 +981,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Ancestry Feats"
+            "en": "Ancestry Feats",
+            "pt": "Talentos de ancestralidade"
           },
           "description": {
             "en": "In addition to the initial ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter."
@@ -981,7 +991,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Improvised Mastery"
+            "en": "Improvised Mastery",
+            "pt": "Maestria improvisada"
           },
           "description": {
             "en": "Whether by luck or instinct, you display impressive talent on the fly. You gain the Improvised Mastery action."
@@ -990,7 +1001,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Perception Expertise"
+            "en": "Perception Expertise",
+            "pt": "Especialização em Percepção"
           },
           "description": {
             "en": "You have a keen eye for details and always manage to remain alert to threats around you. Your proficiency rank for Perception increases to expert."
@@ -999,7 +1011,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Weapon Expertise"
+            "en": "Weapon Expertise",
+            "pt": "Especialização em armas"
           },
           "description": {
             "en": "You've learned a few tricks with your weapons. Your proficiency ranks for simple weapons, martial weapons, and unarmed attacks increase to expert. ..."
@@ -1008,7 +1021,8 @@
         {
           "level": 7,
           "name": {
-            "en": "Fortitude Expertise"
+            "en": "Fortitude Expertise",
+            "pt": "Especialização em Fortitude"
           },
           "description": {
             "en": "Your physique is incredibly hardy. Your proficiency rank for Fortitude saves increases to expert."
@@ -1017,7 +1031,8 @@
         {
           "level": 7,
           "name": {
-            "en": "Leader's Confidence"
+            "en": "Leader's Confidence",
+            "pt": "Confiança do líder"
           },
           "description": {
             "en": "Whether you're calm and collected or projecting confidence through gritted teeth, you don't let your team see you lose your cool. You gain the Steel ..."
@@ -1026,7 +1041,8 @@
         {
           "level": 7,
           "name": {
-            "en": "Weapon Specialization"
+            "en": "Weapon Specialization",
+            "pt": "Especialização em armas (dano)"
           },
           "description": {
             "en": "You've learned how to inflict greater injuries with the weapons you know best. You deal 2 additional damage with weapons and unarmed attacks in which ..."
@@ -1035,7 +1051,8 @@
         {
           "level": 9,
           "name": {
-            "en": "Envoy Expertise"
+            "en": "Envoy Expertise",
+            "pt": "Especialização de enviado"
           },
           "description": {
             "en": "You've come a long way, and your hands-on experience has improved your skills. Your proficiency rank for your envoy class DC increases to expert."
@@ -1044,7 +1061,8 @@
         {
           "level": 9,
           "name": {
-            "en": "Hidden Agenda"
+            "en": "Hidden Agenda",
+            "pt": "Agenda oculta"
           },
           "description": {
             "en": "You've become an expert at veiling your schemes. When a creature rolls a critical success to Sense Motive against you, or a skill check to Gather ..."
@@ -1053,7 +1071,8 @@
         {
           "level": 11,
           "name": {
-            "en": "Perception Mastery"
+            "en": "Perception Mastery",
+            "pt": "Maestria em Percepção"
           },
           "description": {
             "en": "Through your adventures, you've developed keen awareness and attention to detail. Your proficiency rank for Perception increases to master."
@@ -1062,7 +1081,8 @@
         {
           "level": 11,
           "name": {
-            "en": "Resolve"
+            "en": "Resolve",
+            "pt": "Determinação"
           },
           "description": {
             "en": "You've strengthened your mind with an inner reservoir of determination. Your proficiency rank for Will saves increases to master. When you roll a ..."
@@ -1071,7 +1091,8 @@
         {
           "level": 11,
           "name": {
-            "en": "Savvy Improviser"
+            "en": "Savvy Improviser",
+            "pt": "Improvisador sagaz"
           },
           "description": {
             "en": "You can use Improvised Mastery twice per day. Additionally, the first time per day when you roll a natural 1 on a Deception, Diplomacy, or ..."
@@ -1080,7 +1101,8 @@
         {
           "level": 13,
           "name": {
-            "en": "Light Armor Expertise"
+            "en": "Light Armor Expertise",
+            "pt": "Especialização em armadura leve"
           },
           "description": {
             "en": "You've learned how to dodge while wearing light or no armor. Your proficiency ranks for light armor and unarmored defense increase to expert."
@@ -1089,7 +1111,8 @@
         {
           "level": 13,
           "name": {
-            "en": "Tactician"
+            "en": "Tactician",
+            "pt": "Estrategista"
           },
           "description": {
             "en": "When you aren't directing allies, you focus on a situation's shifting circumstances, readying to react. At the end of each of your turns, you gain ..."
@@ -1098,7 +1121,8 @@
         {
           "level": 13,
           "name": {
-            "en": "Weapon Mastery"
+            "en": "Weapon Mastery",
+            "pt": "Maestria em armas"
           },
           "description": {
             "en": "You know your weapons like you know yourself. Your proficiency ranks for simple and martial weapons and unarmed attacks increase to master."
@@ -1107,7 +1131,8 @@
         {
           "level": 15,
           "name": {
-            "en": "Greater Weapon Specialization"
+            "en": "Greater Weapon Specialization",
+            "pt": "Especialização em armas maior"
           },
           "description": {
             "en": "Your damage from weapon specialization increases to 4 with weapons and unarmed attacks in which you're an expert, 6 if you're a master, and 8 if ..."
@@ -1116,7 +1141,8 @@
         {
           "level": 15,
           "name": {
-            "en": "Legendary Improvisation"
+            "en": "Legendary Improvisation",
+            "pt": "Improvisação lendária"
           },
           "description": {
             "en": "Your improvisation skills have dramatically improved. Improvised Mastery triggers on skill checks using a skill that you don't have legendary ..."
@@ -1125,7 +1151,8 @@
         {
           "level": 15,
           "name": {
-            "en": "Reflex Mastery"
+            "en": "Reflex Mastery",
+            "pt": "Maestria em Reflexos"
           },
           "description": {
             "en": "You've learned to move quickly to avoid explosions, dragon's breath, and worse. Your proficiency rank for Reflex saves increases to master. When you ..."
@@ -1134,7 +1161,8 @@
         {
           "level": 17,
           "name": {
-            "en": "Greater Resolve"
+            "en": "Greater Resolve",
+            "pt": "Determinação maior"
           },
           "description": {
             "en": "Your ambition and stubbornness grant you mental resiliency. Your proficiency rank for Will saves increases to legendary. When you roll a success on a ..."
@@ -1143,7 +1171,8 @@
         {
           "level": 17,
           "name": {
-            "en": "Incredible Senses"
+            "en": "Incredible Senses",
+            "pt": "Sentidos incríveis"
           },
           "description": {
             "en": "You notice things that are almost impossible for an ordinary person to detect. Your proficiency rank for Perception increases to legendary."
@@ -1152,7 +1181,8 @@
         {
           "level": 17,
           "name": {
-            "en": "Inscrutable"
+            "en": "Inscrutable",
+            "pt": "Inescrutável"
           },
           "description": {
             "en": "It's nigh impossible for your enemies to unravel your schemes or your long-term plans. When a creature rolls a critical success or success on a ..."
@@ -1161,7 +1191,8 @@
         {
           "level": 19,
           "name": {
-            "en": "Light Armor Mastery"
+            "en": "Light Armor Mastery",
+            "pt": "Maestria em armadura leve"
           },
           "description": {
             "en": "Your skill with light armor improves, increasing your ability to dodge blows. Your proficiency ranks for light armor and unarmored defense increase ..."
@@ -1170,7 +1201,8 @@
         {
           "level": 19,
           "name": {
-            "en": "Silver Tongue"
+            "en": "Silver Tongue",
+            "pt": "Língua de prata"
           },
           "description": {
             "en": "Your savvy and skill are unparalleled. Your proficiency rank for your envoy class DC increases to master. You gain the following action:"
@@ -1268,7 +1300,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Ancestry And Background"
+            "en": "Ancestry And Background",
+            "pt": "Ancestralidade e antecedente"
           },
           "description": {
             "en": "In addition to what you get from your class at 1st level, you have the benefits of your selected ancestry and background."
@@ -1277,7 +1310,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Attribute Boosts"
+            "en": "Attribute Boosts",
+            "pt": "Aumentos de atributo"
           },
           "description": {
             "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ..."
@@ -1286,7 +1320,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Custom Rig"
+            "en": "Custom Rig",
+            "pt": "Equipamento personalizado"
           },
           "description": {
             "en": "You begin with a specialized toolkit called a custom rig. Your custom rig has 1 Bulk and counts as both a commercial repair toolkit plus any one of ..."
@@ -1295,7 +1330,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Exocortex"
+            "en": "Exocortex",
+            "pt": "Exocórtex"
           },
           "description": {
             "en": "You've constructed a sophisticated program synchronized with your brain that you can use to remotely control a complex device of your own design. ..."
@@ -1304,7 +1340,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Mechanic Feats"
+            "en": "Mechanic Feats",
+            "pt": "Talentos de mecânico"
           },
           "description": {
             "en": "At 1st level and every even-numbered level, you gain a mechanic class feat."
@@ -1313,7 +1350,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Modify"
+            "en": "Modify",
+            "pt": "Modificar"
           },
           "description": {
             "en": "Your custom rig allows you to customize items in your possession on the fly, increasing their effectiveness or versatility for a limited time. You ..."
@@ -1322,7 +1360,8 @@
         {
           "level": 2,
           "name": {
-            "en": "Skill Feats"
+            "en": "Skill Feats",
+            "pt": "Talentos de perícia"
           },
           "description": {
             "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. You must be trained or better in the corresponding skill to select a skill feat."
@@ -1331,7 +1370,8 @@
         {
           "level": 3,
           "name": {
-            "en": "General Feats"
+            "en": "General Feats",
+            "pt": "Talentos gerais"
           },
           "description": {
             "en": "At 3rd level and every 4 levels thereafter, you gain a general feat."
@@ -1340,7 +1380,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Mechanic's Ingenuity"
+            "en": "Mechanic's Ingenuity",
+            "pt": "Engenhosidade do mecânico"
           },
           "description": {
             "en": "At 3rd, 7th, and 15th level, you gain an additional skill increase you can apply only to Computers or Crafting. You also gain an additional skill ..."
@@ -1349,7 +1390,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Mobile Exocortex"
+            "en": "Mobile Exocortex",
+            "pt": "Exocórtex móvel"
           },
           "description": {
             "en": "You've upgraded your exocortex, making devices connected to it more mobile or nimble. This effect depends on the exocortex you selected. If you have ..."
@@ -1358,7 +1400,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Skill Increases"
+            "en": "Skill Increases",
+            "pt": "Aumentos de perícia"
           },
           "description": {
             "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use this increase to either become trained in one skill you’re ..."
@@ -1367,7 +1410,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Will Expertise"
+            "en": "Will Expertise",
+            "pt": "Especialização em Vontade"
           },
           "description": {
             "en": "Your mental defenses grow stronger. Your proficiency rank for Will saves increases to expert."
@@ -1376,7 +1420,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Ancestry Feats"
+            "en": "Ancestry Feats",
+            "pt": "Talentos de ancestralidade"
           },
           "description": {
             "en": "In addition to the ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter."
@@ -1385,7 +1430,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Damage Customizations"
+            "en": "Damage Customizations",
+            "pt": "Personalizações de dano"
           },
           "description": {
             "en": "You've developed the tools to transmute energy from one type to another and solved the complex calculations required to add versatility to your ..."
@@ -1394,7 +1440,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Mechanic Weapon Expertise"
+            "en": "Mechanic Weapon Expertise",
+            "pt": "Especialização em armas de mecânico"
           },
           "description": {
             "en": "You know how to use weapons to your best advantage. Your proficiency ranks for simple weapons, martial weapons, and unarmed attacks increase to ..."
@@ -1403,7 +1450,8 @@
         {
           "level": 7,
           "name": {
-            "en": "Reflex Expertise"
+            "en": "Reflex Expertise",
+            "pt": "Especialização em Reflexos"
           },
           "description": {
             "en": "More than a few mishaps in the garage have taught you the value of moving quickly. Your proficiency rank for Reflex saves increases to master. When ..."
@@ -1412,7 +1460,8 @@
         {
           "level": 7,
           "name": {
-            "en": "Weapon Specialization"
+            "en": "Weapon Specialization",
+            "pt": "Especialização em armas (dano)"
           },
           "description": {
             "en": "Your weapons hurt. You deal 2 additional damage with weapons and unarmed attacks in which you’re an expert. This damage increases to 3 if you’re a ..."
@@ -1421,7 +1470,8 @@
         {
           "level": 9,
           "name": {
-            "en": "Mechanical Expertise"
+            "en": "Mechanical Expertise",
+            "pt": "Especialização mecânica"
           },
           "description": {
             "en": "Your skill as a mechanic has improved. Your proficiency rank for your mechanic class DC increases to expert."
@@ -1430,7 +1480,8 @@
         {
           "level": 9,
           "name": {
-            "en": "Remote Mods"
+            "en": "Remote Mods",
+            "pt": "Modificações remotas"
           },
           "description": {
             "en": "You can remotely mod your exocortex. The range at which you can Modify your exocortex (and its weapons, if applicable) increases to 60 feet. At 15th ..."
@@ -1439,7 +1490,8 @@
         {
           "level": 11,
           "name": {
-            "en": "Medium Armor Expertise"
+            "en": "Medium Armor Expertise",
+            "pt": "Especialização em armadura média"
           },
           "description": {
             "en": "You’ve learned to better defend yourself against attacks. Your proficiency ranks for light armor, medium armor, and unarmored defense increase to ..."
@@ -1448,7 +1500,8 @@
         {
           "level": 11,
           "name": {
-            "en": "Perception Mastery"
+            "en": "Perception Mastery",
+            "pt": "Maestria em Percepção"
           },
           "description": {
             "en": "Your attention to detail keeps you alert to threats around you. Your proficiency rank for Perception increases to master."
@@ -1457,7 +1510,8 @@
         {
           "level": 13,
           "name": {
-            "en": "Enduring Mods"
+            "en": "Enduring Mods",
+            "pt": "Modificações duradouras"
           },
           "description": {
             "en": "You build your customizations to last. Each day, during your daily preparations, Modify one item. This mod is an enduring mod and lasts for 24 hours."
@@ -1466,7 +1520,8 @@
         {
           "level": 13,
           "name": {
-            "en": "Impressive Endurance"
+            "en": "Impressive Endurance",
+            "pt": "Resistência impressionante"
           },
           "description": {
             "en": "You’re accustomed to working long hours in cramped or extreme conditions. Your proficiency rank for Fortitude saves increases to master. When you ..."
@@ -1475,7 +1530,8 @@
         {
           "level": 13,
           "name": {
-            "en": "Mechanic Weapon Mastery"
+            "en": "Mechanic Weapon Mastery",
+            "pt": "Maestria em armas de mecânico"
           },
           "description": {
             "en": "You fully understand the intricacies of weapons. Your proficiency ranks for simple weapons, martial weapons, and unarmed attacks increase to master."
@@ -1484,7 +1540,8 @@
         {
           "level": 15,
           "name": {
-            "en": "Greater Weapon Specialization"
+            "en": "Greater Weapon Specialization",
+            "pt": "Especialização em armas maior"
           },
           "description": {
             "en": "Your damage from weapon specialization increases to 4 with weapons and unarmed attacks in which you’re an expert, 6 if you’re master, and 8 if you’re ..."
@@ -1493,7 +1550,8 @@
         {
           "level": 15,
           "name": {
-            "en": "Manifold Mods"
+            "en": "Manifold Mods",
+            "pt": "Modificações múltiplas"
           },
           "description": {
             "en": "You’ve learned to install multiple mods at once. Whenever you Modify an item, you can select two mods you know, instead of one, to apply to an item."
@@ -1502,7 +1560,8 @@
         {
           "level": 17,
           "name": {
-            "en": "Critical Eye"
+            "en": "Critical Eye",
+            "pt": "Olho crítico"
           },
           "description": {
             "en": "You’ve got an eye for detail and notice the almost imperceptible. Your proficiency rank for Perception increases to legendary."
@@ -1511,7 +1570,8 @@
         {
           "level": 17,
           "name": {
-            "en": "Mechanical Mastery"
+            "en": "Mechanical Mastery",
+            "pt": "Maestria mecânica"
           },
           "description": {
             "en": "You’re one of the most skilled mechanics out there. Your proficiency rank for your mechanic class DC increases to master."
@@ -1520,7 +1580,8 @@
         {
           "level": 19,
           "name": {
-            "en": "Instant Mods"
+            "en": "Instant Mods",
+            "pt": "Modificações instantâneas"
           },
           "description": {
             "en": "You can customize objects on the fly. Once per round, you can Modify as a free action, rather than as 1 action."
@@ -1529,7 +1590,8 @@
         {
           "level": 19,
           "name": {
-            "en": "Medium Armor Mastery"
+            "en": "Medium Armor Mastery",
+            "pt": "Maestria em armadura média"
           },
           "description": {
             "en": "Your skill with armor improves, helping you mitigate more blows. Your proficiency ranks for light and medium armor, as well as for unarmored defense, ..."
@@ -1594,7 +1656,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Attribute Boosts"
+            "en": "Attribute Boosts",
+            "pt": "Aumentos de atributo"
           },
           "description": {
             "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ..."
@@ -1603,7 +1666,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Connection"
+            "en": "Connection",
+            "pt": "Conexão"
           },
           "description": {
             "en": "All mystics have a supernatural connection with a cosmic force that grants magical powers. The exact nature of your connection can vary widely—you ..."
@@ -1612,7 +1676,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Initial Epiphany"
+            "en": "Initial Epiphany",
+            "pt": "Epifania inicial"
           },
           "description": {
             "en": "You discover the basic truth of your connection. You learn your chosen connection's initial epiphany spell. Epiphany spells are a type of focus ..."
@@ -1621,7 +1686,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Mystic Bond"
+            "en": "Mystic Bond",
+            "pt": "Vínculo místico"
           },
           "description": {
             "en": "You form a bond between yourself and others, most typically your closest companions. Forming bonds is different for every mystic but always involves ..."
@@ -1630,7 +1696,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Mystic Spellcasting"
+            "en": "Mystic Spellcasting",
+            "pt": "Conjuração do místico"
           },
           "description": {
             "en": "You are a spellcaster and can cast spells using the Cast a Spell activity. As a mystic, when you cast spells, you might intone a prayer or hum a song ..."
@@ -1639,7 +1706,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Spell Repertoire"
+            "en": "Spell Repertoire",
+            "pt": "Repertório de magias"
           },
           "description": {
             "en": "The collection of spells you can cast is called your spell repertoire. At 1st level, you learn two 1st-rank spells of your choice and four cantrips ..."
@@ -1648,7 +1716,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Vitality Network"
+            "en": "Vitality Network",
+            "pt": "Rede de vitalidade"
           },
           "description": {
             "en": "Your soul supports a network of energy that connects and heals those in your bond. Your vitality network has a maximum capacity equal to 6 + 4 Hit ..."
@@ -1657,7 +1726,8 @@
         {
           "level": 2,
           "name": {
-            "en": "Mystic Feats"
+            "en": "Mystic Feats",
+            "pt": "Talentos de místico"
           },
           "description": {
             "en": "At 2nd level and every even-numbered level, you gain a mystic class feat."
@@ -1666,7 +1736,8 @@
         {
           "level": 2,
           "name": {
-            "en": "Skill Feats"
+            "en": "Skill Feats",
+            "pt": "Talentos de perícia"
           },
           "description": {
             "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. You must be trained or better in the corresponding skill to select a skill feat."
@@ -1675,7 +1746,8 @@
         {
           "level": 3,
           "name": {
-            "en": "General Feats"
+            "en": "General Feats",
+            "pt": "Talentos gerais"
           },
           "description": {
             "en": "At 3rd level and every 4 levels thereafter, you gain a general feat. General feats are listed in Chapter 5."
@@ -1684,7 +1756,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Group Chat"
+            "en": "Group Chat",
+            "pt": "Chat em grupo"
           },
           "description": {
             "en": "Creatures in your bond can communicate telepathically while within 120 feet of one another. As long as two bonded creatures are on the same plane of ..."
@@ -1693,7 +1766,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Reflex Expertise"
+            "en": "Reflex Expertise",
+            "pt": "Especialização em Reflexos"
           },
           "description": {
             "en": "Your connection blesses you with insight that helps you dodge danger. Your proficiency rank for Reflex saves increases to expert."
@@ -1702,7 +1776,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Signature Spells"
+            "en": "Signature Spells",
+            "pt": "Magias marcantes"
           },
           "description": {
             "en": "You've learned to cast some of your spells more flexibly, granting you extra control over your spellcasting. For each spell rank you have access to, ..."
@@ -1711,7 +1786,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Skill Increases"
+            "en": "Skill Increases",
+            "pt": "Aumentos de perícia"
           },
           "description": {
             "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use an increase to either become trained in one skill you're untrained ..."
@@ -1720,7 +1796,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Ancestry Feats"
+            "en": "Ancestry Feats",
+            "pt": "Talentos de ancestralidade"
           },
           "description": {
             "en": "In addition to the initial ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter. The list of ancestry ..."
@@ -1729,7 +1806,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Fortitude Expertise"
+            "en": "Fortitude Expertise",
+            "pt": "Especialização em Fortitude"
           },
           "description": {
             "en": "Your physique has grown hardier from your adventures. Your proficiency rank for Fortitude saves increases to expert."
@@ -1738,7 +1816,8 @@
         {
           "level": 7,
           "name": {
-            "en": "Expert Spellcaster"
+            "en": "Expert Spellcaster",
+            "pt": "Conjurador especialista"
           },
           "description": {
             "en": "You've formed a more powerful bond with your connection. Your proficiency ranks for spell attack modifiers and spell DCs increase to expert."
@@ -1747,7 +1826,8 @@
         {
           "level": 9,
           "name": {
-            "en": "Resilient Soul"
+            "en": "Resilient Soul",
+            "pt": "Alma resiliente"
           },
           "description": {
             "en": "The links to your connection and your bonded companions bolster your soul against doubt. Your proficiency rank for Will saves increases to master. ..."
@@ -1756,7 +1836,8 @@
         {
           "level": 11,
           "name": {
-            "en": "Perception Expertise"
+            "en": "Perception Expertise",
+            "pt": "Especialização em Percepção"
           },
           "description": {
             "en": "You remain alert to threats around you. Your proficiency rank for Perception increases to expert."
@@ -1765,7 +1846,8 @@
         {
           "level": 11,
           "name": {
-            "en": "Weapon Expertise"
+            "en": "Weapon Expertise",
+            "pt": "Especialização em armas"
           },
           "description": {
             "en": "You win battles with basic weapons. Your proficiency rank for simple weapons and unarmed attacks increases to expert."
@@ -1774,7 +1856,8 @@
         {
           "level": 13,
           "name": {
-            "en": "Armor Expertise"
+            "en": "Armor Expertise",
+            "pt": "Especialização em armadura"
           },
           "description": {
             "en": "The bonds you've forged protect you like supernatural armor. Your proficiency rank in light armor and unarmored defense increases to expert."
@@ -1783,7 +1866,8 @@
         {
           "level": 13,
           "name": {
-            "en": "Weapon Specialization"
+            "en": "Weapon Specialization",
+            "pt": "Especialização em armas (dano)"
           },
           "description": {
             "en": "You've learned to protect yourself and your allies with your weapons. You deal 2 additional damage with weapons and unarmed attacks in which you're ..."
@@ -1792,7 +1876,8 @@
         {
           "level": 15,
           "name": {
-            "en": "Master Spellcaster"
+            "en": "Master Spellcaster",
+            "pt": "Conjurador mestre"
           },
           "description": {
             "en": "You channel magic through your connection. Your proficiency ranks for spell attack modifiers and spell DCs increase to master."
@@ -1801,7 +1886,8 @@
         {
           "level": 19,
           "name": {
-            "en": "Legendary Spellcaster"
+            "en": "Legendary Spellcaster",
+            "pt": "Conjurador lendário"
           },
           "description": {
             "en": "Magic flows through your every pore. Your proficiency ranks for spell attack modifiers and spell DCs increase to legendary."
@@ -1810,7 +1896,8 @@
         {
           "level": 19,
           "name": {
-            "en": "Perfect Harmony"
+            "en": "Perfect Harmony",
+            "pt": "Harmonia perfeita"
           },
           "description": {
             "en": "You discover the ultimate truth of your connection and its role as a foundation of the cosmos. You learn your chosen connection's perfect harmony."
@@ -1819,7 +1906,8 @@
         {
           "level": 19,
           "name": {
-            "en": "Transcendence"
+            "en": "Transcendence",
+            "pt": "Transcendência"
           },
           "description": {
             "en": "You're an embodiment of your connection and manifest your transcendence with miraculous spells. Add two common 10th-rank spells of your tradition to ..."
@@ -1913,7 +2001,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Attribute Boosts"
+            "en": "Attribute Boosts",
+            "pt": "Aumentos de atributo"
           },
           "description": {
             "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ..."
@@ -1922,7 +2011,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Operative Feats"
+            "en": "Operative Feats",
+            "pt": "Talentos de operativo"
           },
           "description": {
             "en": "At 1st level and every even-numbered level, you gain an operative class feat."
@@ -1931,7 +2021,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Operative's Specialization"
+            "en": "Operative's Specialization",
+            "pt": "Especialização do operativo"
           },
           "description": {
             "en": "As an operative, you have a particular set of skills based on your tactical style. These different specializations help define your character and the ..."
@@ -1940,7 +2031,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Sharpshooter"
+            "en": "Sharpshooter",
+            "pt": "Atirador de precisão"
           },
           "description": {
             "en": "You can spot a target's weak points, letting you deal additional precision damage with most types of ranged weapons. You gain the Aim action."
@@ -1949,7 +2041,8 @@
         {
           "level": 2,
           "name": {
-            "en": "Skill Feats"
+            "en": "Skill Feats",
+            "pt": "Talentos de perícia"
           },
           "description": {
             "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. You must be trained or better in the corresponding skill to select a skill feat."
@@ -1958,7 +2051,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Focused"
+            "en": "Focused",
+            "pt": "Focado"
           },
           "description": {
             "en": "You're highly focused on your target and able to discern their moves. When you roll a success on a Reflex or Will save against your mark, you get a ..."
@@ -1967,7 +2061,8 @@
         {
           "level": 3,
           "name": {
-            "en": "General Feats"
+            "en": "General Feats",
+            "pt": "Talentos gerais"
           },
           "description": {
             "en": "At 3rd level and every 4 levels thereafter, you gain a general feat."
@@ -1976,7 +2071,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Skill Increases"
+            "en": "Skill Increases",
+            "pt": "Aumentos de perícia"
           },
           "description": {
             "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use this increase to either become trained in one skill you're ..."
@@ -1985,7 +2081,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Specialized Skill Set"
+            "en": "Specialized Skill Set",
+            "pt": "Conjunto de perícias especializado"
           },
           "description": {
             "en": "At 3rd level, 7th level, and 15th level, you gain a skill feat. This feat must be for the trained skill from your operative's specialization."
@@ -1994,7 +2091,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Ancestry Feats"
+            "en": "Ancestry Feats",
+            "pt": "Talentos de ancestralidade"
           },
           "description": {
             "en": "In addition to the initial ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter."
@@ -2003,7 +2101,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Master Gunner"
+            "en": "Master Gunner",
+            "pt": "Atirador mestre"
           },
           "description": {
             "en": "You are a highly skilled sharpshooter and never go anywhere without your gun. Your proficiency rank increases to master with simple and martial guns, ..."
@@ -2012,7 +2111,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Urban Operator"
+            "en": "Urban Operator",
+            "pt": "Operador urbano"
           },
           "description": {
             "en": "You are accustomed to urban environments and can move swiftly through a crowded cityscape. You ignore difficult terrain in urban environments, and ..."
@@ -2021,7 +2121,8 @@
         {
           "level": 7,
           "name": {
-            "en": "Operative's Edge"
+            "en": "Operative's Edge",
+            "pt": "Vantagem do operativo"
           },
           "description": {
             "en": "You've developed keen awareness and attention to detail. Your proficiency rank for Perception increases to master. In addition, you gain a +2 ..."
@@ -2030,7 +2131,8 @@
         {
           "level": 7,
           "name": {
-            "en": "Reflex Mastery"
+            "en": "Reflex Mastery",
+            "pt": "Maestria em Reflexos"
           },
           "description": {
             "en": "You've learned to move quickly to avoid explosions, sentry turrets, and worse. Your proficiency rank for Reflex saves increases to master. When you ..."
@@ -2039,7 +2141,8 @@
         {
           "level": 7,
           "name": {
-            "en": "Weapon Specialization"
+            "en": "Weapon Specialization",
+            "pt": "Especialização em armas (dano)"
           },
           "description": {
             "en": "You've learned how to inflict greater injuries with the weapons you know best. You deal 2 additional damage with weapons and unarmed attacks in which ..."
@@ -2048,7 +2151,8 @@
         {
           "level": 9,
           "name": {
-            "en": "Operative Resilience"
+            "en": "Operative Resilience",
+            "pt": "Resiliência do operativo"
           },
           "description": {
             "en": "You have a hardy physique. Your proficiency rank for Fortitude saves increases to expert."
@@ -2057,7 +2161,8 @@
         {
           "level": 11,
           "name": {
-            "en": "On the Move"
+            "en": "On the Move",
+            "pt": "Em movimento"
           },
           "description": {
             "en": "You gain a +5-foot status bonus to your Speed. This increases to a +10-foot status bonus to your Speed at 16th level."
@@ -2066,7 +2171,8 @@
         {
           "level": 11,
           "name": {
-            "en": "Operative Expertise"
+            "en": "Operative Expertise",
+            "pt": "Especialização de operativo"
           },
           "description": {
             "en": "Your techniques are now harder to resist. Your proficiency rank for your operative class DC increases to expert."
@@ -2075,7 +2181,8 @@
         {
           "level": 13,
           "name": {
-            "en": "Legendary Gunner"
+            "en": "Legendary Gunner",
+            "pt": "Atirador lendário"
           },
           "description": {
             "en": "You're a local legend who's known for your prowess with weaponry. Your proficiency rank increases to legendary with simple and martial guns, and to ..."
@@ -2084,7 +2191,8 @@
         {
           "level": 13,
           "name": {
-            "en": "Light Armor Expertise"
+            "en": "Light Armor Expertise",
+            "pt": "Especialização em armadura leve"
           },
           "description": {
             "en": "You've learned how to dodge while wearing light or no armor. Your proficiency ranks for light armor and unarmored defense increase to expert."
@@ -2093,7 +2201,8 @@
         {
           "level": 15,
           "name": {
-            "en": "Critical Aim"
+            "en": "Critical Aim",
+            "pt": "Mira crítica"
           },
           "description": {
             "en": "The first time in each round when you Aim and successfully make a ranged Strike against your mark, add your weapon's critical specialization effect ..."
@@ -2102,7 +2211,8 @@
         {
           "level": 15,
           "name": {
-            "en": "Greater Weapon Specialization"
+            "en": "Greater Weapon Specialization",
+            "pt": "Especialização em armas maior"
           },
           "description": {
             "en": "Your damage from weapon specialization increases to 4 with weapons and unarmed attacks in which you're an expert, 6 if you're a master, and 8 if ..."
@@ -2111,7 +2221,8 @@
         {
           "level": 17,
           "name": {
-            "en": "Resolve"
+            "en": "Resolve",
+            "pt": "Determinação"
           },
           "description": {
             "en": "You've steeled your mind with resolve. Your proficiency rank for Will saves increases to master. When you roll a success on a Will save, you get a ..."
@@ -2120,7 +2231,8 @@
         {
           "level": 17,
           "name": {
-            "en": "Tactical Barrage"
+            "en": "Tactical Barrage",
+            "pt": "Barragem tática"
           },
           "description": {
             "en": "You unleash a devastating barrage of attacks upon your mark. Your multiple attack penalty for attacks against your mark is –3 (–2 with an agile ..."
@@ -2129,7 +2241,8 @@
         {
           "level": 19,
           "name": {
-            "en": "Galaxy Renowned"
+            "en": "Galaxy Renowned",
+            "pt": "Renome galáctico"
           },
           "description": {
             "en": "Your reputation as a shooter precedes you wherever you go in the galaxy. Your proficiency rank increases to legendary with advanced guns. Your ..."
@@ -2138,7 +2251,8 @@
         {
           "level": 19,
           "name": {
-            "en": "Incredible Senses"
+            "en": "Incredible Senses",
+            "pt": "Sentidos incríveis"
           },
           "description": {
             "en": "Your eyes are incredibly sharp even without a scope. Your proficiency rank for Perception increases to legendary."
@@ -2147,7 +2261,8 @@
         {
           "level": 19,
           "name": {
-            "en": "Light Armor Master"
+            "en": "Light Armor Master",
+            "pt": "Mestre em armadura leve"
           },
           "description": {
             "en": "Your skill with light armor improves, increasing your ability to dodge blows. Your proficiency ranks for light armor and unarmored defense increase ..."
@@ -2234,7 +2349,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Attribute Boosts"
+            "en": "Attribute Boosts",
+            "pt": "Aumentos de atributo"
           },
           "description": {
             "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ..."
@@ -2243,7 +2359,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Solar Manifestations"
+            "en": "Solar Manifestations",
+            "pt": "Manifestações solares"
           },
           "description": {
             "en": "Your deep understanding of the stellar forces of the universe manifests in a variety of tangible ways. You can create and maintain three different ..."
@@ -2252,7 +2369,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Solarian Feats"
+            "en": "Solarian Feats",
+            "pt": "Talentos de solariano"
           },
           "description": {
             "en": "At 1st level and every even-numbered level, you gain a solarian class feat."
@@ -2261,7 +2379,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Stellar Attunement"
+            "en": "Stellar Attunement",
+            "pt": "Sintonia estelar"
           },
           "description": {
             "en": "As a solarian, your existence cycles between the aspects of stars. You begin with two aspects: photon (the power of stars to emit heat, light, and ..."
@@ -2270,7 +2389,8 @@
         {
           "level": 2,
           "name": {
-            "en": "Skill Feats"
+            "en": "Skill Feats",
+            "pt": "Talentos de perícia"
           },
           "description": {
             "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. Skill feats can be found in Chapter 5 and have the skill trait. You must be ..."
@@ -2279,7 +2399,8 @@
         {
           "level": 3,
           "name": {
-            "en": "General Feats"
+            "en": "General Feats",
+            "pt": "Talentos gerais"
           },
           "description": {
             "en": "At 3rd level and every 4 levels thereafter, you gain a general feat. General feats are listed in Chapter 5."
@@ -2288,7 +2409,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Skill Increases"
+            "en": "Skill Increases",
+            "pt": "Aumentos de perícia"
           },
           "description": {
             "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use this increase either to increase your proficiency rank to trained ..."
@@ -2297,7 +2419,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Stellar Resilience"
+            "en": "Stellar Resilience",
+            "pt": "Resiliência estelar"
           },
           "description": {
             "en": "Stellar energy flows throughout your entire being like an unstoppable tidal wave, strengthening both body and mind. Your proficiency rank in ..."
@@ -2306,7 +2429,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Ancestry Feats"
+            "en": "Ancestry Feats",
+            "pt": "Talentos de ancestralidade"
           },
           "description": {
             "en": "In addition to the initial ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter. The list of ancestry ..."
@@ -2315,7 +2439,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Solar Weapon Expertise"
+            "en": "Solar Weapon Expertise",
+            "pt": "Especialização em arma solar"
           },
           "description": {
             "en": "Your connection to stellar forces make your weapons lethal. Your proficiency ranks for simple weapons, martial weapons, and unarmed attacks increase ..."
@@ -2324,7 +2449,8 @@
         {
           "level": 7,
           "name": {
-            "en": "Stellar Senses"
+            "en": "Stellar Senses",
+            "pt": "Sentidos estelares"
           },
           "description": {
             "en": "Your careful training and honed senses give you increased awareness of your surroundings. Your proficiency rank for Perception increases to master. ..."
@@ -2333,7 +2459,8 @@
         {
           "level": 7,
           "name": {
-            "en": "Weapon Specialization"
+            "en": "Weapon Specialization",
+            "pt": "Especialização em armas (dano)"
           },
           "description": {
             "en": "You've learned how to inflict greater injuries with the weapons you've practiced with most. You deal 2 additional damage with weapons and unarmed ..."
@@ -2342,7 +2469,8 @@
         {
           "level": 9,
           "name": {
-            "en": "Solarian Expertise"
+            "en": "Solarian Expertise",
+            "pt": "Especialização de solariano"
           },
           "description": {
             "en": "Your ability to manipulate stellar forces has improved. Your proficiency rank for your solarian class DC increases to expert."
@@ -2351,7 +2479,8 @@
         {
           "level": 9,
           "name": {
-            "en": "Stellar Partition"
+            "en": "Stellar Partition",
+            "pt": "Partição estelar"
           },
           "description": {
             "en": "Your solar nimbus protects you against mental intrusions. Your proficiency rank for Will saves increases to master. When you roll a success on a Will ..."
@@ -2360,7 +2489,8 @@
         {
           "level": 11,
           "name": {
-            "en": "Armor Expertise"
+            "en": "Armor Expertise",
+            "pt": "Especialização em armadura"
           },
           "description": {
             "en": "You've spent so much time in armor that you know how to make the most of its protection. Your proficiency ranks for light armor, medium armor, and ..."
@@ -2369,7 +2499,8 @@
         {
           "level": 13,
           "name": {
-            "en": "Solarian Weapon Mastery"
+            "en": "Solarian Weapon Mastery",
+            "pt": "Maestria em armas de solariano"
           },
           "description": {
             "en": "Your weapon becomes an extension of yourself. Your proficiency ranks for simple weapons, martial weapons, and unarmed attacks increases to master."
@@ -2378,7 +2509,8 @@
         {
           "level": 15,
           "name": {
-            "en": "Gravitas"
+            "en": "Gravitas",
+            "pt": "Gravitas"
           },
           "description": {
             "en": "You avoid harm by manipulating gravitational forces to protect your body. Your proficiency rank for Reflex saves increases to master. When you roll a ..."
@@ -2387,7 +2519,8 @@
         {
           "level": 15,
           "name": {
-            "en": "Greater Weapon Specialization"
+            "en": "Greater Weapon Specialization",
+            "pt": "Especialização em armas maior"
           },
           "description": {
             "en": "Your damage from weapon specialization increases to 4 with weapons and unarmed attacks in which you're an expert, 6 if you're a master, and 8 if ..."
@@ -2396,7 +2529,8 @@
         {
           "level": 17,
           "name": {
-            "en": "Armor Mastery"
+            "en": "Armor Mastery",
+            "pt": "Maestria em armadura"
           },
           "description": {
             "en": "You deftly protect yourself in almost any situation. Your proficiency ranks for light armor, medium armor, and unarmored defense increase to master."
@@ -2405,7 +2539,8 @@
         {
           "level": 17,
           "name": {
-            "en": "Solarian Mastery"
+            "en": "Solarian Mastery",
+            "pt": "Maestria de solariano"
           },
           "description": {
             "en": "Your ability to manipulate stellar forces is unparalleled. Your proficiency rank for your solarian class DC increases to master."
@@ -2414,7 +2549,8 @@
         {
           "level": 19,
           "name": {
-            "en": "Stellar Paragon"
+            "en": "Stellar Paragon",
+            "pt": "Paragão estelar"
           },
           "description": {
             "en": "You're a paragon among solarians, capable of shaping stellar forces into powerful weapons that bend to your will. Your proficiency ranks for your ..."
@@ -2479,7 +2615,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Attribute Boosts"
+            "en": "Attribute Boosts",
+            "pt": "Aumentos de atributo"
           },
           "description": {
             "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ..."
@@ -2488,7 +2625,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Primary Target"
+            "en": "Primary Target",
+            "pt": "Alvo principal"
           },
           "description": {
             "en": "You can focus fire on a single target when unleashing the full devastation of your powerful area weaponry. Before you make an area attack with a ..."
@@ -2497,7 +2635,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Soldier Feats"
+            "en": "Soldier Feats",
+            "pt": "Talentos de soldado"
           },
           "description": {
             "en": "At 1st level and every even-numbered level, you gain a soldier class feat."
@@ -2506,7 +2645,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Soldier Fighting Style"
+            "en": "Soldier Fighting Style",
+            "pt": "Estilo de combate do soldado"
           },
           "description": {
             "en": "As a soldier, you train using a specific style of fighting. Your style determines how you approach combat and often changes how you take advantage of ..."
@@ -2515,7 +2655,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Suppressing Fire"
+            "en": "Suppressing Fire",
+            "pt": "Fogo de supressão"
           },
           "description": {
             "en": "You have a knack for using powerful weapons to harry your foes and hinder their movement, preventing them from operating at their peak. When you make ..."
@@ -2524,7 +2665,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Walking Armory"
+            "en": "Walking Armory",
+            "pt": "Arsenal ambulante"
           },
           "description": {
             "en": "Your endurance training empowers you to carry a load of heavy equipment. When determining your Strength for using armor, you can instead choose to ..."
@@ -2533,7 +2675,8 @@
         {
           "level": 2,
           "name": {
-            "en": "Skill Feats"
+            "en": "Skill Feats",
+            "pt": "Talentos de perícia"
           },
           "description": {
             "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. Skill feats can be found in Chapter 5 and have the skill trait. You must be ..."
@@ -2542,7 +2685,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Fearsome Bulwark"
+            "en": "Fearsome Bulwark",
+            "pt": "Baluarte temível"
           },
           "description": {
             "en": "Your sheer bulk terrifies foes, clearing a path for you on the battlefield. You can use your Constitution modifier instead of your Charisma modifier ..."
@@ -2551,7 +2695,8 @@
         {
           "level": 3,
           "name": {
-            "en": "General Feats"
+            "en": "General Feats",
+            "pt": "Talentos gerais"
           },
           "description": {
             "en": "At 3rd level and every 4 levels thereafter, you gain a general feat. General feats are listed in Chapter 5."
@@ -2560,7 +2705,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Reflex Expertise"
+            "en": "Reflex Expertise",
+            "pt": "Especialização em Reflexos"
           },
           "description": {
             "en": "You've developed a knack for dodging danger. Your proficiency rank for Reflex saves increases to expert."
@@ -2569,7 +2715,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Skill Increases"
+            "en": "Skill Increases",
+            "pt": "Aumentos de perícia"
           },
           "description": {
             "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use this increase either to increase your proficiency rank to trained ..."
@@ -2578,7 +2725,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Ancestry Feats"
+            "en": "Ancestry Feats",
+            "pt": "Talentos de ancestralidade"
           },
           "description": {
             "en": "In addition to the initial ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter. The list of ancestry ..."
@@ -2587,7 +2735,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Perception Expertise"
+            "en": "Perception Expertise",
+            "pt": "Especialização em Percepção"
           },
           "description": {
             "en": "You remain alert to threats around you. Your proficiency rank for Perception increases to expert."
@@ -2596,7 +2745,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Soldier Weapon Expertise"
+            "en": "Soldier Weapon Expertise",
+            "pt": "Especialização em armas de soldado"
           },
           "description": {
             "en": "Through practical experience, you've learned how to use your weapons in a way that both pulverizes your foes and best takes advantage of your area ..."
@@ -2605,7 +2755,8 @@
         {
           "level": 7,
           "name": {
-            "en": "Armor Expertise"
+            "en": "Armor Expertise",
+            "pt": "Especialização em armadura"
           },
           "description": {
             "en": "You have grown accustomed to wearing armor and can make the most of its protection. Your proficiency ranks for light armor, medium armor, heavy ..."
@@ -2614,7 +2765,8 @@
         {
           "level": 7,
           "name": {
-            "en": "Soldier Expertise"
+            "en": "Soldier Expertise",
+            "pt": "Especialização de soldado"
           },
           "description": {
             "en": "Your ability to unleash area attacks and utilize your equipment improves. Your proficiency rank for your soldier class DC increases to expert."
@@ -2623,7 +2775,8 @@
         {
           "level": 7,
           "name": {
-            "en": "Tough as Nails"
+            "en": "Tough as Nails",
+            "pt": "Duro na queda"
           },
           "description": {
             "en": "Your proficiency rank for Fortitude saves increases to master. When you roll a success on a Fortitude save, you get a critical success instead."
@@ -2632,7 +2785,8 @@
         {
           "level": 7,
           "name": {
-            "en": "Weapon Specialization"
+            "en": "Weapon Specialization",
+            "pt": "Especialização em armas (dano)"
           },
           "description": {
             "en": "You inflict greater injuries with the weapons you know best. You deal 2 additional damage with weapons and unarmed attacks in which you're an expert. ..."
@@ -2641,7 +2795,8 @@
         {
           "level": 11,
           "name": {
-            "en": "Soldier's Resolution"
+            "en": "Soldier's Resolution",
+            "pt": "Resolução do soldado"
           },
           "description": {
             "en": "Your proficiency rank for Will saves increases to master. When you roll a success on a Will save, you get a critical success instead."
@@ -2650,7 +2805,8 @@
         {
           "level": 13,
           "name": {
-            "en": "Armor Mastery"
+            "en": "Armor Mastery",
+            "pt": "Maestria em armadura"
           },
           "description": {
             "en": "Your skill with armor further improves. Your proficiency ranks for light armor, medium armor, heavy armor, and unarmored defense increase to master."
@@ -2659,7 +2815,8 @@
         {
           "level": 15,
           "name": {
-            "en": "Soldier Weapon Mastery"
+            "en": "Soldier Weapon Mastery",
+            "pt": "Maestria em armas de soldado"
           },
           "description": {
             "en": "Through skill and dedication, you've mastered devastating weapons. Your proficiency rank for your soldier class DC increases to master. Your ..."
@@ -2668,7 +2825,8 @@
         {
           "level": 15,
           "name": {
-            "en": "Unshakable Juggernaut"
+            "en": "Unshakable Juggernaut",
+            "pt": "Colosso inabalável"
           },
           "description": {
             "en": "Your proficiency rank for Fortitude saves increases to legendary. When you roll a critical failure on a Fortitude save, you get a failure instead. ..."
@@ -2677,7 +2835,8 @@
         {
           "level": 17,
           "name": {
-            "en": "Legendary Armor"
+            "en": "Legendary Armor",
+            "pt": "Armadura lendária"
           },
           "description": {
             "en": "Your skill with armor is unparalleled. Your proficiency ranks for light armor, medium armor, heavy armor, and unarmored defense increase to legendary."
@@ -2686,7 +2845,8 @@
         {
           "level": 19,
           "name": {
-            "en": "Legendary Soldier"
+            "en": "Legendary Soldier",
+            "pt": "Soldado lendário"
           },
           "description": {
             "en": "You're a legendary hero (or outlaw) of the galaxy renowned for the rain of destruction you unleash on a battlefield. Your proficiency rank for your ..."
@@ -2773,7 +2933,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Ancestry And Background"
+            "en": "Ancestry And Background",
+            "pt": "Ancestralidade e antecedente"
           },
           "description": {
             "en": "In addition to what you get from your class at 1st level, you have the benefits of your selected ancestry and background."
@@ -2782,7 +2943,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Attribute Boosts"
+            "en": "Attribute Boosts",
+            "pt": "Aumentos de atributo"
           },
           "description": {
             "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ..."
@@ -2791,7 +2953,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Overclock"
+            "en": "Overclock",
+            "pt": "Sobrecarga"
           },
           "description": {
             "en": "You can unleash the true potential of your tech with raw magic energy. You gain the Overclock Gear action."
@@ -2800,7 +2963,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Programming Language"
+            "en": "Programming Language",
+            "pt": "Linguagem de programação"
           },
           "description": {
             "en": "Each technomancer specializes in combining the programming language of a specific variety of equipment with their arcane magic. At 1st level, you ..."
@@ -2809,7 +2973,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Spell Cache"
+            "en": "Spell Cache",
+            "pt": "Esconderijo de magias"
           },
           "description": {
             "en": "You use magical shorthand to store your favorite spells in a repository called a spell cache. The spells in your cache are determined by your ..."
@@ -2818,7 +2983,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Technomancer Spellcasting"
+            "en": "Technomancer Spellcasting",
+            "pt": "Conjuração do tecnomante"
           },
           "description": {
             "en": "You are a spellcaster and can cast spells of the arcane tradition using the Cast a Spell activity. As a technomancer, when you cast spells, you use ..."
@@ -2827,7 +2993,8 @@
         {
           "level": 2,
           "name": {
-            "en": "Skill Feats"
+            "en": "Skill Feats",
+            "pt": "Talentos de perícia"
           },
           "description": {
             "en": "At 2nd level and every 2 levels thereafter, you gain a skill feat. Skill feats have the skill trait. You must be trained or better in the ..."
@@ -2836,7 +3003,8 @@
         {
           "level": 2,
           "name": {
-            "en": "Technomancer Feats"
+            "en": "Technomancer Feats",
+            "pt": "Talentos de tecnomante"
           },
           "description": {
             "en": "At 2nd level and every even-numbered level thereafter, you gain a technomancer class feat."
@@ -2845,7 +3013,8 @@
         {
           "level": 3,
           "name": {
-            "en": "General Feats"
+            "en": "General Feats",
+            "pt": "Talentos gerais"
           },
           "description": {
             "en": "At 3rd level and every 4 levels thereafter you gain a general feat."
@@ -2854,7 +3023,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Jailbreak Spell"
+            "en": "Jailbreak Spell",
+            "pt": "Magia desbloqueada"
           },
           "description": {
             "en": "You gain the Jailbreak Spell action, which channels power from your overclocked gear to enhance a spell."
@@ -2863,7 +3033,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Skill Increases"
+            "en": "Skill Increases",
+            "pt": "Aumentos de perícia"
           },
           "description": {
             "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use this increase to either become trained in one skill you’re ..."
@@ -2872,7 +3043,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Ancestry Feats"
+            "en": "Ancestry Feats",
+            "pt": "Talentos de ancestralidade"
           },
           "description": {
             "en": "In addition to the ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter."
@@ -2881,7 +3053,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Reflex Expertise"
+            "en": "Reflex Expertise",
+            "pt": "Especialização em Reflexos"
           },
           "description": {
             "en": "You’ve developed a knack for dodging danger. Your proficiency rank for Reflex saves increases to expert."
@@ -2890,7 +3063,8 @@
         {
           "level": 7,
           "name": {
-            "en": "Expert Spellcaster"
+            "en": "Expert Spellcaster",
+            "pt": "Conjurador especialista"
           },
           "description": {
             "en": "Extended practice of the arcane has improved your capabilities. Your proficiency ranks for spell attack modifier and spell DC increase to expert."
@@ -2899,7 +3073,8 @@
         {
           "level": 9,
           "name": {
-            "en": "Magical Fortitude"
+            "en": "Magical Fortitude",
+            "pt": "Fortitude mágica"
           },
           "description": {
             "en": "Magical power has improved your body’s resiliency. Your proficiency rank for Fortitude saves increases to expert."
@@ -2908,7 +3083,8 @@
         {
           "level": 11,
           "name": {
-            "en": "Perception Expertise"
+            "en": "Perception Expertise",
+            "pt": "Especialização em Percepção"
           },
           "description": {
             "en": "You remain alert to threats around you. Your proficiency rank for Perception increases to expert."
@@ -2917,7 +3093,8 @@
         {
           "level": 11,
           "name": {
-            "en": "Weapon Expertise"
+            "en": "Weapon Expertise",
+            "pt": "Especialização em armas"
           },
           "description": {
             "en": "Through sheer experience, you’ve improved your technique with your weapons. Your proficiency ranks for simple weapons and unarmed attacks increase to ..."
@@ -2926,7 +3103,8 @@
         {
           "level": 13,
           "name": {
-            "en": "Defensive Measures"
+            "en": "Defensive Measures",
+            "pt": "Medidas defensivas"
           },
           "description": {
             "en": "The residual magic in your armor and your training combine to help you avoid and deflect otherwise dangerous attacks. Your proficiency rank in light ..."
@@ -2935,7 +3113,8 @@
         {
           "level": 13,
           "name": {
-            "en": "Weapon Specialization"
+            "en": "Weapon Specialization",
+            "pt": "Especialização em armas (dano)"
           },
           "description": {
             "en": "You’ve learned how to inflict greater injuries with the weapons you know best. You deal an additional 2 damage with weapons and unarmed attacks in ..."
@@ -2944,7 +3123,8 @@
         {
           "level": 15,
           "name": {
-            "en": "Master Spellcaster"
+            "en": "Master Spellcaster",
+            "pt": "Conjurador mestre"
           },
           "description": {
             "en": "You command superlative spellcasting ability. Your proficiency ranks for spell attack modifier and spell DC increase to master."
@@ -2953,7 +3133,8 @@
         {
           "level": 17,
           "name": {
-            "en": "Prodigious Will"
+            "en": "Prodigious Will",
+            "pt": "Vontade prodigiosa"
           },
           "description": {
             "en": "Your mind is simply too complex and sophisticated to be tampered with. Your proficiency rank for Will saves increases to master. When you roll a ..."
@@ -2962,7 +3143,8 @@
         {
           "level": 19,
           "name": {
-            "en": "Administrator Privileges"
+            "en": "Administrator Privileges",
+            "pt": "Privilégios de administrador"
           },
           "description": {
             "en": "You command the most potent arcane magic and can cast a spell of truly incredible power. You gain a single 10th-rank spell slot and can prepare a ..."
@@ -2971,7 +3153,8 @@
         {
           "level": 19,
           "name": {
-            "en": "Legendary Spellcaster"
+            "en": "Legendary Spellcaster",
+            "pt": "Conjurador lendário"
           },
           "description": {
             "en": "You’re a consummate spellcaster, blending both arcane theory and practical spellcraft. Your proficiency ranks for spell attack modifier and spell DC ..."
@@ -3005,7 +3188,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Anchor"
+            "en": "Anchor",
+            "pt": "Âncora"
           },
           "description": {
             "en": "Whatever paradox altered the course of your existence, something helps keep you anchored to reality. This might be a physical object you carry, ..."
@@ -3014,7 +3198,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Attribute Boosts"
+            "en": "Attribute Boosts",
+            "pt": "Aumentos de atributo"
           },
           "description": {
             "en": "In addition to what you get from your class at 1st level, you have four free boosts to different attribute modifiers. At 5th level and every 5 ..."
@@ -3023,7 +3208,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Paradox"
+            "en": "Paradox",
+            "pt": "Paradoxo"
           },
           "description": {
             "en": "Your existence is contrary to the status quo of the universe, causing quantum ripples that empower your spellcasting talent and open doorways to ..."
@@ -3032,7 +3218,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Quantum Field"
+            "en": "Quantum Field",
+            "pt": "Campo quântico"
           },
           "description": {
             "en": "You can draw on paradoxical forces to create a reality-warping quantum field. It might manifest as a haze in the air that shows shimmers of alternate ..."
@@ -3041,7 +3228,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Spell Repertoire"
+            "en": "Spell Repertoire",
+            "pt": "Repertório de magias"
           },
           "description": {
             "en": "The collection of spells you can cast is called your spell repertoire. At 1st level, you learn two 1st-rank spells of your choice and four cantrips ..."
@@ -3050,7 +3238,8 @@
         {
           "level": 1,
           "name": {
-            "en": "Witchwarper Spellcasting"
+            "en": "Witchwarper Spellcasting",
+            "pt": "Conjuração do distorcedor"
           },
           "description": {
             "en": "Your paradox grants you magical power. You can cast spells using the Cast a Spell activity. As a witchwarper, when you cast spells, you might ..."
@@ -3059,7 +3248,8 @@
         {
           "level": 2,
           "name": {
-            "en": "Skill Feats"
+            "en": "Skill Feats",
+            "pt": "Talentos de perícia"
           },
           "description": {
             "en": "At 2nd level and every even-numbered level thereafter, you gain a skill feat. Skill feats can be found in Chapter 5 and have the skill trait. You ..."
@@ -3068,7 +3258,8 @@
         {
           "level": 2,
           "name": {
-            "en": "Witchwarper Feats"
+            "en": "Witchwarper Feats",
+            "pt": "Talentos de distorcedor"
           },
           "description": {
             "en": "At 2nd level and every even-numbered level thereafter, you gain a witchwarper class feat."
@@ -3077,7 +3268,8 @@
         {
           "level": 3,
           "name": {
-            "en": "General Feats"
+            "en": "General Feats",
+            "pt": "Talentos gerais"
           },
           "description": {
             "en": "At 3rd level and every 4 levels thereafter, you gain a general feat. General feats are listed in Chapter 5."
@@ -3086,7 +3278,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Isolated Spell Matrix"
+            "en": "Isolated Spell Matrix",
+            "pt": "Matriz de magia isolada"
           },
           "description": {
             "en": "You can cast spells directly into your quantum field. You gain the Isolated Spell Matrix action."
@@ -3095,7 +3288,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Signature Spells"
+            "en": "Signature Spells",
+            "pt": "Magias marcantes"
           },
           "description": {
             "en": "You've learned to cast some of your spells more flexibly. For each spell rank you have access to, choose one spell of that rank to be a signature ..."
@@ -3104,7 +3298,8 @@
         {
           "level": 3,
           "name": {
-            "en": "Skill Increases"
+            "en": "Skill Increases",
+            "pt": "Aumentos de perícia"
           },
           "description": {
             "en": "At 3rd level and every 2 levels thereafter, you gain a skill increase. You can use this increase either to increase your proficiency rank to trained ..."
@@ -3113,7 +3308,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Ancestry Feats"
+            "en": "Ancestry Feats",
+            "pt": "Talentos de ancestralidade"
           },
           "description": {
             "en": "In addition to the ancestry feat you started with, you gain an ancestry feat at 5th level and every 4 levels thereafter. The list of ancestry feats ..."
@@ -3122,7 +3318,8 @@
         {
           "level": 5,
           "name": {
-            "en": "Reflex Expertise"
+            "en": "Reflex Expertise",
+            "pt": "Especialização em Reflexos"
           },
           "description": {
             "en": "Your awareness of possible dangers, through incredible analysis or an understanding of the wider multiverse, increases your reflexes. Your ..."
@@ -3131,7 +3328,8 @@
         {
           "level": 7,
           "name": {
-            "en": "Expert Spellcaster"
+            "en": "Expert Spellcaster",
+            "pt": "Conjurador especialista"
           },
           "description": {
             "en": "Extended practice of magic has improved your capabilities. Your proficiency ranks for class DC, spell attack modifier, and spell DC increase to ..."
@@ -3140,7 +3338,8 @@
         {
           "level": 9,
           "name": {
-            "en": "Magical Fortitude"
+            "en": "Magical Fortitude",
+            "pt": "Fortitude mágica"
           },
           "description": {
             "en": "Magical power has improved your body's resiliency. Your proficiency rank for Fortitude saves increases to expert."
@@ -3149,7 +3348,8 @@
         {
           "level": 11,
           "name": {
-            "en": "Perception Expertise"
+            "en": "Perception Expertise",
+            "pt": "Especialização em Percepção"
           },
           "description": {
             "en": "You remain alert to threats. Your proficiency rank for Perception increases to expert."
@@ -3158,7 +3358,8 @@
         {
           "level": 11,
           "name": {
-            "en": "Weapon Expertise"
+            "en": "Weapon Expertise",
+            "pt": "Especialização em armas"
           },
           "description": {
             "en": "You've gained a broader understanding of conventional weaponry to augment your unconventional spellcasting. Your proficiency rank for simple weapons ..."
@@ -3167,7 +3368,8 @@
         {
           "level": 13,
           "name": {
-            "en": "Quantum Defenses"
+            "en": "Quantum Defenses",
+            "pt": "Defesas quânticas"
           },
           "description": {
             "en": "The flow of your spellcasting and your defensive training combine to help you avoid attacks. Your proficiency ranks in light armor and unarmored ..."
@@ -3176,7 +3378,8 @@
         {
           "level": 13,
           "name": {
-            "en": "Weapon Specialization"
+            "en": "Weapon Specialization",
+            "pt": "Especialização em armas (dano)"
           },
           "description": {
             "en": "You've learned how to inflict greater injuries with the weapons you know best. You deal 2 additional damage with weapons and unarmed attacks in which ..."
@@ -3185,7 +3388,8 @@
         {
           "level": 15,
           "name": {
-            "en": "Master Spellcaster"
+            "en": "Master Spellcaster",
+            "pt": "Conjurador mestre"
           },
           "description": {
             "en": "Your spells are among the most potent across all possible worlds. Your proficiency ranks for class DC, spell attack modifier, and spell DC increase ..."
@@ -3194,7 +3398,8 @@
         {
           "level": 17,
           "name": {
-            "en": "Quantum Will"
+            "en": "Quantum Will",
+            "pt": "Vontade quântica"
           },
           "description": {
             "en": "The intense experiences you've accumulated through your studies or travels have strengthened your mental fortitude. Your proficiency rank for Will ..."
@@ -3203,7 +3408,8 @@
         {
           "level": 19,
           "name": {
-            "en": "Legendary Spellcaster"
+            "en": "Legendary Spellcaster",
+            "pt": "Conjurador lendário"
           },
           "description": {
             "en": "You push way past the boundaries of magical theory to embody the pinnacle of spellcasting. Your proficiency ranks for spell attack modifier and spell ..."
@@ -3212,7 +3418,8 @@
         {
           "level": 19,
           "name": {
-            "en": "Quantum Thesis"
+            "en": "Quantum Thesis",
+            "pt": "Tese quântica"
           },
           "description": {
             "en": "You command the most potent magic and can cast spells of truly incredible power. Add two common 10th-rank spells of your tradition to your ..."
@@ -3221,7 +3428,8 @@
         {
           "level": 19,
           "name": {
-            "en": "Warped Infinities"
+            "en": "Warped Infinities",
+            "pt": "Infinitos distorcidos"
           },
           "description": {
             "en": "You've mastered your reality and a thousand realities beyond. The radius of your quantum field becomes 100 feet. When you activate or Sustain your ..."
@@ -5164,7 +5372,8 @@
     {
       "id": "adhere",
       "name": {
-        "en": "Adhere"
+        "en": "Adhere",
+        "pt": "Aderir"
       },
       "level": 0,
       "traditions": [
@@ -5187,7 +5396,8 @@
     {
       "id": "analyze_target",
       "name": {
-        "en": "Analyze Target"
+        "en": "Analyze Target",
+        "pt": "Analisar alvo"
       },
       "level": 0,
       "traditions": [
@@ -5212,7 +5422,8 @@
     {
       "id": "bugfix",
       "name": {
-        "en": "Bugfix"
+        "en": "Bugfix",
+        "pt": "Correção de bugs"
       },
       "level": 0,
       "traditions": [
@@ -5235,7 +5446,8 @@
     {
       "id": "caustic_blast",
       "name": {
-        "en": "Caustic Blast"
+        "en": "Caustic Blast",
+        "pt": "Rajada cáustica"
       },
       "level": 0,
       "traditions": [
@@ -5259,7 +5471,8 @@
     {
       "id": "cosmic_cannon",
       "name": {
-        "en": "Cosmic Cannon"
+        "en": "Cosmic Cannon",
+        "pt": "Canhão cósmico"
       },
       "level": 0,
       "traditions": [
@@ -5286,7 +5499,8 @@
     {
       "id": "daze",
       "name": {
-        "en": "Daze"
+        "en": "Daze",
+        "pt": "Atordoar"
       },
       "level": 0,
       "traditions": [
@@ -5312,7 +5526,8 @@
     {
       "id": "detect_magic",
       "name": {
-        "en": "Detect Magic"
+        "en": "Detect Magic",
+        "pt": "Detectar magia"
       },
       "level": 0,
       "traditions": [
@@ -5337,7 +5552,8 @@
     {
       "id": "detect_technology",
       "name": {
-        "en": "Detect Technology"
+        "en": "Detect Technology",
+        "pt": "Detectar tecnologia"
       },
       "level": 0,
       "traditions": [
@@ -5361,7 +5577,8 @@
     {
       "id": "divine_lance",
       "name": {
-        "en": "Divine Lance"
+        "en": "Divine Lance",
+        "pt": "Lança divina"
       },
       "level": 0,
       "traditions": [
@@ -5386,7 +5603,8 @@
     {
       "id": "eldritch_lance",
       "name": {
-        "en": "Eldritch Lance"
+        "en": "Eldritch Lance",
+        "pt": "Lança sobrenatural"
       },
       "level": 0,
       "traditions": [
@@ -5411,7 +5629,8 @@
     {
       "id": "electric_arc",
       "name": {
-        "en": "Electric Arc"
+        "en": "Electric Arc",
+        "pt": "Arco elétrico"
       },
       "level": 0,
       "traditions": [
@@ -5435,7 +5654,8 @@
     {
       "id": "emoticon",
       "name": {
-        "en": "Emoticon"
+        "en": "Emoticon",
+        "pt": "Emoticon"
       },
       "level": 0,
       "traditions": [
@@ -5462,7 +5682,8 @@
     {
       "id": "figment",
       "name": {
-        "en": "Figment"
+        "en": "Figment",
+        "pt": "Ilusão menor"
       },
       "level": 0,
       "traditions": [
@@ -5486,7 +5707,8 @@
     {
       "id": "forbidding_ward",
       "name": {
-        "en": "Forbidding Ward"
+        "en": "Forbidding Ward",
+        "pt": "Proteção proibitiva"
       },
       "level": 0,
       "traditions": [
@@ -5508,7 +5730,8 @@
     {
       "id": "frostbite",
       "name": {
-        "en": "Frostbite"
+        "en": "Frostbite",
+        "pt": "Ulceração do frio"
       },
       "level": 0,
       "traditions": [
@@ -5532,7 +5755,8 @@
     {
       "id": "gouging_claw",
       "name": {
-        "en": "Gouging Claw"
+        "en": "Gouging Claw",
+        "pt": "Garra perfurante"
       },
       "level": 0,
       "traditions": [
@@ -5557,7 +5781,8 @@
     {
       "id": "guidance",
       "name": {
-        "en": "Guidance"
+        "en": "Guidance",
+        "pt": "Orientação"
       },
       "level": 0,
       "traditions": [
@@ -5579,7 +5804,8 @@
     {
       "id": "ignition",
       "name": {
-        "en": "Ignition"
+        "en": "Ignition",
+        "pt": "Ignição"
       },
       "level": 0,
       "traditions": [
@@ -5604,7 +5830,8 @@
     {
       "id": "implant_data",
       "name": {
-        "en": "Implant Data"
+        "en": "Implant Data",
+        "pt": "Implantar dados"
       },
       "level": 0,
       "traditions": [
@@ -5626,7 +5853,8 @@
     {
       "id": "injury_echo",
       "name": {
-        "en": "Injury Echo"
+        "en": "Injury Echo",
+        "pt": "Eco de ferimento"
       },
       "level": 0,
       "traditions": [
@@ -5649,7 +5877,8 @@
     {
       "id": "light",
       "name": {
-        "en": "Light"
+        "en": "Light",
+        "pt": "Luz"
       },
       "level": 0,
       "traditions": [
@@ -5674,7 +5903,8 @@
     {
       "id": "linked_sight",
       "name": {
-        "en": "Linked Sight"
+        "en": "Linked Sight",
+        "pt": "Visão vinculada"
       },
       "level": 0,
       "traditions": [
@@ -5697,7 +5927,8 @@
     {
       "id": "measure",
       "name": {
-        "en": "Measure"
+        "en": "Measure",
+        "pt": "Medir"
       },
       "level": 0,
       "traditions": [
@@ -5720,7 +5951,8 @@
     {
       "id": "message",
       "name": {
-        "en": "Message"
+        "en": "Message",
+        "pt": "Mensagem"
       },
       "level": 0,
       "traditions": [
@@ -5747,7 +5979,8 @@
     {
       "id": "prestidigitation",
       "name": {
-        "en": "Prestidigitation"
+        "en": "Prestidigitation",
+        "pt": "Prestidigitação"
       },
       "level": 0,
       "traditions": [
@@ -5771,7 +6004,8 @@
     {
       "id": "read_aura",
       "name": {
-        "en": "Read Aura"
+        "en": "Read Aura",
+        "pt": "Ler aura"
       },
       "level": 0,
       "traditions": [
@@ -5796,7 +6030,8 @@
     {
       "id": "recharge_weapon",
       "name": {
-        "en": "Recharge Weapon"
+        "en": "Recharge Weapon",
+        "pt": "Recarregar arma"
       },
       "level": 0,
       "traditions": [
@@ -5818,7 +6053,8 @@
     {
       "id": "reorient",
       "name": {
-        "en": "Reorient"
+        "en": "Reorient",
+        "pt": "Reorientar"
       },
       "level": 0,
       "traditions": [
@@ -5841,7 +6077,8 @@
     {
       "id": "ricochet",
       "name": {
-        "en": "Ricochet"
+        "en": "Ricochet",
+        "pt": "Ricochete"
       },
       "level": 0,
       "traditions": [
@@ -5865,7 +6102,8 @@
     {
       "id": "scan_environment",
       "name": {
-        "en": "Scan Environment"
+        "en": "Scan Environment",
+        "pt": "Escanear ambiente"
       },
       "level": 0,
       "traditions": [
@@ -5887,7 +6125,8 @@
     {
       "id": "seek_the_stars",
       "name": {
-        "en": "Seek the Stars"
+        "en": "Seek the Stars",
+        "pt": "Buscar as estrelas"
       },
       "level": 0,
       "traditions": [
@@ -5910,7 +6149,8 @@
     {
       "id": "shield",
       "name": {
-        "en": "Shield"
+        "en": "Shield",
+        "pt": "Escudo"
       },
       "level": 0,
       "traditions": [
@@ -5933,7 +6173,8 @@
     {
       "id": "sigil",
       "name": {
-        "en": "Sigil"
+        "en": "Sigil",
+        "pt": "Sigilo"
       },
       "level": 0,
       "traditions": [
@@ -5957,7 +6198,8 @@
     {
       "id": "stabilize",
       "name": {
-        "en": "Stabilize"
+        "en": "Stabilize",
+        "pt": "Estabilizar"
       },
       "level": 0,
       "traditions": [
@@ -5981,7 +6223,8 @@
     {
       "id": "stumble",
       "name": {
-        "en": "Stumble"
+        "en": "Stumble",
+        "pt": "Tropeço"
       },
       "level": 0,
       "traditions": [
@@ -6004,7 +6247,8 @@
     {
       "id": "summon_instrument",
       "name": {
-        "en": "Summon Instrument"
+        "en": "Summon Instrument",
+        "pt": "Invocar instrumento"
       },
       "level": 0,
       "traditions": [
@@ -6027,7 +6271,8 @@
     {
       "id": "tangle_vine",
       "name": {
-        "en": "Tangle Vine"
+        "en": "Tangle Vine",
+        "pt": "Vinha emaranhada"
       },
       "level": 0,
       "traditions": [
@@ -6052,7 +6297,8 @@
     {
       "id": "telekinetic_hand",
       "name": {
-        "en": "Telekinetic Hand"
+        "en": "Telekinetic Hand",
+        "pt": "Mão telecinética"
       },
       "level": 0,
       "traditions": [
@@ -6074,7 +6320,8 @@
     {
       "id": "telekinetic_projectile",
       "name": {
-        "en": "Telekinetic Projectile"
+        "en": "Telekinetic Projectile",
+        "pt": "Projétil telecinético"
       },
       "level": 0,
       "traditions": [
@@ -6098,7 +6345,8 @@
     {
       "id": "vitality_lash",
       "name": {
-        "en": "Vitality Lash"
+        "en": "Vitality Lash",
+        "pt": "Açoite de vitalidade"
       },
       "level": 0,
       "traditions": [
@@ -6122,7 +6370,8 @@
     {
       "id": "void_warp",
       "name": {
-        "en": "Void Warp"
+        "en": "Void Warp",
+        "pt": "Distorção do vazio"
       },
       "level": 0,
       "traditions": [
@@ -6147,7 +6396,8 @@
     {
       "id": "air_bubble",
       "name": {
-        "en": "Air Bubble"
+        "en": "Air Bubble",
+        "pt": "Bolha de ar"
       },
       "level": 1,
       "traditions": [
@@ -6169,7 +6419,8 @@
     {
       "id": "akashic_download",
       "name": {
-        "en": "Akashic Download"
+        "en": "Akashic Download",
+        "pt": "Download akáshico"
       },
       "level": 1,
       "traditions": [
@@ -6189,7 +6440,8 @@
     {
       "id": "alarm",
       "name": {
-        "en": "Alarm"
+        "en": "Alarm",
+        "pt": "Alarme"
       },
       "level": 1,
       "traditions": [
@@ -6212,7 +6464,8 @@
     {
       "id": "alchemical_shot",
       "name": {
-        "en": "Alchemical Shot"
+        "en": "Alchemical Shot",
+        "pt": "Tiro alquímico"
       },
       "level": 1,
       "traditions": [
@@ -6235,7 +6488,8 @@
     {
       "id": "ant_haul",
       "name": {
-        "en": "Ant Haul"
+        "en": "Ant Haul",
+        "pt": "Força de formiga"
       },
       "level": 1,
       "traditions": [
@@ -6256,7 +6510,8 @@
     {
       "id": "bane",
       "name": {
-        "en": "Bane"
+        "en": "Bane",
+        "pt": "Perdição"
       },
       "level": 1,
       "traditions": [
@@ -6280,7 +6535,8 @@
     {
       "id": "bless",
       "name": {
-        "en": "Bless"
+        "en": "Bless",
+        "pt": "Bênção"
       },
       "level": 1,
       "traditions": [
@@ -6303,7 +6559,8 @@
     {
       "id": "breathe_fire",
       "name": {
-        "en": "Breathe Fire"
+        "en": "Breathe Fire",
+        "pt": "Sopro de fogo"
       },
       "level": 1,
       "traditions": [
@@ -6326,7 +6583,8 @@
     {
       "id": "cellular_stimulant",
       "name": {
-        "en": "Cellular Stimulant"
+        "en": "Cellular Stimulant",
+        "pt": "Estimulante celular"
       },
       "level": 1,
       "traditions": [
@@ -6348,7 +6606,8 @@
     {
       "id": "charm",
       "name": {
-        "en": "Charm"
+        "en": "Charm",
+        "pt": "Enfeitiçar"
       },
       "level": 1,
       "traditions": [
@@ -6375,7 +6634,8 @@
     {
       "id": "cleanse_cuisine",
       "name": {
-        "en": "Cleanse Cuisine"
+        "en": "Cleanse Cuisine",
+        "pt": "Purificar comida"
       },
       "level": 1,
       "traditions": [
@@ -6396,7 +6656,8 @@
     {
       "id": "comfortmoji",
       "name": {
-        "en": "Comfortmoji"
+        "en": "Comfortmoji",
+        "pt": "Conforto-moji"
       },
       "level": 1,
       "traditions": [
@@ -6418,7 +6679,8 @@
     {
       "id": "command",
       "name": {
-        "en": "Command"
+        "en": "Command",
+        "pt": "Comando"
       },
       "level": 1,
       "traditions": [
@@ -6444,7 +6706,8 @@
     {
       "id": "cosmic_bombardment",
       "name": {
-        "en": "Cosmic Bombardment"
+        "en": "Cosmic Bombardment",
+        "pt": "Bombardeio cósmico"
       },
       "level": 1,
       "traditions": [
@@ -6468,7 +6731,8 @@
     {
       "id": "cosmic_fortification",
       "name": {
-        "en": "Cosmic Fortification"
+        "en": "Cosmic Fortification",
+        "pt": "Fortificação cósmica"
       },
       "level": 1,
       "traditions": [
@@ -6492,7 +6756,8 @@
     {
       "id": "cosmic_repairs",
       "name": {
-        "en": "Cosmic Repairs"
+        "en": "Cosmic Repairs",
+        "pt": "Reparos cósmicos"
       },
       "level": 1,
       "traditions": [
@@ -6517,7 +6782,8 @@
     {
       "id": "create_water",
       "name": {
-        "en": "Create Water"
+        "en": "Create Water",
+        "pt": "Criar água"
       },
       "level": 1,
       "traditions": [
@@ -6540,7 +6806,8 @@
     {
       "id": "crymoji",
       "name": {
-        "en": "Crymoji"
+        "en": "Crymoji",
+        "pt": "Choro-moji"
       },
       "level": 1,
       "traditions": [
@@ -6564,7 +6831,8 @@
     {
       "id": "delete",
       "name": {
-        "en": "Delete"
+        "en": "Delete",
+        "pt": "Apagar"
       },
       "level": 1,
       "traditions": [
@@ -6585,7 +6853,8 @@
     {
       "id": "detect_poison",
       "name": {
-        "en": "Detect Poison"
+        "en": "Detect Poison",
+        "pt": "Detectar veneno"
       },
       "level": 1,
       "traditions": [
@@ -6608,7 +6877,8 @@
     {
       "id": "disguise_magic",
       "name": {
-        "en": "Disguise Magic"
+        "en": "Disguise Magic",
+        "pt": "Disfarçar magia"
       },
       "level": 1,
       "traditions": [
@@ -6630,7 +6900,8 @@
     {
       "id": "dizzying_colors",
       "name": {
-        "en": "Dizzying Colors"
+        "en": "Dizzying Colors",
+        "pt": "Cores estonteantes"
       },
       "level": 1,
       "traditions": [
@@ -6655,7 +6926,8 @@
     {
       "id": "dream_of_home",
       "name": {
-        "en": "Dream of Home"
+        "en": "Dream of Home",
+        "pt": "Sonho do lar"
       },
       "level": 1,
       "traditions": [
@@ -6679,7 +6951,8 @@
     {
       "id": "emoji_spray",
       "name": {
-        "en": "Emoji Spray"
+        "en": "Emoji Spray",
+        "pt": "Rajada de emojis"
       },
       "level": 1,
       "traditions": [
@@ -6702,7 +6975,8 @@
     {
       "id": "enfeeble",
       "name": {
-        "en": "Enfeeble"
+        "en": "Enfeeble",
+        "pt": "Enfraquecer"
       },
       "level": 1,
       "traditions": [
@@ -6725,7 +6999,8 @@
     {
       "id": "enhance_body",
       "name": {
-        "en": "Enhance Body"
+        "en": "Enhance Body",
+        "pt": "Aprimorar corpo"
       },
       "level": 1,
       "traditions": [
@@ -6748,7 +7023,8 @@
     {
       "id": "enhance_weapon",
       "name": {
-        "en": "Enhance Weapon"
+        "en": "Enhance Weapon",
+        "pt": "Aprimorar arma"
       },
       "level": 1,
       "traditions": [
@@ -6771,7 +7047,8 @@
     {
       "id": "exhale_toxins",
       "name": {
-        "en": "Exhale Toxins"
+        "en": "Exhale Toxins",
+        "pt": "Exalar toxinas"
       },
       "level": 1,
       "traditions": [
@@ -6794,7 +7071,8 @@
     {
       "id": "fear",
       "name": {
-        "en": "Fear"
+        "en": "Fear",
+        "pt": "Medo"
       },
       "level": 1,
       "traditions": [
@@ -6821,7 +7099,8 @@
     {
       "id": "fleet_step",
       "name": {
-        "en": "Fleet Step"
+        "en": "Fleet Step",
+        "pt": "Passo ligeiro"
       },
       "level": 1,
       "traditions": [
@@ -6842,7 +7121,8 @@
     {
       "id": "force_barrage",
       "name": {
-        "en": "Force Barrage"
+        "en": "Force Barrage",
+        "pt": "Barragem de força"
       },
       "level": 1,
       "traditions": [
@@ -6864,7 +7144,8 @@
     {
       "id": "gentle_landing",
       "name": {
-        "en": "Gentle Landing"
+        "en": "Gentle Landing",
+        "pt": "Pouso suave"
       },
       "level": 1,
       "traditions": [
@@ -6885,7 +7166,8 @@
     {
       "id": "glow_up",
       "name": {
-        "en": "Glow Up"
+        "en": "Glow Up",
+        "pt": "Brilhar"
       },
       "level": 1,
       "traditions": [
@@ -6909,7 +7191,8 @@
     {
       "id": "grease",
       "name": {
-        "en": "Grease"
+        "en": "Grease",
+        "pt": "Graxa"
       },
       "level": 1,
       "traditions": [
@@ -6930,7 +7213,8 @@
     {
       "id": "grim_tendrils",
       "name": {
-        "en": "Grim Tendrils"
+        "en": "Grim Tendrils",
+        "pt": "Tentáculos sombrios"
       },
       "level": 1,
       "traditions": [
@@ -6953,7 +7237,8 @@
     {
       "id": "gust_of_wind",
       "name": {
-        "en": "Gust of Wind"
+        "en": "Gust of Wind",
+        "pt": "Rajada de vento"
       },
       "level": 1,
       "traditions": [
@@ -6976,7 +7261,8 @@
     {
       "id": "harm",
       "name": {
-        "en": "Harm"
+        "en": "Harm",
+        "pt": "Ferir"
       },
       "level": 1,
       "traditions": [
@@ -6996,7 +7282,8 @@
     {
       "id": "heal",
       "name": {
-        "en": "Heal"
+        "en": "Heal",
+        "pt": "Curar"
       },
       "level": 1,
       "traditions": [
@@ -7018,7 +7305,8 @@
     {
       "id": "hydraulic_push",
       "name": {
-        "en": "Hydraulic Push"
+        "en": "Hydraulic Push",
+        "pt": "Empurrão hidráulico"
       },
       "level": 1,
       "traditions": [
@@ -7042,7 +7330,8 @@
     {
       "id": "ill_omen",
       "name": {
-        "en": "Ill Omen"
+        "en": "Ill Omen",
+        "pt": "Mau presságio"
       },
       "level": 1,
       "traditions": [
@@ -7065,7 +7354,8 @@
     {
       "id": "illusory_disguise",
       "name": {
-        "en": "Illusory Disguise"
+        "en": "Illusory Disguise",
+        "pt": "Disfarce ilusório"
       },
       "level": 1,
       "traditions": [
@@ -7088,7 +7378,8 @@
     {
       "id": "illusory_object",
       "name": {
-        "en": "Illusory Object"
+        "en": "Illusory Object",
+        "pt": "Objeto ilusório"
       },
       "level": 1,
       "traditions": [
@@ -7111,7 +7402,8 @@
     {
       "id": "infuse_vitality",
       "name": {
-        "en": "Infuse Vitality"
+        "en": "Infuse Vitality",
+        "pt": "Infundir vitalidade"
       },
       "level": 1,
       "traditions": [
@@ -7132,7 +7424,8 @@
     {
       "id": "jump",
       "name": {
-        "en": "Jump"
+        "en": "Jump",
+        "pt": "Salto"
       },
       "level": 1,
       "traditions": [
@@ -7153,7 +7446,8 @@
     {
       "id": "junk_armor",
       "name": {
-        "en": "Junk Armor"
+        "en": "Junk Armor",
+        "pt": "Armadura de sucata"
       },
       "level": 1,
       "traditions": [
@@ -7175,7 +7469,8 @@
     {
       "id": "junk_grenade",
       "name": {
-        "en": "Junk Grenade"
+        "en": "Junk Grenade",
+        "pt": "Granada de sucata"
       },
       "level": 1,
       "traditions": [
@@ -7197,7 +7492,8 @@
     {
       "id": "junk_restraints",
       "name": {
-        "en": "Junk Restraints"
+        "en": "Junk Restraints",
+        "pt": "Amarras de sucata"
       },
       "level": 1,
       "traditions": [
@@ -7220,7 +7516,8 @@
     {
       "id": "junk_weapon",
       "name": {
-        "en": "Junk Weapon"
+        "en": "Junk Weapon",
+        "pt": "Arma de sucata"
       },
       "level": 1,
       "traditions": [
@@ -7242,7 +7539,8 @@
     {
       "id": "junkify",
       "name": {
-        "en": "Junkify"
+        "en": "Junkify",
+        "pt": "Sucatear"
       },
       "level": 1,
       "traditions": [
@@ -7265,7 +7563,8 @@
     {
       "id": "lock",
       "name": {
-        "en": "Lock"
+        "en": "Lock",
+        "pt": "Trancar"
       },
       "level": 1,
       "traditions": [
@@ -7287,7 +7586,8 @@
     {
       "id": "mending",
       "name": {
-        "en": "Mending"
+        "en": "Mending",
+        "pt": "Consertar"
       },
       "level": 1,
       "traditions": [
@@ -7310,7 +7610,8 @@
     {
       "id": "mind_skewer",
       "name": {
-        "en": "Mind Skewer"
+        "en": "Mind Skewer",
+        "pt": "Espeto mental"
       },
       "level": 1,
       "traditions": [
@@ -7333,7 +7634,8 @@
     {
       "id": "mindlink",
       "name": {
-        "en": "Mindlink"
+        "en": "Mindlink",
+        "pt": "Elo mental"
       },
       "level": 1,
       "traditions": [
@@ -7355,7 +7657,8 @@
     {
       "id": "motivating_ringtone",
       "name": {
-        "en": "Motivating Ringtone"
+        "en": "Motivating Ringtone",
+        "pt": "Toque motivador"
       },
       "level": 1,
       "traditions": [
@@ -7380,7 +7683,8 @@
     {
       "id": "mystic_armor",
       "name": {
-        "en": "Mystic Armor"
+        "en": "Mystic Armor",
+        "pt": "Armadura mística"
       },
       "level": 1,
       "traditions": [
@@ -7403,7 +7707,8 @@
     {
       "id": "nanite_snipe",
       "name": {
-        "en": "Nanite Snipe"
+        "en": "Nanite Snipe",
+        "pt": "Disparo de nanitas"
       },
       "level": 1,
       "traditions": [
@@ -7425,7 +7730,8 @@
     {
       "id": "optics_feed",
       "name": {
-        "en": "Optics Feed"
+        "en": "Optics Feed",
+        "pt": "Transmissão óptica"
       },
       "level": 1,
       "traditions": [
@@ -7447,7 +7753,8 @@
     {
       "id": "overheat",
       "name": {
-        "en": "Overheat"
+        "en": "Overheat",
+        "pt": "Superaquecer"
       },
       "level": 1,
       "traditions": [
@@ -7470,7 +7777,8 @@
     {
       "id": "pest_form",
       "name": {
-        "en": "Pest Form"
+        "en": "Pest Form",
+        "pt": "Forma de praga"
       },
       "level": 1,
       "traditions": [
@@ -7492,7 +7800,8 @@
     {
       "id": "phantasmal_minion",
       "name": {
-        "en": "Phantasmal Minion"
+        "en": "Phantasmal Minion",
+        "pt": "Lacaio fantasmagórico"
       },
       "level": 1,
       "traditions": [
@@ -7515,7 +7824,8 @@
     {
       "id": "phantom_pain",
       "name": {
-        "en": "Phantom Pain"
+        "en": "Phantom Pain",
+        "pt": "Dor fantasma"
       },
       "level": 1,
       "traditions": [
@@ -7539,7 +7849,8 @@
     {
       "id": "protection",
       "name": {
-        "en": "Protection"
+        "en": "Protection",
+        "pt": "Proteção"
       },
       "level": 1,
       "traditions": [
@@ -7560,7 +7871,8 @@
     {
       "id": "pummeling_rubble",
       "name": {
-        "en": "Pummeling Rubble"
+        "en": "Pummeling Rubble",
+        "pt": "Escombros esmagadores"
       },
       "level": 1,
       "traditions": [
@@ -7583,7 +7895,8 @@
     {
       "id": "read_memory",
       "name": {
-        "en": "Read Memory"
+        "en": "Read Memory",
+        "pt": "Ler memória"
       },
       "level": 1,
       "traditions": [
@@ -7605,7 +7918,8 @@
     {
       "id": "reparative_nanites",
       "name": {
-        "en": "Reparative Nanites"
+        "en": "Reparative Nanites",
+        "pt": "Nanitas reparadoras"
       },
       "level": 1,
       "traditions": [
@@ -7627,7 +7941,8 @@
     {
       "id": "sanctuary",
       "name": {
-        "en": "Sanctuary"
+        "en": "Sanctuary",
+        "pt": "Santuário"
       },
       "level": 1,
       "traditions": [
@@ -7648,7 +7963,8 @@
     {
       "id": "scrap_shell",
       "name": {
-        "en": "Scrap Shell"
+        "en": "Scrap Shell",
+        "pt": "Casca de sucata"
       },
       "level": 1,
       "traditions": [
@@ -7670,7 +7986,8 @@
     {
       "id": "scrap_spray",
       "name": {
-        "en": "Scrap Spray"
+        "en": "Scrap Spray",
+        "pt": "Rajada de sucata"
       },
       "level": 1,
       "traditions": [
@@ -7693,7 +8010,8 @@
     {
       "id": "shifting_surge",
       "name": {
-        "en": "Shifting Surge"
+        "en": "Shifting Surge",
+        "pt": "Surto mutante"
       },
       "level": 1,
       "traditions": [
@@ -7714,7 +8032,8 @@
     {
       "id": "sleep",
       "name": {
-        "en": "Sleep"
+        "en": "Sleep",
+        "pt": "Sono"
       },
       "level": 1,
       "traditions": [
@@ -7739,7 +8058,8 @@
     {
       "id": "sonic_scream",
       "name": {
-        "en": "Sonic Scream"
+        "en": "Sonic Scream",
+        "pt": "Grito sônico"
       },
       "level": 1,
       "traditions": [
@@ -7763,7 +8083,8 @@
     {
       "id": "soothe",
       "name": {
-        "en": "Soothe"
+        "en": "Soothe",
+        "pt": "Acalmar"
       },
       "level": 1,
       "traditions": [
@@ -7786,7 +8107,8 @@
     {
       "id": "spirit_link",
       "name": {
-        "en": "Spirit Link"
+        "en": "Spirit Link",
+        "pt": "Elo espiritual"
       },
       "level": 1,
       "traditions": [
@@ -7809,7 +8131,8 @@
     {
       "id": "summon_animal",
       "name": {
-        "en": "Summon Animal"
+        "en": "Summon Animal",
+        "pt": "Invocar animal"
       },
       "level": 1,
       "traditions": [
@@ -7831,7 +8154,8 @@
     {
       "id": "summon_construct",
       "name": {
-        "en": "Summon Construct"
+        "en": "Summon Construct",
+        "pt": "Invocar construto"
       },
       "level": 1,
       "traditions": [
@@ -7852,7 +8176,8 @@
     {
       "id": "summon_fey",
       "name": {
-        "en": "Summon Fey"
+        "en": "Summon Fey",
+        "pt": "Invocar fada"
       },
       "level": 1,
       "traditions": [
@@ -7874,7 +8199,8 @@
     {
       "id": "summon_plant_or_fungus",
       "name": {
-        "en": "Summon Plant or Fungus"
+        "en": "Summon Plant or Fungus",
+        "pt": "Invocar planta ou fungo"
       },
       "level": 1,
       "traditions": [
@@ -7895,7 +8221,8 @@
     {
       "id": "summon_robot",
       "name": {
-        "en": "Summon Robot"
+        "en": "Summon Robot",
+        "pt": "Invocar robô"
       },
       "level": 1,
       "traditions": [
@@ -7916,7 +8243,8 @@
     {
       "id": "summon_undead",
       "name": {
-        "en": "Summon Undead"
+        "en": "Summon Undead",
+        "pt": "Invocar morto-vivo"
       },
       "level": 1,
       "traditions": [
@@ -7939,7 +8267,8 @@
     {
       "id": "supercharge_weapon",
       "name": {
-        "en": "Supercharge Weapon"
+        "en": "Supercharge Weapon",
+        "pt": "Supercarregar arma"
       },
       "level": 1,
       "traditions": [
@@ -7959,7 +8288,8 @@
     {
       "id": "sure_strike",
       "name": {
-        "en": "Sure Strike"
+        "en": "Sure Strike",
+        "pt": "Golpe certeiro"
       },
       "level": 1,
       "traditions": [
@@ -7980,7 +8310,8 @@
     {
       "id": "tailwind",
       "name": {
-        "en": "Tailwind"
+        "en": "Tailwind",
+        "pt": "Vento a favor"
       },
       "level": 1,
       "traditions": [
@@ -8002,7 +8333,8 @@
     {
       "id": "thunderstrike",
       "name": {
-        "en": "Thunderstrike"
+        "en": "Thunderstrike",
+        "pt": "Golpe de trovão"
       },
       "level": 1,
       "traditions": [
@@ -8026,7 +8358,8 @@
     {
       "id": "wishborne_shot",
       "name": {
-        "en": "Wishborne Shot"
+        "en": "Wishborne Shot",
+        "pt": "Tiro do desejo"
       },
       "level": 1,
       "traditions": [
@@ -8047,7 +8380,8 @@
     {
       "id": "wisp_ally",
       "name": {
-        "en": "Wisp Ally"
+        "en": "Wisp Ally",
+        "pt": "Aliado fogo-fátuo"
       },
       "level": 1,
       "traditions": [
@@ -8070,7 +8404,8 @@
     {
       "id": "acid_grip",
       "name": {
-        "en": "Acid Grip"
+        "en": "Acid Grip",
+        "pt": "Aperto ácido"
       },
       "level": 2,
       "traditions": [
@@ -8093,7 +8428,8 @@
     {
       "id": "animal_form",
       "name": {
-        "en": "Animal Form"
+        "en": "Animal Form",
+        "pt": "Forma animal"
       },
       "level": 2,
       "traditions": [
@@ -8114,7 +8450,8 @@
     {
       "id": "augury",
       "name": {
-        "en": "Augury"
+        "en": "Augury",
+        "pt": "Augúrio"
       },
       "level": 2,
       "traditions": [
@@ -8136,7 +8473,8 @@
     {
       "id": "biomechanical_symbiosis",
       "name": {
-        "en": "Biomechanical Symbiosis"
+        "en": "Biomechanical Symbiosis",
+        "pt": "Simbiose biomecânica"
       },
       "level": 2,
       "traditions": [
@@ -8158,7 +8496,8 @@
     {
       "id": "blazing_bolt",
       "name": {
-        "en": "Blazing Bolt"
+        "en": "Blazing Bolt",
+        "pt": "Raio flamejante"
       },
       "level": 2,
       "traditions": [
@@ -8182,7 +8521,8 @@
     {
       "id": "blur",
       "name": {
-        "en": "Blur"
+        "en": "Blur",
+        "pt": "Borrão"
       },
       "level": 2,
       "traditions": [
@@ -8205,7 +8545,8 @@
     {
       "id": "bolster_weapon",
       "name": {
-        "en": "Bolster Weapon"
+        "en": "Bolster Weapon",
+        "pt": "Reforçar arma"
       },
       "level": 2,
       "traditions": [
@@ -8225,7 +8566,8 @@
     {
       "id": "calm",
       "name": {
-        "en": "Calm"
+        "en": "Calm",
+        "pt": "Calmaria"
       },
       "level": 2,
       "traditions": [
@@ -8250,7 +8592,8 @@
     {
       "id": "caustic_conversion",
       "name": {
-        "en": "Caustic Conversion"
+        "en": "Caustic Conversion",
+        "pt": "Conversão cáustica"
       },
       "level": 2,
       "traditions": [
@@ -8274,7 +8617,8 @@
     {
       "id": "circuit_trace",
       "name": {
-        "en": "Circuit Trace"
+        "en": "Circuit Trace",
+        "pt": "Rastrear circuito"
       },
       "level": 2,
       "traditions": [
@@ -8295,7 +8639,8 @@
     {
       "id": "cleanse_affliction",
       "name": {
-        "en": "Cleanse Affliction"
+        "en": "Cleanse Affliction",
+        "pt": "Purificar aflição"
       },
       "level": 2,
       "traditions": [
@@ -8318,7 +8663,8 @@
     {
       "id": "clear_mind",
       "name": {
-        "en": "Clear Mind"
+        "en": "Clear Mind",
+        "pt": "Mente limpa"
       },
       "level": 2,
       "traditions": [
@@ -8342,7 +8688,8 @@
     {
       "id": "conjure_junkrod",
       "name": {
-        "en": "Conjure Junkrod"
+        "en": "Conjure Junkrod",
+        "pt": "Conjurar vara de sucata"
       },
       "level": 2,
       "traditions": [
@@ -8364,7 +8711,8 @@
     {
       "id": "corrupt_machine",
       "name": {
-        "en": "Corrupt Machine"
+        "en": "Corrupt Machine",
+        "pt": "Corromper máquina"
       },
       "level": 2,
       "traditions": [
@@ -8385,7 +8733,8 @@
     {
       "id": "create_food",
       "name": {
-        "en": "Create Food"
+        "en": "Create Food",
+        "pt": "Criar comida"
       },
       "level": 2,
       "traditions": [
@@ -8407,7 +8756,8 @@
     {
       "id": "darkness",
       "name": {
-        "en": "Darkness"
+        "en": "Darkness",
+        "pt": "Escuridão"
       },
       "level": 2,
       "traditions": [
@@ -8431,7 +8781,8 @@
     {
       "id": "darkvision",
       "name": {
-        "en": "Darkvision"
+        "en": "Darkvision",
+        "pt": "Visão no escuro"
       },
       "level": 2,
       "traditions": [
@@ -8454,7 +8805,8 @@
     {
       "id": "deafness",
       "name": {
-        "en": "Deafness"
+        "en": "Deafness",
+        "pt": "Surdez"
       },
       "level": 2,
       "traditions": [
@@ -8478,7 +8830,8 @@
     {
       "id": "detect_thoughts",
       "name": {
-        "en": "Detect Thoughts"
+        "en": "Detect Thoughts",
+        "pt": "Detectar pensamentos"
       },
       "level": 2,
       "traditions": [
@@ -8500,7 +8853,8 @@
     {
       "id": "dispel_magic",
       "name": {
-        "en": "Dispel Magic"
+        "en": "Dispel Magic",
+        "pt": "Dissipar magia"
       },
       "level": 2,
       "traditions": [
@@ -8523,7 +8877,8 @@
     {
       "id": "doom_scroll",
       "name": {
-        "en": "Doom Scroll"
+        "en": "Doom Scroll",
+        "pt": "Rolagem da perdição"
       },
       "level": 2,
       "traditions": [
@@ -8548,7 +8903,8 @@
     {
       "id": "embed_message",
       "name": {
-        "en": "Embed Message"
+        "en": "Embed Message",
+        "pt": "Embutir mensagem"
       },
       "level": 2,
       "traditions": [
@@ -8570,7 +8926,8 @@
     {
       "id": "emoji_shield",
       "name": {
-        "en": "Emoji Shield"
+        "en": "Emoji Shield",
+        "pt": "Escudo de emojis"
       },
       "level": 2,
       "traditions": [
@@ -8593,7 +8950,8 @@
     {
       "id": "enlarge",
       "name": {
-        "en": "Enlarge"
+        "en": "Enlarge",
+        "pt": "Aumentar"
       },
       "level": 2,
       "traditions": [
@@ -8615,7 +8973,8 @@
     {
       "id": "entangling_flora",
       "name": {
-        "en": "Entangling Flora"
+        "en": "Entangling Flora",
+        "pt": "Flora emaranhada"
       },
       "level": 2,
       "traditions": [
@@ -8638,7 +8997,8 @@
     {
       "id": "environmental_endurance",
       "name": {
-        "en": "Environmental Endurance"
+        "en": "Environmental Endurance",
+        "pt": "Resistência ambiental"
       },
       "level": 2,
       "traditions": [
@@ -8660,7 +9020,8 @@
     {
       "id": "everlight",
       "name": {
-        "en": "Everlight"
+        "en": "Everlight",
+        "pt": "Luz eterna"
       },
       "level": 2,
       "traditions": [
@@ -8684,7 +9045,8 @@
     {
       "id": "false_vitality",
       "name": {
-        "en": "False Vitality"
+        "en": "False Vitality",
+        "pt": "Falsa vitalidade"
       },
       "level": 2,
       "traditions": [
@@ -8705,7 +9067,8 @@
     {
       "id": "floating_flame",
       "name": {
-        "en": "Floating Flame"
+        "en": "Floating Flame",
+        "pt": "Chama flutuante"
       },
       "level": 2,
       "traditions": [
@@ -8728,7 +9091,8 @@
     {
       "id": "ghostly_carrier",
       "name": {
-        "en": "Ghostly Carrier"
+        "en": "Ghostly Carrier",
+        "pt": "Carregador fantasmagórico"
       },
       "level": 2,
       "traditions": [
@@ -8749,7 +9113,8 @@
     {
       "id": "humanoid_form",
       "name": {
-        "en": "Humanoid Form"
+        "en": "Humanoid Form",
+        "pt": "Forma humanoide"
       },
       "level": 2,
       "traditions": [
@@ -8772,7 +9137,8 @@
     {
       "id": "illusory_creature",
       "name": {
-        "en": "Illusory Creature"
+        "en": "Illusory Creature",
+        "pt": "Criatura ilusória"
       },
       "level": 2,
       "traditions": [
@@ -8797,7 +9163,8 @@
     {
       "id": "inject_nanobots",
       "name": {
-        "en": "Inject Nanobots"
+        "en": "Inject Nanobots",
+        "pt": "Injetar nanorrobôs"
       },
       "level": 2,
       "traditions": [
@@ -8820,7 +9187,8 @@
     {
       "id": "instant_virus",
       "name": {
-        "en": "Instant Virus"
+        "en": "Instant Virus",
+        "pt": "Vírus instantâneo"
       },
       "level": 2,
       "traditions": [
@@ -8841,7 +9209,8 @@
     {
       "id": "invisibility",
       "name": {
-        "en": "Invisibility"
+        "en": "Invisibility",
+        "pt": "Invisibilidade"
       },
       "level": 2,
       "traditions": [
@@ -8863,7 +9232,8 @@
     {
       "id": "junkbot",
       "name": {
-        "en": "Junkbot"
+        "en": "Junkbot",
+        "pt": "Robô de sucata"
       },
       "level": 2,
       "traditions": [
@@ -8885,7 +9255,8 @@
     {
       "id": "knock",
       "name": {
-        "en": "Knock"
+        "en": "Knock",
+        "pt": "Abrir"
       },
       "level": 2,
       "traditions": [
@@ -8906,7 +9277,8 @@
     {
       "id": "laughing_fit",
       "name": {
-        "en": "Laughing Fit"
+        "en": "Laughing Fit",
+        "pt": "Ataque de riso"
       },
       "level": 2,
       "traditions": [
@@ -8930,7 +9302,8 @@
     {
       "id": "logic_bomb",
       "name": {
-        "en": "Logic Bomb"
+        "en": "Logic Bomb",
+        "pt": "Bomba lógica"
       },
       "level": 2,
       "traditions": [
@@ -8952,7 +9325,8 @@
     {
       "id": "mist",
       "name": {
-        "en": "Mist"
+        "en": "Mist",
+        "pt": "Névoa"
       },
       "level": 2,
       "traditions": [
@@ -8974,7 +9348,8 @@
     {
       "id": "noise_blast",
       "name": {
-        "en": "Noise Blast"
+        "en": "Noise Blast",
+        "pt": "Explosão de ruído"
       },
       "level": 2,
       "traditions": [
@@ -8998,7 +9373,8 @@
     {
       "id": "oaken_resilience",
       "name": {
-        "en": "Oaken Resilience"
+        "en": "Oaken Resilience",
+        "pt": "Resistência de carvalho"
       },
       "level": 2,
       "traditions": [
@@ -9021,7 +9397,8 @@
     {
       "id": "one_with_plants",
       "name": {
-        "en": "One with Plants"
+        "en": "One with Plants",
+        "pt": "Um com as plantas"
       },
       "level": 2,
       "traditions": [
@@ -9044,7 +9421,8 @@
     {
       "id": "optic_blast",
       "name": {
-        "en": "Optic Blast"
+        "en": "Optic Blast",
+        "pt": "Rajada óptica"
       },
       "level": 2,
       "traditions": [
@@ -9067,7 +9445,8 @@
     {
       "id": "paranoia",
       "name": {
-        "en": "Paranoia"
+        "en": "Paranoia",
+        "pt": "Paranoia"
       },
       "level": 2,
       "traditions": [
@@ -9090,7 +9469,8 @@
     {
       "id": "peaceful_rest",
       "name": {
-        "en": "Peaceful Rest"
+        "en": "Peaceful Rest",
+        "pt": "Descanso pacífico"
       },
       "level": 2,
       "traditions": [
@@ -9113,7 +9493,8 @@
     {
       "id": "resist_energy",
       "name": {
-        "en": "Resist Energy"
+        "en": "Resist Energy",
+        "pt": "Resistir a energia"
       },
       "level": 2,
       "traditions": [
@@ -9136,7 +9517,8 @@
     {
       "id": "revealing_light",
       "name": {
-        "en": "Revealing Light"
+        "en": "Revealing Light",
+        "pt": "Luz reveladora"
       },
       "level": 2,
       "traditions": [
@@ -9161,7 +9543,8 @@
     {
       "id": "robo_fist",
       "name": {
-        "en": "Robo-fist"
+        "en": "Robo-fist",
+        "pt": "Robopunho"
       },
       "level": 2,
       "traditions": [
@@ -9183,7 +9566,8 @@
     {
       "id": "see_the_unseen",
       "name": {
-        "en": "See the Unseen"
+        "en": "See the Unseen",
+        "pt": "Ver o invisível"
       },
       "level": 2,
       "traditions": [
@@ -9206,7 +9590,8 @@
     {
       "id": "shape_wood",
       "name": {
-        "en": "Shape Wood"
+        "en": "Shape Wood",
+        "pt": "Moldar madeira"
       },
       "level": 2,
       "traditions": [
@@ -9229,7 +9614,8 @@
     {
       "id": "share_life",
       "name": {
-        "en": "Share Life"
+        "en": "Share Life",
+        "pt": "Compartilhar vida"
       },
       "level": 2,
       "traditions": [
@@ -9249,7 +9635,8 @@
     {
       "id": "shatter",
       "name": {
-        "en": "Shatter"
+        "en": "Shatter",
+        "pt": "Despedaçar"
       },
       "level": 2,
       "traditions": [
@@ -9271,7 +9658,8 @@
     {
       "id": "shrink",
       "name": {
-        "en": "Shrink"
+        "en": "Shrink",
+        "pt": "Encolher"
       },
       "level": 2,
       "traditions": [
@@ -9293,7 +9681,8 @@
     {
       "id": "sift_the_sphere",
       "name": {
-        "en": "Sift the Sphere"
+        "en": "Sift the Sphere",
+        "pt": "Vasculhar a esfera"
       },
       "level": 2,
       "traditions": [
@@ -9315,7 +9704,8 @@
     {
       "id": "silence",
       "name": {
-        "en": "Silence"
+        "en": "Silence",
+        "pt": "Silêncio"
       },
       "level": 2,
       "traditions": [
@@ -9337,7 +9727,8 @@
     {
       "id": "skim_data",
       "name": {
-        "en": "Skim Data"
+        "en": "Skim Data",
+        "pt": "Folhear dados"
       },
       "level": 2,
       "traditions": [
@@ -9358,7 +9749,8 @@
     {
       "id": "soul_surge",
       "name": {
-        "en": "Soul Surge"
+        "en": "Soul Surge",
+        "pt": "Surto de alma"
       },
       "level": 2,
       "traditions": [
@@ -9383,7 +9775,8 @@
     {
       "id": "sound_body",
       "name": {
-        "en": "Sound Body"
+        "en": "Sound Body",
+        "pt": "Corpo são"
       },
       "level": 2,
       "traditions": [
@@ -9407,7 +9800,8 @@
     {
       "id": "speak_with_animals",
       "name": {
-        "en": "Speak with Animals"
+        "en": "Speak with Animals",
+        "pt": "Falar com animais"
       },
       "level": 2,
       "traditions": [
@@ -9427,7 +9821,8 @@
     {
       "id": "spiritual_armament",
       "name": {
-        "en": "Spiritual Armament"
+        "en": "Spiritual Armament",
+        "pt": "Armamento espiritual"
       },
       "level": 2,
       "traditions": [
@@ -9451,7 +9846,8 @@
     {
       "id": "status",
       "name": {
-        "en": "Status"
+        "en": "Status",
+        "pt": "Estado"
       },
       "level": 2,
       "traditions": [
@@ -9474,7 +9870,8 @@
     {
       "id": "stupefy",
       "name": {
-        "en": "Stupefy"
+        "en": "Stupefy",
+        "pt": "Estupefazer"
       },
       "level": 2,
       "traditions": [
@@ -9497,7 +9894,8 @@
     {
       "id": "summon_elemental",
       "name": {
-        "en": "Summon Elemental"
+        "en": "Summon Elemental",
+        "pt": "Invocar elemental"
       },
       "level": 2,
       "traditions": [
@@ -9519,7 +9917,8 @@
     {
       "id": "sure_footing",
       "name": {
-        "en": "Sure Footing"
+        "en": "Sure Footing",
+        "pt": "Passo firme"
       },
       "level": 2,
       "traditions": [
@@ -9542,7 +9941,8 @@
     {
       "id": "sure_tracking",
       "name": {
-        "en": "Sure Tracking"
+        "en": "Sure Tracking",
+        "pt": "Rastreamento certeiro"
       },
       "level": 2,
       "traditions": [
@@ -9563,7 +9963,8 @@
     {
       "id": "telekinetic_maneuver",
       "name": {
-        "en": "Telekinetic Maneuver"
+        "en": "Telekinetic Maneuver",
+        "pt": "Manobra telecinética"
       },
       "level": 2,
       "traditions": [
@@ -9586,7 +9987,8 @@
     {
       "id": "temporal_bullets",
       "name": {
-        "en": "Temporal Bullets"
+        "en": "Temporal Bullets",
+        "pt": "Balas temporais"
       },
       "level": 2,
       "traditions": [
@@ -9607,7 +10009,8 @@
     {
       "id": "translate",
       "name": {
-        "en": "Translate"
+        "en": "Translate",
+        "pt": "Traduzir"
       },
       "level": 2,
       "traditions": [
@@ -9629,7 +10032,8 @@
     {
       "id": "verdant_code",
       "name": {
-        "en": "Verdant Code"
+        "en": "Verdant Code",
+        "pt": "Código verdejante"
       },
       "level": 2,
       "traditions": [
@@ -9653,7 +10057,8 @@
     {
       "id": "vibe_check",
       "name": {
-        "en": "Vibe Check"
+        "en": "Vibe Check",
+        "pt": "Checagem de vibe"
       },
       "level": 2,
       "traditions": [
@@ -9676,7 +10081,8 @@
     {
       "id": "void_seed",
       "name": {
-        "en": "Void Seed"
+        "en": "Void Seed",
+        "pt": "Semente do vazio"
       },
       "level": 2,
       "traditions": [
@@ -9698,7 +10104,8 @@
     {
       "id": "water_breathing",
       "name": {
-        "en": "Water Breathing"
+        "en": "Water Breathing",
+        "pt": "Respirar na água"
       },
       "level": 2,
       "traditions": [
@@ -9721,7 +10128,8 @@
     {
       "id": "water_walk",
       "name": {
-        "en": "Water Walk"
+        "en": "Water Walk",
+        "pt": "Andar na água"
       },
       "level": 2,
       "traditions": [
@@ -9744,7 +10152,8 @@
     {
       "id": "angelic_signal",
       "name": {
-        "en": "Angelic Signal"
+        "en": "Angelic Signal",
+        "pt": "Sinal angelical"
       },
       "level": 3,
       "traditions": [
@@ -9764,7 +10173,8 @@
     {
       "id": "bind_undead",
       "name": {
-        "en": "Bind Undead"
+        "en": "Bind Undead",
+        "pt": "Prender morto-vivo"
       },
       "level": 3,
       "traditions": [
@@ -9786,7 +10196,8 @@
     {
       "id": "blindness",
       "name": {
-        "en": "Blindness"
+        "en": "Blindness",
+        "pt": "Cegueira"
       },
       "level": 3,
       "traditions": [
@@ -9811,7 +10222,8 @@
     {
       "id": "build_healing_station",
       "name": {
-        "en": "Build Healing Station"
+        "en": "Build Healing Station",
+        "pt": "Construir estação de cura"
       },
       "level": 3,
       "traditions": [
@@ -9833,7 +10245,8 @@
     {
       "id": "build_sentries",
       "name": {
-        "en": "Build Sentries"
+        "en": "Build Sentries",
+        "pt": "Construir sentinelas"
       },
       "level": 3,
       "traditions": [
@@ -9856,7 +10269,8 @@
     {
       "id": "censormoji",
       "name": {
-        "en": "Censormoji"
+        "en": "Censormoji",
+        "pt": "Censura-moji"
       },
       "level": 3,
       "traditions": [
@@ -9879,7 +10293,8 @@
     {
       "id": "chilling_darkness",
       "name": {
-        "en": "Chilling Darkness"
+        "en": "Chilling Darkness",
+        "pt": "Escuridão gélida"
       },
       "level": 3,
       "traditions": [
@@ -9904,7 +10319,8 @@
     {
       "id": "clairaudience",
       "name": {
-        "en": "Clairaudience"
+        "en": "Clairaudience",
+        "pt": "Clariaudiência"
       },
       "level": 3,
       "traditions": [
@@ -9926,7 +10342,8 @@
     {
       "id": "cozy_crashpad",
       "name": {
-        "en": "Cozy Crashpad"
+        "en": "Cozy Crashpad",
+        "pt": "Abrigo aconchegante"
       },
       "level": 3,
       "traditions": [
@@ -9948,7 +10365,8 @@
     {
       "id": "crisis_of_faith",
       "name": {
-        "en": "Crisis of Faith"
+        "en": "Crisis of Faith",
+        "pt": "Crise de fé"
       },
       "level": 3,
       "traditions": [
@@ -9970,7 +10388,8 @@
     {
       "id": "dancemoji",
       "name": {
-        "en": "Dancemoji"
+        "en": "Dancemoji",
+        "pt": "Dança-moji"
       },
       "level": 3,
       "traditions": [
@@ -9991,7 +10410,8 @@
     {
       "id": "discharge",
       "name": {
-        "en": "Discharge"
+        "en": "Discharge",
+        "pt": "Descarga"
       },
       "level": 3,
       "traditions": [
@@ -10014,7 +10434,8 @@
     {
       "id": "earthbind",
       "name": {
-        "en": "Earthbind"
+        "en": "Earthbind",
+        "pt": "Prender à terra"
       },
       "level": 3,
       "traditions": [
@@ -10037,7 +10458,8 @@
     {
       "id": "electrotether",
       "name": {
-        "en": "Electrotether"
+        "en": "Electrotether",
+        "pt": "Eletrocorrente"
       },
       "level": 3,
       "traditions": [
@@ -10063,7 +10485,8 @@
     {
       "id": "emoji_armament",
       "name": {
-        "en": "Emoji Armament"
+        "en": "Emoji Armament",
+        "pt": "Armamento de emojis"
       },
       "level": 3,
       "traditions": [
@@ -10087,7 +10510,8 @@
     {
       "id": "enthrall",
       "name": {
-        "en": "Enthrall"
+        "en": "Enthrall",
+        "pt": "Fascinar"
       },
       "level": 3,
       "traditions": [
@@ -10111,7 +10535,8 @@
     {
       "id": "entropy_strike",
       "name": {
-        "en": "Entropy Strike"
+        "en": "Entropy Strike",
+        "pt": "Golpe de entropia"
       },
       "level": 3,
       "traditions": [
@@ -10137,7 +10562,8 @@
     {
       "id": "feline_senses",
       "name": {
-        "en": "Feline Senses"
+        "en": "Feline Senses",
+        "pt": "Sentidos felinos"
       },
       "level": 3,
       "traditions": [
@@ -10159,7 +10585,8 @@
     {
       "id": "fireball",
       "name": {
-        "en": "Fireball"
+        "en": "Fireball",
+        "pt": "Bola de fogo"
       },
       "level": 3,
       "traditions": [
@@ -10182,7 +10609,8 @@
     {
       "id": "ghost_killer_weapon",
       "name": {
-        "en": "Ghost Killer Weapon"
+        "en": "Ghost Killer Weapon",
+        "pt": "Arma mata-fantasmas"
       },
       "level": 3,
       "traditions": [
@@ -10203,7 +10631,8 @@
     {
       "id": "haste",
       "name": {
-        "en": "Haste"
+        "en": "Haste",
+        "pt": "Acelerar"
       },
       "level": 3,
       "traditions": [
@@ -10225,7 +10654,8 @@
     {
       "id": "heroism",
       "name": {
-        "en": "Heroism"
+        "en": "Heroism",
+        "pt": "Heroísmo"
       },
       "level": 3,
       "traditions": [
@@ -10247,7 +10677,8 @@
     {
       "id": "holographic_memory",
       "name": {
-        "en": "Holographic Memory"
+        "en": "Holographic Memory",
+        "pt": "Memória holográfica"
       },
       "level": 3,
       "traditions": [
@@ -10271,7 +10702,8 @@
     {
       "id": "holy_light",
       "name": {
-        "en": "Holy Light"
+        "en": "Holy Light",
+        "pt": "Luz sagrada"
       },
       "level": 3,
       "traditions": [
@@ -10297,7 +10729,8 @@
     {
       "id": "hot_swap",
       "name": {
-        "en": "Hot Swap"
+        "en": "Hot Swap",
+        "pt": "Troca rápida"
       },
       "level": 3,
       "traditions": [
@@ -10319,7 +10752,8 @@
     {
       "id": "hypercognition",
       "name": {
-        "en": "Hypercognition"
+        "en": "Hypercognition",
+        "pt": "Hipercognição"
       },
       "level": 3,
       "traditions": [
@@ -10338,7 +10772,8 @@
     {
       "id": "hypnotize",
       "name": {
-        "en": "Hypnotize"
+        "en": "Hypnotize",
+        "pt": "Hipnotizar"
       },
       "level": 3,
       "traditions": [
@@ -10362,7 +10797,8 @@
     {
       "id": "infuse_ammo",
       "name": {
-        "en": "Infuse Ammo"
+        "en": "Infuse Ammo",
+        "pt": "Infundir munição"
       },
       "level": 3,
       "traditions": [
@@ -10383,7 +10819,8 @@
     {
       "id": "insect_form",
       "name": {
-        "en": "Insect Form"
+        "en": "Insect Form",
+        "pt": "Forma de inseto"
       },
       "level": 3,
       "traditions": [
@@ -10405,7 +10842,8 @@
     {
       "id": "instant_messaging",
       "name": {
-        "en": "Instant Messaging"
+        "en": "Instant Messaging",
+        "pt": "Mensagem instantânea"
       },
       "level": 3,
       "traditions": [
@@ -10429,7 +10867,8 @@
     {
       "id": "irradiate",
       "name": {
-        "en": "Irradiate"
+        "en": "Irradiate",
+        "pt": "Irradiar"
       },
       "level": 3,
       "traditions": [
@@ -10452,7 +10891,8 @@
     {
       "id": "levitate",
       "name": {
-        "en": "Levitate"
+        "en": "Levitate",
+        "pt": "Levitar"
       },
       "level": 3,
       "traditions": [
@@ -10473,7 +10913,8 @@
     {
       "id": "life_seal",
       "name": {
-        "en": "Life Seal"
+        "en": "Life Seal",
+        "pt": "Selo de vida"
       },
       "level": 3,
       "traditions": [
@@ -10493,7 +10934,8 @@
     {
       "id": "lightning_bolt",
       "name": {
-        "en": "Lightning Bolt"
+        "en": "Lightning Bolt",
+        "pt": "Relâmpago"
       },
       "level": 3,
       "traditions": [
@@ -10516,7 +10958,8 @@
     {
       "id": "locate",
       "name": {
-        "en": "Locate"
+        "en": "Locate",
+        "pt": "Localizar"
       },
       "level": 3,
       "traditions": [
@@ -10540,7 +10983,8 @@
     {
       "id": "mind_reading",
       "name": {
-        "en": "Mind Reading"
+        "en": "Mind Reading",
+        "pt": "Leitura mental"
       },
       "level": 3,
       "traditions": [
@@ -10565,7 +11009,8 @@
     {
       "id": "one_with_junk",
       "name": {
-        "en": "One With Junk"
+        "en": "One With Junk",
+        "pt": "Um com a sucata"
       },
       "level": 3,
       "traditions": [
@@ -10588,7 +11033,8 @@
     {
       "id": "one_with_stone",
       "name": {
-        "en": "One with Stone"
+        "en": "One with Stone",
+        "pt": "Um com a pedra"
       },
       "level": 3,
       "traditions": [
@@ -10611,7 +11057,8 @@
     {
       "id": "paralyze",
       "name": {
-        "en": "Paralyze"
+        "en": "Paralyze",
+        "pt": "Paralisar"
       },
       "level": 3,
       "traditions": [
@@ -10635,7 +11082,8 @@
     {
       "id": "personal_gravity",
       "name": {
-        "en": "Personal Gravity"
+        "en": "Personal Gravity",
+        "pt": "Gravidade pessoal"
       },
       "level": 3,
       "traditions": [
@@ -10657,7 +11105,8 @@
     {
       "id": "positronic_helmet",
       "name": {
-        "en": "Positronic Helmet"
+        "en": "Positronic Helmet",
+        "pt": "Elmo positrônico"
       },
       "level": 3,
       "traditions": [
@@ -10681,7 +11130,8 @@
     {
       "id": "selective_invisibility",
       "name": {
-        "en": "Selective Invisibility"
+        "en": "Selective Invisibility",
+        "pt": "Invisibilidade seletiva"
       },
       "level": 3,
       "traditions": [
@@ -10703,7 +11153,8 @@
     {
       "id": "share_pain",
       "name": {
-        "en": "Share Pain"
+        "en": "Share Pain",
+        "pt": "Compartilhar dor"
       },
       "level": 3,
       "traditions": [
@@ -10726,7 +11177,8 @@
     {
       "id": "skyfire_wings",
       "name": {
-        "en": "Skyfire Wings"
+        "en": "Skyfire Wings",
+        "pt": "Asas fogo-celeste"
       },
       "level": 3,
       "traditions": [
@@ -10752,7 +11204,8 @@
     {
       "id": "slow",
       "name": {
-        "en": "Slow"
+        "en": "Slow",
+        "pt": "Lentidão"
       },
       "level": 3,
       "traditions": [
@@ -10775,7 +11228,8 @@
     {
       "id": "speak_with_plants",
       "name": {
-        "en": "Speak with Plants"
+        "en": "Speak with Plants",
+        "pt": "Falar com plantas"
       },
       "level": 3,
       "traditions": [
@@ -10799,7 +11253,8 @@
     {
       "id": "time_s_edge",
       "name": {
-        "en": "Time's Edge"
+        "en": "Time's Edge",
+        "pt": "Gume do tempo"
       },
       "level": 3,
       "traditions": [
@@ -10821,7 +11276,8 @@
     {
       "id": "turbulent_toys",
       "name": {
-        "en": "Turbulent Toys"
+        "en": "Turbulent Toys",
+        "pt": "Brinquedos turbulentos"
       },
       "level": 3,
       "traditions": [
@@ -10843,7 +11299,8 @@
     {
       "id": "upgrade_construct",
       "name": {
-        "en": "Upgrade Construct"
+        "en": "Upgrade Construct",
+        "pt": "Aprimorar construto"
       },
       "level": 3,
       "traditions": [
@@ -10865,7 +11322,8 @@
     {
       "id": "vampiric_feast",
       "name": {
-        "en": "Vampiric Feast"
+        "en": "Vampiric Feast",
+        "pt": "Banquete vampírico"
       },
       "level": 3,
       "traditions": [
@@ -10890,7 +11348,8 @@
     {
       "id": "veil_of_privacy",
       "name": {
-        "en": "Veil of Privacy"
+        "en": "Veil of Privacy",
+        "pt": "Véu de privacidade"
       },
       "level": 3,
       "traditions": [
@@ -10913,7 +11372,8 @@
     {
       "id": "void_whispers",
       "name": {
-        "en": "Void Whispers"
+        "en": "Void Whispers",
+        "pt": "Sussurros do vazio"
       },
       "level": 3,
       "traditions": [
@@ -10939,7 +11399,8 @@
     {
       "id": "wall_of_thorns",
       "name": {
-        "en": "Wall of Thorns"
+        "en": "Wall of Thorns",
+        "pt": "Muralha de espinhos"
       },
       "level": 3,
       "traditions": [
@@ -10962,7 +11423,8 @@
     {
       "id": "wall_of_wind",
       "name": {
-        "en": "Wall of Wind"
+        "en": "Wall of Wind",
+        "pt": "Muralha de vento"
       },
       "level": 3,
       "traditions": [
@@ -10984,7 +11446,8 @@
     {
       "id": "aerial_form",
       "name": {
-        "en": "Aerial Form"
+        "en": "Aerial Form",
+        "pt": "Forma aérea"
       },
       "level": 4,
       "traditions": [
@@ -11006,7 +11469,8 @@
     {
       "id": "animate_armor",
       "name": {
-        "en": "Animate Armor"
+        "en": "Animate Armor",
+        "pt": "Animar armadura"
       },
       "level": 4,
       "traditions": [
@@ -11028,7 +11492,8 @@
     {
       "id": "battle_sonata",
       "name": {
-        "en": "Battle Sonata"
+        "en": "Battle Sonata",
+        "pt": "Sonata de batalha"
       },
       "level": 4,
       "traditions": [
@@ -11051,7 +11516,8 @@
     {
       "id": "bombarding_emojis",
       "name": {
-        "en": "Bombarding Emojis"
+        "en": "Bombarding Emojis",
+        "pt": "Bombardeio de emojis"
       },
       "level": 4,
       "traditions": [
@@ -11074,7 +11540,8 @@
     {
       "id": "build_booster_ring",
       "name": {
-        "en": "Build Booster Ring"
+        "en": "Build Booster Ring",
+        "pt": "Construir anel propulsor"
       },
       "level": 4,
       "traditions": [
@@ -11095,7 +11562,8 @@
     {
       "id": "build_shield_generator",
       "name": {
-        "en": "Build Shield Generator"
+        "en": "Build Shield Generator",
+        "pt": "Construir gerador de escudo"
       },
       "level": 4,
       "traditions": [
@@ -11116,7 +11584,8 @@
     {
       "id": "burstmoji",
       "name": {
-        "en": "Burstmoji"
+        "en": "Burstmoji",
+        "pt": "Explosão-moji"
       },
       "level": 4,
       "traditions": [
@@ -11139,7 +11608,8 @@
     {
       "id": "cable_management",
       "name": {
-        "en": "Cable Management"
+        "en": "Cable Management",
+        "pt": "Organização de cabos"
       },
       "level": 4,
       "traditions": [
@@ -11162,7 +11632,8 @@
     {
       "id": "cairn_form",
       "name": {
-        "en": "Cairn Form"
+        "en": "Cairn Form",
+        "pt": "Forma de dólmen"
       },
       "level": 4,
       "traditions": [
@@ -11185,7 +11656,8 @@
     {
       "id": "clairvoyance",
       "name": {
-        "en": "Clairvoyance"
+        "en": "Clairvoyance",
+        "pt": "Clarividência"
       },
       "level": 4,
       "traditions": [
@@ -11207,7 +11679,8 @@
     {
       "id": "confusion",
       "name": {
-        "en": "Confusion"
+        "en": "Confusion",
+        "pt": "Confusão"
       },
       "level": 4,
       "traditions": [
@@ -11231,7 +11704,8 @@
     {
       "id": "cosmic_radiation_rods",
       "name": {
-        "en": "Cosmic Radiation Rods"
+        "en": "Cosmic Radiation Rods",
+        "pt": "Bastões de radiação cósmica"
       },
       "level": 4,
       "traditions": [
@@ -11252,7 +11726,8 @@
     {
       "id": "creation",
       "name": {
-        "en": "Creation"
+        "en": "Creation",
+        "pt": "Criação"
       },
       "level": 4,
       "traditions": [
@@ -11273,7 +11748,8 @@
     {
       "id": "detect_scrying",
       "name": {
-        "en": "Detect Scrying"
+        "en": "Detect Scrying",
+        "pt": "Detectar vidência"
       },
       "level": 4,
       "traditions": [
@@ -11296,7 +11772,8 @@
     {
       "id": "dispelling_globe",
       "name": {
-        "en": "Dispelling Globe"
+        "en": "Dispelling Globe",
+        "pt": "Globo dissipador"
       },
       "level": 4,
       "traditions": [
@@ -11319,7 +11796,8 @@
     {
       "id": "divine_wrath",
       "name": {
-        "en": "Divine Wrath"
+        "en": "Divine Wrath",
+        "pt": "Ira divina"
       },
       "level": 4,
       "traditions": [
@@ -11342,7 +11820,8 @@
     {
       "id": "eldritch_wrath",
       "name": {
-        "en": "Eldritch Wrath"
+        "en": "Eldritch Wrath",
+        "pt": "Ira sobrenatural"
       },
       "level": 4,
       "traditions": [
@@ -11365,7 +11844,8 @@
     {
       "id": "emoji_spam",
       "name": {
-        "en": "Emoji Spam"
+        "en": "Emoji Spam",
+        "pt": "Spam de emojis"
       },
       "level": 4,
       "traditions": [
@@ -11389,7 +11869,8 @@
     {
       "id": "explosion_of_rot",
       "name": {
-        "en": "Explosion of Rot"
+        "en": "Explosion of Rot",
+        "pt": "Explosão de podridão"
       },
       "level": 4,
       "traditions": [
@@ -11412,7 +11893,8 @@
     {
       "id": "fire_shield",
       "name": {
-        "en": "Fire Shield"
+        "en": "Fire Shield",
+        "pt": "Escudo de fogo"
       },
       "level": 4,
       "traditions": [
@@ -11434,7 +11916,8 @@
     {
       "id": "flicker",
       "name": {
-        "en": "Flicker"
+        "en": "Flicker",
+        "pt": "Cintilar"
       },
       "level": 4,
       "traditions": [
@@ -11456,7 +11939,8 @@
     {
       "id": "fly",
       "name": {
-        "en": "Fly"
+        "en": "Fly",
+        "pt": "Voo"
       },
       "level": 4,
       "traditions": [
@@ -11479,7 +11963,8 @@
     {
       "id": "genetic_regeneration",
       "name": {
-        "en": "Genetic Regeneration"
+        "en": "Genetic Regeneration",
+        "pt": "Regeneração genética"
       },
       "level": 4,
       "traditions": [
@@ -11502,7 +11987,8 @@
     {
       "id": "ghostmoji",
       "name": {
-        "en": "Ghostmoji"
+        "en": "Ghostmoji",
+        "pt": "Fantasma-moji"
       },
       "level": 4,
       "traditions": [
@@ -11528,7 +12014,8 @@
     {
       "id": "holographic_stand_in",
       "name": {
-        "en": "Holographic Stand-in"
+        "en": "Holographic Stand-in",
+        "pt": "Dublê holográfico"
       },
       "level": 4,
       "traditions": [
@@ -11549,7 +12036,8 @@
     {
       "id": "honeyed_words",
       "name": {
-        "en": "Honeyed Words"
+        "en": "Honeyed Words",
+        "pt": "Palavras melífluas"
       },
       "level": 4,
       "traditions": [
@@ -11570,7 +12058,8 @@
     {
       "id": "hydraulic_torrent",
       "name": {
-        "en": "Hydraulic Torrent"
+        "en": "Hydraulic Torrent",
+        "pt": "Torrente hidráulica"
       },
       "level": 4,
       "traditions": [
@@ -11592,7 +12081,8 @@
     {
       "id": "infectious_virus",
       "name": {
-        "en": "Infectious Virus"
+        "en": "Infectious Virus",
+        "pt": "Vírus infeccioso"
       },
       "level": 4,
       "traditions": [
@@ -11615,7 +12105,8 @@
     {
       "id": "light_shift",
       "name": {
-        "en": "Light Shift"
+        "en": "Light Shift",
+        "pt": "Desvio de luz"
       },
       "level": 4,
       "traditions": [
@@ -11638,7 +12129,8 @@
     {
       "id": "mountain_resilience",
       "name": {
-        "en": "Mountain Resilience"
+        "en": "Mountain Resilience",
+        "pt": "Resistência da montanha"
       },
       "level": 4,
       "traditions": [
@@ -11660,7 +12152,8 @@
     {
       "id": "nightmare",
       "name": {
-        "en": "Nightmare"
+        "en": "Nightmare",
+        "pt": "Pesadelo"
       },
       "level": 4,
       "traditions": [
@@ -11684,7 +12177,8 @@
     {
       "id": "outcast_s_curse",
       "name": {
-        "en": "Outcast's Curse"
+        "en": "Outcast's Curse",
+        "pt": "Maldição do pária"
       },
       "level": 4,
       "traditions": [
@@ -11710,7 +12204,8 @@
     {
       "id": "peaceful_bubble",
       "name": {
-        "en": "Peaceful Bubble"
+        "en": "Peaceful Bubble",
+        "pt": "Bolha pacífica"
       },
       "level": 4,
       "traditions": [
@@ -11732,7 +12227,8 @@
     {
       "id": "planar_tether",
       "name": {
-        "en": "Planar Tether"
+        "en": "Planar Tether",
+        "pt": "Amarra planar"
       },
       "level": 4,
       "traditions": [
@@ -11755,7 +12251,8 @@
     {
       "id": "read_omens",
       "name": {
-        "en": "Read Omens"
+        "en": "Read Omens",
+        "pt": "Ler presságios"
       },
       "level": 4,
       "traditions": [
@@ -11778,7 +12275,8 @@
     {
       "id": "rewrite_memory",
       "name": {
-        "en": "Rewrite Memory"
+        "en": "Rewrite Memory",
+        "pt": "Reescrever memória"
       },
       "level": 4,
       "traditions": [
@@ -11801,7 +12299,8 @@
     {
       "id": "shape_stone",
       "name": {
-        "en": "Shape Stone"
+        "en": "Shape Stone",
+        "pt": "Moldar pedra"
       },
       "level": 4,
       "traditions": [
@@ -11823,7 +12322,8 @@
     {
       "id": "speak_with_computers",
       "name": {
-        "en": "Speak with Computers"
+        "en": "Speak with Computers",
+        "pt": "Falar com computadores"
       },
       "level": 4,
       "traditions": [
@@ -11844,7 +12344,8 @@
     {
       "id": "suggestion",
       "name": {
-        "en": "Suggestion"
+        "en": "Suggestion",
+        "pt": "Sugestão"
       },
       "level": 4,
       "traditions": [
@@ -11870,7 +12371,8 @@
     {
       "id": "surveillance_vision",
       "name": {
-        "en": "Surveillance Vision"
+        "en": "Surveillance Vision",
+        "pt": "Visão de vigilância"
       },
       "level": 4,
       "traditions": [
@@ -11892,7 +12394,8 @@
     {
       "id": "talking_corpse",
       "name": {
-        "en": "Talking Corpse"
+        "en": "Talking Corpse",
+        "pt": "Cadáver falante"
       },
       "level": 4,
       "traditions": [
@@ -11915,7 +12418,8 @@
     {
       "id": "telepathy",
       "name": {
-        "en": "Telepathy"
+        "en": "Telepathy",
+        "pt": "Telepatia"
       },
       "level": 4,
       "traditions": [
@@ -11938,7 +12442,8 @@
     {
       "id": "translocate",
       "name": {
-        "en": "Translocate"
+        "en": "Translocate",
+        "pt": "Translocar"
       },
       "level": 4,
       "traditions": [
@@ -11960,7 +12465,8 @@
     {
       "id": "unfettered_movement",
       "name": {
-        "en": "Unfettered Movement"
+        "en": "Unfettered Movement",
+        "pt": "Movimento livre"
       },
       "level": 4,
       "traditions": [
@@ -11982,7 +12488,8 @@
     {
       "id": "vapor_form",
       "name": {
-        "en": "Vapor Form"
+        "en": "Vapor Form",
+        "pt": "Forma de vapor"
       },
       "level": 4,
       "traditions": [
@@ -12006,7 +12513,8 @@
     {
       "id": "vision_of_death",
       "name": {
-        "en": "Vision of Death"
+        "en": "Vision of Death",
+        "pt": "Visão da morte"
       },
       "level": 4,
       "traditions": [
@@ -12032,7 +12540,8 @@
     {
       "id": "vital_beacon",
       "name": {
-        "en": "Vital Beacon"
+        "en": "Vital Beacon",
+        "pt": "Farol vital"
       },
       "level": 4,
       "traditions": [
@@ -12055,7 +12564,8 @@
     {
       "id": "wall_of_fire",
       "name": {
-        "en": "Wall of Fire"
+        "en": "Wall of Fire",
+        "pt": "Muralha de fogo"
       },
       "level": 4,
       "traditions": [
@@ -12077,7 +12587,8 @@
     {
       "id": "weight_of_ages",
       "name": {
-        "en": "Weight of Ages"
+        "en": "Weight of Ages",
+        "pt": "Peso das eras"
       },
       "level": 4,
       "traditions": [
@@ -12099,7 +12610,8 @@
     {
       "id": "banishment",
       "name": {
-        "en": "Banishment"
+        "en": "Banishment",
+        "pt": "Banimento"
       },
       "level": 5,
       "traditions": [
@@ -12124,7 +12636,8 @@
     {
       "id": "blinding_emoji",
       "name": {
-        "en": "Blinding Emoji"
+        "en": "Blinding Emoji",
+        "pt": "Emoji ofuscante"
       },
       "level": 5,
       "traditions": [
@@ -12150,7 +12663,8 @@
     {
       "id": "breath_of_life",
       "name": {
-        "en": "Breath of Life"
+        "en": "Breath of Life",
+        "pt": "Sopro de vida"
       },
       "level": 5,
       "traditions": [
@@ -12171,7 +12685,8 @@
     {
       "id": "carcinization",
       "name": {
-        "en": "Carcinization"
+        "en": "Carcinization",
+        "pt": "Carcinização"
       },
       "level": 5,
       "traditions": [
@@ -12193,7 +12708,8 @@
     {
       "id": "chrono_push",
       "name": {
-        "en": "Chrono Push"
+        "en": "Chrono Push",
+        "pt": "Empurrão temporal"
       },
       "level": 5,
       "traditions": [
@@ -12216,7 +12732,8 @@
     {
       "id": "control_machine",
       "name": {
-        "en": "Control Machine"
+        "en": "Control Machine",
+        "pt": "Controlar máquina"
       },
       "level": 5,
       "traditions": [
@@ -12240,7 +12757,8 @@
     {
       "id": "cosmic_eddy",
       "name": {
-        "en": "Cosmic Eddy"
+        "en": "Cosmic Eddy",
+        "pt": "Redemoinho cósmico"
       },
       "level": 5,
       "traditions": [
@@ -12264,7 +12782,8 @@
     {
       "id": "divine_immolation",
       "name": {
-        "en": "Divine Immolation"
+        "en": "Divine Immolation",
+        "pt": "Imolação divina"
       },
       "level": 5,
       "traditions": [
@@ -12288,7 +12807,8 @@
     {
       "id": "divine_machine",
       "name": {
-        "en": "Divine Machine"
+        "en": "Divine Machine",
+        "pt": "Máquina divina"
       },
       "level": 5,
       "traditions": [
@@ -12309,7 +12829,8 @@
     {
       "id": "dreaming_potential",
       "name": {
-        "en": "Dreaming Potential"
+        "en": "Dreaming Potential",
+        "pt": "Potencial onírico"
       },
       "level": 5,
       "traditions": [
@@ -12330,7 +12851,8 @@
     {
       "id": "elemental_form",
       "name": {
-        "en": "Elemental Form"
+        "en": "Elemental Form",
+        "pt": "Forma elemental"
       },
       "level": 5,
       "traditions": [
@@ -12352,7 +12874,8 @@
     {
       "id": "false_vision",
       "name": {
-        "en": "False Vision"
+        "en": "False Vision",
+        "pt": "Visão falsa"
       },
       "level": 5,
       "traditions": [
@@ -12375,7 +12898,8 @@
     {
       "id": "hallucination",
       "name": {
-        "en": "Hallucination"
+        "en": "Hallucination",
+        "pt": "Alucinação"
       },
       "level": 5,
       "traditions": [
@@ -12399,7 +12923,8 @@
     {
       "id": "howling_blizzard",
       "name": {
-        "en": "Howling Blizzard"
+        "en": "Howling Blizzard",
+        "pt": "Nevasca uivante"
       },
       "level": 5,
       "traditions": [
@@ -12423,7 +12948,8 @@
     {
       "id": "illusory_scene",
       "name": {
-        "en": "Illusory Scene"
+        "en": "Illusory Scene",
+        "pt": "Cena ilusória"
       },
       "level": 5,
       "traditions": [
@@ -12448,7 +12974,8 @@
     {
       "id": "impaling_spike",
       "name": {
-        "en": "Impaling Spike"
+        "en": "Impaling Spike",
+        "pt": "Espinho empalador"
       },
       "level": 5,
       "traditions": [
@@ -12471,7 +12998,8 @@
     {
       "id": "magic_passage",
       "name": {
-        "en": "Magic Passage"
+        "en": "Magic Passage",
+        "pt": "Passagem mágica"
       },
       "level": 5,
       "traditions": [
@@ -12494,7 +13022,8 @@
     {
       "id": "mind_probe",
       "name": {
-        "en": "Mind Probe"
+        "en": "Mind Probe",
+        "pt": "Sonda mental"
       },
       "level": 5,
       "traditions": [
@@ -12519,7 +13048,8 @@
     {
       "id": "nature_s_pathway",
       "name": {
-        "en": "Nature's Pathway"
+        "en": "Nature's Pathway",
+        "pt": "Caminho da natureza"
       },
       "level": 5,
       "traditions": [
@@ -12543,7 +13073,8 @@
     {
       "id": "overload_systems",
       "name": {
-        "en": "Overload Systems"
+        "en": "Overload Systems",
+        "pt": "Sobrecarregar sistemas"
       },
       "level": 5,
       "traditions": [
@@ -12566,7 +13097,8 @@
     {
       "id": "paywall",
       "name": {
-        "en": "Paywall"
+        "en": "Paywall",
+        "pt": "Paywall"
       },
       "level": 5,
       "traditions": [
@@ -12587,7 +13119,8 @@
     {
       "id": "plant_form",
       "name": {
-        "en": "Plant Form"
+        "en": "Plant Form",
+        "pt": "Forma vegetal"
       },
       "level": 5,
       "traditions": [
@@ -12610,7 +13143,8 @@
     {
       "id": "prayermoji",
       "name": {
-        "en": "Prayermoji"
+        "en": "Prayermoji",
+        "pt": "Prece-moji"
       },
       "level": 5,
       "traditions": [
@@ -12633,7 +13167,8 @@
     {
       "id": "reflective_paneling",
       "name": {
-        "en": "Reflective Paneling"
+        "en": "Reflective Paneling",
+        "pt": "Painéis refletores"
       },
       "level": 5,
       "traditions": [
@@ -12654,7 +13189,8 @@
     {
       "id": "rewire_flesh",
       "name": {
-        "en": "Rewire Flesh"
+        "en": "Rewire Flesh",
+        "pt": "Religar carne"
       },
       "level": 5,
       "traditions": [
@@ -12676,7 +13212,8 @@
     {
       "id": "scouting_eye",
       "name": {
-        "en": "Scouting Eye"
+        "en": "Scouting Eye",
+        "pt": "Olho batedor"
       },
       "level": 5,
       "traditions": [
@@ -12699,7 +13236,8 @@
     {
       "id": "sending",
       "name": {
-        "en": "Sending"
+        "en": "Sending",
+        "pt": "Recado"
       },
       "level": 5,
       "traditions": [
@@ -12722,7 +13260,8 @@
     {
       "id": "shadow_blast",
       "name": {
-        "en": "Shadow Blast"
+        "en": "Shadow Blast",
+        "pt": "Rajada de sombra"
       },
       "level": 5,
       "traditions": [
@@ -12745,7 +13284,8 @@
     {
       "id": "speak_with_stones",
       "name": {
-        "en": "Speak with Stones"
+        "en": "Speak with Stones",
+        "pt": "Falar com pedras"
       },
       "level": 5,
       "traditions": [
@@ -12768,7 +13308,8 @@
     {
       "id": "subconscious_suggestion",
       "name": {
-        "en": "Subconscious Suggestion"
+        "en": "Subconscious Suggestion",
+        "pt": "Sugestão subconsciente"
       },
       "level": 5,
       "traditions": [
@@ -12794,7 +13335,8 @@
     {
       "id": "subjective_reality",
       "name": {
-        "en": "Subjective Reality"
+        "en": "Subjective Reality",
+        "pt": "Realidade subjetiva"
       },
       "level": 5,
       "traditions": [
@@ -12814,7 +13356,8 @@
     {
       "id": "summon_celestial",
       "name": {
-        "en": "Summon Celestial"
+        "en": "Summon Celestial",
+        "pt": "Invocar celestial"
       },
       "level": 5,
       "traditions": [
@@ -12836,7 +13379,8 @@
     {
       "id": "summon_dragon",
       "name": {
-        "en": "Summon Dragon"
+        "en": "Summon Dragon",
+        "pt": "Invocar dragão"
       },
       "level": 5,
       "traditions": [
@@ -12860,7 +13404,8 @@
     {
       "id": "summon_drift_prophet",
       "name": {
-        "en": "Summon Drift Prophet"
+        "en": "Summon Drift Prophet",
+        "pt": "Invocar profeta da Deriva"
       },
       "level": 5,
       "traditions": [
@@ -12882,7 +13427,8 @@
     {
       "id": "summon_entity",
       "name": {
-        "en": "Summon Entity"
+        "en": "Summon Entity",
+        "pt": "Invocar entidade"
       },
       "level": 5,
       "traditions": [
@@ -12903,7 +13449,8 @@
     {
       "id": "summon_fiend",
       "name": {
-        "en": "Summon Fiend"
+        "en": "Summon Fiend",
+        "pt": "Invocar corruptor"
       },
       "level": 5,
       "traditions": [
@@ -12925,7 +13472,8 @@
     {
       "id": "summon_giant",
       "name": {
-        "en": "Summon Giant"
+        "en": "Summon Giant",
+        "pt": "Invocar gigante"
       },
       "level": 5,
       "traditions": [
@@ -12946,7 +13494,8 @@
     {
       "id": "summon_monitor",
       "name": {
-        "en": "Summon Monitor"
+        "en": "Summon Monitor",
+        "pt": "Invocar monitor"
       },
       "level": 5,
       "traditions": [
@@ -12967,7 +13516,8 @@
     {
       "id": "synaptic_pulse",
       "name": {
-        "en": "Synaptic Pulse"
+        "en": "Synaptic Pulse",
+        "pt": "Pulso sináptico"
       },
       "level": 5,
       "traditions": [
@@ -12990,7 +13540,8 @@
     {
       "id": "technological_combustion",
       "name": {
-        "en": "Technological Combustion"
+        "en": "Technological Combustion",
+        "pt": "Combustão tecnológica"
       },
       "level": 5,
       "traditions": [
@@ -13013,7 +13564,8 @@
     {
       "id": "technophobia",
       "name": {
-        "en": "Technophobia"
+        "en": "Technophobia",
+        "pt": "Tecnofobia"
       },
       "level": 5,
       "traditions": [
@@ -13038,7 +13590,8 @@
     {
       "id": "telekinetic_haul",
       "name": {
-        "en": "Telekinetic Haul"
+        "en": "Telekinetic Haul",
+        "pt": "Carga telecinética"
       },
       "level": 5,
       "traditions": [
@@ -13059,7 +13612,8 @@
     {
       "id": "toxic_cloud",
       "name": {
-        "en": "Toxic Cloud"
+        "en": "Toxic Cloud",
+        "pt": "Nuvem tóxica"
       },
       "level": 5,
       "traditions": [
@@ -13083,7 +13637,8 @@
     {
       "id": "truespeech",
       "name": {
-        "en": "Truespeech"
+        "en": "Truespeech",
+        "pt": "Fala verdadeira"
       },
       "level": 5,
       "traditions": [
@@ -13106,7 +13661,8 @@
     {
       "id": "wall_of_ice",
       "name": {
-        "en": "Wall of Ice"
+        "en": "Wall of Ice",
+        "pt": "Muralha de gelo"
       },
       "level": 5,
       "traditions": [
@@ -13129,7 +13685,8 @@
     {
       "id": "wall_of_junk",
       "name": {
-        "en": "Wall Of Junk"
+        "en": "Wall Of Junk",
+        "pt": "Muralha de sucata"
       },
       "level": 5,
       "traditions": [
@@ -13151,7 +13708,8 @@
     {
       "id": "wall_of_stone",
       "name": {
-        "en": "Wall of Stone"
+        "en": "Wall of Stone",
+        "pt": "Muralha de pedra"
       },
       "level": 5,
       "traditions": [
@@ -13173,7 +13731,8 @@
     {
       "id": "wave_of_despair",
       "name": {
-        "en": "Wave of Despair"
+        "en": "Wave of Despair",
+        "pt": "Onda de desespero"
       },
       "level": 5,
       "traditions": [
@@ -13197,7 +13756,8 @@
     {
       "id": "wave_of_warning",
       "name": {
-        "en": "Wave of Warning"
+        "en": "Wave of Warning",
+        "pt": "Onda de alerta"
       },
       "level": 5,
       "traditions": [
@@ -13223,7 +13783,8 @@
     {
       "id": "chain_lightning",
       "name": {
-        "en": "Chain Lightning"
+        "en": "Chain Lightning",
+        "pt": "Corrente de relâmpagos"
       },
       "level": 6,
       "traditions": [
@@ -13246,7 +13807,8 @@
     {
       "id": "corrosive_haze",
       "name": {
-        "en": "Corrosive Haze"
+        "en": "Corrosive Haze",
+        "pt": "Névoa corrosiva"
       },
       "level": 6,
       "traditions": [
@@ -13269,7 +13831,8 @@
     {
       "id": "cursed_metamorphosis",
       "name": {
-        "en": "Cursed Metamorphosis"
+        "en": "Cursed Metamorphosis",
+        "pt": "Metamorfose amaldiçoada"
       },
       "level": 6,
       "traditions": [
@@ -13295,7 +13858,8 @@
     {
       "id": "disintegrate",
       "name": {
-        "en": "Disintegrate"
+        "en": "Disintegrate",
+        "pt": "Desintegrar"
       },
       "level": 6,
       "traditions": [
@@ -13317,7 +13881,8 @@
     {
       "id": "dominate",
       "name": {
-        "en": "Dominate"
+        "en": "Dominate",
+        "pt": "Dominar"
       },
       "level": 6,
       "traditions": [
@@ -13343,7 +13908,8 @@
     {
       "id": "dragon_form",
       "name": {
-        "en": "Dragon Form"
+        "en": "Dragon Form",
+        "pt": "Forma de dragão"
       },
       "level": 6,
       "traditions": [
@@ -13367,7 +13933,8 @@
     {
       "id": "explosive_recall",
       "name": {
-        "en": "Explosive Recall"
+        "en": "Explosive Recall",
+        "pt": "Retorno explosivo"
       },
       "level": 6,
       "traditions": [
@@ -13390,7 +13957,8 @@
     {
       "id": "field_of_life",
       "name": {
-        "en": "Field of Life"
+        "en": "Field of Life",
+        "pt": "Campo de vida"
       },
       "level": 6,
       "traditions": [
@@ -13413,7 +13981,8 @@
     {
       "id": "junk_form",
       "name": {
-        "en": "Junk Form"
+        "en": "Junk Form",
+        "pt": "Forma de sucata"
       },
       "level": 6,
       "traditions": [
@@ -13436,7 +14005,8 @@
     {
       "id": "mislead",
       "name": {
-        "en": "Mislead"
+        "en": "Mislead",
+        "pt": "Enganar"
       },
       "level": 6,
       "traditions": [
@@ -13458,7 +14028,8 @@
     {
       "id": "never_mind",
       "name": {
-        "en": "Never Mind"
+        "en": "Never Mind",
+        "pt": "Deixa pra lá"
       },
       "level": 6,
       "traditions": [
@@ -13483,7 +14054,8 @@
     {
       "id": "petrify",
       "name": {
-        "en": "Petrify"
+        "en": "Petrify",
+        "pt": "Petrificar"
       },
       "level": 6,
       "traditions": [
@@ -13506,7 +14078,8 @@
     {
       "id": "phantasmal_calamity",
       "name": {
-        "en": "Phantasmal Calamity"
+        "en": "Phantasmal Calamity",
+        "pt": "Calamidade fantasmagórica"
       },
       "level": 6,
       "traditions": [
@@ -13530,7 +14103,8 @@
     {
       "id": "pocket_vacuum",
       "name": {
-        "en": "Pocket Vacuum"
+        "en": "Pocket Vacuum",
+        "pt": "Vácuo de bolso"
       },
       "level": 6,
       "traditions": [
@@ -13553,7 +14127,8 @@
     {
       "id": "promession",
       "name": {
-        "en": "Promession"
+        "en": "Promession",
+        "pt": "Promessão"
       },
       "level": 6,
       "traditions": [
@@ -13579,7 +14154,8 @@
     {
       "id": "raise_dead",
       "name": {
-        "en": "Raise Dead"
+        "en": "Raise Dead",
+        "pt": "Reviver os mortos"
       },
       "level": 6,
       "traditions": [
@@ -13601,7 +14177,8 @@
     {
       "id": "repulsion",
       "name": {
-        "en": "Repulsion"
+        "en": "Repulsion",
+        "pt": "Repulsão"
       },
       "level": 6,
       "traditions": [
@@ -13626,7 +14203,8 @@
     {
       "id": "rocket_dash",
       "name": {
-        "en": "Rocket Dash"
+        "en": "Rocket Dash",
+        "pt": "Arrancada-foguete"
       },
       "level": 6,
       "traditions": [
@@ -13648,7 +14226,8 @@
     {
       "id": "scrying",
       "name": {
-        "en": "Scrying"
+        "en": "Scrying",
+        "pt": "Vidência"
       },
       "level": 6,
       "traditions": [
@@ -13672,7 +14251,8 @@
     {
       "id": "shield_wall",
       "name": {
-        "en": "Shield Wall"
+        "en": "Shield Wall",
+        "pt": "Muralha de escudos"
       },
       "level": 6,
       "traditions": [
@@ -13693,7 +14273,8 @@
     {
       "id": "slice_reality",
       "name": {
-        "en": "Slice Reality"
+        "en": "Slice Reality",
+        "pt": "Fatiar a realidade"
       },
       "level": 6,
       "traditions": [
@@ -13717,7 +14298,8 @@
     {
       "id": "spark_of_the_spirit",
       "name": {
-        "en": "Spark Of The Spirit"
+        "en": "Spark Of The Spirit",
+        "pt": "Centelha do espírito"
       },
       "level": 6,
       "traditions": [
@@ -13738,7 +14320,8 @@
     {
       "id": "spirit_blast",
       "name": {
-        "en": "Spirit Blast"
+        "en": "Spirit Blast",
+        "pt": "Rajada espiritual"
       },
       "level": 6,
       "traditions": [
@@ -13761,7 +14344,8 @@
     {
       "id": "telekinetic_strangulation",
       "name": {
-        "en": "Telekinetic Strangulation"
+        "en": "Telekinetic Strangulation",
+        "pt": "Estrangulamento telecinético"
       },
       "level": 6,
       "traditions": [
@@ -13785,7 +14369,8 @@
     {
       "id": "teleport",
       "name": {
-        "en": "Teleport"
+        "en": "Teleport",
+        "pt": "Teleporte"
       },
       "level": 6,
       "traditions": [
@@ -13808,7 +14393,8 @@
     {
       "id": "truesight",
       "name": {
-        "en": "Truesight"
+        "en": "Truesight",
+        "pt": "Visão verdadeira"
       },
       "level": 6,
       "traditions": [
@@ -13832,7 +14418,8 @@
     {
       "id": "vampiric_exsanguination",
       "name": {
-        "en": "Vampiric Exsanguination"
+        "en": "Vampiric Exsanguination",
+        "pt": "Exsanguinação vampírica"
       },
       "level": 6,
       "traditions": [
@@ -13857,7 +14444,8 @@
     {
       "id": "vibrant_pattern",
       "name": {
-        "en": "Vibrant Pattern"
+        "en": "Vibrant Pattern",
+        "pt": "Padrão vibrante"
       },
       "level": 6,
       "traditions": [
@@ -13882,7 +14470,8 @@
     {
       "id": "wall_of_coiling_lightning",
       "name": {
-        "en": "Wall Of Coiling Lightning"
+        "en": "Wall Of Coiling Lightning",
+        "pt": "Muralha de relâmpagos espiralados"
       },
       "level": 6,
       "traditions": [
@@ -13904,7 +14493,8 @@
     {
       "id": "wall_of_force",
       "name": {
-        "en": "Wall of Force"
+        "en": "Wall of Force",
+        "pt": "Muralha de força"
       },
       "level": 6,
       "traditions": [
@@ -13926,7 +14516,8 @@
     {
       "id": "wall_of_plasma",
       "name": {
-        "en": "Wall of Plasma"
+        "en": "Wall of Plasma",
+        "pt": "Muralha de plasma"
       },
       "level": 6,
       "traditions": [
@@ -13949,7 +14540,8 @@
     {
       "id": "x_ray_vision",
       "name": {
-        "en": "X-Ray Vision"
+        "en": "X-Ray Vision",
+        "pt": "Visão de raio X"
       },
       "level": 6,
       "traditions": [
@@ -13972,7 +14564,8 @@
     {
       "id": "absolute_zero",
       "name": {
-        "en": "Absolute Zero"
+        "en": "Absolute Zero",
+        "pt": "Zero absoluto"
       },
       "level": 7,
       "traditions": [
@@ -13995,7 +14588,8 @@
     {
       "id": "boot_loop",
       "name": {
-        "en": "Boot Loop"
+        "en": "Boot Loop",
+        "pt": "Loop de inicialização"
       },
       "level": 7,
       "traditions": [
@@ -14019,7 +14613,8 @@
     {
       "id": "contingency",
       "name": {
-        "en": "Contingency"
+        "en": "Contingency",
+        "pt": "Contingência"
       },
       "level": 7,
       "traditions": [
@@ -14039,7 +14634,8 @@
     {
       "id": "death_sentence",
       "name": {
-        "en": "Death Sentence"
+        "en": "Death Sentence",
+        "pt": "Sentença de morte"
       },
       "level": 7,
       "traditions": [
@@ -14064,7 +14660,8 @@
     {
       "id": "eclipse_burst",
       "name": {
-        "en": "Eclipse Burst"
+        "en": "Eclipse Burst",
+        "pt": "Explosão de eclipse"
       },
       "level": 7,
       "traditions": [
@@ -14090,7 +14687,8 @@
     {
       "id": "emoji_tsunami",
       "name": {
-        "en": "Emoji Tsunami"
+        "en": "Emoji Tsunami",
+        "pt": "Tsunami de emojis"
       },
       "level": 7,
       "traditions": [
@@ -14114,7 +14712,8 @@
     {
       "id": "energy_aegis",
       "name": {
-        "en": "Energy Aegis"
+        "en": "Energy Aegis",
+        "pt": "Égide de energia"
       },
       "level": 7,
       "traditions": [
@@ -14137,7 +14736,8 @@
     {
       "id": "execute",
       "name": {
-        "en": "Execute"
+        "en": "Execute",
+        "pt": "Executar"
       },
       "level": 7,
       "traditions": [
@@ -14160,7 +14760,8 @@
     {
       "id": "howl",
       "name": {
-        "en": "Howl"
+        "en": "Howl",
+        "pt": "Uivo"
       },
       "level": 7,
       "traditions": [
@@ -14186,7 +14787,8 @@
     {
       "id": "interplanar_teleport",
       "name": {
-        "en": "Interplanar Teleport"
+        "en": "Interplanar Teleport",
+        "pt": "Teleporte interplanar"
       },
       "level": 7,
       "traditions": [
@@ -14211,7 +14813,8 @@
     {
       "id": "judgment_cannon",
       "name": {
-        "en": "Judgment Cannon"
+        "en": "Judgment Cannon",
+        "pt": "Canhão do julgamento"
       },
       "level": 7,
       "traditions": [
@@ -14234,7 +14837,8 @@
     {
       "id": "mask_of_terror",
       "name": {
-        "en": "Mask of Terror"
+        "en": "Mask of Terror",
+        "pt": "Máscara do terror"
       },
       "level": 7,
       "traditions": [
@@ -14261,7 +14865,8 @@
     {
       "id": "planar_palace",
       "name": {
-        "en": "Planar Palace"
+        "en": "Planar Palace",
+        "pt": "Palácio planar"
       },
       "level": 7,
       "traditions": [
@@ -14284,7 +14889,8 @@
     {
       "id": "planar_seal",
       "name": {
-        "en": "Planar Seal"
+        "en": "Planar Seal",
+        "pt": "Selo planar"
       },
       "level": 7,
       "traditions": [
@@ -14307,7 +14913,8 @@
     {
       "id": "possession",
       "name": {
-        "en": "Possession"
+        "en": "Possession",
+        "pt": "Possessão"
       },
       "level": 7,
       "traditions": [
@@ -14332,7 +14939,8 @@
     {
       "id": "project_image",
       "name": {
-        "en": "Project Image"
+        "en": "Project Image",
+        "pt": "Projetar imagem"
       },
       "level": 7,
       "traditions": [
@@ -14355,7 +14963,8 @@
     {
       "id": "regenerate",
       "name": {
-        "en": "Regenerate"
+        "en": "Regenerate",
+        "pt": "Regenerar"
       },
       "level": 7,
       "traditions": [
@@ -14378,7 +14987,8 @@
     {
       "id": "retrocognition",
       "name": {
-        "en": "Retrocognition"
+        "en": "Retrocognition",
+        "pt": "Retrocognição"
       },
       "level": 7,
       "traditions": [
@@ -14399,7 +15009,8 @@
     {
       "id": "root_of_all_pain",
       "name": {
-        "en": "Root of All Pain"
+        "en": "Root of All Pain",
+        "pt": "Raiz de toda dor"
       },
       "level": 7,
       "traditions": [
@@ -14422,7 +15033,8 @@
     {
       "id": "sunburst",
       "name": {
-        "en": "Sunburst"
+        "en": "Sunburst",
+        "pt": "Explosão solar"
       },
       "level": 7,
       "traditions": [
@@ -14447,7 +15059,8 @@
     {
       "id": "true_target",
       "name": {
-        "en": "True Target"
+        "en": "True Target",
+        "pt": "Alvo verdadeiro"
       },
       "level": 7,
       "traditions": [
@@ -14469,7 +15082,8 @@
     {
       "id": "unfettered_pack",
       "name": {
-        "en": "Unfettered Pack"
+        "en": "Unfettered Pack",
+        "pt": "Matilha livre"
       },
       "level": 7,
       "traditions": [
@@ -14489,7 +15103,8 @@
     {
       "id": "void_scour",
       "name": {
-        "en": "Void Scour"
+        "en": "Void Scour",
+        "pt": "Varredura do vazio"
       },
       "level": 7,
       "traditions": [
@@ -14513,7 +15128,8 @@
     {
       "id": "wall_of_steel",
       "name": {
-        "en": "Wall of Steel"
+        "en": "Wall of Steel",
+        "pt": "Muralha de aço"
       },
       "level": 7,
       "traditions": [
@@ -14535,7 +15151,8 @@
     {
       "id": "warp_mind",
       "name": {
-        "en": "Warp Mind"
+        "en": "Warp Mind",
+        "pt": "Distorcer mente"
       },
       "level": 7,
       "traditions": [
@@ -14560,7 +15177,8 @@
     {
       "id": "akashic_revival",
       "name": {
-        "en": "Akashic Revival"
+        "en": "Akashic Revival",
+        "pt": "Ressurreição akáshica"
       },
       "level": 8,
       "traditions": [
@@ -14580,7 +15198,8 @@
     {
       "id": "arctic_rift",
       "name": {
-        "en": "Arctic Rift"
+        "en": "Arctic Rift",
+        "pt": "Fenda ártica"
       },
       "level": 8,
       "traditions": [
@@ -14603,7 +15222,8 @@
     {
       "id": "desiccate",
       "name": {
-        "en": "Desiccate"
+        "en": "Desiccate",
+        "pt": "Ressecar"
       },
       "level": 8,
       "traditions": [
@@ -14626,7 +15246,8 @@
     {
       "id": "disappearance",
       "name": {
-        "en": "Disappearance"
+        "en": "Disappearance",
+        "pt": "Desaparecimento"
       },
       "level": 8,
       "traditions": [
@@ -14648,7 +15269,8 @@
     {
       "id": "divine_firewall",
       "name": {
-        "en": "Divine Firewall"
+        "en": "Divine Firewall",
+        "pt": "Firewall divino"
       },
       "level": 8,
       "traditions": [
@@ -14669,7 +15291,8 @@
     {
       "id": "divine_inspiration",
       "name": {
-        "en": "Divine Inspiration"
+        "en": "Divine Inspiration",
+        "pt": "Inspiração divina"
       },
       "level": 8,
       "traditions": [
@@ -14690,7 +15313,8 @@
     {
       "id": "earthquake",
       "name": {
-        "en": "Earthquake"
+        "en": "Earthquake",
+        "pt": "Terremoto"
       },
       "level": 8,
       "traditions": [
@@ -14712,7 +15336,8 @@
     {
       "id": "flight_of_the_lightning_bees",
       "name": {
-        "en": "Flight Of The Lightning Bees"
+        "en": "Flight Of The Lightning Bees",
+        "pt": "Voo das abelhas-relâmpago"
       },
       "level": 8,
       "traditions": [
@@ -14735,7 +15360,8 @@
     {
       "id": "gravity_field",
       "name": {
-        "en": "Gravity Field"
+        "en": "Gravity Field",
+        "pt": "Campo gravitacional"
       },
       "level": 8,
       "traditions": [
@@ -14758,7 +15384,8 @@
     {
       "id": "moment_of_renewal",
       "name": {
-        "en": "Moment of Renewal"
+        "en": "Moment of Renewal",
+        "pt": "Momento de renovação"
       },
       "level": 8,
       "traditions": [
@@ -14780,7 +15407,8 @@
     {
       "id": "monstrosity_form",
       "name": {
-        "en": "Monstrosity Form"
+        "en": "Monstrosity Form",
+        "pt": "Forma monstruosa"
       },
       "level": 8,
       "traditions": [
@@ -14802,7 +15430,8 @@
     {
       "id": "phantasmal_fleet",
       "name": {
-        "en": "Phantasmal Fleet"
+        "en": "Phantasmal Fleet",
+        "pt": "Frota fantasmagórica"
       },
       "level": 8,
       "traditions": [
@@ -14826,7 +15455,8 @@
     {
       "id": "pinpoint",
       "name": {
-        "en": "Pinpoint"
+        "en": "Pinpoint",
+        "pt": "Localização exata"
       },
       "level": 8,
       "traditions": [
@@ -14850,7 +15480,8 @@
     {
       "id": "punishing_winds",
       "name": {
-        "en": "Punishing Winds"
+        "en": "Punishing Winds",
+        "pt": "Ventos punitivos"
       },
       "level": 8,
       "traditions": [
@@ -14871,7 +15502,8 @@
     {
       "id": "singularity_seed",
       "name": {
-        "en": "Singularity Seed"
+        "en": "Singularity Seed",
+        "pt": "Semente de singularidade"
       },
       "level": 8,
       "traditions": [
@@ -14894,7 +15526,8 @@
     {
       "id": "transfer_consciousness",
       "name": {
-        "en": "Transfer Consciousness"
+        "en": "Transfer Consciousness",
+        "pt": "Transferir consciência"
       },
       "level": 8,
       "traditions": [
@@ -14916,7 +15549,8 @@
     {
       "id": "uncontrollable_dance",
       "name": {
-        "en": "Uncontrollable Dance"
+        "en": "Uncontrollable Dance",
+        "pt": "Dança incontrolável"
       },
       "level": 8,
       "traditions": [
@@ -14940,7 +15574,8 @@
     {
       "id": "void_vessel",
       "name": {
-        "en": "Void Vessel"
+        "en": "Void Vessel",
+        "pt": "Receptáculo do vazio"
       },
       "level": 8,
       "traditions": [
@@ -14962,7 +15597,8 @@
     {
       "id": "atomic_blast",
       "name": {
-        "en": "Atomic Blast"
+        "en": "Atomic Blast",
+        "pt": "Explosão atômica"
       },
       "level": 9,
       "traditions": [
@@ -14986,7 +15622,8 @@
     {
       "id": "call_cosmos",
       "name": {
-        "en": "Call Cosmos"
+        "en": "Call Cosmos",
+        "pt": "Chamar o cosmos"
       },
       "level": 9,
       "traditions": [
@@ -15010,7 +15647,8 @@
     {
       "id": "falling_stars",
       "name": {
-        "en": "Falling Stars"
+        "en": "Falling Stars",
+        "pt": "Estrelas cadentes"
       },
       "level": 9,
       "traditions": [
@@ -15032,7 +15670,8 @@
     {
       "id": "foresight",
       "name": {
-        "en": "Foresight"
+        "en": "Foresight",
+        "pt": "Presciência"
       },
       "level": 9,
       "traditions": [
@@ -15056,7 +15695,8 @@
     {
       "id": "implosion",
       "name": {
-        "en": "Implosion"
+        "en": "Implosion",
+        "pt": "Implosão"
       },
       "level": 9,
       "traditions": [
@@ -15078,7 +15718,8 @@
     {
       "id": "kill_dash_nine",
       "name": {
-        "en": "Kill Dash Nine"
+        "en": "Kill Dash Nine",
+        "pt": "Kill -9"
       },
       "level": 9,
       "traditions": [
@@ -15100,7 +15741,8 @@
     {
       "id": "massacre",
       "name": {
-        "en": "Massacre"
+        "en": "Massacre",
+        "pt": "Massacre"
       },
       "level": 9,
       "traditions": [
@@ -15125,7 +15767,8 @@
     {
       "id": "metamorphosis",
       "name": {
-        "en": "Metamorphosis"
+        "en": "Metamorphosis",
+        "pt": "Metamorfose"
       },
       "level": 9,
       "traditions": [
@@ -15147,7 +15790,8 @@
     {
       "id": "mycorrhizal_supremacy",
       "name": {
-        "en": "Mycorrhizal Supremacy"
+        "en": "Mycorrhizal Supremacy",
+        "pt": "Supremacia micorrízica"
       },
       "level": 9,
       "traditions": [
@@ -15172,7 +15816,8 @@
     {
       "id": "phantasmagoria",
       "name": {
-        "en": "Phantasmagoria"
+        "en": "Phantasmagoria",
+        "pt": "Fantasmagoria"
       },
       "level": 9,
       "traditions": [
@@ -15197,7 +15842,8 @@
     {
       "id": "summon_giant_robot",
       "name": {
-        "en": "Summon Giant Robot"
+        "en": "Summon Giant Robot",
+        "pt": "Invocar robô gigante"
       },
       "level": 9,
       "traditions": [
@@ -15219,7 +15865,8 @@
     {
       "id": "telekinetic_tantrum",
       "name": {
-        "en": "Telekinetic Tantrum"
+        "en": "Telekinetic Tantrum",
+        "pt": "Birra telecinética"
       },
       "level": 9,
       "traditions": [
@@ -15243,7 +15890,8 @@
     {
       "id": "wails_of_the_damned",
       "name": {
-        "en": "Wails of the Damned"
+        "en": "Wails of the Damned",
+        "pt": "Lamentos dos condenados"
       },
       "level": 9,
       "traditions": [
@@ -15268,7 +15916,8 @@
     {
       "id": "avatar",
       "name": {
-        "en": "Avatar"
+        "en": "Avatar",
+        "pt": "Avatar"
       },
       "level": 10,
       "traditions": [
@@ -15289,7 +15938,8 @@
     {
       "id": "build_bulkhead_stronghold",
       "name": {
-        "en": "Build Bulkhead Stronghold"
+        "en": "Build Bulkhead Stronghold",
+        "pt": "Construir fortaleza blindada"
       },
       "level": 10,
       "traditions": [
@@ -15310,7 +15960,8 @@
     {
       "id": "cataclysm",
       "name": {
-        "en": "Cataclysm"
+        "en": "Cataclysm",
+        "pt": "Cataclismo"
       },
       "level": 10,
       "traditions": [
@@ -15339,7 +15990,8 @@
     {
       "id": "event_horizon",
       "name": {
-        "en": "Event Horizon"
+        "en": "Event Horizon",
+        "pt": "Horizonte de eventos"
       },
       "level": 10,
       "traditions": [
@@ -15361,7 +16013,8 @@
     {
       "id": "fabricated_truth",
       "name": {
-        "en": "Fabricated Truth"
+        "en": "Fabricated Truth",
+        "pt": "Verdade fabricada"
       },
       "level": 10,
       "traditions": [
@@ -15384,7 +16037,8 @@
     {
       "id": "freeze_time",
       "name": {
-        "en": "Freeze Time"
+        "en": "Freeze Time",
+        "pt": "Congelar o tempo"
       },
       "level": 10,
       "traditions": [
@@ -15405,7 +16059,8 @@
     {
       "id": "gate",
       "name": {
-        "en": "Gate"
+        "en": "Gate",
+        "pt": "Portal"
       },
       "level": 10,
       "traditions": [
@@ -15429,7 +16084,8 @@
     {
       "id": "indestructibility",
       "name": {
-        "en": "Indestructibility"
+        "en": "Indestructibility",
+        "pt": "Indestrutibilidade"
       },
       "level": 10,
       "traditions": [
@@ -15452,7 +16108,8 @@
     {
       "id": "manifestation",
       "name": {
-        "en": "Manifestation"
+        "en": "Manifestation",
+        "pt": "Manifestação"
       },
       "level": 10,
       "traditions": [
@@ -15475,7 +16132,8 @@
     {
       "id": "nature_incarnate",
       "name": {
-        "en": "Nature Incarnate"
+        "en": "Nature Incarnate",
+        "pt": "Natureza encarnada"
       },
       "level": 10,
       "traditions": [
@@ -15497,7 +16155,8 @@
     {
       "id": "new_game",
       "name": {
-        "en": "New Game"
+        "en": "New Game",
+        "pt": "Novo jogo"
       },
       "level": 10,
       "traditions": [
@@ -15518,7 +16177,8 @@
     {
       "id": "remake",
       "name": {
-        "en": "Remake"
+        "en": "Remake",
+        "pt": "Refazer"
       },
       "level": 10,
       "traditions": [
@@ -15542,7 +16202,8 @@
     {
       "id": "revival",
       "name": {
-        "en": "Revival"
+        "en": "Revival",
+        "pt": "Renascimento"
       },
       "level": 10,
       "traditions": [

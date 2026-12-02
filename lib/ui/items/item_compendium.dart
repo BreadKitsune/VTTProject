@@ -62,6 +62,8 @@ Map<String, dynamic> compendiumToInventory(RulesEngine e, AppStrings s, Map<Stri
     'weight': ?weight,
     if (summary.isNotEmpty) 'notes': summary,
     'compendiumId': i['id'],
+    if (i['use'] is Map) 'use': i['use'],
+    if (i['starship'] == true) 'starship': true,
   };
 }
 
@@ -90,6 +92,9 @@ class _ItemCompendiumPanelState extends State<ItemCompendiumPanel> {
   String _q = '';
   String? _category;
 
+  /// Starfinder: seção separada para os itens de nave.
+  bool _ship = false;
+
   @override
   void initState() {
     super.initState();
@@ -103,8 +108,26 @@ class _ItemCompendiumPanelState extends State<ItemCompendiumPanel> {
     final s = context.strings;
     final cat = _cat;
     if (cat == null) return const Center(child: CircularProgressIndicator());
-    final list = filterItems(s, cat.items, _q, _category);
+    final hasShip = cat.items.any((i) => i['starship'] == true);
+    final pool = cat.items.where((i) => (i['starship'] == true) == (hasShip && _ship)).toList();
+    final cats = cat.categories.where((c) => (c['starship'] == true) == (hasShip && _ship)).toList();
+    final list = filterItems(s, pool, _q, _category);
     return Column(children: [
+      if (hasShip)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: SegmentedButton<bool>(
+            segments: [
+              ButtonSegment(value: false, label: Text(s.t('itemc.personal')), icon: const Icon(Icons.backpack_outlined, size: 16)),
+              ButtonSegment(value: true, label: Text(s.t('itemc.starship')), icon: const Icon(Icons.rocket_launch, size: 16)),
+            ],
+            selected: {_ship},
+            onSelectionChanged: (v) => setState(() {
+              _ship = v.first;
+              _category = null;
+            }),
+          ),
+        ),
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
         child: TextField(
@@ -120,7 +143,7 @@ class _ItemCompendiumPanelState extends State<ItemCompendiumPanel> {
           decoration: InputDecoration(labelText: s.t('itemc.category'), isDense: true),
           items: [
             DropdownMenuItem(value: null, child: Text(s.t('itemc.all'))),
-            for (final c in cat.categories) DropdownMenuItem(value: '${c['id']}', child: Text(s.pick(c['name']))),
+            for (final c in cats) DropdownMenuItem(value: '${c['id']}', child: Text(s.pick(c['name']))),
           ],
           onChanged: (v) => setState(() => _category = v),
         ),
@@ -281,7 +304,10 @@ Future<void> showCompendiumItem(BuildContext context,
               ScaffoldMessenger.maybeOf(context)
                   ?.showSnackBar(SnackBar(content: Text(s.t('itemc.given', {'item': itemName(s, item), 'name': c.name}))));
             },
-            itemBuilder: (_) => [for (final c in characters) PopupMenuItem(value: c, child: Text(c.name))],
+            itemBuilder: (_) => [
+              for (final c in characters)
+                PopupMenuItem(value: c, child: Text(c.owner == 'DM' ? c.name : '${c.name} (${c.owner})')),
+            ],
             child: Padding(
               padding: const EdgeInsets.all(8),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -341,7 +367,8 @@ class _ShopState extends State<_Shop> {
     final list = cat == null
         ? const <Map<String, dynamic>>[]
         : filterItems(s, cat.items, _q, _category)
-            .where((i) => i['price'] != null && ((i['level'] as num?) ?? 0) <= 1 && i['rarity'] == 'common')
+            .where((i) =>
+                i['price'] != null && ((i['level'] as num?) ?? 0) <= 1 && i['rarity'] == 'common' && i['starship'] != true)
             .toList();
     return AlertDialog(
       title: Text(s.t('shop.title', {'money': e.formatMoney(left, s.pick)})),
@@ -365,7 +392,7 @@ class _ShopState extends State<_Shop> {
                       decoration: InputDecoration(labelText: s.t('itemc.category'), isDense: true),
                       items: [
                         DropdownMenuItem(value: null, child: Text(s.t('itemc.all'))),
-                        for (final c in cat.categories)
+                        for (final c in cat.categories.where((c) => c['starship'] != true))
                           DropdownMenuItem(value: '${c['id']}', child: Text(s.pick(c['name']))),
                       ],
                       onChanged: (v) => setState(() => _category = v),

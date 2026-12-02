@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -77,6 +78,13 @@ class _TableViewState extends State<TableView> {
   Offset? _hover;
   final _mapKey = GlobalKey();
 
+  // Luz (estilo Minecraft), recalculada só quando o mapa ou as tochas mudam.
+  String? _lightKey;
+  Uint8List? _lightCache;
+
+  // Caminhos programados: passo automático a cada 6 s na exploração.
+  Timer? _pathTimer;
+
   String? _visKey;
   Set<int>? _visCache;
   final Map<String, bool> _imageExists = {};
@@ -94,11 +102,17 @@ class _TableViewState extends State<TableView> {
     ctl.addListener(_onController);
     _transform.value = Matrix4.identity()..scaleByDouble(0.9, 0.9, 1, 1);
     HardwareKeyboard.instance.addHandler(_onKey);
+    if (widget.isDm) {
+      _pathTimer = Timer.periodic(const Duration(seconds: 6), (_) {
+        if (mounted && widget.mode == TableMode.exploration && _dragToken == null) _stepPaths();
+      });
+    }
   }
 
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    _pathTimer?.cancel();
     ctl.removeListener(_onController);
     super.dispose();
   }
@@ -174,6 +188,8 @@ class _TableViewState extends State<TableView> {
     final same = map.tokens.where((t) => t.creature != null && t.name.startsWith(name)).length;
     final t = MapToken(
       id: TableMap.newId(),
+      // NPCs começam neutros; monstros do compêndio começam hostis.
+      disposition: creature['npc'] == true ? 'neutral' : 'hostile',
       name: same == 0 ? name : '$name ${same + 1}',
       x: spot.x,
       y: spot.y,
@@ -236,13 +252,35 @@ class _TableViewState extends State<TableView> {
     return map.tokens.where((t) => t.characterId != null);
   }
 
+  /// Nível de luz por casa (null com o mapa claro). Cache por versão do mapa e
+  /// posição das tochas: arrastar tokens sem luz não recalcula nada.
+  Uint8List? _lightNow() {
+    if (map.ambient == Ambient.bright) return null;
+    final key =
+        '${ctl.version}|${ctl.activeId}|${map.ambient.name}|${map.tokens.where((t) => t.lightRadius > 0).map((t) => '${t.x},${t.y},${t.lightRadius}').join(';')}';
+    if (key == _lightKey && _lightCache != null) return _lightCache;
+    _lightKey = key;
+    return _lightCache = lightLevels(map);
+  }
+
+  int _lightAt(int x, int y) {
+    final l = _lightNow();
+    return l == null ? 15 : l[map.key(x, y)];
+  }
+
+  /// Token de jogador (ficha de alguém que não é o mestre).
+  bool _isPlayerToken(MapToken t) {
+    final c = _characterOf(t);
+    return c != null && c.owner != 'DM';
+  }
+
   Set<int>? _visibleNow() {
     if (!map.fog) return null;
     final viewers = _viewers.toList();
     if (viewers.isEmpty) return _playerView ? <int>{} : null;
-    final key = '${ctl.version}|${ctl.activeId}|${viewers.map((t) => '${t.id}@${t.x},${t.y}').join(';')}';
+    final key = '${ctl.version}|${ctl.activeId}|${viewers.map((t) => '${t.id}@${t.x},${t.y}').join(';')}|$_lightKey';
     if (key == _visKey && _visCache != null) return _visCache;
-    final v = visibleCells(map, viewers);
+    final v = visibleCells(map, viewers, light: _lightNow());
     map.explored.addAll(v);
     _visKey = key;
     return _visCache = v;
@@ -294,57 +332,66 @@ class _TableViewState extends State<TableView> {
 
   // ---------------------------------------------------------------- Tokens
 
-  Future<void> _addToken() async {
-    final s = context.strings;
-    final onMap = map.tokens.map((t) => t.characterId).toSet();
-    final choice = await showDialog<Object>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(s.t('table.addToken')),
-        children: [
-          for (final c in widget.characters.where((c) => !onMap.contains(c.id)))
-            SimpleDialogOption(onPressed: () => Navigator.pop(ctx, c), child: Text(c.name)),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, 'generic'),
-            child: Text(s.t('table.genericToken'), style: const TextStyle(color: HubColors.gold)),
-          ),
-        ],
-      ),
-    );
-    if (choice == null || !mounted) return;
-    final ghost = choice is Character && choice.tags.contains('translucent');
-    // Posição livre (e permitida) perto do centro do mapa.
-    Point<int>? spot;
-    final cx = map.width ~/ 2, cy = map.height ~/ 2;
-    for (var r = 0; r < max(map.width, map.height) && spot == null; r++) {
-      for (var dy = -r; dy <= r && spot == null; dy++) {
-        for (var dx = -r; dx <= r; dx++) {
-          final x = cx + dx, y = cy + dy;
-          if (map.canEnter(x, y, translucent: ghost) && !map.tokens.any((t) => t.x == x && t.y == y)) {
-            spot = Point(x, y);
-            break;
-          }
-        }
+  /// O token cabe em (x, y)? Considera o tamanho (2x2, 3x3...) e paredes.
+  bool _fits(MapToken t, int x, int y) {
+    final f = t.footprint;
+    for (var dy = 0; dy < f; dy++) {
+      for (var dx = 0; dx < f; dx++) {
+        if (!map.canEnter(x + dx, y + dy, translucent: _translucent(t))) return false;
       }
     }
+    return true;
+  }
+
+  /// Ficha arrastada da barra lateral: cria (ou move) o token do personagem.
+  void _dropCharacter(String characterId, Offset global) {
+    final box = _mapKey.currentContext?.findRenderObject() as RenderBox?;
+    final ch = widget.characters.where((c) => c.id == characterId).firstOrNull;
+    if (box == null || ch == null) return;
+    final ghost = ch.tags.contains('translucent');
+    final spot = _freeSpotNear(_cellAt(box.globalToLocal(global)), translucent: ghost);
     if (spot == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('table.noSpace'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('table.noSpace'))));
       return;
     }
-    final palette = [0xFFB0812F, 0xFF7B4DFF, 0xFF2E86AB, 0xFFC0392B, 0xFF27AE60, 0xFFD35400];
-    final t = choice is Character
-        ? MapToken(
-            id: TableMap.newId(),
-            name: choice.name,
-            x: spot.x,
-            y: spot.y,
-            characterId: choice.id,
-            color: palette[map.tokens.length % palette.length],
-          )
-        : MapToken(id: TableMap.newId(), name: s.t('table.creature'), x: spot.x, y: spot.y, color: 0xFF8B1E1E);
-    map.tokens.add(t);
-    _selectedToken = t.id;
+    final existing = map.tokens.where((t) => t.characterId == ch.id).firstOrNull;
+    if (existing != null) {
+      existing.x = spot.x;
+      existing.y = spot.y;
+      _selectedToken = existing.id;
+    } else {
+      const palette = [0xFFB0812F, 0xFF7B4DFF, 0xFF2E86AB, 0xFFC0392B, 0xFF27AE60, 0xFFD35400];
+      final t = MapToken(
+        id: TableMap.newId(),
+        name: ch.name,
+        x: spot.x,
+        y: spot.y,
+        characterId: ch.id,
+        color: palette[map.tokens.length % palette.length],
+      );
+      map.tokens.add(t);
+      _selectedToken = t.id;
+    }
     ctl.save();
+  }
+
+  // ---------------------------------------------------------------- Caminhos
+
+  /// Um passo de cada token com caminho (ou só de [only]).
+  void _stepPaths({MapToken? only}) {
+    var moved = false;
+    for (final t in only == null ? map.tokens : [only]) {
+      if (t.path.length < 2 || t.id == _dragToken) continue;
+      final i = (t.pathIndex + 1) % t.path.length;
+      final next = t.path[i];
+      final busy = map.tokens.any((o) => o != t && o.x == next.x && o.y == next.y);
+      if (busy || !_fits(t, next.x, next.y)) continue;
+      t.x = next.x;
+      t.y = next.y;
+      t.pathIndex = i;
+      moved = true;
+    }
+    if (moved) ctl.save();
   }
 
   void _selectToken(MapToken t) {
@@ -393,10 +440,33 @@ class _TableViewState extends State<TableView> {
 
   // ---------------------------------------------------------------- Iniciativa
 
+  /// Lado do token no combate: party (jogadores e aliados), hostile, neutral.
+  String _side(MapToken t) {
+    if (t.characterId != null) return t.disposition == 'hostile' ? 'hostile' : 'party';
+    return switch (t.attitude) { 'friendly' => 'friendly', 'hostile' => 'hostile', _ => 'neutral' };
+  }
+
   void _rollInitiative() {
     final order = <Map<String, dynamic>>[];
     final initDef = widget.engine.derivedDefs.where((d) => d['affectedAs'] == 'initiative').firstOrNull;
-    for (final t in map.tokens) {
+    // Combate só começa com jogadores no mapa. Entram: jogadores, aliados,
+    // hostis a até 12 casas de algum jogador e quem o mestre forçou.
+    final players = map.tokens.where((t) => t.characterId != null && _side(t) == 'party').toList();
+    if (players.isEmpty) {
+      _combat.clear();
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(context.tr('table.noPlayersForCombat'))));
+      ctl.save();
+      return;
+    }
+    bool nearPlayers(MapToken t) => players.any((p) => map.distance(p.x, p.y, t.x, t.y) <= 12);
+    final fighters = map.tokens.where((t) {
+      final side = _side(t);
+      if (side == 'party' || side == 'friendly') return true;
+      if (t.forceCombat) return true;
+      return side == 'hostile' && nearPlayers(t);
+    });
+    for (final t in fighters) {
       final c = _characterOf(t);
       var expr = '1d20';
       if (c != null && initDef != null) {
@@ -409,7 +479,7 @@ class _TableViewState extends State<TableView> {
         expr = bonus == 0 ? '1d20' : (bonus > 0 ? '1d20+$bonus' : '1d20$bonus');
       }
       final r = _roller.roll(expr);
-      order.add({'tokenId': t.id, 'name': t.name, 'init': r.total});
+      order.add({'tokenId': t.id, 'name': t.name, 'init': r.total, 'side': _side(t)});
       widget.onLog({
         'label': '${t.name} · ${context.tr('campaign.initiative')}',
         'expr': expr,
@@ -436,6 +506,10 @@ class _TableViewState extends State<TableView> {
     }
     _combat['current'] = cur;
     _focusCurrent();
+    // No combate, quem tem caminho programado anda um passo no próprio turno.
+    final id = (order[cur] as Map)['tokenId'];
+    final t = map.tokens.where((t) => t.id == id).firstOrNull;
+    if (t != null) _stepPaths(only: t);
     ctl.save();
   }
 
@@ -459,6 +533,7 @@ class _TableViewState extends State<TableView> {
   Widget build(BuildContext context) {
     final s = context.strings;
     final m = map;
+    final light = _lightNow();
     final visible = _visibleNow();
     final selected = m.tokens.where((t) => t.id == _selectedToken).firstOrNull;
     if (selected?.id != _notifiedToken) {
@@ -494,9 +569,14 @@ class _TableViewState extends State<TableView> {
                       height: m.pixelSize.height,
                       child: MouseRegion(
                         onHover: (e) => _hover = e.localPosition,
-                        child: DragTarget<CreatureDrag>(
-                          onWillAcceptWithDetails: (_) => widget.isDm,
-                          onAcceptWithDetails: (d) => _dropCreature(d.data.creature, d.offset),
+                        child: DragTarget<Object>(
+                          onWillAcceptWithDetails: (d) =>
+                              widget.isDm && (d.data is CreatureDrag || d.data is CharacterDrag),
+                          onAcceptWithDetails: (d) {
+                            final data = d.data;
+                            if (data is CreatureDrag) _dropCreature(data.creature, d.offset);
+                            if (data is CharacterDrag) _dropCharacter(data.characterId, d.offset);
+                          },
                           builder: (context, cand, _) => Stack(
                             clipBehavior: Clip.none,
                             children: [
@@ -516,11 +596,16 @@ class _TableViewState extends State<TableView> {
                                         visible: visible,
                                         playerView: _playerView,
                                         showLights: !_playerView,
+                                        light: light,
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
+                              if (widget.isDm && !ctl.playerView && selected != null && selected.path.isNotEmpty)
+                                Positioned.fill(
+                                  child: IgnorePointer(child: CustomPaint(painter: _PathPainter(map: m, token: selected))),
+                                ),
                               for (final t in m.tokens)
                                 if (_tokenShown(t, visible)) _token(t),
                               if (_dragToken != null && _dragStart != null && _dragPos != null) _ruler(m),
@@ -554,6 +639,9 @@ class _TableViewState extends State<TableView> {
   bool _tokenShown(MapToken t, Set<int>? visible) {
     if (!_playerView) return true;
     if (t.hidden) return false;
+    // No escuro (luz 0) só aparecem aliados e tokens de jogadores.
+    final ally = _isPlayerToken(t) || t.attitude == 'friendly';
+    if (!ally && map.ambient != Ambient.bright && _lightAt(t.x, t.y) == 0) return false;
     if (visible == null) return true;
     return visible.contains(map.key(t.x, t.y)) || _viewers.contains(t);
   }
@@ -591,12 +679,23 @@ class _TableViewState extends State<TableView> {
               ),
             ),
           const SizedBox(width: 8),
-          if (widget.isDm)
-            FilledButton.tonalIcon(
-              onPressed: _addToken,
-              icon: const Icon(Icons.person_pin_circle_outlined),
-              label: Text(s.t('table.addToken')),
+          // Iluminação do mapa: sol (claro), meio sol (penumbra), sol apagado (escuro).
+          Tooltip(
+            message: s.t('table.ambient.${map.ambient.name}'),
+            child: Icon(ambientIcon(map.ambient), color: HubColors.gold),
+          ),
+          if (widget.isDm && widget.mode == TableMode.turns) ...[
+            const SizedBox(width: 8),
+            ActionChip(
+              avatar: const Icon(Icons.redo, size: 18),
+              label: Text(s.t('table.advanceTurn')),
+              onPressed: () => _stepPaths(),
             ),
+          ],
+          if (widget.isDm) ...[
+            const SizedBox(width: 8),
+            Text(s.t('table.dragSheetHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+          ],
         ],
       ),
     );
@@ -624,14 +723,18 @@ class _TableViewState extends State<TableView> {
     // Imagem do token: a do token, ou a imagem de token da ficha ligada.
     final tokenImg = t.image ?? c?.tokenImage;
 
+    final f = t.footprint;
+    final box = t.sizeCategory == 'tiny' ? cellSize * 0.6 : cellSize * f;
+    final ring = c == null ? dispositionColor(t.attitude) : Colors.black54;
+    final band = map.ambient == Ambient.bright ? 'bright' : lightBand(_lightAt(t.x, t.y));
     final avatar = Container(
-      width: cellSize - 6,
-      height: cellSize - 6,
+      width: box - 6,
+      height: box - 6,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: Color(t.color),
         border: Border.all(
-          color: isTurn ? Colors.white : (selected ? HubColors.gold : Colors.black54),
+          color: isTurn ? Colors.white : (selected ? HubColors.gold : ring),
           width: selected || isTurn ? 3 : 2,
         ),
         boxShadow: [
@@ -650,15 +753,15 @@ class _TableViewState extends State<TableView> {
           : null,
     );
 
-    final pos = dragging && _dragPos != null
-        ? _dragPos! - const Offset(cellSize / 2, cellSize / 2)
-        : map.center(t.x, t.y) - const Offset(cellSize / 2, cellSize / 2);
+    // Centro do token: no meio das casas que ele ocupa.
+    final home = (map.center(t.x, t.y) + map.center(t.x + f - 1, t.y + f - 1)) / 2;
+    final pos = (dragging && _dragPos != null ? _dragPos! : home) - Offset(box / 2, box / 2);
 
     return Positioned(
       left: pos.dx,
       top: pos.dy,
-      width: cellSize,
-      height: cellSize,
+      width: box,
+      height: box,
       child: Opacity(
         opacity: t.hidden || _translucent(t) ? 0.5 : 1,
         child: Tooltip(
@@ -666,24 +769,24 @@ class _TableViewState extends State<TableView> {
           waitDuration: const Duration(milliseconds: 600),
           child: GestureDetector(
             onTap: () => _selectToken(t),
+            onDoubleTap: widget.isDm && !_isPlayerToken(t) ? () => _tokenMenu(t) : null,
             onPanStart: movable
                 ? (d) {
                     _selectToken(t);
                     setState(() {
                       _dragToken = t.id;
                       _dragStart = Point(t.x, t.y);
-                      _dragPos = map.center(t.x, t.y);
+                      _dragPos = home;
                     });
                   }
                 : null,
             onPanUpdate: movable ? (d) => setState(() => _dragPos = (_dragPos ?? Offset.zero) + d.delta) : null,
             onPanEnd: movable
                 ? (_) {
-                    final cell = _cellAt(_dragPos!);
+                    // Casa de referência (canto superior esquerdo) para tokens grandes.
+                    final cell = _cellAt(_dragPos! - Offset((f - 1) * cellSize / 2, (f - 1) * cellSize / 2));
                     final ghost = _translucent(t);
-                    final ok =
-                        map.canEnter(cell.x, cell.y, translucent: ghost) &&
-                        map.pathClear(t.x, t.y, cell.x, cell.y, translucent: ghost);
+                    final ok = _fits(t, cell.x, cell.y) && map.pathClear(t.x, t.y, cell.x, cell.y, translucent: ghost);
                     if (ok) {
                       t.x = cell.x;
                       t.y = cell.y;
@@ -725,6 +828,19 @@ class _TableViewState extends State<TableView> {
                     right: 2,
                     child: Icon(Icons.warning_amber, size: 14, color: HubColors.ember),
                   ),
+                // Na penumbra o token mostra o meio sol.
+                if (band == 'dim')
+                  const Positioned(
+                    top: 0,
+                    left: 2,
+                    child: Icon(Icons.wb_twilight, size: 14, color: Color(0xFFFFD27A)),
+                  ),
+                if (t.path.length >= 2 && widget.isDm && !ctl.playerView)
+                  const Positioned(
+                    bottom: 4,
+                    right: 2,
+                    child: Icon(Icons.route, size: 12, color: Colors.white70),
+                  ),
               ],
             ),
           ),
@@ -757,6 +873,8 @@ class _TableViewState extends State<TableView> {
             to: m.center(cell.x, cell.y),
             label: label,
             overLimit: over,
+            // Perto do topo visível, o rótulo vai para baixo do token.
+            below: m.center(cell.x, cell.y).dy - 60 < _transform.toScene(Offset.zero).dy,
           ),
         ),
       ),
@@ -796,7 +914,22 @@ class _TableViewState extends State<TableView> {
                     width: 28,
                     child: Text('${order[i]['init']}', style: const TextStyle(fontWeight: FontWeight.w800)),
                   ),
-                  Expanded(child: Text('${order[i]['name']}', overflow: TextOverflow.ellipsis)),
+                  Expanded(
+                    child: Builder(builder: (_) {
+                      final side = '${order[i]['side'] ?? 'party'}';
+                      final col = side == 'party' ? null : dispositionColor(side);
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        decoration: col == null
+                            ? null
+                            : BoxDecoration(
+                                border: Border.all(color: col, width: 1.5),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                        child: Text('${order[i]['name']}', overflow: TextOverflow.ellipsis),
+                      );
+                    }),
+                  ),
                   if (i == cur) const Icon(Icons.play_arrow, size: 16, color: HubColors.gold),
                 ],
               ),
@@ -819,6 +952,96 @@ class _TableViewState extends State<TableView> {
         ],
       ),
     );
+  }
+
+  /// Duplo clique (mestre) em criatura/NPC: ficha, disposição, forçar no
+  /// combate e caminho programado.
+  Future<void> _tokenMenu(MapToken t) async {
+    _selectToken(t);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setLocal) {
+        final s = ctx.strings;
+        void changed() {
+          ctl.save();
+          setLocal(() {});
+        }
+
+        return AlertDialog(
+          title: Text(t.name),
+          content: SizedBox(
+            width: 420,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (t.creature != null)
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.description_outlined),
+                  label: Text(s.t('bestiary.sheet')),
+                  onPressed: () => showCreatureSheet(ctx, t.creature!, paizo: widget.engine.runeModel, onRoll: (label, expr) {
+                    final r = _roller.roll(expr);
+                    widget.onLog({'label': label, 'expr': expr, 'total': r.total, 'detail': r.breakdown});
+                  }),
+                ),
+              const SizedBox(height: 10),
+              Text(s.t('token.disposition'), style: const TextStyle(color: HubColors.textMuted)),
+              const SizedBox(height: 4),
+              SegmentedButton<String>(
+                segments: [
+                  for (final d in const ['friendly', 'neutral', 'hostile'])
+                    ButtonSegment(
+                      value: d,
+                      label: Text(s.t('token.$d'), style: TextStyle(color: dispositionColor(d))),
+                    ),
+                ],
+                selected: {t.attitude},
+                onSelectionChanged: (v) {
+                  t.disposition = v.first;
+                  if (v.first != 'neutral') t.forceCombat = false;
+                  changed();
+                },
+              ),
+              if (t.attitude == 'neutral')
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(s.t('token.forceCombat')),
+                  subtitle: Text(s.t('token.forceCombatHint'), style: const TextStyle(fontSize: 11)),
+                  value: t.forceCombat,
+                  onChanged: (v) {
+                    t.forceCombat = v;
+                    changed();
+                  },
+                ),
+              const Divider(),
+              Text(s.t('token.path', {'n': '${t.path.length}'}), style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(s.t('token.pathHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, runSpacing: 6, children: [
+                FilledButton.tonalIcon(
+                  icon: const Icon(Icons.add_location_alt_outlined),
+                  label: Text(s.t('token.addPath')),
+                  onPressed: () {
+                    if (t.path.isEmpty || t.path.last != Point(t.x, t.y)) t.path.add(Point(t.x, t.y));
+                    t.pathIndex = t.path.length - 1;
+                    changed();
+                  },
+                ),
+                if (t.path.isNotEmpty)
+                  TextButton.icon(
+                    icon: const Icon(Icons.wrong_location_outlined),
+                    label: Text(s.t('token.clearPath')),
+                    onPressed: () {
+                      t.path.clear();
+                      t.pathIndex = 0;
+                      changed();
+                    },
+                  ),
+              ]),
+            ]),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close')))],
+        );
+      }),
+    );
+    if (mounted) setState(() {});
   }
 
   void _changeHp(MapToken t, int delta) {
@@ -993,4 +1216,55 @@ class _TableViewState extends State<TableView> {
       ),
     );
   }
+}
+
+
+/// Arrasto de uma ficha da barra lateral para o mapa (cria o token do personagem).
+class CharacterDrag {
+  const CharacterDrag(this.characterId);
+  final String characterId;
+}
+
+/// Cor da disposição: aliado verde, hostil vermelho, neutro amarelo.
+Color dispositionColor(String d) => switch (d) {
+      'friendly' => const Color(0xFF4CD964),
+      'hostile' => const Color(0xFFE5332A),
+      _ => const Color(0xFFF2C94C),
+    };
+
+/// Ícone da iluminação do mapa: sol, meio sol (penumbra) e sol apagado (escuro).
+IconData ambientIcon(Ambient a) => switch (a) {
+      Ambient.bright => Icons.wb_sunny,
+      Ambient.dim => Icons.wb_twilight,
+      Ambient.dark => Icons.wb_sunny_outlined,
+    };
+
+/// Caminho programado do token selecionado (pontos numerados ligados).
+class _PathPainter extends CustomPainter {
+  _PathPainter({required this.map, required this.token});
+  final TableMap map;
+  final MapToken token;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pts = [for (final p in token.path) map.center(p.x, p.y)];
+    final line = Paint()
+      ..color = const Color(0xFF5CE1E6).withValues(alpha: 0.8)
+      ..strokeWidth = 2.5
+      ..style = PaintingStyle.stroke;
+    for (var i = 0; i < pts.length; i++) {
+      canvas.drawLine(pts[i], pts[(i + 1) % pts.length], line);
+    }
+    for (var i = 0; i < pts.length; i++) {
+      canvas.drawCircle(pts[i], 9, Paint()..color = const Color(0xFF0B3A40));
+      final tp = TextPainter(
+        text: TextSpan(text: '${i + 1}', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, pts[i] - Offset(tp.width / 2, tp.height / 2));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PathPainter old) => true;
 }

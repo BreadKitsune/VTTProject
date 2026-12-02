@@ -1,13 +1,16 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui' show Offset, Size;
 
 /// Tags de tile. Cada tile tem uma ou mais:
 /// - `common`: solo comum, anda-se normalmente;
 /// - `difficult`: terreno difícil (custa o dobro de movimento);
 /// - `solid`: sólido, bloqueia visão e passagem (fantasmas/translúcidos atravessam);
-/// - `impassable`: impossível de travessia para qualquer token (abismo, vazio).
-const tileTags = ['common', 'difficult', 'solid', 'impassable'];
+/// - `impassable`: impossível de travessia para qualquer token (abismo, vazio);
+/// - `opaque`: opaco (vidro): tokens não passam, mas a visão e a luz atravessam;
+/// - `light:X`: o tile emite luz de valor X (0 a 15), como a lava.
+const tileTags = ['common', 'difficult', 'solid', 'impassable', 'opaque'];
 
 /// Tipo de tile do criador de mapas. As cores e padrões são desenhados pelo
 /// app, então não dependem de imagens externas.
@@ -29,9 +32,19 @@ class TileType {
 
   bool get solid => tags.contains('solid');
   bool get impassable => tags.contains('impassable');
+  bool get opaque => tags.contains('opaque');
   bool get blocksSight => solid;
-  bool get blocksMove => solid || impassable;
+  bool get blocksMove => solid || impassable || opaque;
   bool get difficult => tags.contains('difficult');
+
+  /// Luz emitida pela tag `luz:X` / `light:X` (0 = não emite).
+  int get light {
+    for (final t in tags) {
+      final m = RegExp(r'^(?:light|luz):(\d+)$').firstMatch(t);
+      if (m != null) return int.parse(m[1]!).clamp(0, 15);
+    }
+    return 0;
+  }
 
   String name(bool pt) => pt ? this.pt : en;
 
@@ -61,14 +74,25 @@ const tileTypes = <TileType>[
   TileType('wall_wood', 'Parede de madeira', 'Wooden wall', 0xFF3B2617, tags: {'solid'}, pattern: 'planks'),
   TileType('door', 'Porta fechada', 'Closed door', 0xFF8A5A2B, tags: {'solid'}, pattern: 'door'),
   TileType('door_open', 'Porta aberta', 'Open door', 0xFF5E4630, pattern: 'door'),
-  TileType('tree', 'Árvore', 'Tree', 0xFF1F4A22, tags: {'solid'}, pattern: 'tree'),
+  TileType('metal_floor', 'Piso de metal', 'Metal floor', 0xFF6E7883, pattern: 'metal'),
+  TileType('steel_wall', 'Parede de aço', 'Steel wall', 0xFF39424C, tags: {'solid'}, pattern: 'steel'),
+  TileType('glass', 'Vidro', 'Glass', 0xFF7FB8D8, tags: {'opaque'}, pattern: 'glass'),
+  TileType('lava', 'Lava', 'Lava', 0xFFD9480F, tags: {'difficult', 'light:8'}, pattern: 'lava'),
   TileType('chasm', 'Abismo', 'Chasm', 0xFF0B0A10, tags: {'impassable'}, pattern: 'void'),
   TileType('void', 'Vazio', 'Void', 0xFF000000, tags: {'impassable'}, pattern: 'void'),
 ];
 
+/// Tiles antigos que saíram da paleta mas ainda aparecem em mapas salvos.
+/// (A árvore vai para a futura camada de objetos.)
+const legacyTiles = <TileType>[
+  TileType('tree', 'Árvore', 'Tree', 0xFF1F4A22, tags: {'solid'}, pattern: 'tree'),
+];
+
 TileType? tileById(String? id, [List<TileType> custom = const []]) {
   if (id == null) return null;
-  return custom.where((t) => t.id == id).firstOrNull ?? tileTypes.where((t) => t.id == id).firstOrNull;
+  return custom.where((t) => t.id == id).firstOrNull ??
+      tileTypes.where((t) => t.id == id).firstOrNull ??
+      legacyTiles.where((t) => t.id == id).firstOrNull;
 }
 
 class MapToken {
@@ -85,7 +109,12 @@ class MapToken {
     this.hidden = false,
     this.translucent = false,
     this.creature,
-  });
+    this.disposition,
+    List<Point<int>>? path,
+    this.pathIndex = 0,
+    this.size,
+    this.forceCombat = false,
+  }) : path = path ?? [];
 
   final String id;
   String name;
@@ -113,6 +142,34 @@ class MapToken {
   /// atuais em `hpNow`. Null para tokens comuns e de personagens.
   Map<String, dynamic>? creature;
 
+  /// Disposição de criaturas/NPCs: "neutral" (padrão), "hostile" ou "friendly".
+  String? disposition;
+  String get attitude => disposition ?? 'neutral';
+
+  /// Caminho programado pelo mestre (casas visitadas em ordem, em loop).
+  final List<Point<int>> path;
+  int pathIndex;
+
+  /// Mestre forçou esta criatura neutra a entrar no combate.
+  bool forceCombat;
+
+  /// Tamanho: tiny, small, medium, large, huge, gargantuan (null = da ficha ou médio).
+  String? size;
+
+  /// Categoria de tamanho efetiva (do token, da ficha da criatura ou médio).
+  String get sizeCategory {
+    final raw = (size ?? creature?['size'] ?? 'medium').toString().toLowerCase();
+    if (raw.startsWith('tiny') || raw.startsWith('minú')) return 'tiny';
+    if (raw.startsWith('large') || raw.startsWith('grande')) return 'large';
+    if (raw.startsWith('huge') || raw.startsWith('enorme')) return 'huge';
+    if (raw.startsWith('garg') || raw.startsWith('colos') || raw.startsWith('imen')) return 'gargantuan';
+    if (raw.startsWith('small') || raw.startsWith('peq')) return 'small';
+    return 'medium';
+  }
+
+  /// Casas ocupadas por lado: 1 (minúsculo a médio), 2 (grande), 3 (enorme), 4 (colossal).
+  int get footprint => switch (sizeCategory) { 'large' => 2, 'huge' => 3, 'gargantuan' => 4, _ => 1 };
+
   /// Cópia com outro id e posição (Ctrl+C / Ctrl+V do mestre).
   MapToken copyAt(int nx, int ny, String newId) => MapToken.fromJson({
         ...jsonDecode(jsonEncode(toJson())) as Map<String, dynamic>,
@@ -134,6 +191,11 @@ class MapToken {
         'hidden': hidden,
         'translucent': translucent,
         if (creature != null) 'creature': creature,
+        'disposition': ?disposition,
+        if (path.isNotEmpty) 'path': [for (final p in path) [p.x, p.y]],
+        if (path.isNotEmpty) 'pathIndex': pathIndex,
+        'size': ?size,
+        if (forceCombat) 'forceCombat': true,
       };
 
   factory MapToken.fromJson(Map<String, dynamic> j) => MapToken(
@@ -149,11 +211,19 @@ class MapToken {
         hidden: j['hidden'] == true,
         translucent: j['translucent'] == true,
         creature: j['creature'] is Map ? Map<String, dynamic>.from(j['creature'] as Map) : null,
+        disposition: j['disposition'] as String?,
+        path: [
+          for (final e in ((j['path'] as List?) ?? const []).whereType<List>())
+            if (e.length == 2) Point((e[0] as num).toInt(), (e[1] as num).toInt()),
+        ],
+        pathIndex: (j['pathIndex'] as num?)?.toInt() ?? 0,
+        size: j['size'] as String?,
+        forceCombat: j['forceCombat'] == true,
       );
 }
 
 class LightSource {
-  LightSource({required this.id, required this.x, required this.y, this.radius = 6});
+  LightSource({required this.id, required this.x, required this.y, this.radius = 15});
   final String id;
   int x;
   int y;
@@ -333,7 +403,7 @@ class TableMap {
     final t = tileAt(x, y);
     if (t == null) return true;
     if (t.impassable) return false;
-    return translucent || !t.solid;
+    return translucent || !(t.solid || t.opaque);
   }
 
   /// O caminho em linha reta de (x0,y0) até (x1,y1) passa só por quadrados
@@ -436,6 +506,66 @@ bool hasLineOfSight(TableMap map, int x0, int y0, int x1, int y1) {
   return true;
 }
 
+/// Nível de luz por casa (0 a 15), como no Minecraft: cada fonte começa no
+/// seu valor (luzes do mapa 15, tiles com `luz:X`, tochas dos tokens) e perde
+/// 1 por casa até 0; paredes sólidas barram a luz (vidro deixa passar).
+/// Mapa claro = 15 em tudo; penumbra = no mínimo 7; escuro = 0 fora da luz.
+/// Faixas num mapa escuro: 0 escuro, 1–7 penumbra, 8–15 luz clara.
+Uint8List lightLevels(TableMap map) {
+  final n = map.width * map.height;
+  final level = Uint8List(n);
+  if (map.ambient == Ambient.bright) {
+    level.fillRange(0, n, 15);
+    return level;
+  }
+  final base = map.ambient == Ambient.dim ? 7 : 0;
+  if (base > 0) level.fillRange(0, n, base);
+  // BFS por "baldes" de nível: cada casa é processada no seu maior valor.
+  final buckets = List.generate(16, (_) => <int>[]);
+  void seed(int x, int y, int v) {
+    if (!map.inside(x, y) || v <= 0) return;
+    final k = map.key(x, y);
+    final c = v.clamp(0, 15);
+    if (c > level[k]) {
+      level[k] = c;
+      buckets[c].add(k);
+    }
+  }
+
+  for (final l in map.lights) {
+    seed(l.x, l.y, l.radius);
+  }
+  for (final t in map.tokens) {
+    if (t.lightRadius > 0) seed(t.x, t.y, t.lightRadius);
+  }
+  for (final e in map.tiles.entries) {
+    final lv = tileById(e.value, map.customTiles)?.light ?? 0;
+    if (lv > 0) seed(e.key % map.width, e.key ~/ map.width, lv);
+  }
+  for (var v = 15; v > 1; v--) {
+    final list = buckets[v];
+    for (var i = 0; i < list.length; i++) {
+      final k = list[i];
+      if (level[k] != v) continue;
+      final x = k % map.width, y = k ~/ map.width;
+      if (map.blocksSight(x, y)) continue; // parede iluminada não espalha
+      for (final (dx, dy) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+        final nx = x + dx, ny = y + dy;
+        if (!map.inside(nx, ny)) continue;
+        final nk = map.key(nx, ny);
+        if (level[nk] < v - 1) {
+          level[nk] = v - 1;
+          buckets[v - 1].add(nk);
+        }
+      }
+    }
+  }
+  return level;
+}
+
+/// Faixa de luz de uma casa: "bright" (8–15), "dim" (1–7) ou "dark" (0).
+String lightBand(int level) => level >= 8 ? 'bright' : (level >= 1 ? 'dim' : 'dark');
+
 /// Quadrados iluminados por luzes do mapa e dos tokens.
 Set<int> litCells(TableMap map) {
   final lit = <int>{};
@@ -460,8 +590,8 @@ Set<int> litCells(TableMap map) {
 /// Quadrados que os [viewers] enxergam agora. Com luz plena, tudo em linha de
 /// visão (até [maxRange]); na penumbra/escuro, só o que está iluminado ou
 /// dentro da visão no escuro de cada token.
-Set<int> visibleCells(TableMap map, Iterable<MapToken> viewers, {int maxRange = 60}) {
-  final lit = map.ambient == Ambient.bright ? null : litCells(map);
+Set<int> visibleCells(TableMap map, Iterable<MapToken> viewers, {int maxRange = 60, Uint8List? light}) {
+  final levels = map.ambient == Ambient.bright ? null : (light ?? lightLevels(map));
   final visible = <int>{};
   for (final v in viewers) {
     final r = maxRange;
@@ -470,11 +600,10 @@ Set<int> visibleCells(TableMap map, Iterable<MapToken> viewers, {int maxRange = 
         final k = map.key(x, y);
         if (visible.contains(k)) continue;
         bool near(int radius) => map.within(v.x, v.y, x, y, radius);
-        final seenByLight = lit == null ||
-            lit.contains(k) ||
+        final seenByLight = levels == null ||
+            levels[k] > 0 ||
             (v.darkvision > 0 && near(v.darkvision)) ||
-            // Na penumbra enxerga-se de perto mesmo sem luz.
-            (map.ambient == Ambient.dim && near(2));
+            near(1); // sempre se enxerga a casa ao lado
         if (!seenByLight) continue;
         if (hasLineOfSight(map, v.x, v.y, x, y)) visible.add(k);
       }

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/dice.dart';
 import '../../core/l10n.dart';
 import '../../core/platform.dart';
 import '../../rules/character.dart';
@@ -392,6 +393,43 @@ class _InventoryGridState extends State<InventoryGrid> {
           );
   }
 
+  /// Usa um item de cura: cura PV, dá PV temporários e/ou trata ferimentos
+  /// (remove a condição Ferido). Consumíveis gastam uma unidade.
+  void _useItem(AppStrings s, Map<String, dynamic> item) {
+    final use = Map<String, dynamic>.from(item['use'] as Map);
+    final roller = DiceRoller();
+    final parts = <String>[];
+    final max = e.maxHp(c);
+    if (use['heal'] != null) {
+      final r = roller.roll('${use['heal']}');
+      final before = c.hp;
+      c.hp = (c.hp + r.total).clamp(0, max);
+      parts.add(s.t('inv.healed', {'n': '${c.hp - before}', 'roll': '${r.total}'}));
+    }
+    if (use['tempHp'] != null) {
+      final r = roller.roll('${use['tempHp']}');
+      if (r.total > c.tempHp) c.tempHp = r.total;
+      parts.add(s.t('inv.tempHp', {'n': '${r.total}'}));
+    }
+    if (use['treatWounds'] == true) {
+      final had = c.conditions.any((x) => x.id == 'wounded');
+      c.conditions.removeWhere((x) => x.id == 'wounded');
+      if (had) parts.add(s.t('inv.woundsTreated'));
+    } else {
+      final qty = (item['qty'] as num?)?.toInt() ?? 1;
+      if (qty <= 1) {
+        e.removeItem(c, item['id'] as String);
+        _selectedId = null;
+      } else {
+        item['qty'] = qty - 1;
+      }
+    }
+    widget.onChanged();
+    setState(() {});
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text('${c.name} · ${item['name']}: ${parts.join(' · ')}')));
+  }
+
   Widget _detailCard(AppStrings s, Map<String, dynamic> item) {
     final qty = (item['qty'] as num?)?.toInt() ?? 1;
     return Card(
@@ -409,6 +447,15 @@ class _InventoryGridState extends State<InventoryGrid> {
                 for (final t in e.itemTags(item))
                   Chip(visualDensity: VisualDensity.compact, label: Text(s.t('tag.$t'), style: const TextStyle(fontSize: 10))),
               ]),
+              if (item['use'] is Map)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.tonalIcon(
+                    icon: const Icon(Icons.healing, size: 18),
+                    label: Text(s.t((item['use'] as Map)['treatWounds'] == true ? 'inv.treatWounds' : 'inv.use')),
+                    onPressed: () => _useItem(s, item),
+                  ),
+                ),
             ]),
           ),
           Column(children: [

@@ -28,6 +28,7 @@ import 'sheet/level_up_dialog.dart';
 import 'sheet/new_character_dialog.dart';
 import 'dice/dice3d.dart';
 import 'bestiary_panel.dart';
+import 'help_panel.dart';
 import 'items/item_compendium.dart';
 import 'music_panel.dart';
 import 'table/maps_list_panel.dart';
@@ -897,7 +898,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// Painéis da barra lateral. No desktop abrem como janelas flutuantes
   /// sobre a mesa; no celular, como painel ao lado da mesa (sem nova página).
-  static const _panels = ['sheets', 'rules', 'dice', 'bestiary', 'itemc', 'settings', 'items', 'maps', 'map', 'world', 'music'];
+  static const _panels = ['sheets', 'rules', 'dice', 'bestiary', 'itemc', 'help', 'settings', 'items', 'maps', 'map', 'world', 'music'];
   static const _dmPanels = {'items', 'maps', 'map', 'world', 'music'};
   final List<String> _openWindows = [];
   final Map<String, Rect> _windowRects = {};
@@ -919,6 +920,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         'music' => Icons.queue_music,
         'bestiary' => Icons.pest_control_outlined,
         'itemc' => Icons.inventory_2_outlined,
+        'help' => Icons.help_outline,
         _ => Icons.circle,
       };
 
@@ -926,7 +928,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// No celular, fichas e listas abrem em retrato (tela cheia); a mesa, o
   /// editor de mapa e o mapa-mundi ficam em paisagem.
-  static const _portraitPanels = {'sheets', 'rules', 'dice', 'bestiary', 'itemc', 'items', 'maps', 'music', 'settings'};
+  static const _portraitPanels = {'sheets', 'rules', 'dice', 'bestiary', 'itemc', 'help', 'items', 'maps', 'music', 'settings'};
 
   bool get _phone => Platform.isAndroid || Platform.isIOS;
   bool get _portraitPanel => _phone && _mobilePanel != null && _portraitPanels.contains(_mobilePanel);
@@ -998,6 +1000,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
         return MusicPanel(music: _music, onPlay: _playTrack, onStop: _stopMusic, onChanged: _changed);
       case 'map':
         return MapEditorPanel(controller: _table);
+      case 'help':
+        return HelpPanel(isDm: _isDm);
       case 'itemc':
         return ItemCompendiumPanel(engine: _engine, isDm: _isDm, characters: _characters, onChanged: _changed);
       case 'bestiary':
@@ -1028,6 +1032,38 @@ class _CampaignScreenState extends State<CampaignScreen> {
         onApplyEffect: _applyEffect,
       );
 
+  /// Mestre: a ficha pode ser arrastada para o mapa e vira o token do personagem.
+  Widget _draggableSheet(Character ch, Widget child) {
+    if (!_isDm) return child;
+    final feedback = Material(
+      color: Colors.transparent,
+      child: Transform.translate(
+        offset: const Offset(-22, -22),
+        child: CircleAvatar(
+          radius: 22,
+          backgroundColor: HubColors.goldDeep,
+          child: Text(ch.name.isEmpty ? '?' : ch.name[0].toUpperCase(),
+              style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800)),
+        ),
+      ),
+    );
+    return _phoneDrag
+        ? LongPressDraggable<CharacterDrag>(
+            data: CharacterDrag(ch.id),
+            dragAnchorStrategy: pointerDragAnchorStrategy,
+            feedback: feedback,
+            child: child,
+          )
+        : Draggable<CharacterDrag>(
+            data: CharacterDrag(ch.id),
+            dragAnchorStrategy: pointerDragAnchorStrategy,
+            feedback: feedback,
+            child: child,
+          );
+  }
+
+  bool get _phoneDrag => Platform.isAndroid || Platform.isIOS;
+
   /// Seletor compacto de personagem (para painéis que mostram um por vez).
   Widget _characterPicker() => SizedBox(
         height: 48,
@@ -1038,11 +1074,11 @@ class _CampaignScreenState extends State<CampaignScreen> {
             for (final ch in _visibleCharacters)
               Padding(
                 padding: const EdgeInsets.only(right: 6),
-                child: ChoiceChip(
+                child: _draggableSheet(ch, ChoiceChip(
                   selected: ch.id == _selected?.id,
                   label: Text(_engine.levelUpAvailable(ch) ? '${ch.name} ⬆' : ch.name),
                   onSelected: (_) => setState(() => _selectedId = ch.id),
-                ),
+                )),
               ),
           ],
         ),
@@ -1400,11 +1436,19 @@ class _CampaignScreenState extends State<CampaignScreen> {
             padding: const EdgeInsets.all(8),
             children: [
               for (final ch in _visibleCharacters)
-                _CharacterTile(
-                  engine: _engine,
-                  character: ch,
-                  selected: ch.id == c?.id,
-                  onTap: () => setState(() => _selectedId = ch.id),
+                _draggableSheet(
+                  ch,
+                  _CharacterTile(
+                    engine: _engine,
+                    character: ch,
+                    selected: ch.id == c?.id,
+                    onTap: () => setState(() => _selectedId = ch.id),
+                  ),
+                ),
+              if (_isDm)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(s.t('table.dragSheetHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
                 ),
               const SizedBox(height: 8),
               if (_isDm)

@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -16,7 +17,11 @@ class TablePainter extends CustomPainter {
     required this.playerView,
     required this.showLights,
     this.hoverCell,
+    this.light,
   });
+
+  /// Nível de luz por casa (0–15); null com o mapa claro.
+  final Uint8List? light;
 
   /// Versão do mapa: só redesenha quando ela (ou a névoa) muda.
   final int version;
@@ -60,21 +65,30 @@ class TablePainter extends CustomPainter {
       }
     }
 
-    // Luzes do mestre.
+    // Escuridão por nível de luz (estilo Minecraft): 15 = claro, 0 = escuro.
+    final lv = light;
+    if (lv != null) {
+      final shade = Paint();
+      for (var y = 0; y < map.height; y++) {
+        for (var x = 0; x < map.width; x++) {
+          final v = lv[map.key(x, y)];
+          if (v >= 15) continue;
+          shade.color = Colors.black.withValues(alpha: (15 - v) / 15 * 0.72);
+          if (map.hex) {
+            canvas.drawPath(Path()..addPolygon(map.polygon(x, y), true), shade);
+          } else {
+            canvas.drawRect(Rect.fromLTWH(x * cellSize, y * cellSize, cellSize + 0.5, cellSize + 0.5), shade);
+          }
+        }
+      }
+    }
+
+    // Luzes do mestre (marcador da fonte).
     if (showLights) {
       for (final l in map.lights) {
         final c = map.center(l.x, l.y);
-        final r = (l.radius + 0.5) * cellSize;
-        canvas.drawCircle(
-          c,
-          r,
-          Paint()
-            ..shader = RadialGradient(colors: [
-              const Color(0xFFFFD27A).withValues(alpha: 0.25),
-              const Color(0xFFFFD27A).withValues(alpha: 0),
-            ]).createShader(Rect.fromCircle(center: c, radius: r)),
-        );
-        canvas.drawCircle(c, 8, Paint()..color = const Color(0xFFFFD27A));
+        canvas.drawCircle(c, 9, Paint()..color = const Color(0xFFFFD27A).withValues(alpha: 0.35));
+        canvas.drawCircle(c, 5, Paint()..color = const Color(0xFFFFD27A));
       }
     }
 
@@ -179,6 +193,29 @@ class TablePainter extends CustomPainter {
         for (var i = -1; i < 3; i++) {
           canvas.drawLine(Offset(r.left + i * cellSize / 2, r.bottom), Offset(r.left + (i + 1) * cellSize / 2, r.top), hatch);
         }
+      case 'metal':
+        // Placas de metal com rebites.
+        canvas.drawRect(r.deflate(3), detail);
+        for (final o in [r.topLeft + const Offset(7, 7), r.topRight + const Offset(-7, 7), r.bottomLeft + const Offset(7, -7), r.bottomRight + const Offset(-7, -7)]) {
+          canvas.drawCircle(o, 1.8, light);
+        }
+      case 'steel':
+        canvas.drawLine(Offset(r.left, r.center.dy), Offset(r.right, r.center.dy), detail);
+        canvas.drawLine(Offset(r.center.dx, r.top), Offset(r.center.dx, r.center.dy), detail);
+        canvas.drawLine(Offset(r.left + cellSize / 4, r.center.dy), Offset(r.left + cellSize / 4, r.bottom), detail);
+        canvas.drawLine(r.topLeft + const Offset(2, 2), r.topRight + const Offset(-2, 2), Paint()..color = light.color..strokeWidth = 1);
+      case 'glass':
+        final shine = Paint()
+          ..color = Colors.white.withValues(alpha: 0.45)
+          ..strokeWidth = 2;
+        canvas.drawLine(r.bottomLeft + const Offset(8, -14), r.topLeft + const Offset(22, 8), shine);
+        canvas.drawLine(r.bottomLeft + const Offset(16, -8), r.topLeft + const Offset(30, 14), shine..strokeWidth = 1);
+        canvas.drawRect(r.deflate(1), detail..color = Colors.white.withValues(alpha: 0.35));
+      case 'lava':
+        for (var i = 0; i < 5; i++) {
+          canvas.drawCircle(Offset(r.left + rnd.nextDouble() * cellSize, r.top + rnd.nextDouble() * cellSize),
+              2 + rnd.nextDouble() * 3, Paint()..color = const Color(0xFFFFC145));
+        }
       case 'tree':
         canvas.drawCircle(r.center, cellSize * 0.42, Paint()..color = Color.lerp(base, Colors.black, 0.25)!);
         canvas.drawCircle(r.center.translate(-5, -5), cellSize * 0.28, light);
@@ -192,17 +229,21 @@ class TablePainter extends CustomPainter {
       !identical(old.visible, visible) ||
       old.playerView != playerView ||
       old.showLights != showLights ||
-      old.hoverCell != hoverCell;
+      old.hoverCell != hoverCell ||
+      !identical(old.light, light);
 }
 
 /// Régua de movimento: linha do quadrado inicial até o atual com a distância.
 class RulerPainter extends CustomPainter {
-  RulerPainter({required this.from, required this.to, required this.label, required this.overLimit});
+  RulerPainter({required this.from, required this.to, required this.label, required this.overLimit, this.below = false});
 
   final Offset from;
   final Offset to;
   final String label;
   final bool overLimit;
+
+  /// Desenha o rótulo abaixo do ponto (perto do topo da tela).
+  final bool below;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -220,7 +261,7 @@ class RulerPainter extends CustomPainter {
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    final box = Rect.fromCenter(center: to.translate(0, -34), width: tp.width + 16, height: tp.height + 8);
+    final box = Rect.fromCenter(center: to.translate(0, below ? 38 : -34), width: tp.width + 16, height: tp.height + 8);
     canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(8)), Paint()..color = color);
     tp.paint(canvas, box.topLeft.translate(8, 4));
   }

@@ -30,7 +30,7 @@ void main() {
     expect(visibleCells(m, [hero]).length, 400);
 
     m.ambient = Ambient.dark;
-    expect(visibleCells(m, [hero]), isEmpty);
+    expect(visibleCells(m, [hero]).length, 5); // no escuro só se vê a casa ao lado
     hero.lightRadius = 4;
     final withTorch = visibleCells(m, [hero]);
     expect(withTorch.contains(m.key(13, 10)), isTrue);

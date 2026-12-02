@@ -193,7 +193,7 @@ class _CreatureEditorState extends State<_CreatureEditor> {
   late Map<String, dynamic> _c;
   late String _role = '${widget.initial?['role'] ?? (widget.npc ? 'skill_paragon' : 'brute')}';
   late num _level = (widget.initial?['level'] as num?) ?? 1;
-  late final _name = TextEditingController(text: Bestiary.nameOf(widget.initial ?? {'name': ''}));
+  late final _name = TextEditingController(text: widget.initial == null ? '' : Bestiary.nameOf(widget.initial!));
   int _rev = 0;
 
   bool get paizo => widget.bestiary.paizo;

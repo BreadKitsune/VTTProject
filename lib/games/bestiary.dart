@@ -34,7 +34,11 @@ class Bestiary {
   }
 
   /// Nome no idioma (o compêndio só tem inglês por enquanto).
-  static String nameOf(Map<String, dynamic> c) => '${(c['name'] as Map?)?['en'] ?? c['name'] ?? '?'}';
+  static String nameOf(Map<String, dynamic> c) {
+    final n = c['name'];
+    if (n is Map) return '${n['pt'] ?? n['en'] ?? '?'}';
+    return '${n ?? '?'}';
+  }
 
   /// Rótulo do nível: "Nível 3" no Paizo, "ND 1/2" na 5e.
   static String levelLabel(Map<String, dynamic> c, {required bool paizo}) {

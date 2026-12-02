@@ -6,6 +6,7 @@ import 'package:hub_augusto_vtt/core/settings.dart';
 import 'package:hub_augusto_vtt/games/game_system.dart';
 import 'package:hub_augusto_vtt/rules/rules_engine.dart';
 import 'package:hub_augusto_vtt/saves/save_repository.dart';
+import 'package:hub_augusto_vtt/table/table_map.dart';
 import 'package:hub_augusto_vtt/ui/campaign_screen.dart';
 import 'package:hub_augusto_vtt/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,6 +31,13 @@ void main() {
       final save = SaveGame.create(system, 'Mesa');
       final hero = RulesEngine(system).createCharacter(name: 'Tora', classId: 'fighter', owner: 'Ana');
       save.campaign['characters'] = [hero.toJson()];
+      // O token do personagem já no mapa (o mestre arrasta a ficha para o mapa).
+      save.campaign['maps'] = [
+        (TableMap(id: 'm1', name: 'Mapa', width: 8, height: 8)
+              ..tokens.add(MapToken(id: 'tk', name: 'Tora', x: 2, y: 2, characterId: hero.id)))
+            .toJson(),
+      ];
+      save.campaign['activeMap'] = 'm1';
 
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -45,11 +53,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       expect(tester.takeException(), isNull);
 
-      // Adiciona o token do personagem.
-      await tester.tap(find.text('Adicionar token'));
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.descendant(of: find.byType(SimpleDialog), matching: find.text('Tora')));
-      await tester.pump(const Duration(milliseconds: 300));
       final maps = save.campaign['maps'] as List;
       final tokens = (maps.single as Map)['tokens'] as List;
       expect((tokens.single as Map)['characterId'], hero.id);

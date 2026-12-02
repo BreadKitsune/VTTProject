@@ -6,6 +6,7 @@ import '../../table/table_map.dart';
 import '../theme.dart';
 import '../widgets/hub_widgets.dart';
 import 'table_controller.dart';
+import 'table_view.dart' show ambientIcon;
 
 /// Painel do mestre na barra lateral: ferramentas, tileset com tags, tiles
 /// personalizados, iluminação, névoa e configurações do mapa.
@@ -14,7 +15,14 @@ class MapEditorPanel extends StatelessWidget {
 
   final TableController controller;
 
+  /// Rótulo de uma tag de tile (com "Luz X" para luz:X).
+  static String tagLabel(AppStrings s, String tag) {
+    final m = RegExp(r'^(?:light|luz):(\d+)$').firstMatch(tag);
+    return m != null ? s.t('editor.tileLightShort', {'n': m[1]!}) : s.t('tile.tag.$tag');
+  }
+
   static const tagColors = {
+    'opaque': Color(0xFF7FB8D8),
     'common': Color(0xFF6FA86A),
     'difficult': Color(0xFFD9A441),
     'solid': Color(0xFF9E9E9E),
@@ -126,7 +134,7 @@ class MapEditorPanel extends StatelessWidget {
                       color: (tagColors[tag] ?? Colors.grey).withValues(alpha: 0.25),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Text(s.t('tile.tag.$tag'), style: TextStyle(fontSize: 10, color: tagColors[tag])),
+                    child: Text(tagLabel(s, tag), style: TextStyle(fontSize: 10, color: tagColors[tag] ?? const Color(0xFFFFD27A))),
                   ),
                 if (t.custom)
                   IconButton(
@@ -164,7 +172,15 @@ class MapEditorPanel extends StatelessWidget {
           value: m.ambient,
           isExpanded: true,
           items: [
-            for (final a in Ambient.values) DropdownMenuItem(value: a, child: Text(s.t('table.ambient.${a.name}'))),
+            for (final a in Ambient.values)
+              DropdownMenuItem(
+                value: a,
+                child: Row(children: [
+                  Icon(ambientIcon(a), size: 18, color: HubColors.gold),
+                  const SizedBox(width: 8),
+                  Text(s.t('table.ambient.${a.name}')),
+                ]),
+              ),
           ],
           onChanged: (v) {
             m.ambient = v!;
@@ -210,7 +226,10 @@ class MapEditorPanel extends StatelessWidget {
     final tags = {...?tile?.tags};
     if (tags.isEmpty) tags.add('common');
     const colors = [0xFF6B6B7A, 0xFF8C6239, 0xFF3E6B35, 0xFF2B5C8A, 0xFFC2A66B, 0xFF7A2E2E, 0xFF4B2E6B, 0xFF1A1A1A, 0xFFB7B7B7];
-    const patterns = ['plain', 'bricks', 'planks', 'grass', 'water', 'dots', 'void'];
+    const patterns = ['plain', 'bricks', 'planks', 'grass', 'water', 'dots', 'metal', 'steel', 'glass', 'lava', 'void'];
+    // Luz emitida (tag luz:X).
+    var light = tags.map((t) => RegExp(r'^(?:light|luz):(\d+)$').firstMatch(t)).whereType<RegExpMatch>().map((m) => int.parse(m[1]!)).firstOrNull ?? 0;
+    tags.removeWhere((t) => t.startsWith('light:') || t.startsWith('luz:'));
 
     final result = await showDialog<String>(
       context: context,
@@ -264,6 +283,21 @@ class MapEditorPanel extends StatelessWidget {
                     }),
                   ),
               ]),
+              const SizedBox(height: 8),
+              Row(children: [
+                const Icon(Icons.light_mode_outlined, size: 18, color: HubColors.gold),
+                const SizedBox(width: 6),
+                Text(s.t('editor.tileLight', {'n': '$light'})),
+                Expanded(
+                  child: Slider(
+                    value: light.toDouble(),
+                    max: 15,
+                    divisions: 15,
+                    label: '$light',
+                    onChanged: (v) => setLocal(() => light = v.round()),
+                  ),
+                ),
+              ]),
             ]),
           ),
           actions: [
@@ -287,7 +321,7 @@ class MapEditorPanel extends StatelessWidget {
       m.tiles.removeWhere((_, v) => v == tile!.id);
     } else {
       final t = TileType(tile?.id ?? 'custom_${TableMap.newId()}', name.text.trim(), name.text.trim(), color,
-          tags: tags, pattern: pattern, custom: true);
+          tags: {...tags, if (light > 0) 'luz:$light'}, pattern: pattern, custom: true);
       m.customTiles.add(t);
       controller.paint = t.id;
       controller.tool = TableTool.paint;
@@ -297,19 +331,54 @@ class MapEditorPanel extends StatelessWidget {
 
   Future<void> _dungeon(BuildContext context) async {
     final s = context.strings;
+    final pt = s.language == AppLanguage.pt;
+    final m = controller.map;
+    final walkable = m.allTiles.where((t) => !t.blocksMove).toList();
+    final walls = m.allTiles.where((t) => t.solid).toList();
+    var floor = walkable.any((t) => t.id == 'stone') ? 'stone' : walkable.first.id;
+    var wall = walls.any((t) => t.id == 'wall') ? 'wall' : walls.first.id;
+    Widget swatch(TileType t) => Row(children: [
+          Container(width: 18, height: 18, color: Color(t.color)),
+          const SizedBox(width: 8),
+          Flexible(child: Text(t.name(pt), overflow: TextOverflow.ellipsis)),
+        ]);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(s.t('editor.dungeon')),
-        content: Text(s.t('editor.dungeonConfirm')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('common.cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('editor.dungeonGo'))),
-        ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text(s.t('editor.dungeon')),
+          content: SizedBox(
+            width: 380,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(s.t('editor.dungeonConfirm')),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: floor,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: s.t('editor.dungeonFloor')),
+                items: [for (final t in walkable) DropdownMenuItem(value: t.id, child: swatch(t))],
+                onChanged: (v) => setLocal(() => floor = v!),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: wall,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: s.t('editor.dungeonWall')),
+                items: [for (final t in walls) DropdownMenuItem(value: t.id, child: swatch(t))],
+                onChanged: (v) => setLocal(() => wall = v!),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('common.cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('editor.dungeonGo'))),
+          ],
+        ),
       ),
     );
     if (ok != true) return;
-    generateDungeon(controller.map);
+    generateDungeon(m, floor: floor, wall: wall);
+    m.mood = 'exploration'; // masmorra = música de exploração
     controller.save();
   }
 

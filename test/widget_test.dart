@@ -7,6 +7,7 @@ import 'package:hub_augusto_vtt/core/dice.dart';
 import 'package:hub_augusto_vtt/games/game_repository.dart';
 import 'package:hub_augusto_vtt/games/game_system.dart';
 import 'package:hub_augusto_vtt/saves/save_repository.dart';
+import 'game_data.dart';
 
 void main() {
   group('DiceRoller', () {
@@ -50,7 +51,7 @@ void main() {
   group('Sistemas JSON embutidos', () {
     for (final id in ['dnd5e', 'pf2e', 'sf2e']) {
       test('$id carrega e valida', () {
-        final json = jsonDecode(File('games/$id/system.json').readAsStringSync())
+        final json = gameJson('$id', 'system.json')
             as Map<String, dynamic>;
         final s = GameSystem.fromJson(json,
             source: GameSource.bundled, origin: id);
@@ -67,7 +68,7 @@ void main() {
     }
 
     test('5e tem as condições extras de BG3', () {
-      final json = jsonDecode(File('games/dnd5e/system.json').readAsStringSync())
+      final json = gameJson('dnd5e', 'system.json')
           as Map<String, dynamic>;
       final ids = (json['conditions'] as List).map((c) => c['id']).toSet();
       expect(ids, containsAll(['reverberation', 'burning', 'bleeding', 'wet']));
@@ -100,7 +101,7 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('hub_saves');
     addTearDown(() => dir.delete(recursive: true));
     final repo = SaveRepository(folder: dir);
-    final json = jsonDecode(File('games/dnd5e/system.json').readAsStringSync())
+    final json = gameJson('dnd5e', 'system.json')
         as Map<String, dynamic>;
     final system =
         GameSystem.fromJson(json, source: GameSource.bundled, origin: 'dnd5e');

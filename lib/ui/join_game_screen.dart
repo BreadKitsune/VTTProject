@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import '../core/l10n.dart';
 import '../core/last_server.dart';
 import '../games/game_system.dart';
+import '../games/translations.dart';
 import '../core/app_version.dart';
 import '../net/net_session.dart';
 import '../saves/save_repository.dart';
@@ -219,8 +220,13 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
       if (!mounted) return;
       setState(() => _step = 2);
       final welcome = client.welcome;
-      final system = GameSystem.fromJson(Map<String, dynamic>.from(welcome['system'] as Map),
-          source: GameSource.userFolder, origin: 'host:${widget.code}');
+      final original = Map<String, dynamic>.from(welcome['system'] as Map);
+      final rules = GameTranslations.deepCopy(original);
+      final sid = '${rules['id']}';
+      await GameTranslations.localize(sid, 'system', rules);
+      await GameTranslations.localize(sid, 'actions', rules);
+      final system = GameSystem.fromJson(rules, source: GameSource.userFolder, origin: 'host:${widget.code}')
+        ..original = original;
       setState(() => _step = 3);
       final tmp = await getTemporaryDirectory();
       final save = SaveGame(

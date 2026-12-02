@@ -25,14 +25,15 @@ class AppStrings {
   /// que pode ser uma string simples ou um mapa {"pt": "...", "en": "..."}.
   /// Nome de talento: o JSON guarda o original em inglês em `name` e a
   /// tradução em `namePt`.
-  String featName(Map f) => pick({'en': f['name'], 'pt': f['namePt'] ?? f['name']});
+  String featName(Map f) => f['name'] is Map ? pick(f['name']) : pick({'en': f['name'], 'pt': f['namePt'] ?? f['name']});
 
   String pick(Object? field) {
     if (field == null) return '';
     if (field is String) return field;
     if (field is Map) {
       final code = language.name;
-      return (field[code] ?? field['pt'] ?? field['en'] ?? field.values.first)
+      // 'tr' = tradução escolhida para o sistema (vale sobre o idioma da interface).
+      return (field['tr'] ?? field[code] ?? field['pt'] ?? field['en'] ?? field.values.first)
           .toString();
     }
     return field.toString();
@@ -447,6 +448,13 @@ class AppStrings {
     'loading.step.connect.p2p': 'Abrindo a conexão direta com o mestre',
     'net.fail.p2pNotFound': 'Nenhuma partida com esse código foi encontrada, nem na rede local nem pela internet. Confira o código e se o mestre está com a partida aberta.',
     'net.fail.p2pBlocked': 'A partida foi encontrada, mas os roteadores não deixaram abrir a conexão direta. Isso acontece quando os dois lados têm NAT restrito (por exemplo, CGNAT da operadora). Alternativas: o mestre abre a porta {address} no roteador, ou vocês usam IPv6.',
+    'lang.title': 'Idioma',
+    'lang.auto': 'Automático',
+    'lang.hint': 'Automático usa o idioma do computador ou celular.',
+    'tr.title': 'Tradução do sistema',
+    'tr.auto': 'Automática (a do idioma do app, se o sistema tiver)',
+    'tr.original': 'Original (inglês)',
+    'tr.hint': 'A escolha fica salva e vale para todos os sistemas que tiverem essa tradução. Os nomes originais continuam aparecendo junto. Aplica ao abrir uma campanha.',
     'token.player': 'Jogador',
     'token.playerHint': 'Token de jogador: sempre aliado e não recebe caminho programado.',
     'token.friendly': 'Amigável',
@@ -1246,6 +1254,13 @@ class AppStrings {
     'loading.step.connect.p2p': 'Opening the direct connection to the GM',
     'net.fail.p2pNotFound': 'No game with that code was found on the local network or the internet. Check the code and whether the GM has the game open.',
     'net.fail.p2pBlocked': 'The game was found, but the routers did not allow a direct connection. This happens when both sides have strict NAT (for example, carrier CGNAT). Alternatives: the GM opens the port on the router, or you use IPv6.',
+    'lang.title': 'Language',
+    'lang.auto': 'Automatic',
+    'lang.hint': 'Automatic uses the language of your computer or phone.',
+    'tr.title': 'System translation',
+    'tr.auto': 'Automatic (the app language, if the system has it)',
+    'tr.original': 'Original (English)',
+    'tr.hint': 'Your choice is saved and applies to every system with this translation. Original names still show alongside. Applies when a campaign is opened.',
     'token.player': 'Player',
     'token.playerHint': 'Player token: always an ally and never gets a programmed path.',
     'token.friendly': 'Friendly',

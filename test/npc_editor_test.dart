@@ -7,13 +7,14 @@ import 'package:hub_augusto_vtt/games/bestiary.dart';
 import 'package:hub_augusto_vtt/ui/creature_creator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'game_data.dart';
 
 void main() {
   testWidgets('editor de NPC do SF2e abre, gera e salva sem erro', (tester) async {
     tester.view.physicalSize = const Size(1400, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final j = jsonDecode(File('games/sf2e/_bestiary.json').readAsStringSync()) as Map<String, dynamic>;
+    final j = gameJson('sf2e', '_bestiary.json') as Map<String, dynamic>;
     final b = Bestiary('${j['model']}',
         (j['creatures'] as List).cast<Map>().map((m) => Map<String, dynamic>.from(m)).toList());
     SharedPreferences.setMockInitialValues({'language': 'pt'});

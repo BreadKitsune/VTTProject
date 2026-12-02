@@ -1,3 +1,5 @@
+import '../core/settings.dart';
+import 'game_settings_panel.dart';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui' show AppExitType;
@@ -111,6 +113,25 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       widget.music.resumeHub(); // volta a tocar ao retornar de um jogo
       _focus.requestFocus();
     }
+  }
+
+  Future<void> _pickLanguage() async {
+    final st = AppSettingsScope.of(context);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('lang.title')),
+        content: ListenableBuilder(
+          listenable: st,
+          builder: (ctx, _) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            LanguagePicker(settings: st),
+            const SizedBox(height: 8),
+            Text(ctx.tr('lang.hint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+          ]),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('common.close')))],
+      ),
+    );
   }
 
   Future<void> _quit() async {
@@ -231,14 +252,23 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             child: SafeArea(
               child: Opacity(
                 opacity: menuT,
-                child: IconButton.filledTonal(
-                  iconSize: 30,
-                  tooltip: context.tr('menu.settings'),
-                  onPressed: _introDone
-                      ? () => _open(const SettingsScreen())
-                      : null,
-                  icon: const Icon(Icons.settings),
-                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  IconButton.filledTonal(
+                    iconSize: 30,
+                    tooltip: context.tr('lang.title'),
+                    onPressed: _introDone ? _pickLanguage : null,
+                    icon: const Icon(Icons.translate),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(
+                    iconSize: 30,
+                    tooltip: context.tr('menu.settings'),
+                    onPressed: _introDone
+                        ? () => _open(const SettingsScreen())
+                        : null,
+                    icon: const Icon(Icons.settings),
+                  ),
+                ]),
               ),
             ),
           ),

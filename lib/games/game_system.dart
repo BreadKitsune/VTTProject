@@ -35,6 +35,10 @@ class GameSystem {
   final Map<String, dynamic> raw;
   final GameSource source;
 
+  /// Regras no original, sem tradução (o mestre manda isto no multiplayer;
+  /// cada jogador aplica a própria tradução).
+  Map<String, dynamic>? original;
+
   /// Caminho do arquivo ou do asset (para mensagens de erro e depuração).
   final String origin;
 

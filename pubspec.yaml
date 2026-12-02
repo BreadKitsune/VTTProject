@@ -69,8 +69,11 @@ flutter:
   assets:
     - assets/audio/
     - games/dnd5e/
+    - games/dnd5e/translations/
     - games/pf2e/
+    - games/pf2e/translations/
     - games/sf2e/
+    - games/sf2e/translations/
 
   fonts:
     - family: CinzelDecorative

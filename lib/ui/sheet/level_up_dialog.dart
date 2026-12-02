@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../games/translations.dart';
 import '../../core/l10n.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
@@ -15,16 +16,18 @@ class FeatCatalog {
   static final Map<String, List<Map<String, dynamic>>> _cache = {};
 
   static Future<List<Map<String, dynamic>>> load(String systemId) async {
-    final c = _cache[systemId];
+    final key = '$systemId|${GameTranslations.language}';
+    final c = _cache[key];
     if (c != null) return c;
     try {
-      final j = jsonDecode(await rootBundle.loadString('games/$systemId/_feats.json')) as Map<String, dynamic>;
-      return _cache[systemId] = ((j['feats'] as List?) ?? const [])
+      final j = await GameTranslations.localize(
+          systemId, 'feats', jsonDecode(await rootBundle.loadString('games/$systemId/_feats.json')) as Map<String, dynamic>);
+      return _cache[key] = ((j['feats'] as List?) ?? const [])
           .whereType<Map>()
           .map((m) => Map<String, dynamic>.from(m))
           .toList();
     } catch (_) {
-      return _cache[systemId] = [];
+      return _cache[key] = [];
     }
   }
 }
@@ -390,14 +393,14 @@ class _FeatPickerState extends State<_FeatPicker> {
     final c = widget.character;
     switch (widget.type) {
       case 'class':
-        final names = e.classEntries(c).map((x) => '${(e.classById(x['classId'])?['name'] as Map?)?['en']}');
+        final names = e.classEntries(c).map((x) => originalText(e.classById(x['classId'])?['name']));
         return traits.any(names.contains) || traits.contains('Archetype');
       case 'skill':
         return traits.contains('Skill');
       case 'general':
         return traits.contains('General');
       case 'ancestry':
-        final anc = '${(e.ancestries.where((a) => a['id'] == c.ancestryId).firstOrNull?['name'] as Map?)?['en'] ?? ''}';
+        final anc = originalText(e.ancestries.where((a) => a['id'] == c.ancestryId).firstOrNull?['name']);
         return anc.isNotEmpty ? traits.contains(anc) : ((f['groups'] as List?) ?? const []).contains('Ancestry');
     }
     return true;
@@ -416,8 +419,8 @@ class _FeatPickerState extends State<_FeatPicker> {
                 ((f['level'] as num?) ?? 1) <= widget.level &&
                 _matchesType(f) &&
                 (q.isEmpty ||
-                    '${f['name']}'.toLowerCase().contains(q) ||
-                    '${f['namePt'] ?? ''}'.toLowerCase().contains(q) ||
+                    originalText(f['name']).toLowerCase().contains(q) ||
+                    s.featName(f).toLowerCase().contains(q) ||
                     ((f['traits'] as List?) ?? const []).any((t) => '$t'.toLowerCase().contains(q))))
             .toList();
     return AlertDialog(

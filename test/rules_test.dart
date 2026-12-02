@@ -6,9 +6,11 @@ import 'package:hub_augusto_vtt/games/game_system.dart';
 import 'package:hub_augusto_vtt/rules/character.dart';
 import 'package:hub_augusto_vtt/rules/formula.dart';
 import 'package:hub_augusto_vtt/rules/rules_engine.dart';
+import 'game_data.dart';
+import 'package:hub_augusto_vtt/games/translations.dart';
 
 GameSystem loadSystem(String id) => GameSystem.fromJson(
-      jsonDecode(File('games/$id/system.json').readAsStringSync()) as Map<String, dynamic>,
+      gameJson('$id', 'system.json') as Map<String, dynamic>,
       source: GameSource.bundled,
       origin: id,
     );
@@ -346,7 +348,7 @@ void main() {
     expect(c.level, 2);
     expect(e.classEntries(c).map((x) => '${x['classId']}${x['level']}'), ['fighter1', 'wizard1']);
     expect(e.maxHp(c), 12 + 4 + 2); // d10 cheio + média d6 (4) + CON
-    expect(e.featuresFor(c, e.classEntries(c).first).map((f) => f['name']['en']), contains('Second Wind'));
+    expect(e.featuresFor(c, e.classEntries(c).first).map((f) => originalText(f['name'])), contains('Second Wind'));
     expect(e.spellSlots(c), [2]); // mago 1: dois espaços de 1º
     expect(e.spellDc(c), isNotNull);
     expect(e.useSlot(c, 1), 1);

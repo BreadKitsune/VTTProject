@@ -4,10 +4,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hub_augusto_vtt/games/game_system.dart';
 import 'package:hub_augusto_vtt/rules/rules_engine.dart';
+import 'game_data.dart';
 
 void main() {
   final e = RulesEngine(GameSystem.fromJson(
-    jsonDecode(File('games/sf2e/system.json').readAsStringSync()) as Map<String, dynamic>,
+    gameJson('sf2e', 'system.json') as Map<String, dynamic>,
     source: GameSource.bundled,
     origin: 'sf2e',
   ));

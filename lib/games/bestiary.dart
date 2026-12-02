@@ -1,3 +1,4 @@
+import 'translations.dart';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -18,16 +19,17 @@ class Bestiary {
   static final Map<String, Bestiary> _cache = {};
 
   static Future<Bestiary> load(String systemId, {AssetBundle? bundle}) async {
-    final cached = _cache[systemId];
+    final key = '$systemId|${GameTranslations.language}';
+    final cached = _cache[key];
     if (cached != null) return cached;
     try {
       final raw = await (bundle ?? rootBundle).loadString('games/$systemId/_bestiary.json');
-      final j = jsonDecode(raw) as Map<String, dynamic>;
+      final j = await GameTranslations.localize(systemId, 'bestiary', jsonDecode(raw) as Map<String, dynamic>, bundle: bundle);
       final list = ((j['creatures'] as List?) ?? const [])
           .whereType<Map>()
           .map((m) => Map<String, dynamic>.from(m))
           .toList();
-      return _cache[systemId] = Bestiary('${j['model'] ?? 'paizo'}', list);
+      return _cache[key] = Bestiary('${j['model'] ?? 'paizo'}', list);
     } catch (_) {
       return Bestiary('paizo', const []);
     }
@@ -36,7 +38,7 @@ class Bestiary {
   /// Nome no idioma (o compêndio só tem inglês por enquanto).
   static String nameOf(Map<String, dynamic> c) {
     final n = c['name'];
-    if (n is Map) return '${n['pt'] ?? n['en'] ?? '?'}';
+    if (n is Map) return '${n['tr'] ?? n['pt'] ?? n['en'] ?? '?'}';
     return '${n ?? '?'}';
   }
 

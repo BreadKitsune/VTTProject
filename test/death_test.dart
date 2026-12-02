@@ -5,9 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hub_augusto_vtt/games/game_system.dart';
 import 'package:hub_augusto_vtt/rules/character.dart';
 import 'package:hub_augusto_vtt/rules/rules_engine.dart';
+import 'game_data.dart';
 
 RulesEngine engineFor(String id) => RulesEngine(GameSystem.fromJson(
-      jsonDecode(File('games/$id/system.json').readAsStringSync()) as Map<String, dynamic>,
+      gameJson('$id', 'system.json') as Map<String, dynamic>,
       source: GameSource.bundled,
       origin: id,
     ));

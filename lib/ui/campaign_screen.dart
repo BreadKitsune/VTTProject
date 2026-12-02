@@ -358,7 +358,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
   Map<String, dynamic> _welcome() {
     _sync();
     return {
-      'system': widget.system.raw,
+      // Regras no original: cada jogador aplica a própria tradução.
+      'system': widget.system.original ?? widget.system.raw,
       'campaign': _campaign,
       'campaignName': widget.save.campaignName,
     };
@@ -1021,7 +1022,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       case 'items':
         return ItemLibraryPanel(engine: _engine, library: _itemLibrary, characters: _characters, onChanged: _changed);
       case 'settings':
-        return GameSettingsPanel(isDm: _isDm);
+        return GameSettingsPanel(isDm: _isDm, systemId: widget.system.id);
       case 'maps':
         return MapsListPanel(controller: _table);
       case 'world':

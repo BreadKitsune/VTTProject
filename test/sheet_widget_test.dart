@@ -11,6 +11,7 @@ import 'package:hub_augusto_vtt/ui/sheet/character_sheet.dart';
 import 'package:hub_augusto_vtt/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'game_data.dart';
 
 void main() {
   for (final id in ['dnd5e', 'pf2e']) {
@@ -19,7 +20,7 @@ void main() {
         SharedPreferences.setMockInitialValues({'language': 'pt', 'dice3d': false});
         final settings = await AppSettings.load();
         final system = GameSystem.fromJson(
-          jsonDecode(File('games/$id/system.json').readAsStringSync()) as Map<String, dynamic>,
+          gameJson('$id', 'system.json') as Map<String, dynamic>,
           source: GameSource.bundled,
           origin: id,
         );

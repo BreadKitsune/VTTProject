@@ -710,6 +710,11 @@ class ClientSession {
     try {
       final text = await rootBundle.loadString('games/$id/system.json');
       final raw = jsonDecode(text) as Map<String, dynamic>;
+      try {
+        final actions = jsonDecode(await rootBundle.loadString('games/$id/_actions.json')) as Map<String, dynamic>
+          ..remove('id');
+        raw.addAll(actions);
+      } catch (_) {}
       return fingerprint(jsonEncode(raw)) == hash ? raw : null;
     } catch (_) {
       return null;

@@ -37,3 +37,15 @@ Os sistemas de jogo são definidos em JSON na pasta `games/` (veja `games/README
 ## Linux com placa NVIDIA: imagem num canto da janela
 
 Em alguns Linux com placa NVIDIA (principalmente com dois monitores), a imagem do app aparece ampliada no canto inferior esquerdo da janela, e o resto fica preto. Os cliques continuam funcionando nos lugares certos. Para contornar, adicione `hub_augusto_vtt` à Steam como "jogo não Steam" (Steam > Adicionar um jogo > Adicionar um jogo não Steam) e abra o app por lá.
+
+## Formato dos sistemas de jogo
+
+Cada sistema fica em `games/<id>/`:
+
+- `system.json`: o **sistema original** (em inglês), com toda a lógica e as regras: atributos, perícias, classes, ancestralidades, condições, progressão, inventário.
+- `_actions.json`: as **ações**: magias (alcance, alvo, tradição, círculo), ações básicas e o glossário de habilidades de criaturas.
+- `_bestiary.json`: as **criaturas** (atributos, defesas, ataques, lore).
+- `_items.json` e `_feats.json`: itens e talentos.
+- `translations/<idioma>.json`: **traduções**, que só trocam nomes e descrições. A chave de cada texto é o caminho dele no JSON (itens de lista pelo `id`), por exemplo `classes/fighter/name`, separado por seção (`system`, `actions`, `bestiary`, `items`, `feats`). O campo `meta.name` é o nome mostrado na lista de traduções.
+
+Para adicionar um idioma, basta criar `translations/<código>.json` com as chaves que quiser traduzir. O que faltar aparece no original.

@@ -1,3 +1,4 @@
+import '../../games/translations.dart';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -19,13 +20,15 @@ class ItemCatalog {
   static final Map<String, ItemCatalog> _cache = {};
 
   static Future<ItemCatalog> load(String systemId) async {
-    final c = _cache[systemId];
+    final key = '$systemId|${GameTranslations.language}';
+    final c = _cache[key];
     if (c != null) return c;
     try {
-      final j = jsonDecode(await rootBundle.loadString('games/$systemId/_items.json')) as Map<String, dynamic>;
+      final j = await GameTranslations.localize(
+          systemId, 'items', jsonDecode(await rootBundle.loadString('games/$systemId/_items.json')) as Map<String, dynamic>);
       List<Map<String, dynamic>> maps(Object? v) =>
           ((v as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
-      return _cache[systemId] = ItemCatalog(maps(j['categories']), maps(j['items']));
+      return _cache[key] = ItemCatalog(maps(j['categories']), maps(j['items']));
     } catch (_) {
       return ItemCatalog(const [], const []);
     }
@@ -36,10 +39,9 @@ class ItemCatalog {
 
 /// Nome do item no idioma (com o original em inglês quando traduzido).
 String itemName(AppStrings s, Map<String, dynamic> i) {
-  final n = i['name'] as Map?;
-  final pt = n?['pt'];
-  final en = '${n?['en'] ?? i['name'] ?? '?'}';
-  if (s.language == AppLanguage.pt && pt != null && pt != en) return '$pt ($en)';
+  final tr = translatedText(i['name']);
+  final en = originalText(i['name'], '?');
+  if (tr != null && tr != en) return '$tr ($en)';
   return en;
 }
 
@@ -54,7 +56,7 @@ Map<String, dynamic> compendiumToInventory(RulesEngine e, AppStrings s, Map<Stri
   final summary = s.pick(i['summary']);
   return {
     'id': Character.newId(),
-    'name': (i['name'] as Map?)?[s.language == AppLanguage.pt ? 'pt' : 'en'] ?? (i['name'] as Map?)?['en'] ?? '?',
+    'name': translatedText(i['name']) ?? originalText(i['name'], '?'),
     'kind': kind == 'consumable' ? 'consumable' : kind,
     if (hasBase) 'baseId': baseId,
     if ((i['level'] as num? ?? 0) > 0) 'level': i['level'],
@@ -71,11 +73,11 @@ Map<String, dynamic> compendiumToInventory(RulesEngine e, AppStrings s, Map<Stri
 /// resumo diz remover (ex.: antitoxina tira envenenado).
 Map<String, dynamic>? _useWithConditions(RulesEngine e, Map<String, dynamic> i) {
   final use = i['use'] is Map ? Map<String, dynamic>.from(i['use'] as Map) : <String, dynamic>{};
-  final text = '${(i['summary'] as Map?)?['en'] ?? ''}'.toLowerCase();
+  final text = originalText(i['summary']).toLowerCase();
   if (RegExp(r'remov|reduc|end|counteract|cure|treat|recover|relie').hasMatch(text)) {
     final ids = [
       for (final c in e.system.conditions)
-        if (text.contains('${(c['name'] as Map?)?['en'] ?? c['id']}'.toLowerCase())) '${c['id']}',
+        if (text.contains(originalText(c['name'], '${c['id']}').toLowerCase())) '${c['id']}',
     ];
     if (ids.isNotEmpty) use['removeConditions'] = ids;
   }
@@ -277,8 +279,7 @@ List<Map<String, dynamic>> filterItems(AppStrings s, List<Map<String, dynamic>> 
   return items.where((i) {
     if (category != null && i['category'] != category) return false;
     if (ql.isEmpty) return true;
-    final n = i['name'] as Map?;
-    return '${n?['en'] ?? ''} ${n?['pt'] ?? ''}'.toLowerCase().contains(ql) ||
+    return '${originalText(i['name'])} ${translatedText(i['name']) ?? ''}'.toLowerCase().contains(ql) ||
         ((i['traits'] as List?) ?? const []).any((t) => '$t'.toLowerCase().contains(ql));
   }).toList();
 }

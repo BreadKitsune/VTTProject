@@ -50,7 +50,7 @@ class SaveGame {
       id: '${now.millisecondsSinceEpoch}_${Random().nextInt(1 << 20).toRadixString(36)}',
       campaignName: campaignName,
       systemId: system.id,
-      systemSnapshot: jsonDecode(jsonEncode(system.raw)) as Map<String, dynamic>,
+      systemSnapshot: jsonDecode(jsonEncode(system.original ?? system.raw)) as Map<String, dynamic>,
       createdAt: now,
       updatedAt: now,
     );

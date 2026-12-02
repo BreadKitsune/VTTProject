@@ -1,3 +1,4 @@
+import '../games/translations.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -14,7 +15,10 @@ import 'widgets/hub_widgets.dart';
 /// Configurações dentro do jogo (mestre e jogadores, salvas neste aparelho):
 /// som, visual dos dados 3D, mesa e interface. Novas opções entram aqui.
 class GameSettingsPanel extends StatelessWidget {
-  const GameSettingsPanel({super.key, this.isDm = false});
+  const GameSettingsPanel({super.key, this.isDm = false, this.systemId});
+
+  /// Sistema aberto (para listar as traduções disponíveis).
+  final String? systemId;
 
   /// Mostra as opções só do mestre (ex.: colar tokens).
   final bool isDm;
@@ -137,15 +141,11 @@ class GameSettingsPanel extends StatelessWidget {
         onSelectionChanged: (v) => st.distanceUnit = v.first,
       ),
       SectionTitle(s.t('gs.interface')),
-      SegmentedButton<AppLanguage>(
-        showSelectedIcon: false,
-        segments: const [
-          ButtonSegment(value: AppLanguage.pt, label: Text('Português')),
-          ButtonSegment(value: AppLanguage.en, label: Text('English')),
-        ],
-        selected: {st.language},
-        onSelectionChanged: (v) => st.language = v.first,
-      ),
+      LanguagePicker(settings: st),
+      if (systemId != null) ...[
+        SectionTitle(s.t('tr.title')),
+        TranslationPicker(settings: st, systemId: systemId!),
+      ],
       if (isDesktop) ...[
         const SizedBox(height: 10),
         FittedBox(
@@ -209,6 +209,67 @@ class _SfxPicker extends StatelessWidget {
         if (path != null)
           IconButton(tooltip: s.t('sfx.clear'), icon: const Icon(Icons.volume_off_outlined), onPressed: () => onChanged(null)),
       ]),
+    );
+  }
+}
+
+
+/// Idioma da interface: automático (o do computador), português ou inglês.
+class LanguagePicker extends StatelessWidget {
+  const LanguagePicker({super.key, required this.settings});
+  final AppSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final value = settings.languageAuto ? 'auto' : settings.language.name;
+    return SegmentedButton<String>(
+      showSelectedIcon: false,
+      segments: [
+        ButtonSegment(value: 'auto', label: Text(s.t('lang.auto'))),
+        const ButtonSegment(value: 'pt', label: Text('Português')),
+        const ButtonSegment(value: 'en', label: Text('English')),
+      ],
+      selected: {value},
+      onSelectionChanged: (v) {
+        if (v.first == 'auto') {
+          settings.setLanguageAuto();
+        } else {
+          settings.language = AppLanguage.values.byName(v.first);
+        }
+      },
+    );
+  }
+}
+
+/// Traduções disponíveis do sistema; a escolha vale para todos os sistemas.
+class TranslationPicker extends StatelessWidget {
+  const TranslationPicker({super.key, required this.settings, required this.systemId});
+  final AppSettings settings;
+  final String systemId;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    return FutureBuilder<List<({String code, String name})>>(
+      future: GameTranslations.available(systemId),
+      builder: (context, snap) {
+        final list = snap.data ?? const [];
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          RadioGroup<String>(
+            groupValue: settings.translation,
+            onChanged: (v) {
+              if (v != null) settings.translation = v;
+            },
+            child: Column(children: [
+              RadioListTile<String>(dense: true, value: 'auto', title: Text(s.t('tr.auto'))),
+              RadioListTile<String>(dense: true, value: 'original', title: Text(s.t('tr.original'))),
+              for (final t in list) RadioListTile<String>(dense: true, value: t.code, title: Text(t.name)),
+            ]),
+          ),
+          Text(s.t('tr.hint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+        ]);
+      },
     );
   }
 }

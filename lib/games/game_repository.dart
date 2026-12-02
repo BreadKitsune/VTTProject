@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../core/platform.dart';
 import 'game_system.dart';
+import 'translations.dart';
 
 class GameLoadError {
   GameLoadError(this.origin, this.message);
@@ -43,14 +44,27 @@ class GameRepository {
     final systems = <String, GameSystem>{};
     final errors = <GameLoadError>[];
 
-    void add(String origin, String text, GameSource source) {
+    Future<void> add(String origin, String text, GameSource source,
+        {Future<String?> Function(String name)? sibling, String? folder}) async {
       try {
         final decoded = jsonDecode(text);
         if (decoded is! Map<String, dynamic>) {
           throw GameSystemFormatException(origin, 'o JSON deve ser um objeto');
         }
+        // Ações (magias, ações básicas...) ficam num arquivo à parte.
+        final actionsText = await sibling?.call('_actions.json');
+        if (actionsText != null) {
+          final actions = jsonDecode(actionsText) as Map<String, dynamic>;
+          actions.remove('id');
+          decoded.addAll(actions);
+        }
+        final id = '${decoded['id']}';
+        if (folder != null) GameTranslations.userFolders[id] = folder;
+        final original = GameTranslations.deepCopy(decoded);
+        await GameTranslations.localize(id, 'system', decoded, bundle: bundle);
+        await GameTranslations.localize(id, 'actions', decoded, bundle: bundle);
         final system =
-            GameSystem.fromJson(decoded, source: source, origin: origin);
+            GameSystem.fromJson(decoded, source: source, origin: origin)..original = original;
         systems[system.id] = system;
       } on FormatException catch (e) {
         errors.add(GameLoadError(origin, 'JSON inválido: ${e.message}'));
@@ -68,7 +82,14 @@ class GameRepository {
         .toList()
       ..sort();
     for (final asset in assets) {
-      add(asset, await assetBundle.loadString(asset), GameSource.bundled);
+      final dir = p.posix.dirname(asset);
+      await add(asset, await assetBundle.loadString(asset), GameSource.bundled, sibling: (name) async {
+        try {
+          return await assetBundle.loadString('$dir/$name');
+        } catch (_) {
+          return null;
+        }
+      });
     }
 
     // 2 e 3. Pastas externas.
@@ -88,7 +109,11 @@ class GameRepository {
       files.sort((a, b) => a.path.compareTo(b.path));
       for (final f in files) {
         try {
-          add(f.path, await f.readAsString(), GameSource.userFolder);
+          final dir = p.dirname(f.path);
+          await add(f.path, await f.readAsString(), GameSource.userFolder, folder: dir, sibling: (name) async {
+            final s = File(p.join(dir, name));
+            return await s.exists() ? s.readAsString() : null;
+          });
         } on FileSystemException catch (e) {
           errors.add(GameLoadError(f.path, e.message));
         }
@@ -117,6 +142,8 @@ class GameRepository {
 
   static bool _isSystemFile(String path) {
     final name = p.basename(path);
+    // Traduções ficam em translations/ e não são sistemas.
+    if (path.replaceAll('\\', '/').contains('/translations/')) return false;
     return name.toLowerCase().endsWith('.json') && !name.startsWith('_');
   }
 }

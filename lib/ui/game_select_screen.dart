@@ -1,3 +1,4 @@
+import '../games/translations.dart';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +27,9 @@ class _GameSelectScreenState extends State<GameSelectScreen> {
   final _games = GameRepository();
   final _saves = SaveRepository();
   late Future<GameCatalog> _catalog = _games.loadAll();
+
+  /// Tradução com que o catálogo foi carregado (troca ⇒ recarrega).
+  String? _loadedTranslation = GameTranslations.language;
 
   void _reload() => setState(() => _catalog = _games.loadAll());
 
@@ -115,6 +119,10 @@ class _GameSelectScreenState extends State<GameSelectScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loadedTranslation != GameTranslations.language) {
+      _loadedTranslation = GameTranslations.language;
+      _catalog = _games.loadAll();
+    }
     final strings = context.strings;
     return FutureBuilder<GameCatalog>(
       future: _catalog,

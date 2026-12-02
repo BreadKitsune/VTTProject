@@ -8,9 +8,10 @@ import 'package:hub_augusto_vtt/games/game_system.dart';
 import 'package:hub_augusto_vtt/rules/rules_engine.dart';
 import 'package:hub_augusto_vtt/table/table_map.dart';
 import 'package:hub_augusto_vtt/ui/sheet/level_up_dialog.dart';
+import 'game_data.dart';
 
 GameSystem loadSystem(String id) => GameSystem.fromJson(
-      jsonDecode(File('games/$id/system.json').readAsStringSync()) as Map<String, dynamic>,
+      gameJson('$id', 'system.json') as Map<String, dynamic>,
       source: GameSource.bundled,
       origin: id,
     );
@@ -79,7 +80,7 @@ void main() {
 
   group('Compêndio de monstros', () {
     Map<String, dynamic> load(String id) =>
-        jsonDecode(File('games/$id/_bestiary.json').readAsStringSync()) as Map<String, dynamic>;
+        gameJson('$id', '_bestiary.json') as Map<String, dynamic>;
 
     test('os três sistemas têm criaturas com ataques', () {
       for (final id in ['sf2e', 'pf2e', 'dnd5e']) {
@@ -157,7 +158,7 @@ void main() {
 
     test('talentos existem para os três sistemas', () {
       for (final id in ['pf2e', 'sf2e', 'dnd5e']) {
-        final j = jsonDecode(File('games/$id/_feats.json').readAsStringSync()) as Map;
+        final j = gameJson('$id', '_feats.json') as Map;
         expect((j['feats'] as List), isNotEmpty, reason: id);
       }
     });

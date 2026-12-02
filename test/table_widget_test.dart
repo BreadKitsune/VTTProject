@@ -11,6 +11,7 @@ import 'package:hub_augusto_vtt/ui/campaign_screen.dart';
 import 'package:hub_augusto_vtt/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'game_data.dart';
 
 void main() {
   for (final size in [const Size(1600, 1000), const Size(860, 400)]) {
@@ -18,7 +19,7 @@ void main() {
       SharedPreferences.setMockInitialValues({'language': 'pt', 'dice3d': false});
       final settings = await AppSettings.load();
       final system = GameSystem.fromJson(
-        jsonDecode(File('games/dnd5e/system.json').readAsStringSync()) as Map<String, dynamic>,
+        gameJson('dnd5e', 'system.json') as Map<String, dynamic>,
         source: GameSource.bundled,
         origin: 'dnd5e',
       );

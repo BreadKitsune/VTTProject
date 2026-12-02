@@ -1,3 +1,4 @@
+import '../games/translations.dart';
 import 'dart:ui' show PlatformDispatcher, Size;
 
 import 'package:material_ui/material_ui.dart';
@@ -46,10 +47,13 @@ class AppSettings extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final s = AppSettings._(prefs);
     final systemLang = PlatformDispatcher.instance.locale.languageCode;
+    s._languageAuto = prefs.getString('language') == null;
     s._language = AppLanguage.values.firstWhere(
       (l) => l.name == (prefs.getString('language') ?? systemLang),
-      orElse: () => AppLanguage.pt,
+      orElse: () => AppLanguage.en,
     );
+    s._translation = prefs.getString('translation') ?? 'auto';
+    GameTranslations.language = s.effectiveTranslation;
     s._masterVolume = prefs.getDouble('masterVolume') ?? 0.8;
     s._menuVolume = prefs.getDouble('menuVolume') ?? 0.7;
     s._uiScale = prefs.getDouble('uiScale') ?? 1.0;
@@ -176,8 +180,47 @@ class AppSettings extends ChangeNotifier {
 
   set language(AppLanguage value) {
     _language = value;
+    _languageAuto = false;
     _prefs.setString('language', value.name);
+    _syncTranslation();
     notifyListeners();
+  }
+
+  /// Idioma da interface segue o do computador.
+  bool _languageAuto = true;
+  bool get languageAuto => _languageAuto;
+  void setLanguageAuto() {
+    _languageAuto = true;
+    _prefs.remove('language');
+    final code = PlatformDispatcher.instance.locale.languageCode;
+    _language = AppLanguage.values.firstWhere((l) => l.name == code, orElse: () => AppLanguage.en);
+    _syncTranslation();
+    notifyListeners();
+  }
+
+  /// Tradução dos sistemas de jogo: 'auto' (a do idioma da interface, quando
+  /// o sistema tiver), 'original' (inglês) ou um código (ex.: 'pt'). Fica
+  /// salva para sempre e vale para todo sistema que tiver essa tradução.
+  late String _translation;
+  String get translation => _translation;
+  String? get effectiveTranslation => switch (_translation) {
+        'original' => null,
+        'auto' => _language == AppLanguage.en ? null : _language.name,
+        final code => code,
+      };
+  set translation(String v) {
+    _translation = v;
+    _prefs.setString('translation', v);
+    _syncTranslation();
+    notifyListeners();
+  }
+
+  void _syncTranslation() {
+    final next = effectiveTranslation;
+    if (next != GameTranslations.language) {
+      GameTranslations.language = next;
+      GameTranslations.clearCache();
+    }
   }
 
   set masterVolume(double value) {

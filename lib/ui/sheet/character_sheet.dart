@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/services.dart';
 import 'dart:io';
 
@@ -56,6 +57,7 @@ class CharacterSheet extends StatelessWidget {
     final left = [
       _Header(sheet: this),
       _HpCard(sheet: this, maxHp: engine.maxHp(c)),
+      _DeathCard(sheet: this),
       SectionTitle(s.t('sheet.attributes')),
       _Attributes(sheet: this),
       SectionTitle(s.t('sheet.stats')),
@@ -470,6 +472,148 @@ class _HpCard extends StatelessWidget {
           ]),
         ],
       ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Caído e morte
+
+/// 5e: testes contra a morte (3 sucessos / 3 falhas).
+/// PF2e/SF2e: Morrendo (morre em 4 − Condenado), Ferido e Condenado.
+class _DeathCard extends StatelessWidget {
+  const _DeathCard({required this.sheet});
+  final CharacterSheet sheet;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final e = sheet.engine;
+    final c = sheet.character;
+    final dead = e.isDead(c);
+    final down = c.hp <= 0;
+    final color = dead ? Colors.grey : (down ? HubColors.ember : HubColors.gold.withValues(alpha: 0.5));
+
+    void log(String label, int roll, String result) {
+      sheet.onLog?.call({'label': '${c.name}: $label', 'expr': '1d20', 'total': roll, 'detail': s.t(result)});
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('$label: $roll · ${s.t(result)}')));
+    }
+
+    Widget pips(int filled, Color on, ValueChanged<int> set) => Row(mainAxisSize: MainAxisSize.min, children: [
+          for (var i = 1; i <= 3; i++)
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+              icon: Icon(i <= filled ? Icons.circle : Icons.circle_outlined, color: on, size: 20),
+              onPressed: () => set(i == filled ? i - 1 : i),
+            ),
+        ]);
+
+    Widget counter(String label, String id, int max) {
+      final v = e.conditionValue(c, id);
+      return Row(children: [
+        Expanded(child: Text(label)),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.remove),
+          onPressed: v <= 0
+              ? null
+              : () {
+                  e.setConditionValue(c, id, v - 1);
+                  sheet.onChanged();
+                },
+        ),
+        SizedBox(
+          width: 44,
+          child: Text(id == 'dying' ? '$v/$max' : '$v',
+              textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.add),
+          onPressed: v >= max
+              ? null
+              : () {
+                  e.setConditionValue(c, id, v + 1);
+                  sheet.onChanged();
+                },
+        ),
+      ]);
+    }
+
+    final status = dead
+        ? s.t('death.isDead')
+        : (e.isStable(c) ? s.t('death.isStable') : (down ? s.t('death.isDown') : s.t('death.isUp')));
+
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: HubColors.panelLight.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(dead ? Icons.dangerous : Icons.heart_broken, color: dead ? Colors.grey : HubColors.ember),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(e.usesDying ? s.t('death.titleDying') : s.t('death.titleSaves'),
+                style: const TextStyle(color: HubColors.textMuted)),
+          ),
+          Text(status,
+              style: TextStyle(fontWeight: FontWeight.w800, color: dead ? Colors.grey : (down ? HubColors.ember : null))),
+        ]),
+        const SizedBox(height: 6),
+        if (e.usesDeathSaves) ...[
+          Row(children: [
+            Expanded(child: Text(s.t('death.successes'))),
+            pips(c.deathSuccesses, const Color(0xFF4CAF50), (v) {
+              c.deathSuccesses = v;
+              sheet.onChanged();
+            }),
+          ]),
+          Row(children: [
+            Expanded(child: Text(s.t('death.failures'))),
+            pips(c.deathFailures, HubColors.ember, (v) {
+              c.deathFailures = v;
+              sheet.onChanged();
+            }),
+          ]),
+          if (down && !dead && !e.isStable(c))
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.tonalIcon(
+                icon: const Icon(Icons.casino_outlined),
+                label: Text(s.t('death.roll')),
+                onPressed: () {
+                  final roll = Random().nextInt(20) + 1;
+                  final result = e.deathSave(c, roll);
+                  sheet.onChanged();
+                  log(s.t('death.roll'), roll, result);
+                },
+              ),
+            ),
+        ] else ...[
+          counter(s.t('death.dying'), 'dying', e.dyingLimit(c)),
+          counter(s.t('death.wounded'), 'wounded', 3),
+          counter(s.t('death.doomed'), 'doomed', 3),
+          if (e.conditionValue(c, 'dying') > 0 && !dead)
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.tonalIcon(
+                icon: const Icon(Icons.casino_outlined),
+                label: Text(s.t('death.recovery', {'dc': '${10 + e.conditionValue(c, 'dying')}'})),
+                onPressed: () {
+                  final roll = Random().nextInt(20) + 1;
+                  final result = e.recoveryCheck(c, roll);
+                  sheet.onChanged();
+                  log(s.t('death.recoveryShort'), roll, result);
+                },
+              ),
+            ),
+        ],
+      ]),
     );
   }
 }

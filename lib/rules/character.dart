@@ -116,6 +116,10 @@ class Character {
   final List<ActiveCondition> conditions;
   String notes;
 
+  /// D&D 5e: testes de resistência contra a morte (0–3 cada).
+  int deathSuccesses = 0;
+  int deathFailures = 0;
+
   static String newId() =>
       '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${Random().nextInt(1 << 16).toRadixString(36)}';
 
@@ -162,6 +166,8 @@ class Character {
         'tempHp': tempHp,
         'conditions': conditions.map((c) => c.toJson()).toList(),
         'notes': notes,
+        'deathSuccesses': deathSuccesses,
+        'deathFailures': deathFailures,
       };
 
   factory Character.fromJson(Map<String, dynamic> j) {
@@ -194,6 +200,8 @@ class Character {
           .toList(),
       notes: j['notes'] as String? ?? '',
     );
+    c.deathSuccesses = (j['deathSuccesses'] as num?)?.toInt() ?? 0;
+    c.deathFailures = (j['deathFailures'] as num?)?.toInt() ?? 0;
     c.actionsUsed.addAll(ints(j['actionsUsed']));
     c.inventory.addAll(((j['inventory'] as List?) ?? const [])
         .whereType<Map>()

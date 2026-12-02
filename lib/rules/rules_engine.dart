@@ -1190,10 +1190,108 @@ class RulesEngine {
       c.tempHp -= absorbed;
       rest -= absorbed;
     }
+    final before = c.hp;
     c.hp = (c.hp - rest).clamp(0, maxHp(c));
+    if (rest > 0) onHpChanged(c, before, overflow: rest - before);
   }
 
-  void heal(Character c, int amount) => c.hp = (c.hp + amount).clamp(0, maxHp(c));
+  void heal(Character c, int amount) {
+    final before = c.hp;
+    c.hp = (c.hp + amount).clamp(0, maxHp(c));
+    onHpChanged(c, before);
+  }
+
+  // ---------------------------------------------------------------- Caído e morte
+
+  /// Paizo (PF2e/SF2e): condições Morrendo, Ferido e Condenado.
+  bool get usesDying => system.conditions.any((d) => d['id'] == 'dying');
+
+  /// D&D 5e: testes de resistência contra a morte.
+  bool get usesDeathSaves => !usesDying;
+
+  int conditionValue(Character c, String id) => c.condition(id)?.value ?? 0;
+
+  /// Valor de Morrendo em que o personagem morre (4 − Condenado).
+  int dyingLimit(Character c) => (4 - conditionValue(c, 'doomed')).clamp(1, 4);
+
+  bool isDead(Character c) => usesDying
+      ? conditionValue(c, 'dying') >= dyingLimit(c)
+      : c.deathFailures >= 3;
+
+  /// 5e: estável com 3 sucessos (continua inconsciente, sem testes).
+  bool isStable(Character c) => usesDeathSaves && c.hp <= 0 && c.deathSuccesses >= 3 && c.deathFailures < 3;
+
+  /// Regras ao cair a 0 PV, sofrer dano caído e ser curado.
+  void onHpChanged(Character c, int before, {int overflow = 0}) {
+    final hasUnconscious = system.conditions.any((d) => d['id'] == 'unconscious');
+    if (c.hp <= 0 && before > 0) {
+      if (hasUnconscious && c.condition('unconscious') == null) c.conditions.add(ActiveCondition('unconscious'));
+      if (usesDying) {
+        setConditionValue(c, 'dying', (1 + conditionValue(c, 'wounded')).clamp(1, 4));
+      } else {
+        c.deathSuccesses = 0;
+        // Dano massivo: o que sobra passa do PV máximo → morte instantânea.
+        c.deathFailures = overflow >= maxHp(c) ? 3 : 0;
+      }
+    } else if (c.hp <= 0 && before <= 0 && overflow > 0) {
+      // Dano enquanto caído.
+      if (usesDying) {
+        setConditionValue(c, 'dying', (conditionValue(c, 'dying') + 1).clamp(1, 4));
+      } else {
+        c.deathSuccesses = 0;
+        c.deathFailures = (c.deathFailures + 1).clamp(0, 3);
+      }
+    } else if (c.hp > 0 && before <= 0) {
+      c.conditions.removeWhere((x) => x.id == 'unconscious');
+      if (usesDying) {
+        if (c.condition('dying') != null) {
+          c.conditions.removeWhere((x) => x.id == 'dying');
+          setConditionValue(c, 'wounded', conditionValue(c, 'wounded') + 1);
+        }
+      } else {
+        c.deathSuccesses = 0;
+        c.deathFailures = 0;
+      }
+    }
+  }
+
+  /// 5e: aplica um teste contra a morte com o d20 [roll]. Retorna a chave do resultado.
+  String deathSave(Character c, int roll) {
+    if (roll == 20) {
+      final before = c.hp;
+      c.hp = 1;
+      onHpChanged(c, before);
+      return 'death.nat20';
+    }
+    if (roll == 1) {
+      c.deathFailures = (c.deathFailures + 2).clamp(0, 3);
+    } else if (roll >= 10) {
+      c.deathSuccesses = (c.deathSuccesses + 1).clamp(0, 3);
+    } else {
+      c.deathFailures = (c.deathFailures + 1).clamp(0, 3);
+    }
+    if (c.deathFailures >= 3) return 'death.dead';
+    if (c.deathSuccesses >= 3) return 'death.stable';
+    return roll >= 10 ? 'death.success' : (roll == 1 ? 'death.nat1' : 'death.failure');
+  }
+
+  /// Paizo: teste de recuperação (CD 10 + Morrendo) com o d20 [roll].
+  String recoveryCheck(Character c, int roll) {
+    final dying = conditionValue(c, 'dying');
+    final dc = 10 + dying;
+    var degree = roll >= dc + 10 ? 3 : (roll >= dc ? 2 : (roll <= dc - 10 ? 0 : 1));
+    if (roll == 20) degree = (degree + 1).clamp(0, 3);
+    if (roll == 1) degree = (degree - 1).clamp(0, 3);
+    final next = dying + const [2, 1, -1, -2][degree];
+    if (next <= 0) {
+      c.conditions.removeWhere((x) => x.id == 'dying');
+      setConditionValue(c, 'wounded', conditionValue(c, 'wounded') + 1);
+    } else {
+      setConditionValue(c, 'dying', next.clamp(1, 4));
+    }
+    if (isDead(c)) return 'death.dead';
+    return const ['recovery.critFail', 'recovery.fail', 'recovery.success', 'recovery.critSuccess'][degree];
+  }
 }
 
 /// Resultado do cálculo de um ataque com arma.

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.4.0
+
+### Principais adições
+- **Caído e morte na ficha:** no D&D 5e, testes de resistência contra a morte (3 sucessos ou 3 falhas, 1 natural conta duas, 20 natural volta com 1 PV, dano caído conta falha, dano massivo mata). No Pathfinder 2e e Starfinder 2e, Morrendo, Ferido e Condenado, com teste de recuperação (CD 10 + Morrendo) e morte em Morrendo 4 − Condenado. Tudo é aplicado sozinho ao cair a 0 PV e ao ser curado.
+- **Tag "Jogador" nos tokens:** tokens de jogadores ganham um selo azul, são sempre aliados e nunca recebem caminho programado. Tokens antigos de jogadores são convertidos automaticamente.
+- **Música de combate:** a vantajosa toca quando uma criatura hostil cai a 0 PV, e a desvantajosa quando um token de jogador cai a 0 PV. As duas voltam para a música de combate comum com uma transição suave, alguns segundos antes de acabar.
+
+### Correções
+- **O app não trava mais com as músicas automáticas no Windows.** O plugin de áudio mandava eventos fora da thread certa; agora usamos uma versão corrigida dele.
+- NPCs e monstros não andam o caminho programado enquanto o mestre está editando o token (menu aberto, token selecionado ou modo de edição).
+
 ## 1.3.3.1
 
 ### Principais adições

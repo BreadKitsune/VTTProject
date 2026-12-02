@@ -407,11 +407,10 @@ class _InventoryGridState extends State<InventoryGrid> {
     final use = Map<String, dynamic>.from((item['use'] as Map?) ?? const {});
     final roller = DiceRoller();
     final parts = <String>[];
-    final max = e.maxHp(c);
     if (use['heal'] != null) {
       final r = roller.roll('${use['heal']}');
       final before = c.hp;
-      c.hp = (c.hp + r.total).clamp(0, max);
+      widget.engine.heal(c, r.total);
       parts.add(s.t('inv.healed', {'n': '${c.hp - before}', 'roll': '${r.total}'}));
     }
     if (use['tempHp'] != null) {

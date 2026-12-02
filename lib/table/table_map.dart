@@ -144,7 +144,9 @@ class MapToken {
 
   /// Disposição de criaturas/NPCs: "neutral" (padrão), "hostile" ou "friendly".
   String? disposition;
-  String get attitude => disposition ?? 'neutral';
+  /// "player" marca o token de um jogador: sempre aliado, sem caminho.
+  bool get isPlayer => disposition == 'player';
+  String get attitude => isPlayer ? 'friendly' : (disposition ?? 'neutral');
 
   /// Caminho programado pelo mestre (casas visitadas em ordem, em loop).
   final List<Point<int>> path;

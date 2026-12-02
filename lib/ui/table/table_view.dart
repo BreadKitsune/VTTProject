@@ -295,9 +295,19 @@ class _TableViewState extends State<TableView> {
 
   /// Token de jogador (ficha de alguém que não é o mestre).
   bool _isPlayerToken(MapToken t) {
+    if (t.isPlayer) return true;
     final c = _characterOf(t);
-    return c != null && c.owner != 'DM';
+    if (c == null || c.owner == 'DM') return false;
+    // Token antigo de jogador: recebe a tag "Jogador" (salva no próximo save).
+    t.disposition = 'player';
+    t.path.clear();
+    return true;
   }
+
+  /// Mestre editando o token (menu aberto ou token selecionado): ele não anda.
+  String? _menuToken;
+  bool _beingEdited(MapToken t, {bool ignoreSelection = false}) =>
+      _editing || t.id == _menuToken || (!ignoreSelection && widget.isDm && t.id == _selectedToken);
 
   Set<int>? _visibleNow() {
     if (!map.fog) return null;
@@ -392,6 +402,7 @@ class _TableViewState extends State<TableView> {
         x: spot.x,
         y: spot.y,
         characterId: ch.id,
+        disposition: ch.owner != 'DM' ? 'player' : null,
         color: palette[map.tokens.length % palette.length],
       );
       map.tokens.add(t);
@@ -407,7 +418,7 @@ class _TableViewState extends State<TableView> {
     var moved = false;
     for (final t in only == null ? map.tokens : [only]) {
       // Tokens de jogadores nunca andam sozinhos.
-      if (t.path.length < 2 || t.id == _dragToken || _isPlayerToken(t)) continue;
+      if (t.path.length < 2 || t.id == _dragToken || _isPlayerToken(t) || _beingEdited(t, ignoreSelection: only != null)) continue;
       final i = (t.pathIndex + 1) % t.path.length;
       final next = t.path[i];
       final busy = map.tokens.any((o) => o != t && o.x == next.x && o.y == next.y);
@@ -836,7 +847,7 @@ class _TableViewState extends State<TableView> {
           waitDuration: const Duration(milliseconds: 600),
           child: GestureDetector(
             onTap: () => _selectToken(t),
-            onDoubleTap: widget.isDm && !_isPlayerToken(t) ? () => _tokenMenu(t) : null,
+            onDoubleTap: widget.isDm ? () => _tokenMenu(t) : null,
             onPanStart: movable
                 ? (d) {
                     _selectToken(t);
@@ -887,8 +898,24 @@ class _TableViewState extends State<TableView> {
                     height: box * 0.42,
                     child: IgnorePointer(child: CustomPaint(painter: _SkullPainter())),
                   ),
+                // Tag "Jogador": selo azul com bonequinho.
+                if (_isPlayerToken(t))
+                  Positioned(
+                    bottom: 0,
+                    right: 0,
+                    child: Container(
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: dispositionColor('player'),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.black, width: 1),
+                      ),
+                      child: const Icon(Icons.person, size: 10, color: Colors.white),
+                    ),
+                  )
                 // Disposição de criaturas: ponto colorido (verde/amarelo/vermelho).
-                if (c == null && hp != null)
+                else if (hp != null && (c == null || t.disposition != null))
                   Positioned(
                     bottom: 1,
                     right: 1,
@@ -1038,6 +1065,7 @@ class _TableViewState extends State<TableView> {
   /// combate e caminho programado.
   Future<void> _tokenMenu(MapToken t) async {
     _selectToken(t);
+    _menuToken = t.id;
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setLocal) {
@@ -1066,20 +1094,32 @@ class _TableViewState extends State<TableView> {
               const SizedBox(height: 4),
               SegmentedButton<String>(
                 segments: [
-                  for (final d in const ['friendly', 'neutral', 'hostile'])
+                  for (final d in [if (t.characterId != null) 'player', 'friendly', 'neutral', 'hostile'])
                     ButtonSegment(
                       value: d,
                       label: Text(s.t('token.$d'), style: TextStyle(color: dispositionColor(d))),
                     ),
                 ],
-                selected: {t.attitude},
+                selected: {t.isPlayer ? 'player' : t.attitude},
                 onSelectionChanged: (v) {
+                  final c = _characterOf(t);
+                  // Ficha de jogador: a tag "Jogador" não sai.
+                  if (c != null && c.owner != 'DM' && v.first != 'player') return;
                   t.disposition = v.first;
                   if (v.first != 'neutral') t.forceCombat = false;
+                  if (v.first == 'player') {
+                    t.path.clear();
+                    t.pathIndex = 0;
+                  }
                   changed();
                 },
               ),
-              if (t.attitude == 'neutral')
+              if (t.isPlayer)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(s.t('token.playerHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+                ),
+              if (t.attitude == 'neutral' && !t.isPlayer)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(s.t('token.forceCombat')),
@@ -1090,6 +1130,7 @@ class _TableViewState extends State<TableView> {
                     changed();
                   },
                 ),
+              if (!t.isPlayer) ...[
               const Divider(),
               Text(s.t('token.path', {'n': '${t.path.length}'}), style: const TextStyle(fontWeight: FontWeight.w700)),
               Text(s.t('token.pathHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
@@ -1115,12 +1156,14 @@ class _TableViewState extends State<TableView> {
                     },
                   ),
               ]),
+              ],
             ]),
           ),
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close')))],
         );
       }),
     );
+    _menuToken = null;
     if (mounted) setState(() {});
   }
 
@@ -1307,6 +1350,7 @@ class CharacterDrag {
 
 /// Cor da disposição: aliado verde, hostil vermelho, neutro amarelo.
 Color dispositionColor(String d) => switch (d) {
+      'player' => const Color(0xFF3D8BFF),
       'friendly' => const Color(0xFF4CD964),
       'hostile' => const Color(0xFFE5332A),
       _ => const Color(0xFFF2C94C),

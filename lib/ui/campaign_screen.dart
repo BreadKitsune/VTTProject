@@ -20,6 +20,7 @@ import '../net/net_session.dart';
 import '../rules/character.dart';
 import '../rules/rules_engine.dart';
 import '../saves/save_repository.dart';
+import '../table/table_map.dart';
 import 'items/item_editor.dart';
 import 'join_game_screen.dart' show ConnectionErrorScreen;
 import 'sheet/action_bar.dart';
@@ -148,7 +149,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
   String? _worldSelected;
   String? _drawingRegion;
 
-  late final MusicEngine _engine3 = MusicEngine(onComplete: _onTrackComplete)..init();
+  late final MusicEngine _engine3 = MusicEngine(onComplete: _onTrackComplete, onNearEnd: _onTrackNearEnd)..init();
   bool? _musicConsent; // jogador: null = ainda não perguntado
   String? _waitUntilChange;
   Set<String> _downedPlayers = {};
@@ -265,7 +266,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// Automático: toca uma faixa aleatória da categoria (se houver), sem repetir a atual.
   void _autoPlay({bool force = false}) {
-    if (!_isDm || _music['auto'] != true) return;
+    if (!mounted || !_isDm || _music['auto'] != true) return;
     final cat = _desiredCategory();
     final now = _music['now'] as Map?;
     if (!force && now?['category'] == cat) return;
@@ -279,7 +280,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// Fim da faixa: depois de um momento vantajoso/desvantajoso, volta ao combate comum.
   void _onTrackComplete() {
-    if (!_isDm) return;
+    if (!mounted || !_isDm) return;
     if (_music['combatState'] == 'advantage' || _music['combatState'] == 'disadvantage') {
       _music['combatState'] = 'normal';
     }
@@ -290,10 +291,38 @@ class _CampaignScreenState extends State<CampaignScreen> {
     }
   }
 
-  /// Mestre: reage a PV zerados no combate (jogador caído / inimigo derrotado).
+  /// Automático: a faixa está terminando. Troca já, com crossfade, para a
+  /// próxima (a vantajosa/desvantajosa volta suavemente ao combate comum).
+  void _onTrackNearEnd() {
+    if (!mounted || !_isDm || _music['auto'] != true) return;
+    if (_music['combatState'] == 'advantage' || _music['combatState'] == 'disadvantage') {
+      _music['combatState'] = 'normal';
+    }
+    _autoPlay(force: true);
+  }
+
+  /// Mestre: reage a PV zerados no combate. Desvantajosa: um token de
+  /// jogador caiu a 0 PV. Vantajosa: uma criatura hostil caiu a 0 PV.
   void _checkCombatMusic() {
-    final downP = {for (final c in _characters) if (c.owner != 'DM' && c.hp <= 0) c.id};
-    final downF = {for (final c in _characters) if (c.owner == 'DM' && c.hp <= 0) c.id};
+    final tokens = _table.map.tokens;
+    final byId = {for (final c in _characters) c.id: c};
+    bool isPlayer(MapToken t) => t.isPlayer || (byId[t.characterId]?.owner ?? 'DM') != 'DM';
+    final downP = <String>{
+      for (final c in _characters) if (c.owner != 'DM' && c.hp <= 0) c.id,
+      for (final t in tokens)
+        if (isPlayer(t) && byId[t.characterId] != null && byId[t.characterId]!.hp <= 0) t.characterId!,
+    };
+    int? tokenHp(MapToken t) {
+      final c = byId[t.characterId];
+      if (c != null) return c.hp;
+      final cr = t.creature;
+      if (cr == null) return null;
+      return ((cr['hpNow'] ?? cr['hp']) as num?)?.toInt();
+    }
+    final downF = <String>{
+      for (final t in tokens)
+        if (!isPlayer(t) && t.attitude == 'hostile' && (tokenHp(t) ?? 1) <= 0) t.id,
+    };
     if (_mode == TableMode.combat && _music['auto'] == true) {
       if (downP.difference(_downedPlayers).isNotEmpty) {
         _music['combatState'] = 'disadvantage';

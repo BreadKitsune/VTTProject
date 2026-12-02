@@ -1076,7 +1076,15 @@ class RulesEngine {
   List<String> slotAccepts(Map<String, dynamic> slot) =>
       ((slot['accepts'] as List?) ?? [slot['icon'] ?? slot['id']]).map((e) => '$e').toList();
 
+  /// Consumível (cura, munição, comida, poção...): não vai para espaços de equipamento.
+  bool isConsumable(Map<String, dynamic> item) {
+    if (item['kind'] == 'consumable' || item['use'] is Map && item['use']['treatWounds'] != true) return true;
+    final tags = itemTags(item);
+    return tags.any((t) => const {'consumable', 'potion', 'ammo', 'food', 'scroll'}.contains(t));
+  }
+
   bool canEquip(Map<String, dynamic> slot, Map<String, dynamic> item) {
+    if (isConsumable(item)) return false;
     final accepts = slotAccepts(slot);
     return itemTags(item).any(accepts.contains);
   }

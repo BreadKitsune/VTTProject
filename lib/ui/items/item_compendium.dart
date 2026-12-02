@@ -62,9 +62,95 @@ Map<String, dynamic> compendiumToInventory(RulesEngine e, AppStrings s, Map<Stri
     'weight': ?weight,
     if (summary.isNotEmpty) 'notes': summary,
     'compendiumId': i['id'],
-    if (i['use'] is Map) 'use': i['use'],
+    'use': ?_useWithConditions(e, i),
     if (i['starship'] == true) 'starship': true,
   };
+}
+
+/// Efeito de uso do item do compêndio, com as condições negativas que o
+/// resumo diz remover (ex.: antitoxina tira envenenado).
+Map<String, dynamic>? _useWithConditions(RulesEngine e, Map<String, dynamic> i) {
+  final use = i['use'] is Map ? Map<String, dynamic>.from(i['use'] as Map) : <String, dynamic>{};
+  final text = '${(i['summary'] as Map?)?['en'] ?? ''}'.toLowerCase();
+  if (RegExp(r'remov|reduc|end|counteract|cure|treat|recover|relie').hasMatch(text)) {
+    final ids = [
+      for (final c in e.system.conditions)
+        if (text.contains('${(c['name'] as Map?)?['en'] ?? c['id']}'.toLowerCase())) '${c['id']}',
+    ];
+    if (ids.isNotEmpty) use['removeConditions'] = ids;
+  }
+  return use.isEmpty ? null : use;
+}
+
+/// Escolher um item do sistema (busca e tipo) para o inventário.
+Future<Map<String, dynamic>?> pickCatalogItem(BuildContext context, {required RulesEngine engine}) {
+  return showDialog<Map<String, dynamic>>(context: context, builder: (_) => _CatalogPicker(engine: engine));
+}
+
+class _CatalogPicker extends StatefulWidget {
+  const _CatalogPicker({required this.engine});
+  final RulesEngine engine;
+
+  @override
+  State<_CatalogPicker> createState() => _CatalogPickerState();
+}
+
+class _CatalogPickerState extends State<_CatalogPicker> {
+  ItemCatalog? _cat;
+  String _q = '';
+  String? _category;
+
+  @override
+  void initState() {
+    super.initState();
+    ItemCatalog.load(widget.engine.system.id).then((c) {
+      if (mounted) setState(() => _cat = c);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final cat = _cat;
+    final list = cat == null ? const <Map<String, dynamic>>[] : filterItems(s, cat.items, _q, _category);
+    return AlertDialog(
+      title: Text(s.t('inv.fromSystem')),
+      content: SizedBox(
+        width: 560,
+        height: 520,
+        child: cat == null
+            ? const Center(child: CircularProgressIndicator())
+            : Column(children: [
+                TextField(
+                  autofocus: true,
+                  decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: s.t('itemc.search'), isDense: true),
+                  onChanged: (v) => setState(() => _q = v),
+                ),
+                DropdownButtonFormField<String?>(
+                  initialValue: _category,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: s.t('itemc.category'), isDense: true),
+                  items: [
+                    DropdownMenuItem(value: null, child: Text(s.t('itemc.all'))),
+                    for (final c in cat.categories) DropdownMenuItem(value: '${c['id']}', child: Text(s.pick(c['name']))),
+                  ],
+                  onChanged: (v) => setState(() => _category = v),
+                ),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: list.length,
+                    itemBuilder: (context, i) => _ItemTile(
+                      engine: widget.engine,
+                      item: list[i],
+                      onTap: () => Navigator.pop(context, compendiumToInventory(widget.engine, s, list[i])),
+                    ),
+                  ),
+                ),
+              ]),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(s.t('common.cancel')))],
+    );
+  }
 }
 
 /// Compêndio de itens na barra lateral: todos pesquisam e veem detalhes e

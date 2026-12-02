@@ -1106,6 +1106,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
       if (mounted) _engine3.volume = _musicVolume;
     });
     final desktop = !isMobile && size.width > 1000;
+    CampaignItems.library = _itemLibrary;
+    CampaignItems.onChanged = _changed;
     final t = _lastSaved;
     final savedLabel = t == null ? '' : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
     final c = _selected;

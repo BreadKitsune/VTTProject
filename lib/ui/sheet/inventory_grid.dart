@@ -6,6 +6,7 @@ import '../../core/l10n.dart';
 import '../../core/platform.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
+import '../items/item_compendium.dart';
 import '../items/item_editor.dart';
 import '../theme.dart';
 import '../widgets/rule_term.dart';
@@ -341,7 +342,14 @@ class _InventoryGridState extends State<InventoryGrid> {
                 ]),
         );
         if (item == null) return box;
-        return _draggable(item, GestureDetector(onTap: () => setState(() => _selectedId = item['id'] as String), child: box), s);
+        return _draggable(
+            item,
+            GestureDetector(
+              onTap: () => setState(() => _selectedId = item['id'] as String),
+              onDoubleTap: () => _itemMenu(item),
+              child: box,
+            ),
+            s);
       },
     );
   }
@@ -396,7 +404,7 @@ class _InventoryGridState extends State<InventoryGrid> {
   /// Usa um item de cura: cura PV, dá PV temporários e/ou trata ferimentos
   /// (remove a condição Ferido). Consumíveis gastam uma unidade.
   void _useItem(AppStrings s, Map<String, dynamic> item) {
-    final use = Map<String, dynamic>.from(item['use'] as Map);
+    final use = Map<String, dynamic>.from((item['use'] as Map?) ?? const {});
     final roller = DiceRoller();
     final parts = <String>[];
     final max = e.maxHp(c);
@@ -411,6 +419,13 @@ class _InventoryGridState extends State<InventoryGrid> {
       if (r.total > c.tempHp) c.tempHp = r.total;
       parts.add(s.t('inv.tempHp', {'n': '${r.total}'}));
     }
+    for (final id in ((use['removeConditions'] as List?) ?? const []).map((e) => '$e')) {
+      if (c.conditions.any((x) => x.id == id)) {
+        c.conditions.removeWhere((x) => x.id == id);
+        parts.add(s.t('inv.conditionRemoved', {'cond': s.pick(e.conditionDef(id)?['name'] ?? id)}));
+      }
+    }
+    if (parts.isEmpty && use['treatWounds'] != true) parts.add(s.t('inv.consumed'));
     if (use['treatWounds'] == true) {
       final had = c.conditions.any((x) => x.id == 'wounded');
       c.conditions.removeWhere((x) => x.id == 'wounded');
@@ -447,12 +462,12 @@ class _InventoryGridState extends State<InventoryGrid> {
                 for (final t in e.itemTags(item))
                   Chip(visualDensity: VisualDensity.compact, label: Text(s.t('tag.$t'), style: const TextStyle(fontSize: 10))),
               ]),
-              if (item['use'] is Map)
+              if (item['use'] is Map || e.isConsumable(item))
                 Align(
                   alignment: Alignment.centerLeft,
                   child: FilledButton.tonalIcon(
                     icon: const Icon(Icons.healing, size: 18),
-                    label: Text(s.t((item['use'] as Map)['treatWounds'] == true ? 'inv.treatWounds' : 'inv.use')),
+                    label: Text(s.t((item['use'] as Map?)?['treatWounds'] == true ? 'inv.treatWounds' : 'inv.consume')),
                     onPressed: () => _useItem(s, item),
                   ),
                 ),
@@ -492,14 +507,128 @@ class _InventoryGridState extends State<InventoryGrid> {
     );
   }
 
+  /// Mestre: item do sistema, item customizado salvo ou um novo (que fica
+  /// salvo na aba de itens customizados para reutilizar).
   Future<void> _add() async {
-    final item = widget.isDm
-        ? await showDialog<Map<String, dynamic>>(context: context, builder: (_) => ItemEditorDialog(engine: e))
-        : await editItem(context, engine: e, unit: _unit);
+    final s = context.strings;
+    if (!widget.isDm) return;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(s.t('inv.addTitle')),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'system'),
+            child: ListTile(leading: const Icon(Icons.inventory_2_outlined), title: Text(s.t('inv.fromSystem'))),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'saved'),
+            child: ListTile(
+              leading: const Icon(Icons.bookmark_outline),
+              title: Text(s.t('inv.fromSaved')),
+              subtitle: Text(s.t('inv.savedCount', {'n': '${CampaignItems.library.length}'})),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'new'),
+            child: ListTile(leading: const Icon(Icons.auto_fix_high), title: Text(s.t('inv.createNew'))),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return;
+    Map<String, dynamic>? item;
+    switch (choice) {
+      case 'system':
+        item = await pickCatalogItem(context, engine: e);
+      case 'saved':
+        item = await _pickSaved();
+      case 'new':
+        final created = await showDialog<Map<String, dynamic>>(context: context, builder: (_) => ItemEditorDialog(engine: e));
+        if (created != null) {
+          CampaignItems.library.add({...created, 'id': Character.newId()});
+          CampaignItems.onChanged();
+          item = created;
+        }
+    }
     if (item == null) return;
-    c.inventory.add({...item, 'id': item['id'] ?? Character.newId()});
+    c.inventory.add({...item, 'id': Character.newId()});
     widget.onChanged();
     setState(() {});
+  }
+
+  /// Itens customizados salvos, agrupados por classificação.
+  Future<Map<String, dynamic>?> _pickSaved() {
+    final s = context.strings;
+    final lib = CampaignItems.library;
+    return showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t('inv.fromSaved')),
+        content: SizedBox(
+          width: 460,
+          height: 480,
+          child: lib.isEmpty
+              ? Center(child: Text(s.t('item.none'), textAlign: TextAlign.center))
+              : ListView(children: [
+                  for (final kind in itemKinds.where((k) => lib.any((i) => (i['kind'] ?? 'gear') == k))) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 8, 4, 2),
+                      child: Text(s.t('item.kind.$kind'), style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
+                    ),
+                    for (final it in lib.where((i) => (i['kind'] ?? 'gear') == kind))
+                      ListTile(
+                        dense: true,
+                        leading: Icon(itemIcon(it), color: HubColors.gold),
+                        title: Text('${it['name']}'),
+                        subtitle: Text(describeItem(s, e, it), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        onTap: () => Navigator.pop(ctx, it),
+                      ),
+                  ],
+                ]),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.cancel')))],
+      ),
+    );
+  }
+
+  /// Duplo clique: detalhes do item e, se for consumível, "Consumir".
+  Future<void> _itemMenu(Map<String, dynamic> item) async {
+    final s = context.strings;
+    final consumable = e.isConsumable(item);
+    final tool = item['use'] is Map && (item['use'] as Map)['treatWounds'] == true;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(children: [
+          Icon(itemIcon(item), color: HubColors.gold),
+          const SizedBox(width: 8),
+          Expanded(child: Text('${item['name']}')),
+        ]),
+        content: SizedBox(width: 420, child: Text(_details(s, item))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close'))),
+          if (tool)
+            FilledButton.icon(
+              icon: const Icon(Icons.healing),
+              label: Text(s.t('inv.treatWounds')),
+              onPressed: () {
+                Navigator.pop(ctx);
+                _useItem(s, item);
+              },
+            )
+          else if (consumable)
+            FilledButton.icon(
+              icon: const Icon(Icons.restaurant_menu),
+              label: Text(s.t('inv.consume')),
+              onPressed: () {
+                Navigator.pop(ctx);
+                _useItem(s, item);
+              },
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> _edit(Map<String, dynamic> item) async {

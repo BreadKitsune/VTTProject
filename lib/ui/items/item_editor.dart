@@ -769,6 +769,13 @@ extension on Set<String> {
   void toggle(String v, bool on) => on ? add(v) : remove(v);
 }
 
+/// Biblioteca de itens customizados da campanha aberta (o mestre reutiliza
+/// pelo inventário e pela aba lateral). A tela da campanha preenche.
+class CampaignItems {
+  static List<Map<String, dynamic>> library = [];
+  static VoidCallback onChanged = () {};
+}
+
 /// Biblioteca de itens como painel da barra lateral (só o mestre).
 class ItemLibraryPanel extends StatefulWidget {
   const ItemLibraryPanel({
@@ -867,7 +874,17 @@ class _ItemLibraryPanelState extends State<ItemLibraryPanel> {
         child: items.isEmpty
             ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(s.t('item.none'), textAlign: TextAlign.center)))
             : ListView(padding: const EdgeInsets.all(8), children: [
-                for (final item in items)
+                for (final kind in itemKinds.where((k) => items.any((i) => (i['kind'] ?? 'gear') == k)))
+                  ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 10, 4, 4),
+                    child: Row(children: [
+                      Icon(itemIcon({'kind': kind}), size: 16, color: HubColors.gold),
+                      const SizedBox(width: 6),
+                      Text(s.t('item.kind.$kind'), style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
+                    ]),
+                  ),
+                for (final item in items.where((i) => (i['kind'] ?? 'gear') == kind))
                   Card(
                     child: ListTile(
                       dense: true,
@@ -893,6 +910,7 @@ class _ItemLibraryPanelState extends State<ItemLibraryPanel> {
                       ]),
                     ),
                   ),
+                  ],
               ]),
       ),
     ]);

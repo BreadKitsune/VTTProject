@@ -8,7 +8,7 @@ import 'package:path/path.dart' as p;
 /// W = adição notável (ex.: configurações), Z = correções e adições pequenas.
 ///
 /// Também é usada no multiplayer: só entra na sala quem tem a mesma versão.
-const appVersion = '1.3.2.0';
+const appVersion = '1.3.3.0';
 
 /// Repositório das releases no GitHub.
 const releaseRepo = 'BreadKitsune/VTTProject';

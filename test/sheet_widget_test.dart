@@ -147,6 +147,9 @@ void main() {
           }
           await tester.tap(find.byTooltip('Adicionar item').last);
           await tester.pump(const Duration(milliseconds: 300));
+          // Mestre escolhe: item do sistema, salvo ou novo (fica salvo).
+          await tester.tap(find.text('Criar item customizado (fica salvo)'));
+          await tester.pump(const Duration(milliseconds: 300));
           await tester.enterText(
               find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)).first,
               'Botas élficas');

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.3.0
+
+### Principais adições
+- **Anel de PV ao redor do token:** a parte cheia começa no topo e diminui em sentido anti-horário (verde → amarelo → vermelho), com o resto em preto; com 0 PV o anel fica todo preto e aparece uma caveira cinza.
+- **Adicionar itens ao inventário (mestre):** escolher um item do sistema, um item customizado salvo ou criar um novo, que fica salvo na aba de itens customizados.
+- **Consumíveis:** itens de cura, munição, comida e poções não vão para os espaços de equipamento; com duplo clique aparece "Consumir". Cura e remoção de condições valem para quem usou; os outros só diminuem a quantidade.
+- **Tradução** dos nomes de todos os 1.117 itens do Starfinder 2e.
+
+### Outras adições
+- Aba de itens customizados organizada por classificação.
+- Tokens de jogadores são sempre aliados e não recebem caminho programado.
+
 ## 1.3.2.0
 
 ### Principais adições

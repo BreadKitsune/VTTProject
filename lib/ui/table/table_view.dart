@@ -406,7 +406,8 @@ class _TableViewState extends State<TableView> {
   void _stepPaths({MapToken? only}) {
     var moved = false;
     for (final t in only == null ? map.tokens : [only]) {
-      if (t.path.length < 2 || t.id == _dragToken) continue;
+      // Tokens de jogadores nunca andam sozinhos.
+      if (t.path.length < 2 || t.id == _dragToken || _isPlayerToken(t)) continue;
       final i = (t.pathIndex + 1) % t.path.length;
       final next = t.path[i];
       final busy = map.tokens.any((o) => o != t && o.x == next.x && o.y == next.y);
@@ -467,6 +468,8 @@ class _TableViewState extends State<TableView> {
 
   /// Lado do token no combate: party (jogadores e aliados), hostile, neutral.
   String _side(MapToken t) {
+    // Tokens de jogadores são sempre aliados.
+    if (_isPlayerToken(t)) return 'party';
     if (t.characterId != null) return t.disposition == 'hostile' ? 'hostile' : 'party';
     return switch (t.attitude) { 'friendly' => 'friendly', 'hostile' => 'hostile', _ => 'neutral' };
   }
@@ -792,12 +795,12 @@ class _TableViewState extends State<TableView> {
         : (down ? Colors.black : Color.lerp(const Color(0xFFE5332A), const Color(0xFF4CD964), hp)!);
     final band = map.ambient == Ambient.bright ? 'bright' : lightBand(_lightAt(t.x, t.y));
     final avatar = Container(
-      width: box - 6,
-      height: box - 6,
+      width: hp == null ? box - 6 : box - 13,
+      height: hp == null ? box - 6 : box - 13,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: Color(t.color),
-        border: Border.all(color: ring, width: hp == null ? (selected || isTurn ? 3 : 2) : 3.5),
+        border: hp == null ? Border.all(color: ring, width: selected || isTurn ? 3 : 2) : null,
         boxShadow: [
           // Seleção (dourado) e turno (branco) viram brilho por fora do contorno de PV.
           if (isTurn) const BoxShadow(color: Colors.white, blurRadius: 12, spreadRadius: 2),
@@ -869,18 +872,20 @@ class _TableViewState extends State<TableView> {
                 : null,
             child: Stack(
               alignment: Alignment.center,
+              clipBehavior: Clip.none,
               children: [
+                // Anel de PV: preto por baixo; a parte cheia começa no topo e
+                // diminui em sentido anti-horário conforme o dano.
+                if (hp != null) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _HpRingPainter(hp)))),
                 avatar,
-                // Caído/morto: caveira sobre o token escurecido.
+                // Caído/morto: caveira cinza no canto superior direito.
                 if (down)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: Container(
-                        margin: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black.withValues(alpha: 0.55)),
-                        child: CustomPaint(painter: _SkullPainter()),
-                      ),
-                    ),
+                  Positioned(
+                    top: -2,
+                    right: -2,
+                    width: box * 0.42,
+                    height: box * 0.42,
+                    child: IgnorePointer(child: CustomPaint(painter: _SkullPainter())),
                   ),
                 // Disposição de criaturas: ponto colorido (verde/amarelo/vermelho).
                 if (c == null && hp != null)
@@ -1351,7 +1356,7 @@ class _SkullPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
     final r = size.shortestSide * 0.26;
-    final bone = Paint()..color = const Color(0xFFEDE6D6);
+    final bone = Paint()..color = const Color(0xFF8E8E93);
     canvas.drawCircle(c.translate(0, -r * 0.15), r, bone);
     canvas.drawRRect(
       RRect.fromRectAndRadius(Rect.fromCenter(center: c.translate(0, r * 0.8), width: r * 1.1, height: r * 0.7), Radius.circular(r * 0.15)),
@@ -1378,4 +1383,35 @@ class _SkullPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter old) => false;
+}
+
+
+/// Anel de PV ao redor do token: fundo preto e arco colorido (verde → amarelo
+/// → vermelho) do topo no sentido horário, encolhendo no anti-horário.
+class _HpRingPainter extends CustomPainter {
+  _HpRingPainter(this.ratio);
+  final double ratio;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const w = 5.0;
+    final rect = Rect.fromCircle(center: size.center(Offset.zero), radius: size.shortestSide / 2 - w / 2 - 1);
+    canvas.drawArc(rect, 0, 2 * pi, false,
+        Paint()
+          ..color = Colors.black
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w);
+    if (ratio <= 0) return;
+    final color = ratio > 0.5
+        ? Color.lerp(const Color(0xFFF2D21B), const Color(0xFF2EB82E), (ratio - 0.5) * 2)!
+        : Color.lerp(const Color(0xFFE5332A), const Color(0xFFF2D21B), ratio * 2)!;
+    canvas.drawArc(rect, -pi / 2, 2 * pi * ratio, false,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w - 1);
+  }
+
+  @override
+  bool shouldRepaint(covariant _HpRingPainter old) => old.ratio != ratio;
 }

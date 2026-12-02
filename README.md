@@ -33,3 +33,10 @@ flutter build apk --release
 ```
 
 Os sistemas de jogo são definidos em JSON na pasta `games/` (veja `games/README.md`).
+
+## Linux com placa NVIDIA: imagem num canto da janela
+
+Em alguns Linux com placa NVIDIA (principalmente com dois monitores), a imagem do app aparece ampliada no canto inferior esquerdo da janela, e o resto fica preto. Os cliques continuam funcionando nos lugares certos. Para contornar:
+
+- Abra o app pelo script `abrir-hub.sh`, que vem na pasta do app. Se a Steam estiver instalada, ele usa o overlay da Steam, que corrige o desenho.
+- Ou adicione `hub_augusto_vtt` à Steam como "jogo não Steam" e abra por lá.

@@ -7,6 +7,7 @@ import 'package:window_manager/window_manager.dart';
 import 'core/l10n.dart';
 import 'core/menu_music.dart';
 import 'core/platform.dart';
+import 'core/screen_diag.dart';
 import 'core/settings.dart';
 import 'ui/home_screen.dart';
 import 'ui/theme.dart';
@@ -23,19 +24,8 @@ Future<void> main() async {
 
   runApp(HubApp(settings: settings, music: MenuMusic(settings)));
 
-  // Diagnóstico de tela (Linux): imprime tamanho e escala que o Flutter recebe.
-  if (safeWindow || Platform.environment['HUB_DEBUG_METRICS'] == '1') {
-    void report() {
-      for (final v in WidgetsBinding.instance.platformDispatcher.views) {
-        debugPrint('HUB metrics: physical=${v.physicalSize.width.round()}x${v.physicalSize.height.round()} dpr=${v.devicePixelRatio} uiScale=${settings.uiScale}');
-      }
-    }
-    WidgetsBinding.instance.platformDispatcher.onMetricsChanged = () {
-      report();
-      WidgetsBinding.instance.handleMetricsChanged();
-    };
-    WidgetsBinding.instance.endOfFrame.then((_) => report());
-  }
+  // Diagnóstico de tela (Linux): HUB_DEBUG_METRICS=1.
+  if (safeWindow || Platform.environment['HUB_DEBUG_METRICS'] == '1') ScreenDiag.start(settings.uiScale);
 
   if (canManageWindow) {
     // Tamanho/tela cheia só depois do primeiro quadro: no Linux, redimensionar

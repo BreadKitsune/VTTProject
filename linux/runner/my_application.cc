@@ -16,6 +16,29 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
+// Diagnóstico (HUB_DEBUG_METRICS=1): tamanhos da janela GTK, da área do
+// Flutter, escala e monitores.
+static void diag_size_cb(GtkWidget* widget, GdkRectangle* alloc, gpointer name) {
+  GdkWindow* gw = gtk_widget_get_window(widget);
+  GtkWidget* top = gtk_widget_get_toplevel(widget);
+  gint tw = 0, th = 0;
+  if (GTK_IS_WINDOW(top)) gtk_window_get_size(GTK_WINDOW(top), &tw, &th);
+  GdkDisplay* display = gtk_widget_get_display(widget);
+  g_print("HUB native [%s]: alloc=%dx%d+%d+%d scale=%d gdkwin=%dx%d toplevel=%dx%d display=%s\n",
+          (const char*)name, alloc->width, alloc->height, alloc->x, alloc->y,
+          gtk_widget_get_scale_factor(widget), gw ? gdk_window_get_width(gw) : -1,
+          gw ? gdk_window_get_height(gw) : -1, tw, th, G_OBJECT_TYPE_NAME(display));
+  if (gw != nullptr) {
+    GdkMonitor* m = gdk_display_get_monitor_at_window(display, gw);
+    if (m != nullptr) {
+      GdkRectangle g;
+      gdk_monitor_get_geometry(m, &g);
+      g_print("HUB native [%s]: monitor=%dx%d+%d+%d monitorScale=%d monitors=%d\n", (const char*)name,
+              g.width, g.height, g.x, g.y, gdk_monitor_get_scale_factor(m), gdk_display_get_n_monitors(display));
+    }
+  }
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
@@ -59,6 +82,11 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+  if (g_strcmp0(g_getenv("HUB_DEBUG_METRICS"), "1") == 0) {
+    g_signal_connect(view, "size-allocate", G_CALLBACK(diag_size_cb), (gpointer) "FlView");
+    g_signal_connect(window, "size-allocate", G_CALLBACK(diag_size_cb), (gpointer) "GtkWindow");
+  }
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

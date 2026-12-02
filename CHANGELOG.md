@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.3.1
+
+### Principais adições
+- **Tradução** dos nomes de todos os 1.230 talentos do Starfinder 2e. O seletor de talentos e a ficha mostram o nome em português, e a busca aceita o nome em português ou em inglês.
+
 ## 1.3.3.0
 
 ### Principais adições

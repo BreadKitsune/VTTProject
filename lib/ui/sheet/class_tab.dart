@@ -34,7 +34,7 @@ class ClassFeaturesTab extends StatelessWidget {
             child: ExpansionTile(
               dense: true,
               leading: const Icon(Icons.stars, color: HubColors.gold),
-              title: Text('${f['name']}'),
+              title: Text(s.featName(f)),
               subtitle: Text(
                 '${s.t('lvl.feat.${f['type'] ?? 'any'}')} · ${s.t('sheet.level', {'n': '${f['level'] ?? '?'}'})}',
                 style: const TextStyle(fontSize: 11),

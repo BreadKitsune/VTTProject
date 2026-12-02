@@ -265,7 +265,7 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
     return Card(
       child: ListTile(
         leading: const Icon(Icons.stars, color: HubColors.gold),
-        title: Text(chosen == null ? s.t('lvl.feat.$type') : '${chosen['name']}'),
+        title: Text(chosen == null ? s.t('lvl.feat.$type') : s.featName(chosen)),
         subtitle: Text(
           chosen == null ? s.t('lvl.pickFeat') : '${s.t('lvl.feat.$type')} · ${chosen['summary'] ?? ''}',
           maxLines: 2,
@@ -417,6 +417,7 @@ class _FeatPickerState extends State<_FeatPicker> {
                 _matchesType(f) &&
                 (q.isEmpty ||
                     '${f['name']}'.toLowerCase().contains(q) ||
+                    '${f['namePt'] ?? ''}'.toLowerCase().contains(q) ||
                     ((f['traits'] as List?) ?? const []).any((t) => '$t'.toLowerCase().contains(q))))
             .toList();
     return AlertDialog(
@@ -449,7 +450,7 @@ class _FeatPickerState extends State<_FeatPicker> {
                       return Card(
                         child: ListTile(
                           enabled: !has,
-                          title: Text('${f['name']}  ${f['actions'] ?? ''}'.trim()),
+                          title: Text('${s.featName(f)}  ${f['actions'] ?? ''}'.trim()),
                           subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text(
                               '${s.t('lvl.featLevel', {'n': '${f['level']}'})} · ${((f['traits'] as List?) ?? const []).join(', ')}',
@@ -463,6 +464,7 @@ class _FeatPickerState extends State<_FeatPicker> {
                           onTap: has ? null : () => Navigator.pop(context, {
                                 'id': f['id'],
                                 'name': f['name'],
+                                if (f['namePt'] != null) 'namePt': f['namePt'],
                                 'summary': f['summary'],
                                 'traits': f['traits'],
                               }),

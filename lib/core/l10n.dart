@@ -23,6 +23,10 @@ class AppStrings {
 
   /// Escolhe o texto certo de um campo traduzível vindo de JSON,
   /// que pode ser uma string simples ou um mapa {"pt": "...", "en": "..."}.
+  /// Nome de talento: o JSON guarda o original em inglês em `name` e a
+  /// tradução em `namePt`.
+  String featName(Map f) => pick({'en': f['name'], 'pt': f['namePt'] ?? f['name']});
+
   String pick(Object? field) {
     if (field == null) return '';
     if (field is String) return field;

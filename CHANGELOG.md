@@ -7,7 +7,7 @@
   - O menu inicial não desfoca mais o fundo animado a cada quadro, e o título para de ser redesenhado depois da introdução.
   - O fundo animado dos menus roda a 30 quadros por segundo.
   - Na mesa, cada token tem a própria camada de desenho: arrastar um token não redesenha os outros.
-- **Linux com NVIDIA (imagem ampliada num canto da janela):** o pacote traz o script `abrir-hub.sh`, que abre o app com o overlay da Steam, e isso corrige o desenho. Também funciona adicionar o app à Steam como jogo não Steam.
+- **Linux com NVIDIA (imagem ampliada num canto da janela):** o contorno é adicionar o app à Steam como jogo não Steam e abrir por lá (anotado no README).
 
 ### Outras adições
 - Linux: modo de diagnóstico de tela (`HUB_DEBUG_METRICS=1`) e `HUB_SAFE_WINDOW=1` para abrir sem o controle de janela.

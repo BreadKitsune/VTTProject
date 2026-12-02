@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart' as p;
 
 import '../core/app_version.dart';
@@ -33,6 +34,37 @@ class _Player {
   _Player(this.name, this.socket);
   final String name;
   final WebSocket socket;
+
+  /// O que este jogador já tem de cada parte da campanha (JSON por chave):
+  /// só o que mudou é reenviado.
+  final Map<String, String> sent = {};
+}
+
+/// Impressão digital (FNV-1a) de um texto: compara as regras do mestre com as
+/// que o jogador já tem no app, sem mandar o arquivo inteiro.
+String fingerprint(String text) {
+  var h = 0x811c9dc5;
+  for (final b in utf8.encode(text)) {
+    h = ((h ^ b) * 0x01000193) & 0xffffffff;
+  }
+  return '${h.toRadixString(16)}-${text.length}';
+}
+
+/// Partes da campanha que mudaram em relação a [sent] (e atualiza [sent]).
+({Map<String, dynamic> set, List<String> remove}) campaignPatch(
+    Map<String, dynamic> campaign, Map<String, String> encoded, Map<String, String> sent) {
+  final set = <String, dynamic>{};
+  for (final e in encoded.entries) {
+    if (sent[e.key] != e.value) {
+      set[e.key] = campaign[e.key];
+      sent[e.key] = e.value;
+    }
+  }
+  final remove = sent.keys.where((k) => !encoded.containsKey(k)).toList();
+  for (final k in remove) {
+    sent.remove(k);
+  }
+  return (set: set, remove: remove);
 }
 
 /// Lado do mestre.
@@ -221,11 +253,27 @@ class HostSession {
         me = _Player(name, socket);
         _clients.add(me!);
         players.value = _clients.map((c) => c.name).toList();
-        final w = welcome();
+        final w = Map<String, dynamic>.from(welcome());
+        // Regras: o app do jogador (mesma versão) já traz os sistemas. Manda só
+        // o id e a impressão digital; o arquivo inteiro só se ele pedir.
+        final system = w.remove('system');
+        if (system is Map) {
+          w['systemRef'] = system['id'];
+          w['systemHash'] = fingerprint(jsonEncode(system));
+        }
+        final camp = Map<String, dynamic>.from((w['campaign'] as Map?) ?? const {});
+        for (final e in camp.entries) {
+          me!.sent[e.key] = jsonEncode(e.value);
+        }
         // Boas-vindas leves (sem arquivos): pela internet, mandar imagens e
         // músicas junto estourava o tempo de espera do jogador.
         socket.add(jsonEncode({'type': 'welcome', 'you': name, ...w}));
         unawaited(_sendAssets(socket, _assetsFor(Map<String, dynamic>.from((w['campaign'] as Map?) ?? const {}), all: true)));
+        return;
+      }
+      if (msg['type'] == 'needSystem') {
+        // As regras do jogador são diferentes das do mestre: manda completas.
+        socket.add(jsonEncode({'type': 'system', 'system': welcome()['system']}));
         return;
       }
       onAction(me!.name, msg);
@@ -276,11 +324,14 @@ class HostSession {
   /// Envia o estado atual da campanha a todos os jogadores.
   void broadcastState(Map<String, dynamic> campaign) {
     if (_clients.isEmpty) return;
-    final msg = jsonEncode({'type': 'state', 'campaign': campaign});
+    final encoded = {for (final e in campaign.entries) e.key: jsonEncode(e.value)};
     final assets = _assetsFor(campaign);
     for (final c in List.of(_clients)) {
       try {
-        c.socket.add(msg);
+        final diff = campaignPatch(campaign, encoded, c.sent);
+        if (diff.set.isNotEmpty || diff.remove.isNotEmpty) {
+          c.socket.add(jsonEncode({'type': 'patch', 'set': diff.set, 'remove': diff.remove}));
+        }
         if (assets.isNotEmpty) unawaited(_sendAssets(c.socket, assets));
       } catch (_) {}
     }
@@ -414,10 +465,13 @@ class ClientSession {
     final queue = <Map<String, dynamic>>[];
     late StreamSubscription sub;
     ClientSession? session;
+    Completer<Map<String, dynamic>>? pendingSystem;
     sub = socket.listen((raw) {
       final msg = jsonDecode(raw as String) as Map<String, dynamic>;
       if (!first.isCompleted) {
         first.complete(msg);
+      } else if (msg['type'] == 'system' && pendingSystem != null && !pendingSystem.isCompleted) {
+        pendingSystem.complete(msg);
       } else if (session != null) {
         session._handle(msg);
       } else {
@@ -442,6 +496,28 @@ class ClientSession {
       await socket.close();
       throw JoinRejected('${msg['reason']}', hostVersion: msg['hostVersion'] as String?);
     }
+    if (msg['system'] == null && msg['systemRef'] != null) {
+      msg['system'] = await _localSystem('${msg['systemRef']}', '${msg['systemHash']}');
+      if (msg['system'] == null) {
+        // Regras diferentes (sistema customizado do mestre): pede o arquivo.
+        final got = Completer<Map<String, dynamic>>();
+        queue.removeWhere((q) {
+          if (q['type'] == 'system' && !got.isCompleted) got.complete(q);
+          return q['type'] == 'system';
+        });
+        pendingSystem = got;
+        socket.add(jsonEncode({'type': 'needSystem'}));
+        try {
+          msg['system'] = (await got.future.timeout(const Duration(seconds: 60)))['system'];
+        } on TimeoutException {
+          await sub.cancel();
+          await socket.close();
+          throw ConnectFailed('noWelcome', host);
+        } finally {
+          pendingSystem = null;
+        }
+      }
+    }
     Directory tmp;
     try {
       tmp = await getTemporaryDirectory();
@@ -455,6 +531,9 @@ class ClientSession {
       ..code = code
       ..password = password;
     session._saveAssets((msg['assets'] as Map?) ?? const {});
+    session._parts.addAll({
+      for (final e in (msg['campaign'] as Map<String, dynamic>).entries) e.key: jsonEncode(e.value),
+    });
     session._lastRaw = jsonEncode(msg['campaign']);
     session._rewrite(msg['campaign'] as Map<String, dynamic>);
     for (final q in queue) {
@@ -463,7 +542,35 @@ class ClientSession {
     return session;
   }
 
+  /// Regras que o app já traz, se forem iguais às do mestre.
+  static Future<Map<String, dynamic>?> _localSystem(String id, String hash) async {
+    try {
+      final text = await rootBundle.loadString('games/$id/system.json');
+      final raw = jsonDecode(text) as Map<String, dynamic>;
+      return fingerprint(jsonEncode(raw)) == hash ? raw : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Partes da campanha (JSON por chave), para aplicar os patches do mestre.
+  final Map<String, String> _parts = {};
+
   void _handle(Map<String, dynamic> msg) {
+    if (msg['type'] == 'patch') {
+      final set = Map<String, dynamic>.from((msg['set'] as Map?) ?? const {});
+      for (final e in set.entries) {
+        _parts[e.key] = jsonEncode(e.value);
+      }
+      for (final k in ((msg['remove'] as List?) ?? const [])) {
+        _parts.remove('$k');
+      }
+      final campaign = {for (final e in _parts.entries) e.key: jsonDecode(e.value)};
+      _lastRaw = jsonEncode(campaign);
+      _rewrite(campaign);
+      _emit(campaign);
+      return;
+    }
     if (msg['type'] == 'kicked' || msg['type'] == 'closing') {
       endReason = '${msg['type']}';
       return;
@@ -478,6 +585,9 @@ class ClientSession {
     if (msg['type'] == 'state') {
       _saveAssets((msg['assets'] as Map?) ?? const {});
       final campaign = msg['campaign'] as Map<String, dynamic>;
+      _parts
+        ..clear()
+        ..addAll({for (final e in campaign.entries) e.key: jsonEncode(e.value)});
       _lastRaw = jsonEncode(campaign);
       _rewrite(campaign);
       _emit(campaign);

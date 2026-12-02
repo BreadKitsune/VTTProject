@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.5.2
+
+### Principais adições
+- **Multiplayer mais leve:**
+  - Ao entrar, o mestre não manda mais o arquivo de regras inteiro (vários MB no Starfinder 2e). Como o jogador tem a mesma versão do app, recebe só o nome do sistema e uma impressão digital, e usa as regras que já tem. O arquivo inteiro só vai quando é um sistema customizado ou diferente.
+  - Durante a partida, cada atualização leva só as partes da campanha que mudaram para cada jogador, em vez da campanha inteira.
+
 ## 1.3.5.1
 
 ### Principais adições

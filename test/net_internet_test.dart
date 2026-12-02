@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -74,5 +75,42 @@ void main() {
     } on ConnectFailed catch (e) {
       markTestSkipped('sem IPv6 neste sistema (${e.kind})');
     }
+  });
+
+  test('só o que mudou vai pela rede, e as regras chegam quando o jogador não as tem', () async {
+    final campaign = <String, dynamic>{
+      'characters': [
+        {'id': 'c1', 'name': 'Tora', 'owner': 'Ana'},
+      ],
+      'maps': [],
+      'notes': 'x',
+    };
+    final host = HostSession(
+      openRouter: false,
+      code: 'ABCD2345',
+      password: 'segredo',
+      welcome: () => {'system': {'id': 'meu-sistema', 'name': 'Custom'}, 'campaign': campaign, 'campaignName': 'T'},
+      onAction: (_, _) {},
+    );
+    await host.start();
+    addTearDown(host.stop);
+    final client = await ClientSession.connect(
+        address: '127.0.0.1:${host.port}', name: 'Ana', code: 'ABCD2345', password: 'segredo');
+    addTearDown(client.close);
+    // Sistema customizado: o jogador não tem, então pediu e recebeu.
+    expect((client.welcome['system'] as Map)['name'], 'Custom');
+
+    final c = Map<String, dynamic>.from(campaign)
+      ..['tableMode'] = 'combat'
+      ..remove('notes');
+    expect(campaignPatch(c, {for (final e in c.entries) e.key: jsonEncode(e.value)},
+            {for (final e in campaign.entries) e.key: jsonEncode(e.value)}).set.keys,
+        ['tableMode']);
+    final next = client.states.first;
+    host.broadcastState(c);
+    final state = await next.timeout(const Duration(seconds: 2));
+    expect(state['tableMode'], 'combat');
+    expect(state.containsKey('notes'), isFalse);
+    expect(((state['characters'] as List).single as Map)['name'], 'Tora');
   });
 }

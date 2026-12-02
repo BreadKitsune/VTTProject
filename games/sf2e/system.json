@@ -1186,7 +1186,8 @@
         {
           "id": "from_the_front",
           "name": {
-            "en": "From the Front"
+            "en": "From the Front",
+            "pt": "Pela linha de frente"
           },
           "description": {
             "en": "You’re most comfortable leading your allies from the front lines of battle while you fight alongside them. You might raise a shield to help weather ..."
@@ -1196,7 +1197,8 @@
         {
           "id": "from_the_shadows",
           "name": {
-            "en": "From the Shadows"
+            "en": "From the Shadows",
+            "pt": "Pelas sombras"
           },
           "description": {
             "en": "You prefer to direct your allies in subtle ways, without drawing much attention from foes. You might sneak in behind your bodyguards or support your ..."
@@ -1206,7 +1208,8 @@
         {
           "id": "guns_blazing",
           "name": {
-            "en": "Guns Blazing"
+            "en": "Guns Blazing",
+            "pt": "Armas em chamas"
           },
           "description": {
             "en": "You lead your team by making an impression with firepower. Your bombastic personality has a barrage of gunfire to back it up, and you always shoot ..."
@@ -1216,7 +1219,8 @@
         {
           "id": "in_the_spotlight",
           "name": {
-            "en": "In the Spotlight"
+            "en": "In the Spotlight",
+            "pt": "Sob os holofotes"
           },
           "description": {
             "en": "Whether through conversation, clever lies, dazzling performances, or threats, you rely on charm and cunning to influence others. You crave being in ..."
@@ -1226,7 +1230,8 @@
         {
           "id": "infosphere_director",
           "name": {
-            "en": "Infosphere Director"
+            "en": "Infosphere Director",
+            "pt": "Diretor da infosfera"
           },
           "description": {
             "en": "You control the flow of information, playing a critical role during a battle or while planning your next mission. You might give commands through a ..."
@@ -1236,7 +1241,8 @@
         {
           "id": "through_desperate_times",
           "name": {
-            "en": "Through Desperate Times"
+            "en": "Through Desperate Times",
+            "pt": "Em tempos desesperados"
           },
           "description": {
             "en": "You step up to lead during difficult times. You might have experienced a traumatic event, perhaps escaping a pirate ship during a mutiny, or you ..."
@@ -1539,7 +1545,8 @@
         {
           "id": "drone",
           "name": {
-            "en": "Drone"
+            "en": "Drone",
+            "pt": "Drone"
           },
           "description": {
             "en": "Your exocortex connects to a commercial robot companion called a drone that accompanies you on your adventures and follows your neural commands to ..."
@@ -1549,7 +1556,8 @@
         {
           "id": "mine",
           "name": {
-            "en": "Mine"
+            "en": "Mine",
+            "pt": "Mina"
           },
           "description": {
             "en": "Your exocortex manages a network of mines. You can deploy these mines with the Deploy Mine action and activate them with the Detonate Mine action or ..."
@@ -1559,7 +1567,8 @@
         {
           "id": "turret",
           "name": {
-            "en": "Turret"
+            "en": "Turret",
+            "pt": "Torreta"
           },
           "description": {
             "en": "Your exocortex connects to a deployable turret that’s easily collapsed and stored in your custom rig."
@@ -1826,7 +1835,8 @@
         {
           "id": "akashic",
           "name": {
-            "en": "Akashic"
+            "en": "Akashic",
+            "pt": "Akáshica"
           },
           "description": {
             "en": "You maintain a permanent psychic link to the Akashic Record, the supernatural repository of all knowledge in the multiverse. This connection allows ..."
@@ -1836,7 +1846,8 @@
         {
           "id": "elemental",
           "name": {
-            "en": "Elemental"
+            "en": "Elemental",
+            "pt": "Elemental"
           },
           "description": {
             "en": "You channel the raw power of the primordial elements that converge to create the Universe and everything in it. You might have a strong affinity with ..."
@@ -1846,7 +1857,8 @@
         {
           "id": "healing",
           "name": {
-            "en": "Healing"
+            "en": "Healing",
+            "pt": "Cura"
           },
           "description": {
             "en": "You're connected to the fount of vitality and void energy that flows through all living things on every planet. You weave these energies into spells ..."
@@ -1856,7 +1868,8 @@
         {
           "id": "rhythm",
           "name": {
-            "en": "Rhythm"
+            "en": "Rhythm",
+            "pt": "Ritmo"
           },
           "description": {
             "en": "You feel the song that moves the stars, channeling this cosmic beat through the power of audible rhythm and universal vibrations known by many as the ..."
@@ -1866,7 +1879,8 @@
         {
           "id": "shadow",
           "name": {
-            "en": "Shadow"
+            "en": "Shadow",
+            "pt": "Sombra"
           },
           "description": {
             "en": "You know every shadow is a portal to the Netherworld, and like an artist molding clay, you sculpt that realm’s shadowy substance into dreadful and ..."
@@ -2149,7 +2163,8 @@
         {
           "id": "ghost",
           "name": {
-            "en": "Ghost"
+            "en": "Ghost",
+            "pt": "Fantasma"
           },
           "description": {
             "en": "You specialize in slipping into a location, completing an objective, and extricating yourself without being discovered. You might use stealth ..."
@@ -2159,7 +2174,8 @@
         {
           "id": "infiltrator",
           "name": {
-            "en": "Infiltrator"
+            "en": "Infiltrator",
+            "pt": "Infiltrador"
           },
           "description": {
             "en": "You specialize in bypassing security systems, hazards, traps, and other defenses. From hacking a computer system or cutting power to a building, to ..."
@@ -2169,7 +2185,8 @@
         {
           "id": "skirmisher",
           "name": {
-            "en": "Skirmisher"
+            "en": "Skirmisher",
+            "pt": "Escaramuçador"
           },
           "description": {
             "en": "You specialize in close-quarters missions that require you to operate in crowded or tight spaces, such as inside buildings or vehicles, down narrow ..."
@@ -2179,7 +2196,8 @@
         {
           "id": "sniper",
           "name": {
-            "en": "Sniper"
+            "en": "Sniper",
+            "pt": "Atirador de elite"
           },
           "description": {
             "en": "You specialize in targeting foes from far away and attacking while unseen. Whether you're peeking around a corner, perching on a distant rooftop, or ..."
@@ -2189,7 +2207,8 @@
         {
           "id": "striker",
           "name": {
-            "en": "Striker"
+            "en": "Striker",
+            "pt": "Golpeador"
           },
           "description": {
             "en": "You specialize in hand-to-hand combat and prefer to fight with your fists or lightweight melee weapons, rather than guns. Whether you're a daredevil ..."
@@ -2411,7 +2430,8 @@
         {
           "id": "solar_flare",
           "name": {
-            "en": "Solar Flare"
+            "en": "Solar Flare",
+            "pt": "Erupção solar"
           },
           "description": {
             "en": "A small mote of solar power hovers nearby or appears embedded on some part of your body, such as the palm of your hand or on your face. This mote can ..."
@@ -2421,7 +2441,8 @@
         {
           "id": "solar_nimbus",
           "name": {
-            "en": "Solar Nimbus"
+            "en": "Solar Nimbus",
+            "pt": "Nimbo solar"
           },
           "description": {
             "en": "A layer of stellar energy surrounds you, overlaying your body or worn armor. It appears as a layer of glowing light or solid darkness, depending on ..."
@@ -2431,7 +2452,8 @@
         {
           "id": "solar_weapon",
           "name": {
-            "en": "Solar Weapon"
+            "en": "Solar Weapon",
+            "pt": "Arma solar"
           },
           "description": {
             "en": "Through sheer will, you call forth a tangible weapon forged from the essence of stars. This weapon is an extension of yourself, and you can change ..."
@@ -2680,7 +2702,8 @@
         {
           "id": "action_hero",
           "name": {
-            "en": "Action Hero"
+            "en": "Action Hero",
+            "pt": "Herói de ação"
           },
           "description": {
             "en": "You believe that anything can be solved by shooting your way out. Somehow, your bravado and over-the-top actions have a way of working out for you, ..."
@@ -2690,7 +2713,8 @@
         {
           "id": "armor_storm",
           "name": {
-            "en": "Armor Storm"
+            "en": "Armor Storm",
+            "pt": "Tempestade blindada"
           },
           "description": {
             "en": "Your armor feels like a part of you and stands up to heavy fire in the thick of battle. Your armor absorbs greater damage from attacks made by ..."
@@ -2700,7 +2724,8 @@
         {
           "id": "bombard",
           "name": {
-            "en": "Bombard"
+            "en": "Bombard",
+            "pt": "Bombardeiro"
           },
           "description": {
             "en": "There’s nothing like a big gun (or maybe several) to get you through tough times. You’ve come to terms with the fact that a stray bullet from one of ..."
@@ -2710,7 +2735,8 @@
         {
           "id": "close_quarters",
           "name": {
-            "en": "Close Quarters"
+            "en": "Close Quarters",
+            "pt": "Combate aproximado"
           },
           "description": {
             "en": "While you have the necessary training to employ heavy weapons, you believe it's important to keep a backup for when foes get too close. You might be ..."
@@ -2720,7 +2746,8 @@
         {
           "id": "erudite_warrior",
           "name": {
-            "en": "Erudite Warrior"
+            "en": "Erudite Warrior",
+            "pt": "Guerreiro erudito"
           },
           "description": {
             "en": "You realize that not every situation should be solved with a gun. You're an intellectual as well as a warrior, solving problems logically and ..."
@@ -3210,7 +3237,8 @@
         {
           "id": "analyst",
           "name": {
-            "en": "Analyst"
+            "en": "Analyst",
+            "pt": "Analista"
           },
           "description": {
             "en": "There’s a hidden code that powers the Universe and realms beyond, and by focusing your intellect, you can tap into it and see the equations."
@@ -3220,7 +3248,8 @@
         {
           "id": "anomaly",
           "name": {
-            "en": "Anomaly"
+            "en": "Anomaly",
+            "pt": "Anomalia"
           },
           "description": {
             "en": "Your existence is an anomaly that defies the normal parameters of your current reality. You might have encountered something that disrupted your core ..."
@@ -3230,7 +3259,8 @@
         {
           "id": "gap_influenced",
           "name": {
-            "en": "Gap Influenced"
+            "en": "Gap Influenced",
+            "pt": "Influenciado pela Lacuna"
           },
           "description": {
             "en": "The Gap shaped you in some way, whether through enduring study or personal experience. Perhaps you were born during the Gap or lived through it ..."
@@ -3240,7 +3270,8 @@
         {
           "id": "precog",
           "name": {
-            "en": "Precog"
+            "en": "Precog",
+            "pt": "Precog"
           },
           "description": {
             "en": "Some event has unstuck you in time. You might come from the distant past or a far-flung future. Perhaps you’ve traveled from some forsaken timeline ..."
@@ -5061,6 +5092,56 @@
           "text": {
             "pt": "Abordagens e falhas obrigam a tripulação a sair das estações para lutar ou reparar, usando o mapa interno da nave.",
             "en": "Boarders and malfunctions make the crew leave stations to fight or repair, using the ship's interior map."
+          }
+        }
+      ]
+    },
+    {
+      "id": "creatures",
+      "icon": "pest_control",
+      "name": {
+        "pt": "Criaturas (mestre)",
+        "en": "Creatures (GM)"
+      },
+      "entries": [
+        {
+          "name": {
+            "pt": "Criar uma criatura",
+            "en": "Building a creature"
+          },
+          "text": {
+            "pt": "1) Conceito: papel na história e no combate. 2) Estatísticas: nível, tamanho, traços, atributos, Percepção, perícias, CA, salvamentos, PV, defesas, deslocamento, ataques e magias. 3) Habilidades que mostram a identidade da criatura. 4) Revisão: simule alguns turnos. Use valores de referência do nível (de cima para baixo) e compense uma estatística extrema com fraquezas em outra.",
+            "en": "1) Concept: story and combat role. 2) Statistics: level, size, traits, attributes, Perception, skills, AC, saves, HP, defenses, speeds, Strikes and spells. 3) Abilities that show its identity. 4) Review: simulate a few turns. Use the level's benchmark values (top-down) and offset any extreme stat with a weakness elsewhere."
+          }
+        },
+        {
+          "name": {
+            "pt": "Funções",
+            "en": "Roles"
+          },
+          "text": {
+            "pt": "Bruto: muitos PV, Fortitude e dano altos, CA moderada/baixa. Soldado: CA alta/extrema, ataques altos. Atirador: Percepção e Destreza altas, ataques à distância fortes, poucos PV. Móvel: Reflexos altos e deslocamento acima da média. Conjurador: CD de magia alta, Vontade alta, poucos PV. Especialista: muitas perícias boas. Atacante mágico: ataque e magias moderadas.",
+            "en": "Brute: lots of HP, high Fortitude and damage, moderate/low AC. Soldier: high/extreme AC, high attacks. Sniper: high Perception and Dexterity, strong ranged attacks, low HP. Skirmisher: high Reflex and above-average speed. Spellcaster: high spell DC and Will, low HP. Skill paragon: many good skills. Magical striker: attack plus moderate spells."
+          }
+        },
+        {
+          "name": {
+            "pt": "Economia de ações",
+            "en": "Action economy"
+          },
+          "text": {
+            "pt": "3 ações por turno. Ação única: benefício curto. Duas ações: atividade principal. Três ações: excepcional. Reação: gatilho claro. Não dê habilidades demais.",
+            "en": "3 actions per turn. One action: small benefit. Two: main activity. Three: exceptional. Reaction: clear trigger. Don't give too many abilities."
+          }
+        },
+        {
+          "name": {
+            "pt": "Forte e fraca",
+            "en": "Elite and weak"
+          },
+          "text": {
+            "pt": "Forte: nível +1 (+2 se -1 ou 0), +2 em CA, ataques, CDs, salvamentos, Percepção, perícias e dano; PV +10 (nível 1 ou menos), +15 (2-4), +20 (5-19), +30 (20+). Fraca: o contrário. Não aplique repetidamente.",
+            "en": "Elite: level +1 (+2 if -1 or 0), +2 to AC, attacks, DCs, saves, Perception, skills and damage; HP +10 (level 1 or lower), +15 (2-4), +20 (5-19), +30 (20+). Weak: the reverse. Don't stack them."
           }
         }
       ]
@@ -15533,62 +15614,76 @@
         "en": "finesse"
       },
       "magical": {
-        "en": "Magical"
+        "en": "Magical",
+        "pt": "mágica"
       },
       "tech": {
-        "en": "Tech"
+        "en": "Tech",
+        "pt": "tecnológica"
       },
       "thrown": {
         "pt": "arremesso",
         "en": "thrown"
       },
       "tracking": {
-        "en": "Tracking"
+        "en": "Tracking",
+        "pt": "rastreamento"
       },
       "free_hand": {
         "pt": "mão livre",
         "en": "free hand"
       },
       "powered": {
-        "en": "Powered"
+        "en": "Powered",
+        "pt": "energizada"
       },
       "consumable": {
-        "en": "Consumable"
+        "en": "Consumable",
+        "pt": "consumível"
       },
       "critical": {
-        "en": "Critical"
+        "en": "Critical",
+        "pt": "crítica"
       },
       "fatal": {
         "pt": "fatal",
         "en": "fatal"
       },
       "boost": {
-        "en": "Boost"
+        "en": "Boost",
+        "pt": "impulso"
       },
       "analog": {
-        "en": "Analog"
+        "en": "Analog",
+        "pt": "analógica"
       },
       "injection": {
-        "en": "Injection"
+        "en": "Injection",
+        "pt": "injeção"
       },
       "reach": {
         "pt": "alcance",
         "en": "reach"
       },
       "concealable": {
-        "en": "Concealable"
+        "en": "Concealable",
+        "pt": "ocultável"
       },
       "grapple": {
-        "en": "Grapple"
+        "en": "Grapple",
+        "pt": "agarrar"
       },
       "razing": {
-        "en": "Razing"
+        "en": "Razing",
+        "pt": "arrasadora"
       },
       "modular": {
-        "en": "Modular"
+        "en": "Modular",
+        "pt": "modular"
       },
       "arc": {
-        "en": "Arc"
+        "en": "Arc",
+        "pt": "arco"
       },
       "sweep": {
         "pt": "varredura",
@@ -15599,7 +15694,8 @@
         "en": "trip"
       },
       "breakdown": {
-        "en": "Breakdown"
+        "en": "Breakdown",
+        "pt": "desmontável"
       },
       "backswing": {
         "pt": "giro",
@@ -15614,31 +15710,36 @@
         "en": "deadly"
       },
       "electricity": {
-        "en": "Electricity"
+        "en": "Electricity",
+        "pt": "eletricidade"
       },
       "shove": {
         "pt": "empurrar",
         "en": "shove"
       },
       "caster": {
-        "en": "Caster"
+        "en": "Caster",
+        "pt": "conjuradora"
       },
       "versatile": {
         "pt": "versátil",
         "en": "versatile"
       },
       "aeon": {
-        "en": "Aeon"
+        "en": "Aeon",
+        "pt": "éon"
       },
       "tethered": {
-        "en": "Tethered"
+        "en": "Tethered",
+        "pt": "presa"
       },
       "ranged_trip": {
         "pt": "derrubar à distância",
         "en": "ranged trip"
       },
       "skittermander": {
-        "en": "Skittermander"
+        "en": "Skittermander",
+        "pt": "skittermander"
       },
       "twin": {
         "pt": "gêmea",
@@ -15649,73 +15750,88 @@
         "en": "nonlethal"
       },
       "ranged_injection": {
-        "en": "Ranged Injection"
+        "en": "Ranged Injection",
+        "pt": "injeção à distância"
       },
       "area": {
-        "en": "Area"
+        "en": "Area",
+        "pt": "área"
       },
       "delayed": {
-        "en": "Delayed"
+        "en": "Delayed",
+        "pt": "retardada"
       },
       "unwieldy": {
-        "en": "Unwieldy"
+        "en": "Unwieldy",
+        "pt": "desajeitada"
       },
       "volley": {
         "pt": "rajada",
         "en": "volley"
       },
       "kickback": {
-        "en": "Kickback"
+        "en": "Kickback",
+        "pt": "coice"
       },
       "concussive": {
-        "en": "Concussive"
+        "en": "Concussive",
+        "pt": "concussiva"
       },
       "automatic": {
-        "en": "Automatic"
+        "en": "Automatic",
+        "pt": "automática"
       },
       "professional": {
-        "en": "Professional"
+        "en": "Professional",
+        "pt": "profissional"
       },
       "parry": {
         "pt": "aparar",
         "en": "parry"
       },
       "thought": {
-        "en": "Thought"
+        "en": "Thought",
+        "pt": "pensamento"
       },
       "installed": {
-        "en": "Installed"
+        "en": "Installed",
+        "pt": "instalada"
       },
       "recovery": {
-        "en": "Recovery"
+        "en": "Recovery",
+        "pt": "recuperação"
       },
       "unarmed": {
         "pt": "desarmado",
         "en": "unarmed"
       },
       "kasatha": {
-        "en": "Kasatha"
+        "en": "Kasatha",
+        "pt": "kasatha"
       },
       "disarm": {
         "pt": "desarmar",
         "en": "disarm"
       },
       "vesk": {
-        "en": "Vesk"
+        "en": "Vesk",
+        "pt": "vesk"
       },
       "backstabber": {
         "pt": "apunhalador",
         "en": "backstabber"
       },
       "ysoki": {
-        "en": "Ysoki"
+        "en": "Ysoki",
+        "pt": "ysoki"
       },
       "two_hand": {
         "pt": "duas mãos",
         "en": "two hand"
       },
       "ranged_shove": {
-        "en": "Ranged Shove"
+        "en": "Ranged Shove",
+        "pt": "empurrão à distância"
       }
     },
     "finesseTrait": "finesse",
@@ -15724,7 +15840,8 @@
       {
         "id": "acid_dart_rifle",
         "name": {
-          "en": "Acid Dart Rifle"
+          "en": "Acid Dart Rifle",
+          "pt": "Rifle de dardos ácidos"
         },
         "category": "simple",
         "group": "corrosive",
@@ -15740,7 +15857,8 @@
       {
         "id": "aeon_rifle",
         "name": {
-          "en": "Aeon Rifle"
+          "en": "Aeon Rifle",
+          "pt": "Rifle éon"
         },
         "category": "advanced",
         "group": "laser",
@@ -15758,7 +15876,8 @@
       {
         "id": "aeon_storm",
         "name": {
-          "en": "Aeon Storm"
+          "en": "Aeon Storm",
+          "pt": "Tempestade éon"
         },
         "category": "advanced",
         "group": "laser",
@@ -15777,7 +15896,8 @@
       {
         "id": "anti_life_crossbow",
         "name": {
-          "en": "Anti-life Crossbow"
+          "en": "Anti-life Crossbow",
+          "pt": "Besta antivida"
         },
         "category": "martial",
         "group": "crossbow",
@@ -15796,7 +15916,8 @@
       {
         "id": "arc_emitter",
         "name": {
-          "en": "Arc Emitter"
+          "en": "Arc Emitter",
+          "pt": "Emissor de arco"
         },
         "category": "martial",
         "group": "shock",
@@ -15815,7 +15936,8 @@
       {
         "id": "arc_pistol",
         "name": {
-          "en": "Arc Pistol"
+          "en": "Arc Pistol",
+          "pt": "Pistola de arco"
         },
         "category": "simple",
         "group": "shock",
@@ -15832,7 +15954,8 @@
       {
         "id": "arc_rifle",
         "name": {
-          "en": "Arc Rifle"
+          "en": "Arc Rifle",
+          "pt": "Rifle de arco"
         },
         "category": "simple",
         "group": "shock",
@@ -15849,7 +15972,8 @@
       {
         "id": "artillery_laser",
         "name": {
-          "en": "Artillery Laser"
+          "en": "Artillery Laser",
+          "pt": "Laser de artilharia"
         },
         "category": "advanced",
         "group": "laser",
@@ -15868,7 +15992,8 @@
       {
         "id": "assassin_rifle",
         "name": {
-          "en": "Assassin Rifle"
+          "en": "Assassin Rifle",
+          "pt": "Rifle de assassino"
         },
         "category": "martial",
         "group": "sniper",
@@ -15890,7 +16015,8 @@
       {
         "id": "assassin_s_garrote",
         "name": {
-          "en": "Assassin's Garrote"
+          "en": "Assassin's Garrote",
+          "pt": "Garrote de assassino"
         },
         "category": "martial",
         "group": "brawling",
@@ -15910,7 +16036,8 @@
       {
         "id": "atomic_spear",
         "name": {
-          "en": "Atomic Spear"
+          "en": "Atomic Spear",
+          "pt": "Lança atômica"
         },
         "category": "martial",
         "group": "spear",
@@ -15929,7 +16056,8 @@
       {
         "id": "aucturnite_chakram",
         "name": {
-          "en": "Aucturnite Chakram"
+          "en": "Aucturnite Chakram",
+          "pt": "Chakram aucturnita"
         },
         "category": "martial",
         "group": "knife",
@@ -15946,7 +16074,8 @@
       {
         "id": "autotarget_rifle",
         "name": {
-          "en": "Autotarget Rifle"
+          "en": "Autotarget Rifle",
+          "pt": "Rifle de mira automática"
         },
         "category": "simple",
         "group": "projectile",
@@ -15963,7 +16092,8 @@
       {
         "id": "ball_lightning_cannon",
         "name": {
-          "en": "Ball Lightning Cannon"
+          "en": "Ball Lightning Cannon",
+          "pt": "Canhão de raio globular"
         },
         "category": "martial",
         "group": "shock",
@@ -15984,7 +16114,8 @@
       {
         "id": "baton",
         "name": {
-          "en": "Baton"
+          "en": "Baton",
+          "pt": "Cassetete"
         },
         "category": "simple",
         "group": "club",
@@ -16002,7 +16133,8 @@
       {
         "id": "battle_ribbon",
         "name": {
-          "en": "Battle Ribbon"
+          "en": "Battle Ribbon",
+          "pt": "Fita de batalha"
         },
         "category": "martial",
         "group": "flail",
@@ -16022,7 +16154,8 @@
       {
         "id": "battleglove",
         "name": {
-          "en": "Battleglove"
+          "en": "Battleglove",
+          "pt": "Luva de batalha"
         },
         "category": "simple",
         "group": "brawling",
@@ -16039,7 +16172,8 @@
       {
         "id": "binary_blaster",
         "name": {
-          "en": "Binary Blaster"
+          "en": "Binary Blaster",
+          "pt": "Disparador binário"
         },
         "category": "martial",
         "group": "projectile",
@@ -16058,7 +16192,8 @@
       {
         "id": "biotic_equalizer",
         "name": {
-          "en": "Biotic Equalizer"
+          "en": "Biotic Equalizer",
+          "pt": "Equalizador biótico"
         },
         "category": "advanced",
         "group": "corrosive",
@@ -16076,7 +16211,8 @@
       {
         "id": "blast_knife",
         "name": {
-          "en": "Blast Knife"
+          "en": "Blast Knife",
+          "pt": "Faca explosiva"
         },
         "category": "simple",
         "group": "knife",
@@ -16096,7 +16232,8 @@
       {
         "id": "bone_scepter",
         "name": {
-          "en": "Bone Scepter"
+          "en": "Bone Scepter",
+          "pt": "Cetro de osso"
         },
         "category": "martial",
         "group": "club",
@@ -16113,7 +16250,8 @@
       {
         "id": "boom_pistol",
         "name": {
-          "en": "Boom Pistol"
+          "en": "Boom Pistol",
+          "pt": "Pistola bum"
         },
         "category": "martial",
         "group": "sonic",
@@ -16131,7 +16269,8 @@
       {
         "id": "boom_shot",
         "name": {
-          "en": "Boom Shot"
+          "en": "Boom Shot",
+          "pt": "Tiro bum"
         },
         "category": "martial",
         "group": "sonic",
@@ -16151,7 +16290,8 @@
       {
         "id": "breaching_gun",
         "name": {
-          "en": "Breaching Gun"
+          "en": "Breaching Gun",
+          "pt": "Arma de arrombamento"
         },
         "category": "martial",
         "group": "projectile",
@@ -16171,7 +16311,8 @@
       {
         "id": "card_slinger",
         "name": {
-          "en": "Card Slinger"
+          "en": "Card Slinger",
+          "pt": "Lançador de cartas"
         },
         "category": "advanced",
         "group": "dart",
@@ -16191,7 +16332,8 @@
       {
         "id": "chordpocalypse",
         "name": {
-          "en": "Chordpocalypse"
+          "en": "Chordpocalypse",
+          "pt": "Acordepocalipse"
         },
         "category": "advanced",
         "group": "sonic",
@@ -16211,7 +16353,8 @@
       {
         "id": "coil_rifle",
         "name": {
-          "en": "Coil Rifle"
+          "en": "Coil Rifle",
+          "pt": "Rifle de bobina"
         },
         "category": "martial",
         "group": "sniper",
@@ -16231,7 +16374,8 @@
       {
         "id": "crimson_claw",
         "name": {
-          "en": "Crimson Claw"
+          "en": "Crimson Claw",
+          "pt": "Garra carmesim"
         },
         "category": "martial",
         "group": "brawling",
@@ -16253,7 +16397,8 @@
       {
         "id": "crossbolter",
         "name": {
-          "en": "Crossbolter"
+          "en": "Crossbolter",
+          "pt": "Lança-virotes"
         },
         "category": "simple",
         "group": "crossbow",
@@ -16269,7 +16414,8 @@
       {
         "id": "cryo_carbine",
         "name": {
-          "en": "Cryo-carbine"
+          "en": "Cryo-carbine",
+          "pt": "Criocarabina"
         },
         "category": "martial",
         "group": "cryo",
@@ -16286,7 +16432,8 @@
       {
         "id": "cryopike",
         "name": {
-          "en": "Cryopike"
+          "en": "Cryopike",
+          "pt": "Criopique"
         },
         "category": "martial",
         "group": "polearm",
@@ -16306,7 +16453,8 @@
       {
         "id": "degeneration_derringer",
         "name": {
-          "en": "Degeneration Derringer"
+          "en": "Degeneration Derringer",
+          "pt": "Derringer de degeneração"
         },
         "category": "simple",
         "group": "corrosive",
@@ -16324,7 +16472,8 @@
       {
         "id": "dirge_pistol",
         "name": {
-          "en": "Dirge Pistol"
+          "en": "Dirge Pistol",
+          "pt": "Pistola fúnebre"
         },
         "category": "simple",
         "group": "sonic",
@@ -16341,7 +16490,8 @@
       {
         "id": "disc_thrower",
         "name": {
-          "en": "Disc Thrower"
+          "en": "Disc Thrower",
+          "pt": "Lançador de discos"
         },
         "category": "unarmed",
         "group": "dart",
@@ -16360,7 +16510,8 @@
       {
         "id": "disintegration_lash",
         "name": {
-          "en": "Disintegration Lash"
+          "en": "Disintegration Lash",
+          "pt": "Chicote desintegrador"
         },
         "category": "advanced",
         "group": "corrosive",
@@ -16380,7 +16531,8 @@
       {
         "id": "disintegration_rifle",
         "name": {
-          "en": "Disintegration Rifle"
+          "en": "Disintegration Rifle",
+          "pt": "Rifle desintegrador"
         },
         "category": "martial",
         "group": "sniper",
@@ -16402,7 +16554,8 @@
       {
         "id": "doshko",
         "name": {
-          "en": "Doshko"
+          "en": "Doshko",
+          "pt": "Doshko"
         },
         "category": "martial",
         "group": "axe",
@@ -16419,7 +16572,8 @@
       {
         "id": "dueling_sword",
         "name": {
-          "en": "Dueling Sword"
+          "en": "Dueling Sword",
+          "pt": "Espada de duelo"
         },
         "category": "martial",
         "group": "sword",
@@ -16435,7 +16589,8 @@
       {
         "id": "electroflail",
         "name": {
-          "en": "Electroflail"
+          "en": "Electroflail",
+          "pt": "Eletromangual"
         },
         "category": "martial",
         "group": "flail",
@@ -16456,7 +16611,8 @@
       {
         "id": "fangblade",
         "name": {
-          "en": "Fangblade"
+          "en": "Fangblade",
+          "pt": "Lâmina-presa"
         },
         "category": "martial",
         "group": "axe",
@@ -16474,7 +16630,8 @@
       {
         "id": "fist",
         "name": {
-          "en": "Fist"
+          "en": "Fist",
+          "pt": "Punho"
         },
         "category": "unarmed",
         "group": "brawling",
@@ -16492,7 +16649,8 @@
       {
         "id": "flamethrower",
         "name": {
-          "en": "Flamethrower"
+          "en": "Flamethrower",
+          "pt": "Lança-chamas"
         },
         "category": "martial",
         "group": "flame",
@@ -16510,7 +16668,8 @@
       {
         "id": "force_needle",
         "name": {
-          "en": "Force Needle"
+          "en": "Force Needle",
+          "pt": "Agulha de força"
         },
         "category": "martial",
         "group": "dart",
@@ -16531,7 +16690,8 @@
       {
         "id": "fractal_hook",
         "name": {
-          "en": "Fractal Hook"
+          "en": "Fractal Hook",
+          "pt": "Gancho fractal"
         },
         "category": "advanced",
         "group": "pick",
@@ -16549,7 +16709,8 @@
       {
         "id": "frostmaw",
         "name": {
-          "en": "Frostmaw"
+          "en": "Frostmaw",
+          "pt": "Bocarra gélida"
         },
         "category": "advanced",
         "group": "cryo",
@@ -16568,7 +16729,8 @@
       {
         "id": "frytech_rifle",
         "name": {
-          "en": "Frytech Rifle"
+          "en": "Frytech Rifle",
+          "pt": "Rifle frytech"
         },
         "category": "martial",
         "group": "shock",
@@ -16587,7 +16749,8 @@
       {
         "id": "grapnel_pick",
         "name": {
-          "en": "Grapnel Pick"
+          "en": "Grapnel Pick",
+          "pt": "Picareta-arpéu"
         },
         "category": "advanced",
         "group": "laser",
@@ -16607,7 +16770,8 @@
       {
         "id": "grindblade",
         "name": {
-          "en": "Grindblade"
+          "en": "Grindblade",
+          "pt": "Lâmina moedora"
         },
         "category": "advanced",
         "group": "sword",
@@ -16624,7 +16788,8 @@
       {
         "id": "gyrojet_pistol",
         "name": {
-          "en": "Gyrojet Pistol"
+          "en": "Gyrojet Pistol",
+          "pt": "Pistola girojato"
         },
         "category": "advanced",
         "group": "projectile",
@@ -16642,7 +16807,8 @@
       {
         "id": "hammer",
         "name": {
-          "en": "Hammer"
+          "en": "Hammer",
+          "pt": "Martelo"
         },
         "category": "martial",
         "group": "hammer",
@@ -16659,7 +16825,8 @@
       {
         "id": "honor_enforcer",
         "name": {
-          "en": "Honor Enforcer"
+          "en": "Honor Enforcer",
+          "pt": "Executor de honra"
         },
         "category": "unarmed",
         "group": "dart",
@@ -16678,7 +16845,8 @@
       {
         "id": "injection_rifle",
         "name": {
-          "en": "Injection Rifle"
+          "en": "Injection Rifle",
+          "pt": "Rifle de injeção"
         },
         "category": "martial",
         "group": "sniper",
@@ -16700,7 +16868,8 @@
       {
         "id": "injection_shotgun",
         "name": {
-          "en": "Injection Shotgun"
+          "en": "Injection Shotgun",
+          "pt": "Escopeta de injeção"
         },
         "category": "martial",
         "group": "dart",
@@ -16719,7 +16888,8 @@
       {
         "id": "ionized_slag_lobber",
         "name": {
-          "en": "Ionized Slag Lobber"
+          "en": "Ionized Slag Lobber",
+          "pt": "Lançador de escória ionizada"
         },
         "category": "martial",
         "group": "plasma",
@@ -16738,7 +16908,8 @@
       {
         "id": "knife",
         "name": {
-          "en": "Knife"
+          "en": "Knife",
+          "pt": "Faca"
         },
         "category": "simple",
         "group": "knife",
@@ -16757,7 +16928,8 @@
       {
         "id": "knuckle_sheller",
         "name": {
-          "en": "Knuckle Sheller"
+          "en": "Knuckle Sheller",
+          "pt": "Soqueira de cápsulas"
         },
         "category": "martial",
         "group": "projectile",
@@ -16777,7 +16949,8 @@
       {
         "id": "laser_pistol",
         "name": {
-          "en": "Laser Pistol"
+          "en": "Laser Pistol",
+          "pt": "Pistola laser"
         },
         "category": "simple",
         "group": "laser",
@@ -16793,7 +16966,8 @@
       {
         "id": "laser_rifle",
         "name": {
-          "en": "Laser Rifle"
+          "en": "Laser Rifle",
+          "pt": "Rifle laser"
         },
         "category": "simple",
         "group": "laser",
@@ -16809,7 +16983,8 @@
       {
         "id": "laserdisc",
         "name": {
-          "en": "Laserdisc"
+          "en": "Laserdisc",
+          "pt": "Disco laser"
         },
         "category": "martial",
         "group": "knife",
@@ -16827,7 +17002,8 @@
       {
         "id": "liquidator",
         "name": {
-          "en": "Liquidator"
+          "en": "Liquidator",
+          "pt": "Liquidificador"
         },
         "category": "martial",
         "group": "corrosive",
@@ -16845,7 +17021,8 @@
       {
         "id": "machine_gun",
         "name": {
-          "en": "Machine Gun"
+          "en": "Machine Gun",
+          "pt": "Metralhadora"
         },
         "category": "martial",
         "group": "projectile",
@@ -16862,7 +17039,8 @@
       {
         "id": "maglock_spine",
         "name": {
-          "en": "Maglock Spine"
+          "en": "Maglock Spine",
+          "pt": "Espinha maglock"
         },
         "category": "martial",
         "group": "pick",
@@ -16882,7 +17060,8 @@
       {
         "id": "magnet_directed_battleglove",
         "name": {
-          "en": "Magnet-Directed Battleglove"
+          "en": "Magnet-Directed Battleglove",
+          "pt": "Luva de batalha magnética"
         },
         "category": "simple",
         "group": "brawling",
@@ -16901,7 +17080,8 @@
       {
         "id": "magnetar_rifle",
         "name": {
-          "en": "Magnetar Rifle"
+          "en": "Magnetar Rifle",
+          "pt": "Rifle magnetar"
         },
         "category": "advanced",
         "group": "projectile",
@@ -16918,7 +17098,8 @@
       {
         "id": "mass_distributed_hammer",
         "name": {
-          "en": "Mass-Distributed Hammer"
+          "en": "Mass-Distributed Hammer",
+          "pt": "Martelo de massa distribuída"
         },
         "category": "martial",
         "group": "hammer",
@@ -16935,7 +17116,8 @@
       {
         "id": "molten_edge",
         "name": {
-          "en": "Molten Edge"
+          "en": "Molten Edge",
+          "pt": "Gume derretido"
         },
         "category": "simple",
         "group": "axe",
@@ -16953,7 +17135,8 @@
       {
         "id": "monowhip",
         "name": {
-          "en": "Monowhip"
+          "en": "Monowhip",
+          "pt": "Monochicote"
         },
         "category": "martial",
         "group": "flail",
@@ -16972,7 +17155,8 @@
       {
         "id": "nano_edge_rapier",
         "name": {
-          "en": "Nano-Edge Rapier"
+          "en": "Nano-Edge Rapier",
+          "pt": "Rapieira nanogume"
         },
         "category": "martial",
         "group": "sword",
@@ -16990,7 +17174,8 @@
       {
         "id": "neural_lash",
         "name": {
-          "en": "Neural Lash"
+          "en": "Neural Lash",
+          "pt": "Chicote neural"
         },
         "category": "martial",
         "group": "flail",
@@ -17009,7 +17194,8 @@
       {
         "id": "painglaive",
         "name": {
-          "en": "Painglaive"
+          "en": "Painglaive",
+          "pt": "Glaive da dor"
         },
         "category": "martial",
         "group": "polearm",
@@ -17027,7 +17213,8 @@
       {
         "id": "phase_cutlass",
         "name": {
-          "en": "Phase Cutlass"
+          "en": "Phase Cutlass",
+          "pt": "Cutelo de fase"
         },
         "category": "martial",
         "group": "sword",
@@ -17048,7 +17235,8 @@
       {
         "id": "phoboverge",
         "name": {
-          "en": "Phoboverge"
+          "en": "Phoboverge",
+          "pt": "Fobovara"
         },
         "category": "martial",
         "group": "mental",
@@ -17068,7 +17256,8 @@
       {
         "id": "plasma_cannon",
         "name": {
-          "en": "Plasma Cannon"
+          "en": "Plasma Cannon",
+          "pt": "Canhão de plasma"
         },
         "category": "advanced",
         "group": "plasma",
@@ -17086,7 +17275,8 @@
       {
         "id": "plasma_caster",
         "name": {
-          "en": "Plasma Caster"
+          "en": "Plasma Caster",
+          "pt": "Lança-plasma"
         },
         "category": "martial",
         "group": "plasma",
@@ -17103,7 +17293,8 @@
       {
         "id": "plasma_doshko",
         "name": {
-          "en": "Plasma Doshko"
+          "en": "Plasma Doshko",
+          "pt": "Doshko de plasma"
         },
         "category": "martial",
         "group": "axe",
@@ -17122,7 +17313,8 @@
       {
         "id": "plasma_spike",
         "name": {
-          "en": "Plasma Spike"
+          "en": "Plasma Spike",
+          "pt": "Estaca de plasma"
         },
         "category": "martial",
         "group": "spear",
@@ -17143,7 +17335,8 @@
       {
         "id": "plasma_sword",
         "name": {
-          "en": "Plasma Sword"
+          "en": "Plasma Sword",
+          "pt": "Espada de plasma"
         },
         "category": "martial",
         "group": "sword",
@@ -17160,7 +17353,8 @@
       {
         "id": "pneumatic_basher",
         "name": {
-          "en": "Pneumatic Basher"
+          "en": "Pneumatic Basher",
+          "pt": "Golpeador pneumático"
         },
         "category": "martial",
         "group": "laser",
@@ -17179,7 +17373,8 @@
       {
         "id": "polyglove",
         "name": {
-          "en": "Polyglove"
+          "en": "Polyglove",
+          "pt": "Poliluva"
         },
         "category": "martial",
         "group": "shock",
@@ -17197,7 +17392,8 @@
       {
         "id": "psyche_pistol",
         "name": {
-          "en": "Psyche Pistol"
+          "en": "Psyche Pistol",
+          "pt": "Pistola psíquica"
         },
         "category": "simple",
         "group": "mental",
@@ -17214,7 +17410,8 @@
       {
         "id": "pulse_gauntlet",
         "name": {
-          "en": "Pulse Gauntlet"
+          "en": "Pulse Gauntlet",
+          "pt": "Manopla de pulso"
         },
         "category": "martial",
         "group": "sonic",
@@ -17235,7 +17432,8 @@
       {
         "id": "pulsecaster_pistol",
         "name": {
-          "en": "Pulsecaster Pistol"
+          "en": "Pulsecaster Pistol",
+          "pt": "Pistola de pulso"
         },
         "category": "simple",
         "group": "shock",
@@ -17252,7 +17450,8 @@
       {
         "id": "puzzleblade",
         "name": {
-          "en": "Puzzleblade"
+          "en": "Puzzleblade",
+          "pt": "Lâmina-enigma"
         },
         "category": "simple",
         "group": "sword",
@@ -17269,7 +17468,8 @@
       {
         "id": "reaction_breacher",
         "name": {
-          "en": "Reaction Breacher"
+          "en": "Reaction Breacher",
+          "pt": "Rompedor reativo"
         },
         "category": "simple",
         "group": "projectile",
@@ -17287,7 +17487,8 @@
       {
         "id": "reverb_knife",
         "name": {
-          "en": "Reverb Knife"
+          "en": "Reverb Knife",
+          "pt": "Faca de reverberação"
         },
         "category": "simple",
         "group": "knife",
@@ -17308,7 +17509,8 @@
       {
         "id": "rotating_pistol",
         "name": {
-          "en": "Rotating Pistol"
+          "en": "Rotating Pistol",
+          "pt": "Pistola rotativa"
         },
         "category": "martial",
         "group": "projectile",
@@ -17327,7 +17529,8 @@
       {
         "id": "rotolaser",
         "name": {
-          "en": "Rotolaser"
+          "en": "Rotolaser",
+          "pt": "Rotolaser"
         },
         "category": "martial",
         "group": "laser",
@@ -17344,7 +17547,8 @@
       {
         "id": "runic_pick",
         "name": {
-          "en": "Runic Pick"
+          "en": "Runic Pick",
+          "pt": "Picareta rúnica"
         },
         "category": "martial",
         "group": "pick",
@@ -17363,7 +17567,8 @@
       {
         "id": "scattergun",
         "name": {
-          "en": "Scattergun"
+          "en": "Scattergun",
+          "pt": "Espalha-tiros"
         },
         "category": "simple",
         "group": "projectile",
@@ -17382,7 +17587,8 @@
       {
         "id": "screamer",
         "name": {
-          "en": "Screamer"
+          "en": "Screamer",
+          "pt": "Gritador"
         },
         "category": "advanced",
         "group": "sonic",
@@ -17400,7 +17606,8 @@
       {
         "id": "seeker_rifle",
         "name": {
-          "en": "Seeker Rifle"
+          "en": "Seeker Rifle",
+          "pt": "Rifle rastreador"
         },
         "category": "simple",
         "group": "sniper",
@@ -17418,7 +17625,8 @@
       {
         "id": "semi_auto_pistol",
         "name": {
-          "en": "Semi-Auto Pistol"
+          "en": "Semi-Auto Pistol",
+          "pt": "Pistola semiautomática"
         },
         "category": "simple",
         "group": "projectile",
@@ -17434,7 +17642,8 @@
       {
         "id": "shield_bash",
         "name": {
-          "en": "Shield Bash"
+          "en": "Shield Bash",
+          "pt": "Pancada de escudo"
         },
         "category": "martial",
         "group": "shield",
@@ -17447,7 +17656,8 @@
       {
         "id": "shirren_eye_rifle",
         "name": {
-          "en": "Shirren-Eye Rifle"
+          "en": "Shirren-Eye Rifle",
+          "pt": "Rifle olho-shirren"
         },
         "category": "martial",
         "group": "sniper",
@@ -17467,7 +17677,8 @@
       {
         "id": "shock_pad",
         "name": {
-          "en": "Shock Pad"
+          "en": "Shock Pad",
+          "pt": "Almofada de choque"
         },
         "category": "simple",
         "group": "shock",
@@ -17485,7 +17696,8 @@
       {
         "id": "shock_truncheon",
         "name": {
-          "en": "Shock Truncheon"
+          "en": "Shock Truncheon",
+          "pt": "Bastão de choque"
         },
         "category": "martial",
         "group": "club",
@@ -17505,7 +17717,8 @@
       {
         "id": "shooting_starknife",
         "name": {
-          "en": "Shooting Starknife"
+          "en": "Shooting Starknife",
+          "pt": "Faca-estrela cadente"
         },
         "category": "martial",
         "group": "knife",
@@ -17525,7 +17738,8 @@
       {
         "id": "shuriken_drone",
         "name": {
-          "en": "Shuriken Drone"
+          "en": "Shuriken Drone",
+          "pt": "Drone shuriken"
         },
         "category": "martial",
         "group": "dart",
@@ -17544,7 +17758,8 @@
       {
         "id": "singing_coil",
         "name": {
-          "en": "Singing Coil"
+          "en": "Singing Coil",
+          "pt": "Bobina cantante"
         },
         "category": "martial",
         "group": "shock",
@@ -17563,7 +17778,8 @@
       {
         "id": "singing_spear",
         "name": {
-          "en": "Singing Spear"
+          "en": "Singing Spear",
+          "pt": "Lança cantante"
         },
         "category": "martial",
         "group": "spear",
@@ -17584,7 +17800,8 @@
       {
         "id": "skitterstaff",
         "name": {
-          "en": "Skitterstaff"
+          "en": "Skitterstaff",
+          "pt": "Cajado skitter"
         },
         "category": "advanced",
         "group": "club",
@@ -17603,7 +17820,8 @@
       {
         "id": "skyfire_sword",
         "name": {
-          "en": "Skyfire Sword"
+          "en": "Skyfire Sword",
+          "pt": "Espada fogo-celeste"
         },
         "category": "advanced",
         "group": "flame",
@@ -17621,7 +17839,8 @@
       {
         "id": "skyfire_volt_caster",
         "name": {
-          "en": "Skyfire Volt Caster"
+          "en": "Skyfire Volt Caster",
+          "pt": "Lança-volts fogo-celeste"
         },
         "category": "unarmed",
         "group": "shock",
@@ -17638,7 +17857,8 @@
       {
         "id": "sonic_rifle",
         "name": {
-          "en": "Sonic Rifle"
+          "en": "Sonic Rifle",
+          "pt": "Rifle sônico"
         },
         "category": "simple",
         "group": "sonic",
@@ -17655,7 +17875,8 @@
       {
         "id": "spellcarver",
         "name": {
-          "en": "Spellcarver"
+          "en": "Spellcarver",
+          "pt": "Entalhador de magias"
         },
         "category": "martial",
         "group": "polearm",
@@ -17675,7 +17896,8 @@
       {
         "id": "starfall_pistol",
         "name": {
-          "en": "Starfall Pistol"
+          "en": "Starfall Pistol",
+          "pt": "Pistola queda-estelar"
         },
         "category": "advanced",
         "group": "plasma",
@@ -17693,7 +17915,8 @@
       {
         "id": "stellar_cannon",
         "name": {
-          "en": "Stellar Cannon"
+          "en": "Stellar Cannon",
+          "pt": "Canhão estelar"
         },
         "category": "martial",
         "group": "projectile",
@@ -17711,7 +17934,8 @@
       {
         "id": "streetsweeper",
         "name": {
-          "en": "Streetsweeper"
+          "en": "Streetsweeper",
+          "pt": "Varredor de ruas"
         },
         "category": "advanced",
         "group": "sonic",
@@ -17729,7 +17953,8 @@
       {
         "id": "subliminator",
         "name": {
-          "en": "Subliminator"
+          "en": "Subliminator",
+          "pt": "Subliminador"
         },
         "category": "martial",
         "group": "cryo",
@@ -17746,7 +17971,8 @@
       {
         "id": "supercharged_dynafan",
         "name": {
-          "en": "Supercharged Dynafan"
+          "en": "Supercharged Dynafan",
+          "pt": "Dinaleque supercarregado"
         },
         "category": "advanced",
         "group": "cryo",
@@ -17769,7 +17995,8 @@
       {
         "id": "syringe_skewer",
         "name": {
-          "en": "Syringe Skewer"
+          "en": "Syringe Skewer",
+          "pt": "Espeto-seringa"
         },
         "category": "simple",
         "group": "spear",
@@ -17786,7 +18013,8 @@
       {
         "id": "tailblade",
         "name": {
-          "en": "Tailblade"
+          "en": "Tailblade",
+          "pt": "Lâmina de cauda"
         },
         "category": "martial",
         "group": "knife",
@@ -17804,7 +18032,8 @@
       {
         "id": "talon",
         "name": {
-          "en": "Talon"
+          "en": "Talon",
+          "pt": "Garra"
         },
         "category": "martial",
         "group": "knife",
@@ -17824,7 +18053,8 @@
       {
         "id": "thermal_dynafan",
         "name": {
-          "en": "Thermal Dynafan"
+          "en": "Thermal Dynafan",
+          "pt": "Dinaleque térmico"
         },
         "category": "advanced",
         "group": "cryo",
@@ -17846,7 +18076,8 @@
       {
         "id": "unseen_saw",
         "name": {
-          "en": "Unseen Saw"
+          "en": "Unseen Saw",
+          "pt": "Serra invisível"
         },
         "category": "martial",
         "group": "axe",
@@ -17867,7 +18098,8 @@
       {
         "id": "void_cutlass",
         "name": {
-          "en": "Void Cutlass"
+          "en": "Void Cutlass",
+          "pt": "Cutelo do vazio"
         },
         "category": "martial",
         "group": "sword",
@@ -17888,7 +18120,8 @@
       {
         "id": "voltaic_rifle",
         "name": {
-          "en": "Voltaic Rifle"
+          "en": "Voltaic Rifle",
+          "pt": "Rifle voltaico"
         },
         "category": "martial",
         "group": "shock",
@@ -17906,7 +18139,8 @@
       {
         "id": "waspslicer",
         "name": {
-          "en": "Waspslicer"
+          "en": "Waspslicer",
+          "pt": "Corta-vespas"
         },
         "category": "simple",
         "group": "dart",
@@ -17924,7 +18158,8 @@
       {
         "id": "zero_cannon",
         "name": {
-          "en": "Zero Cannon"
+          "en": "Zero Cannon",
+          "pt": "Canhão zero"
         },
         "category": "martial",
         "group": "cryo",
@@ -17942,7 +18177,8 @@
       {
         "id": "zero_knife",
         "name": {
-          "en": "Zero Knife"
+          "en": "Zero Knife",
+          "pt": "Faca zero"
         },
         "category": "simple",
         "group": "cryo",
@@ -17961,7 +18197,8 @@
       {
         "id": "zero_pistol",
         "name": {
-          "en": "Zero Pistol"
+          "en": "Zero Pistol",
+          "pt": "Pistola zero"
         },
         "category": "simple",
         "group": "cryo",
@@ -18012,7 +18249,8 @@
       {
         "id": "drifter_s_jacket",
         "name": {
-          "en": "Drifter's Jacket"
+          "en": "Drifter's Jacket",
+          "pt": "Jaqueta de andarilho"
         },
         "category": "unarmored",
         "acBonus": 0,
@@ -18026,7 +18264,8 @@
       {
         "id": "flight_suit",
         "name": {
-          "en": "Flight Suit"
+          "en": "Flight Suit",
+          "pt": "Traje de voo"
         },
         "category": "unarmored",
         "acBonus": 0,
@@ -18039,7 +18278,8 @@
       {
         "id": "no_armor",
         "name": {
-          "en": "No Armor"
+          "en": "No Armor",
+          "pt": "Sem armadura"
         },
         "category": "unarmored",
         "acBonus": 0,
@@ -18051,7 +18291,8 @@
       {
         "id": "rescue_suit",
         "name": {
-          "en": "Rescue Suit"
+          "en": "Rescue Suit",
+          "pt": "Traje de resgate"
         },
         "category": "unarmored",
         "acBonus": 0,
@@ -18069,7 +18310,8 @@
       {
         "id": "abadarcorp_travel_suit",
         "name": {
-          "en": "Abadarcorp Travel Suit"
+          "en": "Abadarcorp Travel Suit",
+          "pt": "Traje de viagem AbadarCorp"
         },
         "category": "light",
         "acBonus": 1,
@@ -18083,7 +18325,8 @@
       {
         "id": "carbon_skin",
         "name": {
-          "en": "Carbon Skin"
+          "en": "Carbon Skin",
+          "pt": "Pele de carbono"
         },
         "category": "light",
         "acBonus": 1,
@@ -18097,7 +18340,8 @@
       {
         "id": "clandestine_suit",
         "name": {
-          "en": "Clandestine Suit"
+          "en": "Clandestine Suit",
+          "pt": "Traje clandestino"
         },
         "category": "light",
         "acBonus": 1,
@@ -18112,7 +18356,8 @@
       {
         "id": "estex_suit",
         "name": {
-          "en": "Estex Suit"
+          "en": "Estex Suit",
+          "pt": "Traje estex"
         },
         "category": "light",
         "acBonus": 1,
@@ -18128,7 +18373,8 @@
       {
         "id": "lucidity_shawl",
         "name": {
-          "en": "Lucidity Shawl"
+          "en": "Lucidity Shawl",
+          "pt": "Xale da lucidez"
         },
         "category": "light",
         "acBonus": 1,
@@ -18143,7 +18389,8 @@
       {
         "id": "second_skin",
         "name": {
-          "en": "Second Skin"
+          "en": "Second Skin",
+          "pt": "Segunda pele"
         },
         "category": "light",
         "acBonus": 1,
@@ -18159,7 +18406,8 @@
       {
         "id": "tempweave",
         "name": {
-          "en": "Tempweave"
+          "en": "Tempweave",
+          "pt": "Tecido térmico"
         },
         "category": "light",
         "acBonus": 1,
@@ -18173,7 +18421,8 @@
       {
         "id": "archon_armor",
         "name": {
-          "en": "Archon Armor"
+          "en": "Archon Armor",
+          "pt": "Armadura arconte"
         },
         "category": "light",
         "acBonus": 2,
@@ -18188,7 +18437,8 @@
       {
         "id": "armored_coat",
         "name": {
-          "en": "Armored Coat"
+          "en": "Armored Coat",
+          "pt": "Casaco blindado"
         },
         "category": "light",
         "acBonus": 2,
@@ -18204,7 +18454,8 @@
       {
         "id": "evolutionary_armor",
         "name": {
-          "en": "Evolutionary Armor"
+          "en": "Evolutionary Armor",
+          "pt": "Armadura evolutiva"
         },
         "category": "light",
         "acBonus": 2,
@@ -18219,7 +18470,8 @@
       {
         "id": "hardlight_series",
         "name": {
-          "en": "Hardlight Series"
+          "en": "Hardlight Series",
+          "pt": "Série luz sólida"
         },
         "category": "light",
         "acBonus": 2,
@@ -18235,7 +18487,8 @@
       {
         "id": "microcord_armor",
         "name": {
-          "en": "Microcord Armor"
+          "en": "Microcord Armor",
+          "pt": "Armadura de microcorda"
         },
         "category": "light",
         "acBonus": 2,
@@ -18249,7 +18502,8 @@
       {
         "id": "nanosuit",
         "name": {
-          "en": "Nanosuit"
+          "en": "Nanosuit",
+          "pt": "Nanotraje"
         },
         "category": "light",
         "acBonus": 2,
@@ -18265,7 +18519,8 @@
       {
         "id": "quilted_armor",
         "name": {
-          "en": "Quilted Armor"
+          "en": "Quilted Armor",
+          "pt": "Armadura acolchoada"
         },
         "category": "light",
         "acBonus": 2,
@@ -18280,7 +18535,8 @@
       {
         "id": "rocketeer_armor",
         "name": {
-          "en": "Rocketeer Armor"
+          "en": "Rocketeer Armor",
+          "pt": "Armadura de foguetista"
         },
         "category": "light",
         "acBonus": 2,
@@ -18297,7 +18553,8 @@
       {
         "id": "veskarium_brigandine",
         "name": {
-          "en": "Veskarium Brigandine"
+          "en": "Veskarium Brigandine",
+          "pt": "Brigantina do Veskarium"
         },
         "category": "light",
         "acBonus": 2,
@@ -18314,7 +18571,8 @@
       {
         "id": "carapace_armor",
         "name": {
-          "en": "Carapace Armor"
+          "en": "Carapace Armor",
+          "pt": "Armadura de carapaça"
         },
         "category": "light",
         "acBonus": 3,
@@ -18329,7 +18587,8 @@
       {
         "id": "carvesong",
         "name": {
-          "en": "Carvesong"
+          "en": "Carvesong",
+          "pt": "Canto entalhado"
         },
         "category": "light",
         "acBonus": 3,
@@ -18345,7 +18604,8 @@
       {
         "id": "defrex_hide",
         "name": {
-          "en": "Defrex Hide"
+          "en": "Defrex Hide",
+          "pt": "Couro de defrex"
         },
         "category": "medium",
         "acBonus": 3,
@@ -18360,7 +18620,8 @@
       {
         "id": "mageplate",
         "name": {
-          "en": "Mageplate"
+          "en": "Mageplate",
+          "pt": "Placa arcana"
         },
         "category": "medium",
         "acBonus": 3,
@@ -18376,7 +18637,8 @@
       {
         "id": "retrieval_harness",
         "name": {
-          "en": "Retrieval Harness"
+          "en": "Retrieval Harness",
+          "pt": "Arnês de resgate"
         },
         "category": "medium",
         "acBonus": 3,
@@ -18394,7 +18656,8 @@
       {
         "id": "sensory_amplification_suit",
         "name": {
-          "en": "Sensory Amplification Suit"
+          "en": "Sensory Amplification Suit",
+          "pt": "Traje de amplificação sensorial"
         },
         "category": "medium",
         "acBonus": 3,
@@ -18410,7 +18673,8 @@
       {
         "id": "shotalashu_armor",
         "name": {
-          "en": "Shotalashu Armor"
+          "en": "Shotalashu Armor",
+          "pt": "Armadura shotalashu"
         },
         "category": "medium",
         "acBonus": 3,
@@ -18425,7 +18689,8 @@
       {
         "id": "skyfire_armor",
         "name": {
-          "en": "Skyfire Armor"
+          "en": "Skyfire Armor",
+          "pt": "Armadura fogo-celeste"
         },
         "category": "medium",
         "acBonus": 3,
@@ -18441,7 +18706,8 @@
       {
         "id": "aeon_guard_battle_dress",
         "name": {
-          "en": "Aeon Guard Battle Dress"
+          "en": "Aeon Guard Battle Dress",
+          "pt": "Traje de batalha da Guarda Éon"
         },
         "category": "medium",
         "acBonus": 4,
@@ -18460,7 +18726,8 @@
       {
         "id": "aquavarius_armor",
         "name": {
-          "en": "Aquavarius Armor"
+          "en": "Aquavarius Armor",
+          "pt": "Armadura aquavarius"
         },
         "category": "medium",
         "acBonus": 4,
@@ -18477,7 +18744,8 @@
       {
         "id": "freebooter_armor",
         "name": {
-          "en": "Freebooter Armor"
+          "en": "Freebooter Armor",
+          "pt": "Armadura de corsário"
         },
         "category": "medium",
         "acBonus": 4,
@@ -18492,7 +18760,8 @@
       {
         "id": "swarmsuit",
         "name": {
-          "en": "Swarmsuit"
+          "en": "Swarmsuit",
+          "pt": "Traje-enxame"
         },
         "category": "medium",
         "acBonus": 4,
@@ -18509,7 +18778,8 @@
       {
         "id": "bonecowl_armor",
         "name": {
-          "en": "Bonecowl Armor"
+          "en": "Bonecowl Armor",
+          "pt": "Armadura capuz-de-osso"
         },
         "category": "heavy",
         "acBonus": 5,
@@ -18527,7 +18797,8 @@
       {
         "id": "defiance_series",
         "name": {
-          "en": "Defiance Series"
+          "en": "Defiance Series",
+          "pt": "Série desafio"
         },
         "category": "heavy",
         "acBonus": 5,
@@ -18542,7 +18813,8 @@
       {
         "id": "hellknight_plate",
         "name": {
-          "en": "Hellknight Plate"
+          "en": "Hellknight Plate",
+          "pt": "Placa de cavaleiro infernal"
         },
         "category": "heavy",
         "acBonus": 5,
@@ -18561,7 +18833,8 @@
       {
         "id": "hidden_soldier_armor",
         "name": {
-          "en": "Hidden Soldier Armor"
+          "en": "Hidden Soldier Armor",
+          "pt": "Armadura do soldado oculto"
         },
         "category": "heavy",
         "acBonus": 5,
@@ -18577,7 +18850,8 @@
       {
         "id": "thinplate",
         "name": {
-          "en": "Thinplate"
+          "en": "Thinplate",
+          "pt": "Placa fina"
         },
         "category": "heavy",
         "acBonus": 5,
@@ -18592,7 +18866,8 @@
       {
         "id": "aegis_series",
         "name": {
-          "en": "Aegis Series"
+          "en": "Aegis Series",
+          "pt": "Série égide"
         },
         "category": "heavy",
         "acBonus": 6,
@@ -18608,7 +18883,8 @@
       {
         "id": "kyokor_plating",
         "name": {
-          "en": "Kyokor Plating"
+          "en": "Kyokor Plating",
+          "pt": "Blindagem kyokor"
         },
         "category": "heavy",
         "acBonus": 6,
@@ -18624,7 +18900,8 @@
       {
         "id": "med_shell",
         "name": {
-          "en": "MED-Shell"
+          "en": "MED-Shell",
+          "pt": "Casca MED"
         },
         "category": "heavy",
         "acBonus": 6,
@@ -18641,7 +18918,8 @@
       {
         "id": "veskarium_imperial_plate",
         "name": {
-          "en": "Veskarium Imperial Plate"
+          "en": "Veskarium Imperial Plate",
+          "pt": "Placa imperial do Veskarium"
         },
         "category": "heavy",
         "acBonus": 6,
@@ -18657,7 +18935,8 @@
       {
         "id": "myrmidon_siegebreaker_plate",
         "name": {
-          "en": "Myrmidon Siegebreaker Plate"
+          "en": "Myrmidon Siegebreaker Plate",
+          "pt": "Placa quebra-cerco mirmidão"
         },
         "category": "heavy",
         "acBonus": 7,
@@ -18677,7 +18956,8 @@
       {
         "id": "stormbreaker_armor",
         "name": {
-          "en": "Stormbreaker Armor"
+          "en": "Stormbreaker Armor",
+          "pt": "Armadura quebra-tormenta"
         },
         "category": "heavy",
         "acBonus": 7,
@@ -19153,6 +19433,205 @@
       "count": 4,
       "maxPerAttribute": 1,
       "partialAbove": 4
+    }
+  },
+  "currency": {
+    "units": [
+      {
+        "id": "credits",
+        "name": {
+          "pt": "Créditos",
+          "en": "Credits"
+        },
+        "abbr": {
+          "pt": "c",
+          "en": "c"
+        },
+        "value": 1
+      }
+    ],
+    "starting": 150,
+    "startingText": {
+      "pt": "150 créditos",
+      "en": "150 credits"
+    }
+  },
+  "creatureAbilityGlossary": {
+    "all-around vision": {
+      "pt": "Enxerga em todas as direções ao mesmo tempo; não pode ser flanqueada.",
+      "en": "Sees in all directions at once; can't be flanked."
+    },
+    "aquatic ambush": {
+      "pt": "[1 ação] Escondida na água, nada até Natação + 3 m na direção de um alvo que não a detectou e faz um Golpe; o alvo fica desprevenido contra ele.",
+      "en": "[1 action] Hidden in water, swims up to Swim Speed + 10 ft toward an unaware target and Strikes; the target is off-guard."
+    },
+    "area fire": {
+      "pt": "[1-2 ações] Ataque em explosão, linha ou cone: cada criatura na área faz Reflexos básico contra a CD. Se vier de arma, gasta munição.",
+      "en": "[1-2 actions] Burst, line or cone attack: each creature in the area attempts a basic Reflex save. Weapons spend ammunition."
+    },
+    "at-will spells": {
+      "pt": "Conjura as magias indicadas quantas vezes quiser, sem gastar espaços.",
+      "en": "Casts the listed spells at will, without slots."
+    },
+    "aura": {
+      "pt": "Efeito automático numa emanação ao redor; afeta quem entra ou começa o turno nela, no máximo uma vez por rodada.",
+      "en": "Automatic effect in an emanation; affects those entering or starting their turn in it, once per round."
+    },
+    "auto-fire": {
+      "pt": "[2 ações] Atinge todos num cone sem jogada de ataque; cada alvo faz Reflexos básico contra a CD. Gasta munição por alvo.",
+      "en": "[2 actions] Hits everyone in a cone with no attack roll; each target attempts a basic Reflex save. Spends ammo per target."
+    },
+    "change shape": {
+      "pt": "[1 ação] Muda de forma indefinidamente; conta como disfarce (+4 de status na CD de Enganação). Não ganha habilidades da forma copiada.",
+      "en": "[1 action] Changes shape indefinitely; counts as a disguise (+4 status to Deception DC). Gains no special abilities of the copied form."
+    },
+    "constant spells": {
+      "pt": "Magia sempre ativa, sem precisar conjurar. Se for contra-atacada, pode reativá-la com as ações normais.",
+      "en": "A spell that's always active. If countered, it can be reactivated with the normal actions."
+    },
+    "constrict": {
+      "pt": "Causa o dano indicado a quem estiver agarrado ou contido; cada alvo faz Fortitude básico.",
+      "en": "Deals the listed damage to grabbed or restrained creatures; each attempts a basic Fortitude save."
+    },
+    "darkvision": {
+      "pt": "Enxerga no escuro e na penumbra, em preto e branco.",
+      "en": "Sees in darkness and dim light, in black and white."
+    },
+    "disease": {
+      "pt": "A vítima faz Fortitude ou contrai a doença (nível igual ao da criatura).",
+      "en": "The victim attempts Fortitude or contracts the disease (level equals the creature's)."
+    },
+    "engulf": {
+      "pt": "[2 ações] Passa até o dobro do Deslocamento pelos espaços dos alvos; quem falhar em Reflexos fica engolfado (agarrado, lento 1, sem ar) e sofre dano.",
+      "en": "[2 actions] Strides up to double Speed through targets; those failing Reflex are engulfed (grabbed, slowed 1, holding breath) and take damage."
+    },
+    "fast healing": {
+      "pt": "Recupera os PV indicados no início de cada turno.",
+      "en": "Regains the listed HP at the start of each turn."
+    },
+    "ferocity": {
+      "pt": "[Reação] Ao cair a 0 PV, fica com 1 PV e ferido +1. Não funciona com ferido 3.",
+      "en": "[Reaction] When reduced to 0 HP, stays at 1 HP and wounded +1. Not usable at wounded 3."
+    },
+    "frightful presence": {
+      "pt": "Aura: quem entra pela primeira vez faz Vontade (sucesso: amedrontado 1; falha: 2; falha crítica: 4). Imune por 1 minuto depois.",
+      "en": "Aura: first entry requires a Will save (success frightened 1, failure 2, critical failure 4). Immune for 1 minute after."
+    },
+    "grab": {
+      "pt": "[1 ação] Depois de um Golpe com Agarrar, tenta Agarrar com a parte do corpo que acertou; não conta para ataques múltiplos.",
+      "en": "[1 action] After a Strike with Grab, attempts to Grapple with that body part; doesn't count toward MAP."
+    },
+    "greater constrict": {
+      "pt": "[1 ação] Como Constringir, mas quem falha em Fortitude fica inconsciente.",
+      "en": "[1 action] Like Constrict, but a failed Fortitude save knocks the target unconscious."
+    },
+    "hover": {
+      "pt": "O deslocamento terrestre é pairando a até 1,5 m do chão; não é voo.",
+      "en": "Land Speed is hovering up to 5 ft above the ground; not flight."
+    },
+    "improved grab": {
+      "pt": "Usa Agarrar como ação livre ao acertar o ataque indicado.",
+      "en": "Uses Grab as a free action on a hit with the listed attack."
+    },
+    "improved knockdown": {
+      "pt": "Usa Derrubar como ação livre ao acertar o ataque indicado.",
+      "en": "Uses Knockdown as a free action on a hit with the listed attack."
+    },
+    "improved push": {
+      "pt": "Usa Empurrar como ação livre ao acertar o ataque indicado.",
+      "en": "Uses Push as a free action on a hit with the listed attack."
+    },
+    "knockdown": {
+      "pt": "[1 ação] Depois de um Golpe com Derrubar, tenta Rasteira; não conta para ataques múltiplos.",
+      "en": "[1 action] After a Strike with Knockdown, attempts to Trip; doesn't count toward MAP."
+    },
+    "lifesense": {
+      "pt": "Sente a energia vital de vivos e mortos-vivos dentro do alcance.",
+      "en": "Senses the life force of living and undead creatures within range."
+    },
+    "light blindness": {
+      "pt": "Na primeira exposição à luz forte fica cega até o fim do próximo turno; enquanto estiver na luz forte, fica ofuscada.",
+      "en": "On first exposure to bright light it's blinded until the end of its next turn; dazzled while in bright light."
+    },
+    "low-light vision": {
+      "pt": "Enxerga na penumbra como se fosse luz forte.",
+      "en": "Sees in dim light as if it were bright light."
+    },
+    "no breath": {
+      "pt": "Não respira; imune a efeitos que exigem respiração.",
+      "en": "Doesn't breathe; immune to effects that require breathing."
+    },
+    "no vision": {
+      "pt": "Não tem visão; imune a efeitos visuais e depende de outros sentidos.",
+      "en": "Has no vision; immune to visual effects and relies on other senses."
+    },
+    "poison": {
+      "pt": "A vítima faz Fortitude para não ficar envenenada (nível igual ao da criatura).",
+      "en": "The victim attempts Fortitude to avoid being poisoned (level equals the creature's)."
+    },
+    "pull": {
+      "pt": "[1 ação] Depois de um Golpe com Puxar, tenta Reposicionar o alvo para perto; não conta para ataques múltiplos.",
+      "en": "[1 action] After a Strike with Pull, attempts to Reposition the target closer; doesn't count toward MAP."
+    },
+    "push": {
+      "pt": "[1 ação] Depois de um Golpe com Empurrar, tenta Empurrar o alvo para longe; não conta para ataques múltiplos.",
+      "en": "[1 action] After a Strike with Push, attempts to Shove the target away; doesn't count toward MAP."
+    },
+    "reactive strike": {
+      "pt": "[Reação] Quando alguém no alcance manipula, se move, ataca à distância ou sai de um quadrado, faz um Golpe corpo a corpo; crítico contra manipular interrompe.",
+      "en": "[Reaction] When a creature in reach manipulates, moves, makes a ranged attack or leaves a square, makes a melee Strike; a critical hit disrupts manipulate actions."
+    },
+    "regeneration": {
+      "pt": "Recupera PV no início do turno e não passa de morrendo 3; o tipo de dano indicado desliga a regeneração até o fim do próximo turno.",
+      "en": "Regains HP at the start of its turn and can't go past dying 3; the listed damage type disables it until the end of its next turn."
+    },
+    "rend": {
+      "pt": "[1 ação] Depois de acertar o mesmo inimigo com dois Golpes seguidos do tipo indicado, causa o dano daquele Golpe de novo.",
+      "en": "[1 action] After two consecutive hits on the same foe with the listed Strike, deals that Strike's damage again."
+    },
+    "scent": {
+      "pt": "Detecta criaturas e objetos pelo cheiro (sentido impreciso).",
+      "en": "Detects creatures and objects by smell (imprecise sense)."
+    },
+    "shield block": {
+      "pt": "[Reação] Com escudo erguido, reduz o dano físico pela Dureza do escudo; o resto vai para a criatura e o escudo.",
+      "en": "[Reaction] With a raised shield, reduces physical damage by the shield's Hardness; the rest goes to the creature and shield."
+    },
+    "stench": {
+      "pt": "Aura: quem entra ou começa o turno faz Fortitude; falha: enjoado 1; falha crítica: também lento 1. Imune por 1 minuto depois.",
+      "en": "Aura: entering or starting a turn requires Fortitude; failure sickened 1, critical failure also slowed 1. Immune for 1 minute after."
+    },
+    "swallow whole": {
+      "pt": "[1 ação] Tenta engolir alguém agarrado (Atletismo contra CD de Reflexos); a vítima fica agarrada, lenta 1, sem ar e sofre dano.",
+      "en": "[1 action] Tries to swallow a grabbed creature (Athletics vs Reflex DC); the victim is grabbed, slowed 1, holding breath and takes damage."
+    },
+    "swarm mind": {
+      "pt": "Sem mente individual: imune a efeitos mentais de alvos específicos, mas afetada por efeitos mentais de área.",
+      "en": "No individual mind: immune to single-target mental effects but affected by area mental effects."
+    },
+    "telepathy": {
+      "pt": "Comunica-se mentalmente com quem compartilha um idioma, dentro do alcance.",
+      "en": "Communicates mentally with creatures that share a language, within range."
+    },
+    "throw rock": {
+      "pt": "[1 ação] Pega ou saca uma pedra e faz um Golpe à distância.",
+      "en": "[1 action] Picks up or draws a rock and makes a ranged Strike."
+    },
+    "trample": {
+      "pt": "[3 ações] Passa até o dobro do Deslocamento atropelando quem atravessa; cada alvo faz Reflexos básico contra o dano.",
+      "en": "[3 actions] Strides up to double Speed trampling those it passes; each attempts a basic Reflex save."
+    },
+    "tremorsense": {
+      "pt": "Sente vibrações pelo chão (sentido impreciso).",
+      "en": "Senses vibrations through the ground (imprecise sense)."
+    },
+    "void healing": {
+      "pt": "Curada por vazio, ferida por vitalidade.",
+      "en": "Healed by void, harmed by vitality."
+    },
+    "wavesense": {
+      "pt": "Sente movimento na água (sentido impreciso).",
+      "en": "Senses movement in water (imprecise sense)."
     }
   }
 }

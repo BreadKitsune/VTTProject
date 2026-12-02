@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n.dart';
@@ -93,6 +94,39 @@ class _InventoryGridState extends State<InventoryGrid> {
     setState(() {});
   }
 
+  /// Dinheiro: uma caixa por moeda (D&D/PF: cobre, prata, ouro, platina; SF: créditos).
+  Widget _money(AppStrings s) => Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          const Icon(Icons.payments_outlined, size: 18, color: HubColors.gold),
+          Text(s.t('inv.money'), style: const TextStyle(color: HubColors.textMuted)),
+          for (final u in e.currencyUnits)
+            SizedBox(
+              width: 92,
+              child: TextFormField(
+                key: ValueKey('money-${c.id}-${u['id']}-${c.money[u['id']] ?? 0}'),
+                initialValue: '${c.money['${u['id']}'] ?? 0}',
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  isDense: true,
+                  labelText: s.pick(u['name']),
+                  suffixText: s.pick(u['abbr']),
+                ),
+                onChanged: (v) {
+                  final n = int.tryParse(v) ?? 0;
+                  if (n == 0) {
+                    c.money.remove('${u['id']}');
+                  } else {
+                    c.money['${u['id']}'] = n;
+                  }
+                  widget.onChanged();
+                },
+              ),
+            ),
+        ]),
+      );
+
   String _details(AppStrings s, Map<String, dynamic> item) => [
         describeItem(s, e, item),
         if (item['weight'] != null) '${item['weight']} $_unit',
@@ -138,12 +172,15 @@ class _InventoryGridState extends State<InventoryGrid> {
         if (e.maxInvested > 0)
           Text(s.t('inv.investedCount', {'n': '${e.investedCount(c)}', 'max': '${e.maxInvested}'}),
               style: const TextStyle(color: HubColors.textMuted)),
-        IconButton(
-          tooltip: s.t('inv.add'),
-          icon: const Icon(Icons.add_box_outlined, color: HubColors.gold),
-          onPressed: _add,
-        ),
+        // Só o mestre põe itens novos; jogadores recebem do mestre ou compram na criação.
+        if (widget.isDm)
+          IconButton(
+            tooltip: s.t('inv.add'),
+            icon: const Icon(Icons.add_box_outlined, color: HubColors.gold),
+            onPressed: _add,
+          ),
       ]),
+      if (e.currencyUnits.isNotEmpty) _money(s),
       const SizedBox(height: 6),
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,

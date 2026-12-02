@@ -60,6 +60,14 @@ void main() {
           await tester.tap(find.text('Manual'));
           await tester.pump();
         }
+        // PF2e/SF2e: a loja do dinheiro inicial vem antes de concluir a ficha.
+        if (find.text('Comprar equipamento').evaluate().isNotEmpty) {
+          await tester.ensureVisible(find.text('Comprar equipamento'));
+          await tester.tap(find.text('Comprar equipamento'));
+          await tester.pump(const Duration(milliseconds: 300));
+          await tester.tap(find.text('Concluir compras'));
+          await tester.pump(const Duration(milliseconds: 300));
+        }
         await tester.tap(find.text('Confirmar'));
         await tester.pump(const Duration(milliseconds: 400));
 
@@ -95,10 +103,16 @@ void main() {
         expect((save.campaign['characters'] as List).length, 1);
 
         if (size.width > 1000) {
-          // Hotbar: "Testes" abre os atributos; FOR abre o menu com as perícias ligadas.
-          await tester.tap(find.descendant(of: find.byType(ActionBar), matching: find.text('Testes')));
-          await tester.pump(const Duration(milliseconds: 400));
-          await tester.tap(find.text('FOR').last);
+          // Mestre sem token selecionado: sem hotbar.
+          expect(find.byType(ActionBar), findsNothing);
+          // Menu do atributo FOR (o mesmo que a hotbar abre em "Testes").
+          final sheetW = tester.widget<CharacterSheet>(find.byType(CharacterSheet).first);
+          showAttributeMenu(tester.element(find.byType(CharacterSheet).first),
+              engine: sheetW.engine,
+              character: sheetW.character,
+              attributeId: 'str',
+              onRoll: sheetW.onRoll,
+              onChanged: sheetW.onChanged);
           await tester.pump(const Duration(milliseconds: 400));
           final dialog = find.byType(AlertDialog);
           expect(find.descendant(of: dialog, matching: find.text('Atletismo')), findsOneWidget);

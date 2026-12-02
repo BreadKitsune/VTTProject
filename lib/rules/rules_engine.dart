@@ -892,6 +892,52 @@ class RulesEngine {
     ];
   }
 
+  // ---------- Dinheiro (`currency` no JSON) ----------
+
+  Map<String, dynamic> get currencyCfg => system.mapOf('currency');
+  List<Map<String, dynamic>> get currencyUnits => ((currencyCfg['units'] as List?) ?? const [])
+      .whereType<Map>()
+      .map((e) => Map<String, dynamic>.from(e))
+      .toList();
+
+  /// Dinheiro inicial na menor unidade (PF2e: 1500 pc = 15 po; SF2e: 150 créditos).
+  int? get startingMoney => (currencyCfg['starting'] as num?)?.toInt();
+
+  /// Total do personagem na menor unidade.
+  int moneyTotal(Character c) => currencyUnits.fold(
+      0, (a, u) => a + (c.money['${u['id']}'] ?? 0) * ((u['value'] as num?) ?? 1).toInt());
+
+  /// Troca o dinheiro por [total] (na menor unidade), nas maiores moedas possíveis
+  /// (sem usar electro na 5e).
+  void setMoneyTotal(Character c, int total) {
+    c.money.clear();
+    var left = total < 0 ? 0 : total;
+    final units = currencyUnits.where((u) => u['id'] != 'ep' && u['id'] != 'pp').toList()
+      ..sort((a, b) => ((b['value'] as num?) ?? 1).compareTo((a['value'] as num?) ?? 1));
+    for (final u in units) {
+      final v = ((u['value'] as num?) ?? 1).toInt();
+      final n = left ~/ v;
+      if (n > 0) c.money['${u['id']}'] = n;
+      left -= n * v;
+    }
+  }
+
+  /// "15 po 3 pp" / "150 c" a partir de um valor na menor unidade.
+  String formatMoney(int total, String Function(Object?) pick) {
+    if (total <= 0) return '0 ${pick((currencyUnits.firstOrNull?['abbr']))}';
+    final units = currencyUnits.where((u) => u['id'] != 'ep' && u['id'] != 'pp').toList()
+      ..sort((a, b) => ((b['value'] as num?) ?? 1).compareTo((a['value'] as num?) ?? 1));
+    var left = total;
+    final parts = <String>[];
+    for (final u in units) {
+      final v = ((u['value'] as num?) ?? 1).toInt();
+      final n = left ~/ v;
+      if (n > 0) parts.add('$n ${pick(u['abbr'])}');
+      left -= n * v;
+    }
+    return parts.join(' ');
+  }
+
   /// Ações básicas da hotbar (`basicActions` no JSON).
   List<Map<String, dynamic>> get basicActions => system.listOf('basicActions');
 

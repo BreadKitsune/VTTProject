@@ -1103,28 +1103,32 @@
         {
           "id": "bomber",
           "name": {
-            "en": "Bomber"
+            "en": "Bomber",
+            "pt": "Bombardeiro"
           },
           "features": []
         },
         {
           "id": "chirurgeon",
           "name": {
-            "en": "Chirurgeon"
+            "en": "Chirurgeon",
+            "pt": "Cirurgião"
           },
           "features": []
         },
         {
           "id": "mutagenist",
           "name": {
-            "en": "Mutagenist"
+            "en": "Mutagenist",
+            "pt": "Mutagenista"
           },
           "features": []
         },
         {
           "id": "toxicologist",
           "name": {
-            "en": "Toxicologist"
+            "en": "Toxicologist",
+            "pt": "Toxicologista"
           },
           "features": []
         }
@@ -1381,42 +1385,48 @@
         {
           "id": "animal",
           "name": {
-            "en": "Animal"
+            "en": "Animal",
+            "pt": "Animal"
           },
           "features": []
         },
         {
           "id": "dragon",
           "name": {
-            "en": "Dragon"
+            "en": "Dragon",
+            "pt": "Dragão"
           },
           "features": []
         },
         {
           "id": "fury",
           "name": {
-            "en": "Fury"
+            "en": "Fury",
+            "pt": "Fúria"
           },
           "features": []
         },
         {
           "id": "giant",
           "name": {
-            "en": "Giant"
+            "en": "Giant",
+            "pt": "Gigante"
           },
           "features": []
         },
         {
           "id": "spirit",
           "name": {
-            "en": "Spirit"
+            "en": "Spirit",
+            "pt": "Espírito"
           },
           "features": []
         },
         {
           "id": "superstition",
           "name": {
-            "en": "Superstition"
+            "en": "Superstition",
+            "pt": "Superstição"
           },
           "features": []
         }
@@ -1652,28 +1662,32 @@
         {
           "id": "enigma",
           "name": {
-            "en": "Enigma"
+            "en": "Enigma",
+            "pt": "Enigma"
           },
           "features": []
         },
         {
           "id": "maestro",
           "name": {
-            "en": "Maestro"
+            "en": "Maestro",
+            "pt": "Maestro"
           },
           "features": []
         },
         {
           "id": "polymath",
           "name": {
-            "en": "Polymath"
+            "en": "Polymath",
+            "pt": "Polímata"
           },
           "features": []
         },
         {
           "id": "warrior",
           "name": {
-            "en": "Warrior"
+            "en": "Warrior",
+            "pt": "Guerreiro"
           },
           "features": []
         }
@@ -1955,42 +1969,48 @@
         {
           "id": "grandeur",
           "name": {
-            "en": "Grandeur"
+            "en": "Grandeur",
+            "pt": "Grandeza"
           },
           "features": []
         },
         {
           "id": "justice",
           "name": {
-            "en": "Justice"
+            "en": "Justice",
+            "pt": "Justiça"
           },
           "features": []
         },
         {
           "id": "liberation",
           "name": {
-            "en": "Liberation"
+            "en": "Liberation",
+            "pt": "Libertação"
           },
           "features": []
         },
         {
           "id": "desecration",
           "name": {
-            "en": "Desecration"
+            "en": "Desecration",
+            "pt": "Profanação"
           },
           "features": []
         },
         {
           "id": "iniquity",
           "name": {
-            "en": "Iniquity"
+            "en": "Iniquity",
+            "pt": "Iniquidade"
           },
           "features": []
         },
         {
           "id": "obedience",
           "name": {
-            "en": "Obedience"
+            "en": "Obedience",
+            "pt": "Obediência"
           },
           "features": []
         }
@@ -2164,14 +2184,16 @@
         {
           "id": "cloistered_cleric",
           "name": {
-            "en": "Cloistered Cleric"
+            "en": "Cloistered Cleric",
+            "pt": "Clérigo enclausurado"
           },
           "features": []
         },
         {
           "id": "warpriest",
           "name": {
-            "en": "Warpriest"
+            "en": "Warpriest",
+            "pt": "Sacerdote de guerra"
           },
           "features": []
         }
@@ -2414,28 +2436,32 @@
         {
           "id": "animal",
           "name": {
-            "en": "Animal"
+            "en": "Animal",
+            "pt": "Animal"
           },
           "features": []
         },
         {
           "id": "leaf",
           "name": {
-            "en": "Leaf"
+            "en": "Leaf",
+            "pt": "Folha"
           },
           "features": []
         },
         {
           "id": "storm",
           "name": {
-            "en": "Storm"
+            "en": "Storm",
+            "pt": "Tempestade"
           },
           "features": []
         },
         {
           "id": "untamed",
           "name": {
-            "en": "Untamed"
+            "en": "Untamed",
+            "pt": "Indomado"
           },
           "features": []
         }
@@ -2937,28 +2963,32 @@
         {
           "id": "alchemical_sciences",
           "name": {
-            "en": "Alchemical Sciences"
+            "en": "Alchemical Sciences",
+            "pt": "Ciências alquímicas"
           },
           "features": []
         },
         {
           "id": "empiricism",
           "name": {
-            "en": "Empiricism"
+            "en": "Empiricism",
+            "pt": "Empirismo"
           },
           "features": []
         },
         {
           "id": "forensic_medicine",
           "name": {
-            "en": "Forensic Medicine"
+            "en": "Forensic Medicine",
+            "pt": "Medicina forense"
           },
           "features": []
         },
         {
           "id": "interrogation",
           "name": {
-            "en": "Interrogation"
+            "en": "Interrogation",
+            "pt": "Interrogatório"
           },
           "features": []
         }
@@ -3497,7 +3527,8 @@
         {
           "id": "life",
           "name": {
-            "en": "Life"
+            "en": "Life",
+            "pt": "Vida"
           },
           "description": {
             "en": "The never-ending flow of life force within living beings is palpable to you."
@@ -3507,7 +3538,8 @@
         {
           "id": "lore",
           "name": {
-            "en": "Lore"
+            "en": "Lore",
+            "pt": "Conhecimento"
           },
           "description": {
             "en": "Knowledge and information come freely to you."
@@ -3793,21 +3825,24 @@
         {
           "id": "flurry",
           "name": {
-            "en": "Flurry"
+            "en": "Flurry",
+            "pt": "Rajada"
           },
           "features": []
         },
         {
           "id": "precision",
           "name": {
-            "en": "Precision"
+            "en": "Precision",
+            "pt": "Precisão"
           },
           "features": []
         },
         {
           "id": "outwit",
           "name": {
-            "en": "Outwit"
+            "en": "Outwit",
+            "pt": "Astúcia"
           },
           "features": []
         }
@@ -4071,28 +4106,32 @@
         {
           "id": "ruffian",
           "name": {
-            "en": "Ruffian"
+            "en": "Ruffian",
+            "pt": "Rufião"
           },
           "features": []
         },
         {
           "id": "scoundrel",
           "name": {
-            "en": "Scoundrel"
+            "en": "Scoundrel",
+            "pt": "Canalha"
           },
           "features": []
         },
         {
           "id": "thief",
           "name": {
-            "en": "Thief"
+            "en": "Thief",
+            "pt": "Ladrão"
           },
           "features": []
         },
         {
           "id": "mastermind",
           "name": {
-            "en": "Mastermind"
+            "en": "Mastermind",
+            "pt": "Mentor"
           },
           "features": []
         }
@@ -4350,7 +4389,8 @@
         {
           "id": "draconic",
           "name": {
-            "en": "Draconic"
+            "en": "Draconic",
+            "pt": "Dracônica"
           },
           "description": {
             "en": "The blood of dragons flows through your veins. These beasts are both fearsome in combat and skilled at magic."
@@ -4360,7 +4400,8 @@
         {
           "id": "elemental",
           "name": {
-            "en": "Elemental"
+            "en": "Elemental",
+            "pt": "Elemental"
           },
           "description": {
             "en": "An elemental influence has imbued your blood with primal fury. You are granted different sorcerous gift spells and damage type from blood magic …"
@@ -4712,35 +4753,40 @@
         {
           "id": "battledancer",
           "name": {
-            "en": "Battledancer"
+            "en": "Battledancer",
+            "pt": "Dançarino de batalha"
           },
           "features": []
         },
         {
           "id": "braggart",
           "name": {
-            "en": "Braggart"
+            "en": "Braggart",
+            "pt": "Fanfarrão"
           },
           "features": []
         },
         {
           "id": "fencer",
           "name": {
-            "en": "Fencer"
+            "en": "Fencer",
+            "pt": "Esgrimista"
           },
           "features": []
         },
         {
           "id": "gymnast",
           "name": {
-            "en": "Gymnast"
+            "en": "Gymnast",
+            "pt": "Ginasta"
           },
           "features": []
         },
         {
           "id": "wit",
           "name": {
-            "en": "Wit"
+            "en": "Wit",
+            "pt": "Espirituoso"
           },
           "features": []
         }
@@ -19072,6 +19118,56 @@
           "cost": ""
         }
       ]
+    },
+    {
+      "id": "creatures",
+      "icon": "pest_control",
+      "name": {
+        "pt": "Criaturas (mestre)",
+        "en": "Creatures (GM)"
+      },
+      "entries": [
+        {
+          "name": {
+            "pt": "Criar uma criatura",
+            "en": "Building a creature"
+          },
+          "text": {
+            "pt": "1) Conceito: papel na história e no combate. 2) Estatísticas: nível, tamanho, traços, atributos, Percepção, perícias, CA, salvamentos, PV, defesas, deslocamento, ataques e magias. 3) Habilidades que mostram a identidade da criatura. 4) Revisão: simule alguns turnos. Use valores de referência do nível (de cima para baixo) e compense uma estatística extrema com fraquezas em outra.",
+            "en": "1) Concept: story and combat role. 2) Statistics: level, size, traits, attributes, Perception, skills, AC, saves, HP, defenses, speeds, Strikes and spells. 3) Abilities that show its identity. 4) Review: simulate a few turns. Use the level's benchmark values (top-down) and offset any extreme stat with a weakness elsewhere."
+          }
+        },
+        {
+          "name": {
+            "pt": "Funções",
+            "en": "Roles"
+          },
+          "text": {
+            "pt": "Bruto: muitos PV, Fortitude e dano altos, CA moderada/baixa. Soldado: CA alta/extrema, ataques altos. Atirador: Percepção e Destreza altas, ataques à distância fortes, poucos PV. Móvel: Reflexos altos e deslocamento acima da média. Conjurador: CD de magia alta, Vontade alta, poucos PV. Especialista: muitas perícias boas. Atacante mágico: ataque e magias moderadas.",
+            "en": "Brute: lots of HP, high Fortitude and damage, moderate/low AC. Soldier: high/extreme AC, high attacks. Sniper: high Perception and Dexterity, strong ranged attacks, low HP. Skirmisher: high Reflex and above-average speed. Spellcaster: high spell DC and Will, low HP. Skill paragon: many good skills. Magical striker: attack plus moderate spells."
+          }
+        },
+        {
+          "name": {
+            "pt": "Economia de ações",
+            "en": "Action economy"
+          },
+          "text": {
+            "pt": "3 ações por turno. Ação única: benefício curto. Duas ações: atividade principal. Três ações: excepcional. Reação: gatilho claro. Não dê habilidades demais.",
+            "en": "3 actions per turn. One action: small benefit. Two: main activity. Three: exceptional. Reaction: clear trigger. Don't give too many abilities."
+          }
+        },
+        {
+          "name": {
+            "pt": "Forte e fraca",
+            "en": "Elite and weak"
+          },
+          "text": {
+            "pt": "Forte: nível +1 (+2 se -1 ou 0), +2 em CA, ataques, CDs, salvamentos, Percepção, perícias e dano; PV +10 (nível 1 ou menos), +15 (2-4), +20 (5-19), +30 (20+). Fraca: o contrário. Não aplique repetidamente.",
+            "en": "Elite: level +1 (+2 if -1 or 0), +2 to AC, attacks, DCs, saves, Perception, skills and damage; HP +10 (level 1 or lower), +15 (2-4), +20 (5-19), +30 (20+). Weak: the reverse. Don't stack them."
+          }
+        }
+      ]
     }
   ],
   "abilityGeneration": {
@@ -19306,6 +19402,241 @@
       "count": 4,
       "maxPerAttribute": 1,
       "partialAbove": 4
+    }
+  },
+  "currency": {
+    "units": [
+      {
+        "id": "cp",
+        "name": {
+          "pt": "Cobre",
+          "en": "Copper"
+        },
+        "abbr": {
+          "pt": "pc",
+          "en": "cp"
+        },
+        "value": 1
+      },
+      {
+        "id": "sp",
+        "name": {
+          "pt": "Prata",
+          "en": "Silver"
+        },
+        "abbr": {
+          "pt": "pp",
+          "en": "sp"
+        },
+        "value": 10
+      },
+      {
+        "id": "gp",
+        "name": {
+          "pt": "Ouro",
+          "en": "Gold"
+        },
+        "abbr": {
+          "pt": "po",
+          "en": "gp"
+        },
+        "value": 100
+      },
+      {
+        "id": "pp",
+        "name": {
+          "pt": "Platina",
+          "en": "Platinum"
+        },
+        "abbr": {
+          "pt": "pl",
+          "en": "pp"
+        },
+        "value": 1000
+      }
+    ],
+    "starting": 1500,
+    "startingText": {
+      "pt": "15 peças de ouro",
+      "en": "15 gold pieces"
+    }
+  },
+  "creatureAbilityGlossary": {
+    "all-around vision": {
+      "pt": "Enxerga em todas as direções ao mesmo tempo; não pode ser flanqueada.",
+      "en": "Sees in all directions at once; can't be flanked."
+    },
+    "aquatic ambush": {
+      "pt": "[1 ação] Escondida na água, nada até Natação + 3 m na direção de um alvo que não a detectou e faz um Golpe; o alvo fica desprevenido contra ele.",
+      "en": "[1 action] Hidden in water, swims up to Swim Speed + 10 ft toward an unaware target and Strikes; the target is off-guard."
+    },
+    "area fire": {
+      "pt": "[1-2 ações] Ataque em explosão, linha ou cone: cada criatura na área faz Reflexos básico contra a CD. Se vier de arma, gasta munição.",
+      "en": "[1-2 actions] Burst, line or cone attack: each creature in the area attempts a basic Reflex save. Weapons spend ammunition."
+    },
+    "at-will spells": {
+      "pt": "Conjura as magias indicadas quantas vezes quiser, sem gastar espaços.",
+      "en": "Casts the listed spells at will, without slots."
+    },
+    "aura": {
+      "pt": "Efeito automático numa emanação ao redor; afeta quem entra ou começa o turno nela, no máximo uma vez por rodada.",
+      "en": "Automatic effect in an emanation; affects those entering or starting their turn in it, once per round."
+    },
+    "auto-fire": {
+      "pt": "[2 ações] Atinge todos num cone sem jogada de ataque; cada alvo faz Reflexos básico contra a CD. Gasta munição por alvo.",
+      "en": "[2 actions] Hits everyone in a cone with no attack roll; each target attempts a basic Reflex save. Spends ammo per target."
+    },
+    "change shape": {
+      "pt": "[1 ação] Muda de forma indefinidamente; conta como disfarce (+4 de status na CD de Enganação). Não ganha habilidades da forma copiada.",
+      "en": "[1 action] Changes shape indefinitely; counts as a disguise (+4 status to Deception DC). Gains no special abilities of the copied form."
+    },
+    "constant spells": {
+      "pt": "Magia sempre ativa, sem precisar conjurar. Se for contra-atacada, pode reativá-la com as ações normais.",
+      "en": "A spell that's always active. If countered, it can be reactivated with the normal actions."
+    },
+    "constrict": {
+      "pt": "Causa o dano indicado a quem estiver agarrado ou contido; cada alvo faz Fortitude básico.",
+      "en": "Deals the listed damage to grabbed or restrained creatures; each attempts a basic Fortitude save."
+    },
+    "darkvision": {
+      "pt": "Enxerga no escuro e na penumbra, em preto e branco.",
+      "en": "Sees in darkness and dim light, in black and white."
+    },
+    "disease": {
+      "pt": "A vítima faz Fortitude ou contrai a doença (nível igual ao da criatura).",
+      "en": "The victim attempts Fortitude or contracts the disease (level equals the creature's)."
+    },
+    "engulf": {
+      "pt": "[2 ações] Passa até o dobro do Deslocamento pelos espaços dos alvos; quem falhar em Reflexos fica engolfado (agarrado, lento 1, sem ar) e sofre dano.",
+      "en": "[2 actions] Strides up to double Speed through targets; those failing Reflex are engulfed (grabbed, slowed 1, holding breath) and take damage."
+    },
+    "fast healing": {
+      "pt": "Recupera os PV indicados no início de cada turno.",
+      "en": "Regains the listed HP at the start of each turn."
+    },
+    "ferocity": {
+      "pt": "[Reação] Ao cair a 0 PV, fica com 1 PV e ferido +1. Não funciona com ferido 3.",
+      "en": "[Reaction] When reduced to 0 HP, stays at 1 HP and wounded +1. Not usable at wounded 3."
+    },
+    "frightful presence": {
+      "pt": "Aura: quem entra pela primeira vez faz Vontade (sucesso: amedrontado 1; falha: 2; falha crítica: 4). Imune por 1 minuto depois.",
+      "en": "Aura: first entry requires a Will save (success frightened 1, failure 2, critical failure 4). Immune for 1 minute after."
+    },
+    "grab": {
+      "pt": "[1 ação] Depois de um Golpe com Agarrar, tenta Agarrar com a parte do corpo que acertou; não conta para ataques múltiplos.",
+      "en": "[1 action] After a Strike with Grab, attempts to Grapple with that body part; doesn't count toward MAP."
+    },
+    "greater constrict": {
+      "pt": "[1 ação] Como Constringir, mas quem falha em Fortitude fica inconsciente.",
+      "en": "[1 action] Like Constrict, but a failed Fortitude save knocks the target unconscious."
+    },
+    "hover": {
+      "pt": "O deslocamento terrestre é pairando a até 1,5 m do chão; não é voo.",
+      "en": "Land Speed is hovering up to 5 ft above the ground; not flight."
+    },
+    "improved grab": {
+      "pt": "Usa Agarrar como ação livre ao acertar o ataque indicado.",
+      "en": "Uses Grab as a free action on a hit with the listed attack."
+    },
+    "improved knockdown": {
+      "pt": "Usa Derrubar como ação livre ao acertar o ataque indicado.",
+      "en": "Uses Knockdown as a free action on a hit with the listed attack."
+    },
+    "improved push": {
+      "pt": "Usa Empurrar como ação livre ao acertar o ataque indicado.",
+      "en": "Uses Push as a free action on a hit with the listed attack."
+    },
+    "knockdown": {
+      "pt": "[1 ação] Depois de um Golpe com Derrubar, tenta Rasteira; não conta para ataques múltiplos.",
+      "en": "[1 action] After a Strike with Knockdown, attempts to Trip; doesn't count toward MAP."
+    },
+    "lifesense": {
+      "pt": "Sente a energia vital de vivos e mortos-vivos dentro do alcance.",
+      "en": "Senses the life force of living and undead creatures within range."
+    },
+    "light blindness": {
+      "pt": "Na primeira exposição à luz forte fica cega até o fim do próximo turno; enquanto estiver na luz forte, fica ofuscada.",
+      "en": "On first exposure to bright light it's blinded until the end of its next turn; dazzled while in bright light."
+    },
+    "low-light vision": {
+      "pt": "Enxerga na penumbra como se fosse luz forte.",
+      "en": "Sees in dim light as if it were bright light."
+    },
+    "no breath": {
+      "pt": "Não respira; imune a efeitos que exigem respiração.",
+      "en": "Doesn't breathe; immune to effects that require breathing."
+    },
+    "no vision": {
+      "pt": "Não tem visão; imune a efeitos visuais e depende de outros sentidos.",
+      "en": "Has no vision; immune to visual effects and relies on other senses."
+    },
+    "poison": {
+      "pt": "A vítima faz Fortitude para não ficar envenenada (nível igual ao da criatura).",
+      "en": "The victim attempts Fortitude to avoid being poisoned (level equals the creature's)."
+    },
+    "pull": {
+      "pt": "[1 ação] Depois de um Golpe com Puxar, tenta Reposicionar o alvo para perto; não conta para ataques múltiplos.",
+      "en": "[1 action] After a Strike with Pull, attempts to Reposition the target closer; doesn't count toward MAP."
+    },
+    "push": {
+      "pt": "[1 ação] Depois de um Golpe com Empurrar, tenta Empurrar o alvo para longe; não conta para ataques múltiplos.",
+      "en": "[1 action] After a Strike with Push, attempts to Shove the target away; doesn't count toward MAP."
+    },
+    "reactive strike": {
+      "pt": "[Reação] Quando alguém no alcance manipula, se move, ataca à distância ou sai de um quadrado, faz um Golpe corpo a corpo; crítico contra manipular interrompe.",
+      "en": "[Reaction] When a creature in reach manipulates, moves, makes a ranged attack or leaves a square, makes a melee Strike; a critical hit disrupts manipulate actions."
+    },
+    "regeneration": {
+      "pt": "Recupera PV no início do turno e não passa de morrendo 3; o tipo de dano indicado desliga a regeneração até o fim do próximo turno.",
+      "en": "Regains HP at the start of its turn and can't go past dying 3; the listed damage type disables it until the end of its next turn."
+    },
+    "rend": {
+      "pt": "[1 ação] Depois de acertar o mesmo inimigo com dois Golpes seguidos do tipo indicado, causa o dano daquele Golpe de novo.",
+      "en": "[1 action] After two consecutive hits on the same foe with the listed Strike, deals that Strike's damage again."
+    },
+    "scent": {
+      "pt": "Detecta criaturas e objetos pelo cheiro (sentido impreciso).",
+      "en": "Detects creatures and objects by smell (imprecise sense)."
+    },
+    "shield block": {
+      "pt": "[Reação] Com escudo erguido, reduz o dano físico pela Dureza do escudo; o resto vai para a criatura e o escudo.",
+      "en": "[Reaction] With a raised shield, reduces physical damage by the shield's Hardness; the rest goes to the creature and shield."
+    },
+    "stench": {
+      "pt": "Aura: quem entra ou começa o turno faz Fortitude; falha: enjoado 1; falha crítica: também lento 1. Imune por 1 minuto depois.",
+      "en": "Aura: entering or starting a turn requires Fortitude; failure sickened 1, critical failure also slowed 1. Immune for 1 minute after."
+    },
+    "swallow whole": {
+      "pt": "[1 ação] Tenta engolir alguém agarrado (Atletismo contra CD de Reflexos); a vítima fica agarrada, lenta 1, sem ar e sofre dano.",
+      "en": "[1 action] Tries to swallow a grabbed creature (Athletics vs Reflex DC); the victim is grabbed, slowed 1, holding breath and takes damage."
+    },
+    "swarm mind": {
+      "pt": "Sem mente individual: imune a efeitos mentais de alvos específicos, mas afetada por efeitos mentais de área.",
+      "en": "No individual mind: immune to single-target mental effects but affected by area mental effects."
+    },
+    "telepathy": {
+      "pt": "Comunica-se mentalmente com quem compartilha um idioma, dentro do alcance.",
+      "en": "Communicates mentally with creatures that share a language, within range."
+    },
+    "throw rock": {
+      "pt": "[1 ação] Pega ou saca uma pedra e faz um Golpe à distância.",
+      "en": "[1 action] Picks up or draws a rock and makes a ranged Strike."
+    },
+    "trample": {
+      "pt": "[3 ações] Passa até o dobro do Deslocamento atropelando quem atravessa; cada alvo faz Reflexos básico contra o dano.",
+      "en": "[3 actions] Strides up to double Speed trampling those it passes; each attempts a basic Reflex save."
+    },
+    "tremorsense": {
+      "pt": "Sente vibrações pelo chão (sentido impreciso).",
+      "en": "Senses vibrations through the ground (imprecise sense)."
+    },
+    "void healing": {
+      "pt": "Curada por vazio, ferida por vitalidade.",
+      "en": "Healed by void, harmed by vitality."
+    },
+    "wavesense": {
+      "pt": "Sente movimento na água (sentido impreciso).",
+      "en": "Senses movement in water (imprecise sense)."
     }
   }
 }

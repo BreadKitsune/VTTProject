@@ -100,6 +100,9 @@ class Character {
   /// com `custom: true` e os campos da magia).
   final List<Map<String, dynamic>> spells = [];
 
+  /// Dinheiro por moeda (ex.: {"gp": 15, "sp": 3} ou {"credits": 150}).
+  final Map<String, int> money = {};
+
   /// Talentos escolhidos no level up: {id?, name, type, level, summary}.
   final List<Map<String, dynamic>> feats = [];
 
@@ -152,6 +155,7 @@ class Character {
         'features': features,
         'spells': spells,
         'feats': feats,
+        'money': money,
         'partialBoosts': partialBoosts.toList(),
         'slotsUsed': slotsUsed,
         'hp': hp,
@@ -204,6 +208,7 @@ class Character {
     c.features.addAll(maps(j['features']));
     c.spells.addAll(maps(j['spells']));
     c.feats.addAll(maps(j['feats']));
+    c.money.addAll(ints(j['money']));
     c.partialBoosts.addAll(((j['partialBoosts'] as List?) ?? const []).map((e) => '$e'));
     c.slotsUsed.addAll(ints(j['slotsUsed']));
     ((j['equipped'] as Map?) ?? const {})

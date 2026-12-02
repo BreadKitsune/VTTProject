@@ -8,6 +8,7 @@ import '../../core/l10n.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
+import '../items/item_compendium.dart';
 import '../widgets/hub_widgets.dart';
 import 'character_sheet.dart' show signed;
 
@@ -54,6 +55,48 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
   /// Imagens escolhidas (token e retrato).
   String? _tokenImage;
   String? _portraitImage;
+
+  /// Equipamento inicial: compras (PF/SF, com dinheiro inicial) ou kit (5e).
+  ItemCatalog? _catalog;
+  List<Map<String, dynamic>>? _bought;
+  int _change = 0;
+  String? _packId;
+
+  bool get _usesShop => e.startingMoney != null;
+  bool get _usesKits => e.system.raw['startingEquipment'] is Map;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_catalog == null && (_usesKits || _usesShop)) {
+      ItemCatalog.load(e.system.id).then((c) {
+        if (mounted) setState(() => _catalog = c);
+      });
+    }
+  }
+
+  /// Pacotes de equipamento da 5e (itens do compêndio com conteúdo).
+  List<Map<String, dynamic>> get _packs =>
+      (_catalog?.items ?? const []).where((i) => ((i['contents'] as List?) ?? const []).isNotEmpty).toList();
+
+  /// Itens que entram no inventário na criação.
+  List<Map<String, dynamic>> _startingItems(AppStrings s) {
+    final cat = _catalog;
+    if (_usesShop) return _bought ?? const [];
+    if (!_usesKits || cat == null) return const [];
+    final out = <Map<String, dynamic>>[];
+    final start = (e.system.raw['startingEquipment'] as Map)[_classId] as Map?;
+    for (final x in ((start?['fixed'] as List?) ?? const []).whereType<Map>()) {
+      final it = cat.byId('${x['id']}');
+      if (it != null) out.add(compendiumToInventory(e, s, it, qty: (x['qty'] as num?)?.toInt() ?? 1));
+    }
+    final pack = cat.byId(_packId ?? '');
+    for (final x in ((pack?['contents'] as List?) ?? const []).whereType<Map>()) {
+      final it = cat.byId('${x['id']}');
+      if (it != null) out.add(compendiumToInventory(e, s, it, qty: (x['qty'] as num?)?.toInt() ?? 1));
+    }
+    return out;
+  }
 
   RulesEngine get e => widget.engine;
   List<String> get _attrIds => [for (final a in e.system.attributes) a['id'] as String];
@@ -155,6 +198,8 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       if (_freeBoosts.length != _freeCount) return false;
       if (e.keyAttributes(_classId).isNotEmpty && _classKey == null) return false;
     }
+    // PF/SF: passar pela loja do dinheiro inicial antes de concluir.
+    if (_usesShop && _bought == null) return false;
     return true;
   }
 
@@ -170,6 +215,8 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
     c.tokenImage = _tokenImage;
     c.keyAttribute = _classKey ?? e.keyAttributes(_classId).firstOrNull;
     c.portraitImage = _portraitImage;
+    c.inventory.addAll(_startingItems(context.strings));
+    if (_usesShop) e.setMoneyTotal(c, _change);
     c.hp = e.maxHp(c);
     Navigator.pop<Character>(context, c);
   }
@@ -235,6 +282,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
                 Expanded(child: _imagePicker(s, s.t('gen.portrait'), _portraitImage, false, (v) => _portraitImage = v)),
               ]),
               if (e.generationMethods.isNotEmpty) ..._generation(s),
+              if (_usesShop || _usesKits) ..._equipment(s),
             ],
           ),
         ),
@@ -244,6 +292,69 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         FilledButton(onPressed: _valid ? _create : null, child: Text(s.t('common.confirm'))),
       ],
     );
+  }
+
+  List<Widget> _equipment(AppStrings s) {
+    final items = _startingItems(s);
+    return [
+      SectionTitle(s.t('gen.equipment')),
+      if (_usesShop) ...[
+        Text(s.t('gen.shopHint', {'money': s.pick(e.currencyCfg['startingText'])}),
+            style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+        const SizedBox(height: 6),
+        FilledButton.tonalIcon(
+          icon: const Icon(Icons.storefront),
+          label: Text(_bought == null ? s.t('gen.openShop') : s.t('gen.reopenShop')),
+          onPressed: () async {
+            final r = await showStartingShop(context, engine: e, budget: e.startingMoney!);
+            if (r != null) {
+              setState(() {
+                _bought = r.$1;
+                _change = r.$2;
+              });
+            }
+          },
+        ),
+        if (_bought != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(s.t('gen.change', {'money': e.formatMoney(_change, s.pick)}),
+                style: const TextStyle(color: HubColors.gold)),
+          ),
+      ],
+      if (_usesKits) ...[
+        Text(s.t('gen.kitsHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+        if (_catalog == null)
+          const LinearProgressIndicator()
+        else
+          DropdownButtonFormField<String?>(
+            initialValue: _packId,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: s.t('gen.pack')),
+            items: [
+              DropdownMenuItem(value: null, child: Text(s.t('gen.noPack'))),
+              for (final p in _packs) DropdownMenuItem(value: '${p['id']}', child: Text(itemName(s, p))),
+            ],
+            onChanged: (v) => setState(() => _packId = v),
+          ),
+        for (final c in ((((e.system.raw['startingEquipment'] as Map)[_classId] as Map?)?['choices'] as List?) ?? const []))
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('• $c', style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+          ),
+      ],
+      if (items.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Wrap(spacing: 4, runSpacing: 4, children: [
+            for (final i in items)
+              Chip(
+                visualDensity: VisualDensity.compact,
+                label: Text('${(i['qty'] as num? ?? 1) > 1 ? '${i['qty']}× ' : ''}${i['name']}', style: const TextStyle(fontSize: 11)),
+              ),
+          ]),
+        ),
+    ];
   }
 
   Widget _imagePicker(AppStrings s, String label, String? path, bool round, ValueChanged<String?> set) {
@@ -366,7 +477,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(children: [
           SizedBox(width: 120, child: Text(attrName(id))),
-          Expanded(child: control),
+          Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: control)),
           SizedBox(
             width: 70,
             child: Text('${finals[id]} (${signed(mod)})',
@@ -405,8 +516,9 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         for (final id in _attrIds)
           scoreRow(
             id,
-            Row(children: [
+            Row(mainAxisSize: MainAxisSize.min, children: [
               IconButton(
+                visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.remove_circle_outline),
                 onPressed: _scores[id]! > ((e.pointBuyCfg['min'] as num?) ?? 8)
                     ? () => setState(() => _scores[id] = _scores[id]! - 1)
@@ -414,6 +526,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
               ),
               Text('${_scores[id]}'),
               IconButton(
+                visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.add_circle_outline),
                 onPressed: _scores[id]! < ((e.pointBuyCfg['max'] as num?) ?? 15) &&
                         (e.pointBuyCost({..._scores, id: _scores[id]! + 1}) ?? 999) <= _budget

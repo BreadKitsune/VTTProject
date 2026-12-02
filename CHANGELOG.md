@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.0.0
+
+### Principais adições
+- **Compêndio de itens** na barra lateral para todos: 527 itens do Starfinder 2e, 657 do Pathfinder 2e e 599 do D&D 5e, com busca por tipo, preço, nível e a tabela de graus. Só o mestre entrega itens aos personagens.
+- **Dinheiro no inventário:** cobre, prata, (electro), ouro e platina no D&D e no Pathfinder; créditos no Starfinder.
+- **Equipamento inicial na criação de ficha:** kits iniciais no D&D 5e; loja com o dinheiro inicial no Pathfinder (15 po) e no Starfinder (150 créditos).
+- **Compêndio de criaturas com abas** Existentes, NPCs e Customizadas, e criação de NPCs e criaturas pelas regras de criação (nível + função: bruto, soldado, atirador, conjurador...).
+- **Hotbar do mestre segue o token selecionado:** personagem ou criatura (ataques com penalidade de ataques múltiplos, habilidades e ações); sem token, sem hotbar.
+
+### Outras adições
+- Glossário de 44 habilidades de criaturas em português e regras de criação de criaturas no painel de regras (Starfinder e Pathfinder).
+- A armadura vestida saiu da aba principal da ficha: agora é só pelo inventário.
+- Jogadores não adicionam itens no inventário (só o mestre).
+- Tradução para o português de armas, armaduras e traços do Starfinder 2e e das subclasses dos três sistemas.
+
 ## 1.1.0.0
 
 ### Principais adições

@@ -35,6 +35,7 @@ class TableView extends StatefulWidget {
     required this.selectedCharacterId,
     required this.onSelectCharacter,
     required this.onLog,
+    this.onSelectToken,
     this.isDm = true,
     this.playerName = 'DM',
   });
@@ -49,6 +50,9 @@ class TableView extends StatefulWidget {
   final ValueChanged<String?> onSelectCharacter;
   final void Function(Map<String, dynamic> entry) onLog;
 
+  /// Token selecionado mudou (a hotbar do mestre segue o token).
+  final ValueChanged<String?>? onSelectToken;
+
   /// Mestre vê tudo e edita; jogadores só movem os próprios tokens.
   final bool isDm;
   final String playerName;
@@ -59,6 +63,7 @@ class TableView extends StatefulWidget {
 
 class _TableViewState extends State<TableView> {
   String? _selectedToken;
+  String? _notifiedToken;
   final _transform = TransformationController();
   final _roller = DiceRoller();
 
@@ -456,6 +461,13 @@ class _TableViewState extends State<TableView> {
     final m = map;
     final visible = _visibleNow();
     final selected = m.tokens.where((t) => t.id == _selectedToken).firstOrNull;
+    if (selected?.id != _notifiedToken) {
+      _notifiedToken = selected?.id;
+      final id = _notifiedToken;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onSelectToken?.call(id);
+      });
+    }
     final order = ((_combat['order'] as List?) ?? const []).whereType<Map>().toList();
     final painting = _editing && ctl.tool != TableTool.light;
 

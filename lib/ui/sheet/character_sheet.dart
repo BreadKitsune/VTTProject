@@ -875,7 +875,6 @@ class _Armor extends StatelessWidget {
     final e = sheet.engine;
     final c = sheet.character;
     final cfg = e.armorCfg;
-    final categories = ((cfg['categories'] as List?) ?? const []).whereType<Map>().toList();
     final armor = e.armorOf(c);
     final shieldBonus = ((cfg['shield'] as Map?)?['bonus'] as num?) ?? 2;
     final vars = e.variables(c);
@@ -908,11 +907,6 @@ class _Armor extends StatelessWidget {
       return parts.join(' · ');
     }
 
-    void keepHp(VoidCallback change) {
-      change();
-      sheet.onChanged();
-    }
-
     final warnings = <String>[
       if (armor != null && !e.proficientIn(c, armor['category'] as String?) ||
           c.shield && !e.proficientIn(c, 'shield'))
@@ -926,43 +920,26 @@ class _Armor extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // A armadura e o escudo vêm só do inventário (espaços de armadura e
+        // mão secundária); aqui fica só o resumo.
         RuleTooltip(
           title: s.t('armor.title'),
           explanation: s.pick(cfg['rules']),
-          child: DropdownButtonFormField<String?>(
-            key: ValueKey('${c.id}-armor-${c.armorId}'),
-            initialValue: c.armorId,
-            isExpanded: true,
-            decoration: InputDecoration(labelText: s.t('armor.title'), isDense: true),
-            items: [
-              DropdownMenuItem(value: null, child: Text(s.t('armor.none'))),
-              for (final cat in categories)
-                for (final a in e.armorItems.where((a) => a['category'] == cat['id']))
-                  DropdownMenuItem(
-                    value: a['id'] as String,
-                    child: Text(
-                      '${s.pick(cat['name'])}: ${s.pick(a['name'])}  —  ${describe(a)}',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: e.proficientIn(c, a['category'] as String?)
-                            ? HubColors.text
-                            : HubColors.ember,
-                      ),
-                    ),
-                  ),
-            ],
-            onChanged: (v) => keepHp(() => c.armorId = v),
-          ),
+          child: Row(children: [
+            const Icon(Icons.shield_outlined, size: 18, color: HubColors.gold),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                armor == null
+                    ? '${s.t('armor.title')}: ${s.t('armor.none')}'
+                    : '${s.t('armor.title')}: ${e.armorItemOf(c)?['name'] ?? s.pick(armor['name'])}  —  ${describe(armor)}',
+                style: TextStyle(
+                    color: armor == null || e.proficientIn(c, armor['category'] as String?) ? HubColors.text : HubColors.ember),
+              ),
+            ),
+          ]),
         ),
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          dense: true,
-          value: c.shield,
-          title: Text(s.t('armor.shield', {'n': '$shieldBonus'}),
-              style: TextStyle(
-                  color: e.proficientIn(c, 'shield') ? HubColors.text : HubColors.ember)),
-          onChanged: (v) => keepHp(() => c.shield = v ?? false),
-        ),
+        Text(s.t('armor.fromInventory', {'n': '$shieldBonus'}), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
         if ((vars['unarmored.ac'] ?? 0) > (vars['armor.ac'] ?? 0))
           Text(s.t('armor.unarmored'), style: const TextStyle(color: HubColors.gold, fontSize: 12)),
         for (final w in warnings)

@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/l10n.dart';
 import '../games/bestiary.dart';
+import 'creature_creator.dart';
+import 'sheet/creature_bar.dart' show creatureAbilityText;
 import 'theme.dart';
 import 'widgets/hub_widgets.dart';
 
@@ -21,7 +23,13 @@ class BestiaryPanel extends StatefulWidget {
     required this.isDm,
     required this.present,
     required this.onRoll,
+    this.custom,
+    this.onCustomChanged,
   });
+
+  /// NPCs e criaturas customizadas desta campanha (`campaign['customCreatures']`).
+  final List<Map<String, dynamic>>? custom;
+  final VoidCallback? onCustomChanged;
 
   final String systemId;
   final bool isDm;
@@ -41,6 +49,9 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
   String _query = '';
   String? _adjust; // null, "weak" ou "elite"
   RangeValues? _levels;
+
+  /// Aba do mestre: "existing" (compêndio), "npc" ou "custom".
+  String _tab = 'existing';
 
   @override
   void initState() {
@@ -74,6 +85,20 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
       ]);
     }
 
+    final tabs = Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      child: SegmentedButton<String>(
+        segments: [
+          ButtonSegment(value: 'existing', label: Text(s.t('bestiary.tab.existing')), icon: const Icon(Icons.menu_book, size: 16)),
+          ButtonSegment(value: 'npc', label: Text(s.t('bestiary.tab.npc')), icon: const Icon(Icons.person, size: 16)),
+          ButtonSegment(value: 'custom', label: Text(s.t('bestiary.tab.custom')), icon: const Icon(Icons.build, size: 16)),
+        ],
+        selected: {_tab},
+        onSelectionChanged: (v) => setState(() => _tab = v.first),
+      ),
+    );
+    if (_tab != 'existing') return Column(children: [tabs, Expanded(child: _customList(context, b))]);
+
     final q = _query.toLowerCase();
     final lv = _levels;
     final list = b.creatures.where((c) {
@@ -90,8 +115,9 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
     final maxL = all.isEmpty ? 1.0 : all.reduce((a, b) => a > b ? a : b);
 
     return Column(children: [
+      tabs,
       Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
         child: TextField(
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.search),
@@ -144,6 +170,57 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
               _tile(context, paizo ? adjustCreature(list[i], _adjust) : list[i], paizo: paizo, draggable: true),
         ),
       ),
+    ]);
+  }
+
+  /// NPCs ou criaturas customizadas da campanha, com criar/editar/apagar.
+  Widget _customList(BuildContext context, Bestiary b) {
+    final s = context.strings;
+    final npc = _tab == 'npc';
+    final all = widget.custom ?? const [];
+    final list = all.where((c) => (c['npc'] == true) == npc).toList();
+    return ListView(padding: const EdgeInsets.all(8), children: [
+      Text(s.t(npc ? 'bestiary.npcHint' : 'bestiary.customHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+      const SizedBox(height: 6),
+      FilledButton.tonalIcon(
+        onPressed: widget.custom == null
+            ? null
+            : () async {
+                final c = await showCreatureEditor(context, bestiary: b, npc: npc);
+                if (c == null) return;
+                widget.custom!.add(c);
+                widget.onCustomChanged?.call();
+                setState(() {});
+              },
+        icon: const Icon(Icons.add),
+        label: Text(s.t(npc ? 'bestiary.newNpc' : 'bestiary.newCustom')),
+      ),
+      const SizedBox(height: 6),
+      for (final c in list)
+        Row(children: [
+          Expanded(child: _tile(context, c, paizo: b.paizo, draggable: true)),
+          IconButton(
+            tooltip: s.t('item.edit'),
+            icon: const Icon(Icons.edit, size: 18),
+            onPressed: () async {
+              final edited = await showCreatureEditor(context, bestiary: b, npc: npc, initial: c);
+              if (edited == null) return;
+              final i = widget.custom!.indexOf(c);
+              if (i >= 0) widget.custom![i] = edited;
+              widget.onCustomChanged?.call();
+              setState(() {});
+            },
+          ),
+          IconButton(
+            tooltip: s.t('saves.delete'),
+            icon: const Icon(Icons.delete_outline, size: 18, color: HubColors.ember),
+            onPressed: () {
+              widget.custom!.remove(c);
+              widget.onCustomChanged?.call();
+              setState(() {});
+            },
+          ),
+        ]),
     ]);
   }
 
@@ -292,7 +369,7 @@ Future<void> showCreatureSheet(BuildContext context, Map<String, dynamic> c,
             if (((c['abilities'] as List?) ?? const []).isNotEmpty) ...[
               SectionTitle(s.t('bestiary.abilities')),
               for (final a in ((c['abilities'] as List?) ?? const []).whereType<Map>())
-                kv('${a['name']}', '${a['text'] ?? ''}'.isEmpty ? '—' : '${a['text']}'),
+                kv('${a['name']}', creatureAbilityText(a, s).isEmpty ? '—' : creatureAbilityText(a, s)),
             ],
             const SizedBox(height: 6),
             Text('${c['source'] ?? ''}', style: const TextStyle(fontSize: 10, color: HubColors.textMuted)),

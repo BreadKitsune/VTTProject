@@ -1,0 +1,427 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/l10n.dart';
+import '../../rules/character.dart';
+import '../../rules/rules_engine.dart';
+import '../theme.dart';
+import '../widgets/hub_widgets.dart';
+import 'item_editor.dart' show itemIcon;
+
+/// Compêndio de itens de um sistema (`games/<id>/_items.json`).
+class ItemCatalog {
+  ItemCatalog(this.categories, this.items);
+  final List<Map<String, dynamic>> categories;
+  final List<Map<String, dynamic>> items;
+
+  static final Map<String, ItemCatalog> _cache = {};
+
+  static Future<ItemCatalog> load(String systemId) async {
+    final c = _cache[systemId];
+    if (c != null) return c;
+    try {
+      final j = jsonDecode(await rootBundle.loadString('games/$systemId/_items.json')) as Map<String, dynamic>;
+      List<Map<String, dynamic>> maps(Object? v) =>
+          ((v as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+      return _cache[systemId] = ItemCatalog(maps(j['categories']), maps(j['items']));
+    } catch (_) {
+      return ItemCatalog(const [], const []);
+    }
+  }
+
+  Map<String, dynamic>? byId(String id) => items.where((i) => i['id'] == id).firstOrNull;
+}
+
+/// Nome do item no idioma (com o original em inglês quando traduzido).
+String itemName(AppStrings s, Map<String, dynamic> i) {
+  final n = i['name'] as Map?;
+  final pt = n?['pt'];
+  final en = '${n?['en'] ?? i['name'] ?? '?'}';
+  if (s.language == AppLanguage.pt && pt != null && pt != en) return '$pt ($en)';
+  return en;
+}
+
+/// Converte uma entrada do compêndio num item de inventário.
+Map<String, dynamic> compendiumToInventory(RulesEngine e, AppStrings s, Map<String, dynamic> i, {int qty = 1}) {
+  final kind = '${i['kind'] ?? 'gear'}';
+  final baseId = i['baseId'];
+  final hasBase = kind == 'weapon'
+      ? e.weaponBase(baseId) != null
+      : kind == 'armor' && e.armorItems.any((a) => a['id'] == baseId);
+  final weight = num.tryParse('${i['bulk'] ?? ''}'.replaceAll(',', '.')) ?? ('${i['bulk']}' == 'L' ? 0.1 : null);
+  final summary = s.pick(i['summary']);
+  return {
+    'id': Character.newId(),
+    'name': (i['name'] as Map?)?[s.language == AppLanguage.pt ? 'pt' : 'en'] ?? (i['name'] as Map?)?['en'] ?? '?',
+    'kind': kind == 'consumable' ? 'consumable' : kind,
+    if (hasBase) 'baseId': baseId,
+    if ((i['level'] as num? ?? 0) > 0) 'level': i['level'],
+    'qty': qty,
+    'weight': ?weight,
+    if (summary.isNotEmpty) 'notes': summary,
+    'compendiumId': i['id'],
+  };
+}
+
+/// Compêndio de itens na barra lateral: todos pesquisam e veem detalhes e
+/// graus; só o mestre entrega itens para as fichas.
+class ItemCompendiumPanel extends StatefulWidget {
+  const ItemCompendiumPanel({
+    super.key,
+    required this.engine,
+    required this.isDm,
+    required this.characters,
+    required this.onChanged,
+  });
+
+  final RulesEngine engine;
+  final bool isDm;
+  final List<Character> characters;
+  final VoidCallback onChanged;
+
+  @override
+  State<ItemCompendiumPanel> createState() => _ItemCompendiumPanelState();
+}
+
+class _ItemCompendiumPanelState extends State<ItemCompendiumPanel> {
+  ItemCatalog? _cat;
+  String _q = '';
+  String? _category;
+
+  @override
+  void initState() {
+    super.initState();
+    ItemCatalog.load(widget.engine.system.id).then((c) {
+      if (mounted) setState(() => _cat = c);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final cat = _cat;
+    if (cat == null) return const Center(child: CircularProgressIndicator());
+    final list = filterItems(s, cat.items, _q, _category);
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+        child: TextField(
+          decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: s.t('itemc.search'), isDense: true),
+          onChanged: (v) => setState(() => _q = v),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: DropdownButtonFormField<String?>(
+          initialValue: _category,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: s.t('itemc.category'), isDense: true),
+          items: [
+            DropdownMenuItem(value: null, child: Text(s.t('itemc.all'))),
+            for (final c in cat.categories) DropdownMenuItem(value: '${c['id']}', child: Text(s.pick(c['name']))),
+          ],
+          onChanged: (v) => setState(() => _category = v),
+        ),
+      ),
+      if (_category != null)
+        Builder(builder: (_) {
+          final c = cat.categories.where((c) => c['id'] == _category).firstOrNull;
+          return c?['description'] == null
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                  child: Text(s.pick(c!['description']), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+                );
+        }),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+        child: Text(s.t(widget.isDm ? 'itemc.dmHint' : 'itemc.playerHint', {'n': '${list.length}'}),
+            style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+      ),
+      Expanded(
+        child: ListView.builder(
+          padding: const EdgeInsets.all(8),
+          itemCount: list.length,
+          itemBuilder: (context, i) => _ItemTile(
+            engine: widget.engine,
+            item: list[i],
+            onTap: () => showCompendiumItem(context,
+                engine: widget.engine,
+                item: list[i],
+                characters: widget.isDm ? widget.characters : const [],
+                onGive: (c, inv) {
+                  c.inventory.add(inv);
+                  widget.onChanged();
+                }),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
+/// Filtra por texto (nome, traços) e categoria.
+List<Map<String, dynamic>> filterItems(AppStrings s, List<Map<String, dynamic>> items, String q, String? category) {
+  final ql = q.toLowerCase();
+  return items.where((i) {
+    if (category != null && i['category'] != category) return false;
+    if (ql.isEmpty) return true;
+    final n = i['name'] as Map?;
+    return '${n?['en'] ?? ''} ${n?['pt'] ?? ''}'.toLowerCase().contains(ql) ||
+        ((i['traits'] as List?) ?? const []).any((t) => '$t'.toLowerCase().contains(ql));
+  }).toList();
+}
+
+class _ItemTile extends StatelessWidget {
+  const _ItemTile({required this.engine, required this.item, required this.onTap, this.trailing});
+  final RulesEngine engine;
+  final Map<String, dynamic> item;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final price = item['price'] as num?;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 4),
+      child: ListTile(
+        dense: true,
+        leading: Icon(itemIcon({'kind': item['kind']}), color: HubColors.gold),
+        title: Text(itemName(s, item), overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+          [
+            if ((item['level'] as num? ?? 0) > 0) s.t('item.levelN', {'n': '${item['level']}'}),
+            if (price != null) engine.formatMoney(price.toInt(), s.pick) else if ('${item['priceText']}'.isNotEmpty) '${item['priceText']}',
+            '${item['subcategory'] ?? ''}',
+          ].where((t) => t.isNotEmpty).join(' · '),
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11),
+        ),
+        trailing: trailing,
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
+/// Detalhes do item: preço, nível, traços, resumo e a tabela de graus (SF2e).
+/// [characters] não vazio = o mestre pode entregar o item.
+Future<void> showCompendiumItem(BuildContext context,
+    {required RulesEngine engine,
+    required Map<String, dynamic> item,
+    List<Character> characters = const [],
+    void Function(Character c, Map<String, dynamic> inv)? onGive}) {
+  final s = context.strings;
+  final e = engine;
+  final kind = '${item['kind']}';
+  final graded = e.gradeModel && (kind == 'weapon' || kind == 'armor' || kind == 'shield');
+  Widget kv(String k, String v) => v.isEmpty
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text.rich(TextSpan(children: [
+            TextSpan(text: '$k  ', style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
+            TextSpan(text: v),
+          ])),
+        );
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(itemName(s, item)),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            kv(s.t('itemc.category'), '${item['category']}${'${item['subcategory'] ?? ''}'.isEmpty ? '' : ' · ${item['subcategory']}'}'),
+            kv(s.t('item.level'), (item['level'] as num? ?? 0) > 0 ? '${item['level']}' : ''),
+            kv(s.t('itemc.price'),
+                item['price'] != null ? e.formatMoney((item['price'] as num).toInt(), s.pick) : '${item['priceText'] ?? ''}'),
+            kv(s.t('itemc.bulk'), '${item['bulk'] ?? ''}'),
+            kv(s.t('item.traits'), ((item['traits'] as List?) ?? const []).join(', ')),
+            if ('${item['damage'] ?? ''}'.isNotEmpty) kv(s.t('itemc.damage'), '${item['damage']}'),
+            if (item['ac'] != null) kv(s.t('itemc.ac'), '${item['ac']}'),
+            const SizedBox(height: 6),
+            Text(s.pick(item['summary'])),
+            if (graded) ...[
+              SectionTitle(s.t('itemc.grades')),
+              Table(
+                columnWidths: const {0: FlexColumnWidth(2)},
+                children: [
+                  TableRow(children: [
+                    Text(s.t('item.grade'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(s.t('item.level'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(kind == 'weapon' ? s.t('itemc.tracking') : s.t('itemc.acBonus'),
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(kind == 'weapon' ? s.t('itemc.dice') : s.t('itemc.resilient'),
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ]),
+                  for (final g in e.grades)
+                    TableRow(children: [
+                      Text(s.pick(g['name'])),
+                      Text('${g[kind == 'weapon' ? 'weaponLevel' : 'armorLevel']}'),
+                      Text('+${g[kind == 'weapon' ? 'tracking' : 'ac']}'),
+                      Text('+${g[kind == 'weapon' ? 'dice' : 'resilient']}'),
+                    ]),
+                ],
+              ),
+            ],
+          ]),
+        ),
+      ),
+      actions: [
+        if (characters.isNotEmpty && onGive != null)
+          PopupMenuButton<Character>(
+            tooltip: s.t('itemc.give'),
+            onSelected: (c) {
+              onGive(c, compendiumToInventory(e, s, item));
+              Navigator.pop(ctx);
+              ScaffoldMessenger.maybeOf(context)
+                  ?.showSnackBar(SnackBar(content: Text(s.t('itemc.given', {'item': itemName(s, item), 'name': c.name}))));
+            },
+            itemBuilder: (_) => [for (final c in characters) PopupMenuItem(value: c, child: Text(c.name))],
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.card_giftcard, color: HubColors.gold),
+                const SizedBox(width: 6),
+                Text(s.t('itemc.give')),
+              ]),
+            ),
+          ),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close'))),
+      ],
+    ),
+  );
+}
+
+/// Loja da criação de personagem (PF2e/SF2e): gasta o dinheiro inicial em
+/// itens comuns de nível 0 ou 1. Devolve (itens comprados, troco) ou null.
+Future<(List<Map<String, dynamic>>, int)?> showStartingShop(BuildContext context,
+    {required RulesEngine engine, required int budget}) {
+  return showDialog<(List<Map<String, dynamic>>, int)>(
+    context: context,
+    builder: (_) => _Shop(engine: engine, budget: budget),
+  );
+}
+
+class _Shop extends StatefulWidget {
+  const _Shop({required this.engine, required this.budget});
+  final RulesEngine engine;
+  final int budget;
+
+  @override
+  State<_Shop> createState() => _ShopState();
+}
+
+class _ShopState extends State<_Shop> {
+  ItemCatalog? _cat;
+  String _q = '';
+  String? _category;
+  final List<Map<String, dynamic>> _cart = [];
+
+  int get _spent => _cart.fold(0, (a, i) => a + ((i['price'] as num?) ?? 0).toInt());
+
+  @override
+  void initState() {
+    super.initState();
+    ItemCatalog.load(widget.engine.system.id).then((c) {
+      if (mounted) setState(() => _cat = c);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final e = widget.engine;
+    final cat = _cat;
+    final left = widget.budget - _spent;
+    final list = cat == null
+        ? const <Map<String, dynamic>>[]
+        : filterItems(s, cat.items, _q, _category)
+            .where((i) => i['price'] != null && ((i['level'] as num?) ?? 0) <= 1 && i['rarity'] == 'common')
+            .toList();
+    return AlertDialog(
+      title: Text(s.t('shop.title', {'money': e.formatMoney(left, s.pick)})),
+      content: SizedBox(
+        width: 720,
+        height: 560,
+        child: cat == null
+            ? const Center(child: CircularProgressIndicator())
+            : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  flex: 3,
+                  child: Column(children: [
+                    TextField(
+                      decoration:
+                          InputDecoration(prefixIcon: const Icon(Icons.search), hintText: s.t('itemc.search'), isDense: true),
+                      onChanged: (v) => setState(() => _q = v),
+                    ),
+                    DropdownButtonFormField<String?>(
+                      initialValue: _category,
+                      isExpanded: true,
+                      decoration: InputDecoration(labelText: s.t('itemc.category'), isDense: true),
+                      items: [
+                        DropdownMenuItem(value: null, child: Text(s.t('itemc.all'))),
+                        for (final c in cat.categories)
+                          DropdownMenuItem(value: '${c['id']}', child: Text(s.pick(c['name']))),
+                      ],
+                      onChanged: (v) => setState(() => _category = v),
+                    ),
+                    Expanded(
+                      child: ListView.builder(
+                        itemCount: list.length,
+                        itemBuilder: (context, i) {
+                          final it = list[i];
+                          final price = ((it['price'] as num?) ?? 0).toInt();
+                          return _ItemTile(
+                            engine: e,
+                            item: it,
+                            onTap: () => showCompendiumItem(context, engine: e, item: it),
+                            trailing: IconButton(
+                              tooltip: s.t('shop.buy'),
+                              icon: Icon(Icons.add_shopping_cart, color: price <= left ? HubColors.gold : HubColors.textMuted),
+                              onPressed: price <= left ? () => setState(() => _cart.add(it)) : null,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ]),
+                ),
+                const VerticalDivider(),
+                Expanded(
+                  flex: 2,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(s.t('shop.cart'), style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
+                    Expanded(
+                      child: ListView(children: [
+                        for (final it in _cart)
+                          ListTile(
+                            dense: true,
+                            title: Text(itemName(s, it), overflow: TextOverflow.ellipsis),
+                            subtitle: Text(e.formatMoney(((it['price'] as num?) ?? 0).toInt(), s.pick)),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.remove_circle_outline),
+                              onPressed: () => setState(() => _cart.remove(it)),
+                            ),
+                          ),
+                      ]),
+                    ),
+                    Text(s.t('shop.left', {'money': e.formatMoney(left, s.pick)})),
+                  ]),
+                ),
+              ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(s.t('common.cancel'))),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, ([for (final it in _cart) compendiumToInventory(e, s, it)], left)),
+          child: Text(s.t('shop.confirm')),
+        ),
+      ],
+    );
+  }
+}

@@ -23,10 +23,12 @@ import 'items/item_editor.dart';
 import 'join_game_screen.dart' show ConnectionErrorScreen;
 import 'sheet/action_bar.dart';
 import 'sheet/character_sheet.dart';
+import 'sheet/creature_bar.dart';
 import 'sheet/level_up_dialog.dart';
 import 'sheet/new_character_dialog.dart';
 import 'dice/dice3d.dart';
 import 'bestiary_panel.dart';
+import 'items/item_compendium.dart';
 import 'music_panel.dart';
 import 'table/maps_list_panel.dart';
 import 'world/world_map.dart';
@@ -75,6 +77,18 @@ class _CampaignScreenState extends State<CampaignScreen> {
   final _diceController = TextEditingController(text: '1d20');
   late final List<Character> _characters;
   String? _selectedId;
+
+  /// NPCs e criaturas customizadas da campanha.
+  List<Map<String, dynamic>> get _customCreatures {
+    final raw = _campaign['customCreatures'];
+    if (raw is List<Map<String, dynamic>>) return raw;
+    final l = ((raw as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+    _campaign['customCreatures'] = l;
+    return l;
+  }
+
+  /// Mestre: token selecionado no mapa (a hotbar segue ele).
+  String? _dmTokenId;
   late TableMode _mode;
   DateTime? _lastSaved;
   late final TableController _table = TableController(_campaign, onSaved: _changed);
@@ -93,6 +107,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
   @override
   void initState() {
     super.initState();
+    creatureGlossary = widget.system.mapOf('creatureAbilityGlossary');
     _characters = ((_campaign['characters'] as List?) ?? const [])
         .whereType<Map>()
         .map((m) => Character.fromJson(Map<String, dynamic>.from(m)))
@@ -879,7 +894,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// Painéis da barra lateral. No desktop abrem como janelas flutuantes
   /// sobre a mesa; no celular, como painel ao lado da mesa (sem nova página).
-  static const _panels = ['sheets', 'rules', 'dice', 'bestiary', 'settings', 'items', 'maps', 'map', 'world', 'music'];
+  static const _panels = ['sheets', 'rules', 'dice', 'bestiary', 'itemc', 'settings', 'items', 'maps', 'map', 'world', 'music'];
   static const _dmPanels = {'items', 'maps', 'map', 'world', 'music'};
   final List<String> _openWindows = [];
   final Map<String, Rect> _windowRects = {};
@@ -900,6 +915,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         'world' => _starMap ? Icons.public : Icons.travel_explore,
         'music' => Icons.queue_music,
         'bestiary' => Icons.pest_control_outlined,
+        'itemc' => Icons.inventory_2_outlined,
         _ => Icons.circle,
       };
 
@@ -960,6 +976,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
         return MusicPanel(music: _music, onPlay: _playTrack, onStop: _stopMusic, onChanged: _changed);
       case 'map':
         return MapEditorPanel(controller: _table);
+      case 'itemc':
+        return ItemCompendiumPanel(engine: _engine, isDm: _isDm, characters: _characters, onChanged: _changed);
       case 'bestiary':
         return ListenableBuilder(
           listenable: _table,
@@ -971,6 +989,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
                 if (t.creature != null && !t.hidden) {...t.creature!, 'hpNow': t.creature!['hpNow'] ?? t.creature!['hp']},
             ],
             onRoll: (label, expr) => _roll(expr, label: label),
+            custom: _customCreatures,
+            onCustomChanged: _changed,
           ),
         );
     }
@@ -1020,6 +1040,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
         selectedCharacterId: c?.id,
         onSelectCharacter: (id) => setState(() => _selectedId = id),
         onLog: _log,
+        onSelectToken: (id) {
+          if (_dmTokenId != id) setState(() => _dmTokenId = id);
+        },
         isDm: _isDm,
         playerName: widget.playerName,
       );
@@ -1037,17 +1060,32 @@ class _CampaignScreenState extends State<CampaignScreen> {
     final savedLabel = t == null ? '' : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
     final c = _selected;
 
-    final bar = c == null
+    // Mestre: a hotbar é a do token selecionado (personagem ou criatura);
+    // sem token selecionado, sem hotbar. Jogadores: o próprio personagem.
+    final dmToken = _isDm ? _table.map.tokens.where((t) => t.id == _dmTokenId).firstOrNull : null;
+    final barChar = _isDm ? _characters.where((x) => x.id == dmToken?.characterId).firstOrNull : c;
+    final bar = _isDm && dmToken?.creature != null && barChar == null
+        ? CreatureBar(
+            key: ValueKey('cbar-${dmToken!.id}'),
+            engine: _engine,
+            token: dmToken,
+            mode: _mode,
+            onRoll: (label, expr) => _roll(expr, label: label),
+            onLog: _log,
+            onChanged: () => _table.save(),
+            collapsible: !desktop,
+          )
+        : barChar == null
         ? const SizedBox.shrink()
         : ActionBar(
-            key: ValueKey('bar-${c.id}'),
+            key: ValueKey('bar-${barChar.id}'),
             engine: _engine,
-            character: c,
+            character: barChar,
             mode: _mode,
-            onRoll: (label, line) => _rollLine(c, label, line),
+            onRoll: (label, line) => _rollLine(barChar, label, line),
             onChanged: _changed,
             collapsible: !desktop,
-            onAttack: (atk, label) => _rollAttack(c, atk, label),
+            onAttack: (atk, label) => _rollAttack(barChar, atk, label),
             onLog: _log,
           );
 

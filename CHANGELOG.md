@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0.2
+
+### Correções
+- **Linux com escala de tela (HiDPI, 125%/150%/200%):** o quadro do app era desenhado num tamanho diferente do da janela (parte da tela preta ou cortada). Agora o app roda com escala 1 no GTK e o tamanho da interface é ajustado pela nova opção **Escala da interface** nas configurações (75% a 200%).
+
 ## 1.3.0.1
 
 ### Correções

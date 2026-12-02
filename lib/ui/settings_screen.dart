@@ -21,6 +21,29 @@ class SettingsScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
         children: [
+          SectionTitle(context.tr('settings.uiScale')),
+          Builder(builder: (context) {
+            final st = AppSettingsScope.of(context);
+            return Card(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: Row(children: [
+                  const Icon(Icons.zoom_in, color: HubColors.gold),
+                  Expanded(
+                    child: Slider(
+                      value: st.uiScale,
+                      min: 0.75,
+                      max: 2.0,
+                      divisions: 25,
+                      label: '${(st.uiScale * 100).round()}%',
+                      onChanged: (v) => st.uiScale = (v * 20).round() / 20,
+                    ),
+                  ),
+                  SizedBox(width: 52, child: Text('${(st.uiScale * 100).round()}%', textAlign: TextAlign.end)),
+                ]),
+              ),
+            );
+          }),
           if (isDesktop) ...[
             SectionTitle(context.tr('settings.display')),
             Card(

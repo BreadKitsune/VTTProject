@@ -26,6 +26,7 @@ class AppSettings extends ChangeNotifier {
   late AppLanguage _language;
   late double _masterVolume;
   late double _menuVolume;
+  late double _uiScale;
   late WindowMode _windowMode;
   late int _windowSizeIndex;
 
@@ -48,6 +49,7 @@ class AppSettings extends ChangeNotifier {
     );
     s._masterVolume = prefs.getDouble('masterVolume') ?? 0.8;
     s._menuVolume = prefs.getDouble('menuVolume') ?? 0.7;
+    s._uiScale = prefs.getDouble('uiScale') ?? 1.0;
     s._windowMode = WindowMode.values.firstWhere(
       (m) => m.name == prefs.getString('windowMode'),
       orElse: () => WindowMode.windowed,
@@ -67,6 +69,15 @@ class AppSettings extends ChangeNotifier {
   AppLanguage get language => _language;
   double get masterVolume => _masterVolume;
   double get menuVolume => _menuVolume;
+
+  /// Escala da interface (0,75 a 2,0). Útil em telas grandes ou com escala
+  /// do sistema que o app não recebe (ex.: Linux).
+  double get uiScale => _uiScale;
+  set uiScale(double v) {
+    _uiScale = v.clamp(0.75, 2.0);
+    _prefs.setDouble('uiScale', _uiScale);
+    notifyListeners();
+  }
   WindowMode get windowMode => _windowMode;
   int get windowSizeIndex => _windowSizeIndex;
   Size get windowSize => windowSizes[_windowSizeIndex];

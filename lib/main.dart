@@ -53,6 +53,20 @@ class HubApp extends StatelessWidget {
           supportedLocales: const [Locale('pt'), Locale('en')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           home: HomeScreen(music: music),
+          // Escala da interface: aumenta/diminui tudo sem perder o toque certo.
+          builder: (context, child) {
+            final scale = settings.uiScale;
+            if (scale == 1.0 || child == null) return child ?? const SizedBox.shrink();
+            final mq = MediaQuery.of(context);
+            return MediaQuery(
+              data: mq.copyWith(size: mq.size / scale, devicePixelRatio: mq.devicePixelRatio * scale),
+              child: FittedBox(
+                fit: BoxFit.fill,
+                alignment: Alignment.topLeft,
+                child: SizedBox(width: mq.size.width / scale, height: mq.size.height / scale, child: child),
+              ),
+            );
+          },
         ),
       ),
     );

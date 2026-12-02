@@ -95,8 +95,10 @@ void main() {
         expect((save.campaign['characters'] as List).length, 1);
 
         if (size.width > 1000) {
-          // Barra de ações: FOR abre o menu do atributo com as perícias ligadas.
-          await tester.tap(find.descendant(of: find.byType(ActionBar), matching: find.text('FOR')));
+          // Hotbar: "Testes" abre os atributos; FOR abre o menu com as perícias ligadas.
+          await tester.tap(find.descendant(of: find.byType(ActionBar), matching: find.text('Testes')));
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.tap(find.text('FOR').last);
           await tester.pump(const Duration(milliseconds: 400));
           final dialog = find.byType(AlertDialog);
           expect(find.descendant(of: dialog, matching: find.text('Atletismo')), findsOneWidget);

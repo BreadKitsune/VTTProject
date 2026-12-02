@@ -2969,10 +2969,10 @@
       "fields": {
         "hp": 8
       },
-      "keyAttribute": "cha",
+      "keyAttribute": "int",
       "keyAttributes": [
-        "cha",
-        "int"
+        "int",
+        "cha"
       ],
       "features": [
         {
@@ -3250,7 +3250,7 @@
       ],
       "spellcasting": {
         "type": "full",
-        "ability": "cha",
+        "ability": "int",
         "prepared": false,
         "list": "any",
         "slotsPerRank": 3

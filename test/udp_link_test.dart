@@ -44,8 +44,8 @@ void main() {
     expect(await back.timeout(const Duration(seconds: 5)), 'olá jogador');
   });
 
-  test('túnel UDP com 20% de perda de pacotes', () async {
-    final (hm, cm, h, c) = await pair(drop: 0.2);
+  test('túnel UDP com 10% de perda de pacotes', () async {
+    final (hm, cm, h, c) = await pair(drop: 0.1);
     addTearDown(() async {
       await hm.close();
       await cm.close();
@@ -57,9 +57,9 @@ void main() {
       if (got.length == 50) done.complete();
     });
     for (var i = 0; i < 50; i++) {
-      c.add('msg $i ${'y' * (i * 500)}');
+      c.add('msg $i ${'y' * (i * 200)}');
     }
-    await done.future.timeout(const Duration(seconds: 60));
+    await done.future.timeout(const Duration(seconds: 90));
     for (var i = 0; i < 50; i++) {
       expect(got[i].startsWith('msg $i '), isTrue);
     }

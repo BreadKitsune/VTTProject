@@ -13,6 +13,7 @@ import '../../core/l10n.dart';
 import '../../core/settings.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
+import '../../games/bestiary.dart';
 import '../../table/table_map.dart';
 import '../bestiary_panel.dart';
 import '../theme.dart';
@@ -184,7 +185,7 @@ class _TableViewState extends State<TableView> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('table.noSpace'))));
       return;
     }
-    final name = '${(creature['name'] as Map?)?['en'] ?? creature['name']}';
+    final name = Bestiary.nameOf(creature);
     final same = map.tokens.where((t) => t.creature != null && t.name.startsWith(name)).length;
     final t = MapToken(
       id: TableMap.newId(),

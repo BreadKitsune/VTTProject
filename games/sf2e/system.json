@@ -5598,7 +5598,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Bond two objects together or charge a surface with adhesive magic."
+        "en": "Bond two objects together or charge a surface with adhesive magic.",
+        "pt": "Une dois objetos ou cobre uma superfície com magia adesiva."
       }
     },
     {
@@ -5624,7 +5625,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Gather data about a target’s basic physiology."
+        "en": "Gather data about a target’s basic physiology.",
+        "pt": "Coleta dados sobre a fisiologia básica de um alvo."
       }
     },
     {
@@ -5648,7 +5650,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You release a magically self-editing line of code into the target, tackling the root cause of any technical failings afflicting it."
+        "en": "You release a magically self-editing line of code into the target, tackling the root cause of any technical failings afflicting it.",
+        "pt": "Você libera no alvo uma linha de código mágica que se autoedita e ataca a raiz de qualquer falha técnica que o afete."
       }
     },
     {
@@ -5672,7 +5675,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Fling a glob of acid that splashes a small area."
+        "en": "Fling a glob of acid that splashes a small area.",
+        "pt": "Arremessa uma bolha de ácido que respinga numa área pequena."
       },
       "save": "basic Reflex"
     },
@@ -5700,7 +5704,8 @@
         "Station"
       ],
       "description": {
-        "en": "Make a ranged spell attack roll against the target’s AC."
+        "en": "Make a ranged spell attack roll against the target’s AC.",
+        "pt": "Faça uma jogada de ataque mágico à distância contra a CA do alvo."
       },
       "save": "AC"
     },
@@ -5727,7 +5732,8 @@
         "Nonlethal"
       ],
       "description": {
-        "en": "Cloud a creature’s mind and possibly stun it."
+        "en": "Cloud a creature’s mind and possibly stun it.",
+        "pt": "Turva a mente de uma criatura e talvez a atordoe."
       },
       "save": "Will"
     },
@@ -5754,7 +5760,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Sense whether magic is nearby."
+        "en": "Sense whether magic is nearby.",
+        "pt": "Sente se há magia por perto."
       }
     },
     {
@@ -5779,7 +5786,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You send out a pulse of magic that detects the presence of technology."
+        "en": "You send out a pulse of magic that detects the presence of technology.",
+        "pt": "Você emite um pulso mágico que detecta a presença de tecnologia."
       }
     },
     {
@@ -5804,7 +5812,8 @@
         "Spirit"
       ],
       "description": {
-        "en": "Throw divine energy that deals spirit damage."
+        "en": "Throw divine energy that deals spirit damage.",
+        "pt": "Arremessa energia divina que causa dano espiritual."
       },
       "save": "AC"
     },
@@ -5830,7 +5839,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Unleash eldritch mental damage on a target."
+        "en": "Unleash eldritch mental damage on a target.",
+        "pt": "Libera dano mental sobrenatural num alvo."
       },
       "save": "AC"
     },
@@ -5855,7 +5865,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Zap one or two creatures with lightning."
+        "en": "Zap one or two creatures with lightning.",
+        "pt": "Eletrocuta uma ou duas criaturas com raios."
       },
       "save": "basic Reflex"
     },
@@ -5883,7 +5894,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You unleash a string of emoticons that bash against a creature."
+        "en": "You unleash a string of emoticons that bash against a creature.",
+        "pt": "Você solta uma sequência de emoticons que golpeiam uma criatura."
       },
       "save": "AC"
     },
@@ -5909,7 +5921,8 @@
         "Subtle"
       ],
       "description": {
-        "en": "Create a simple auditory or visual illusion."
+        "en": "Create a simple auditory or visual illusion.",
+        "pt": "Cria uma ilusão sonora ou visual simples."
       }
     },
     {
@@ -5932,7 +5945,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Protect an ally against one specific enemy."
+        "en": "Protect an ally against one specific enemy.",
+        "pt": "Protege um aliado contra um inimigo específico."
       }
     },
     {
@@ -5956,7 +5970,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Damage a creature with bitter cold."
+        "en": "Damage a creature with bitter cold.",
+        "pt": "Fere uma criatura com frio intenso."
       },
       "save": "Fortitude"
     },
@@ -5982,7 +5997,8 @@
         "Morph"
       ],
       "description": {
-        "en": "Morph your limb into a claw and attack with it."
+        "en": "Morph your limb into a claw and attack with it.",
+        "pt": "Transforma seu membro numa garra e ataca com ela."
       },
       "save": "AC"
     },
@@ -6006,7 +6022,8 @@
         "Concentrate"
       ],
       "description": {
-        "en": "Divine guidance improves one roll."
+        "en": "Divine guidance improves one roll.",
+        "pt": "Orientação divina melhora uma rolagem."
       }
     },
     {
@@ -6031,7 +6048,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Burn a creature up close or at range."
+        "en": "Burn a creature up close or at range.",
+        "pt": "Queima uma criatura de perto ou à distância."
       },
       "save": "AC"
     },
@@ -6055,7 +6073,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Implant data into a digital device so others can find it."
+        "en": "Implant data into a digital device so others can find it.",
+        "pt": "Grava dados num dispositivo digital para que outros os encontrem."
       }
     },
     {
@@ -6078,7 +6097,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Deal physical damage, and if a creature later takes that same damage, it begins to bleed."
+        "en": "Deal physical damage, and if a creature later takes that same damage, it begins to bleed.",
+        "pt": "Causa dano físico e, se a criatura sofrer o mesmo dano depois, começa a sangrar."
       },
       "save": "Will"
     },
@@ -6105,7 +6125,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Make an object glow."
+        "en": "Make an object glow.",
+        "pt": "Faz um objeto brilhar."
       }
     },
     {
@@ -6129,7 +6150,8 @@
         "Scrying"
       ],
       "description": {
-        "en": "You toss the required locus to a point in range, imbuing the optic tool with a connection to your own vision."
+        "en": "You toss the required locus to a point in range, imbuing the optic tool with a connection to your own vision.",
+        "pt": "Você joga o foco num ponto ao alcance e liga esse instrumento óptico à sua própria visão."
       }
     },
     {
@@ -6153,7 +6175,8 @@
         "Concentrate"
       ],
       "description": {
-        "en": "You get measurements of creatures you can observe in the area."
+        "en": "You get measurements of creatures you can observe in the area.",
+        "pt": "Você obtém as medidas das criaturas que observa na área."
       }
     },
     {
@@ -6181,7 +6204,8 @@
         "Subtle"
       ],
       "description": {
-        "en": "Speak a message to a distant creature, who can reply."
+        "en": "Speak a message to a distant creature, who can reply.",
+        "pt": "Fala uma mensagem a uma criatura distante, que pode responder."
       }
     },
     {
@@ -6206,7 +6230,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Perform a minor magical trick."
+        "en": "Perform a minor magical trick.",
+        "pt": "Faz um pequeno truque mágico."
       }
     },
     {
@@ -6232,7 +6257,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Detect if an object is magical."
+        "en": "Detect if an object is magical.",
+        "pt": "Detecta se um objeto é mágico."
       }
     },
     {
@@ -6255,7 +6281,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Create temporary low-cost ammo to fire your weapon with."
+        "en": "Create temporary low-cost ammo to fire your weapon with.",
+        "pt": "Cria munição temporária de baixo custo para disparar sua arma."
       }
     },
     {
@@ -6279,7 +6306,8 @@
         "Vitality"
       ],
       "description": {
-        "en": "Help a target regain their footing."
+        "en": "Help a target regain their footing.",
+        "pt": "Ajuda um alvo a recuperar o equilíbrio."
       }
     },
     {
@@ -6303,7 +6331,8 @@
         "Metal"
       ],
       "description": {
-        "en": "Send out a spinning disk that leaps from one target to another."
+        "en": "Send out a spinning disk that leaps from one target to another.",
+        "pt": "Lança um disco giratório que salta de um alvo a outro."
       },
       "save": "basic Reflex"
     },
@@ -6327,7 +6356,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Scan nearby terrain and get an inherent understanding of it."
+        "en": "Scan nearby terrain and get an inherent understanding of it.",
+        "pt": "Escaneia o terreno próximo e entende como ele é."
       }
     },
     {
@@ -6351,7 +6381,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Know the location of the Starstone or the nearest Drift beacon."
+        "en": "Know the location of the Starstone or the nearest Drift beacon.",
+        "pt": "Sabe onde fica a Pedra Estelar ou o farol da Deriva mais próximo."
       }
     },
     {
@@ -6375,7 +6406,8 @@
         "Force"
       ],
       "description": {
-        "en": "A shield of magical force blocks attacks and spells."
+        "en": "A shield of magical force blocks attacks and spells.",
+        "pt": "Um escudo de força mágica bloqueia ataques e magias."
       }
     },
     {
@@ -6400,7 +6432,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Leave a magical mark."
+        "en": "Leave a magical mark.",
+        "pt": "Deixa uma marca mágica."
       }
     },
     {
@@ -6425,7 +6458,8 @@
         "Vitality"
       ],
       "description": {
-        "en": "Stabilize a dying creature."
+        "en": "Stabilize a dying creature.",
+        "pt": "Estabiliza uma criatura morrendo."
       }
     },
     {
@@ -6448,7 +6482,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "A burst of microgravity causes the target to stumble."
+        "en": "A burst of microgravity causes the target to stumble.",
+        "pt": "Um pulso de microgravidade faz o alvo tropeçar."
       },
       "save": "Reflex"
     },
@@ -6473,7 +6508,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Call an instrument that only you can play."
+        "en": "Call an instrument that only you can play.",
+        "pt": "Chama um instrumento que só você sabe tocar."
       }
     },
     {
@@ -6499,7 +6535,8 @@
         "Wood"
       ],
       "description": {
-        "en": "Conjure a vine to entangle a creature."
+        "en": "Conjure a vine to entangle a creature.",
+        "pt": "Conjura uma vinha para enredar uma criatura."
       }
     },
     {
@@ -6522,7 +6559,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Move an object with a floating hand."
+        "en": "Move an object with a floating hand.",
+        "pt": "Move um objeto com uma mão flutuante."
       }
     },
     {
@@ -6546,7 +6584,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Fling an object at a creature."
+        "en": "Fling an object at a creature.",
+        "pt": "Arremessa um objeto numa criatura."
       },
       "save": "AC"
     },
@@ -6571,7 +6610,8 @@
         "Vitality"
       ],
       "description": {
-        "en": "Damage and weaken the undead with vital energy."
+        "en": "Damage and weaken the undead with vital energy.",
+        "pt": "Fere e enfraquece mortos-vivos com energia vital."
       },
       "save": "Fortitude"
     },
@@ -6597,7 +6637,8 @@
         "Void"
       ],
       "description": {
-        "en": "Damage and weaken the living with void energy."
+        "en": "Damage and weaken the living with void energy.",
+        "pt": "Fere e enfraquece os vivos com energia do vazio."
       },
       "save": "Fortitude"
     },
@@ -6621,7 +6662,8 @@
         "Concentrate"
       ],
       "description": {
-        "en": "React to create air for a creature to breathe."
+        "en": "React to create air for a creature to breathe.",
+        "pt": "Reação: cria ar para uma criatura respirar."
       }
     },
     {
@@ -6642,7 +6684,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Consult the Akashic Record for info on a topic."
+        "en": "Consult the Akashic Record for info on a topic.",
+        "pt": "Consulta o Registro Akáshico sobre um assunto."
       }
     },
     {
@@ -6666,7 +6709,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Be alerted if a creature enters a warded area."
+        "en": "Be alerted if a creature enters a warded area.",
+        "pt": "Avisa quando uma criatura entra numa área protegida."
       }
     },
     {
@@ -6689,7 +6733,8 @@
         "Metal"
       ],
       "description": {
-        "en": "You transmute scrap metal into a shotgun blast of high-purity precious metals."
+        "en": "You transmute scrap metal into a shotgun blast of high-purity precious metals.",
+        "pt": "Você transmuta sucata num tiro de escopeta de metais preciosos de alta pureza."
       },
       "save": "basic Reflex"
     },
@@ -6712,7 +6757,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Target can carry more."
+        "en": "Target can carry more.",
+        "pt": "O alvo carrega mais peso."
       }
     },
     {
@@ -6736,7 +6782,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Weaken enemies’ attacks in an aura around you."
+        "en": "Weaken enemies’ attacks in an aura around you.",
+        "pt": "Enfraquece os ataques dos inimigos numa aura ao seu redor."
       },
       "save": "Will"
     },
@@ -6761,7 +6808,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Strengthen allies’ attacks in an aura around you."
+        "en": "Strengthen allies’ attacks in an aura around you.",
+        "pt": "Fortalece os ataques dos aliados numa aura ao seu redor."
       }
     },
     {
@@ -6784,7 +6832,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Release a small cone of flame from your mouth."
+        "en": "Release a small cone of flame from your mouth.",
+        "pt": "Solta um pequeno cone de fogo pela boca."
       },
       "save": "basic Reflex"
     },
@@ -6808,7 +6857,8 @@
         "Vitality"
       ],
       "description": {
-        "en": "Stimulate the target’s body for a short while at the expense of future energy."
+        "en": "Stimulate the target’s body for a short while at the expense of future energy.",
+        "pt": "Estimula o corpo do alvo por pouco tempo, gastando energia futura."
       }
     },
     {
@@ -6835,7 +6885,8 @@
         "Subtle"
       ],
       "description": {
-        "en": "A creature becomes more friendly to you."
+        "en": "A creature becomes more friendly to you.",
+        "pt": "Uma criatura fica mais amigável com você."
       },
       "save": "Will"
     },
@@ -6858,7 +6909,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Make food and drink safe and delicious."
+        "en": "Make food and drink safe and delicious.",
+        "pt": "Torna comida e bebida seguras e saborosas."
       }
     },
     {
@@ -6881,7 +6933,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "An emoji of a bandage covers the target, granting it fast healing 2 for the duration or until it removes the bandage, whichever comes first."
+        "en": "An emoji of a bandage covers the target, granting it fast healing 2 for the duration or until it removes the bandage, whichever comes first.",
+        "pt": "Um emoji de curativo cobre o alvo e dá cura acelerada 2 enquanto durar ou até ele tirar o curativo."
       }
     },
     {
@@ -6907,7 +6960,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Bid a creature approach, run, drop something, lie prone, or stand up."
+        "en": "Bid a creature approach, run, drop something, lie prone, or stand up.",
+        "pt": "Manda uma criatura se aproximar, correr, largar algo, deitar ou levantar."
       },
       "save": "Will"
     },
@@ -6933,7 +6987,8 @@
         "Station"
       ],
       "description": {
-        "en": "You fire a missile made of concentrated magical energy that automatically hits the target starship and deals 1d4+1 force damage."
+        "en": "You fire a missile made of concentrated magical energy that automatically hits the target starship and deals 1d4+1 force damage.",
+        "pt": "Você dispara um míssil de energia mágica que acerta a nave alvo e causa 1d4+1 de dano de força."
       }
     },
     {
@@ -6958,7 +7013,8 @@
         "Station"
       ],
       "description": {
-        "en": "You grant 1d4+4 Shield Points to the target."
+        "en": "You grant 1d4+4 Shield Points to the target.",
+        "pt": "Você concede 1d4+4 Pontos de Escudo ao alvo."
       }
     },
     {
@@ -6984,7 +7040,8 @@
         "Station"
       ],
       "description": {
-        "en": "You restore 1d8+8 Hull Points to the target."
+        "en": "You restore 1d8+8 Hull Points to the target.",
+        "pt": "Você restaura 1d8+8 Pontos de Casco do alvo."
       }
     },
     {
@@ -7008,7 +7065,8 @@
         "Water"
       ],
       "description": {
-        "en": "Conjure 2 gallons of water."
+        "en": "Conjure 2 gallons of water.",
+        "pt": "Conjura 7,5 litros de água."
       }
     },
     {
@@ -7032,7 +7090,8 @@
         "Water"
       ],
       "description": {
-        "en": "You create an emoji that’s crying so hard that it spreads water around itself, whether from laughter or sadness."
+        "en": "You create an emoji that’s crying so hard that it spreads water around itself, whether from laughter or sadness.",
+        "pt": "Você cria um emoji que chora tanto (de rir ou de tristeza) que espalha água ao redor."
       },
       "save": "Reflex"
     },
@@ -7055,7 +7114,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Delete data from a dataset."
+        "en": "Delete data from a dataset.",
+        "pt": "Apaga dados de um conjunto de dados."
       }
     },
     {
@@ -7079,7 +7139,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Determine whether an object or creature is poisonous or venomous."
+        "en": "Determine whether an object or creature is poisonous or venomous.",
+        "pt": "Descobre se um objeto ou criatura é venenoso."
       }
     },
     {
@@ -7102,7 +7163,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Mask the aura of a spell or item."
+        "en": "Mask the aura of a spell or item.",
+        "pt": "Esconde a aura de uma magia ou item."
       }
     },
     {
@@ -7127,7 +7189,8 @@
         "Visual"
       ],
       "description": {
-        "en": "Swirling colors blind, dazzle, or stun creatures."
+        "en": "Swirling colors blind, dazzle, or stun creatures.",
+        "pt": "Cores girando cegam, ofuscam ou atordoam criaturas."
       },
       "save": "Will"
     },
@@ -7152,7 +7215,8 @@
         "Subtle"
       ],
       "description": {
-        "en": "Occupy a creature’s mind with memories of its home."
+        "en": "Occupy a creature’s mind with memories of its home.",
+        "pt": "Ocupa a mente de uma criatura com lembranças do lar."
       },
       "save": "Will"
     },
@@ -7176,7 +7240,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You unleash a cone of thematic emojis."
+        "en": "You unleash a cone of thematic emojis.",
+        "pt": "Você solta um cone de emojis temáticos."
       },
       "save": "varies"
     },
@@ -7200,7 +7265,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Sap a creature’s strength."
+        "en": "Sap a creature’s strength.",
+        "pt": "Drena a força de uma criatura."
       },
       "save": "Fortitude"
     },
@@ -7225,7 +7291,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Infuse a creature’s body with magic power."
+        "en": "Infuse a creature’s body with magic power.",
+        "pt": "Enche o corpo de uma criatura de poder mágico."
       }
     },
     {
@@ -7249,7 +7316,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Infuse a weapon with magic power."
+        "en": "Infuse a weapon with magic power.",
+        "pt": "Enche uma arma de poder mágico."
       }
     },
     {
@@ -7272,7 +7340,8 @@
         "Poison"
       ],
       "description": {
-        "en": "You release all the built-up toxins in the locus at once, exhaling a poisonous mist."
+        "en": "You release all the built-up toxins in the locus at once, exhaling a poisonous mist.",
+        "pt": "Você solta de uma vez as toxinas acumuladas no foco, exalando uma névoa venenosa."
       },
       "save": "Fortitude"
     },
@@ -7300,7 +7369,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Frighten a creature, possibly making it flee."
+        "en": "Frighten a creature, possibly making it flee.",
+        "pt": "Assusta uma criatura e talvez a faça fugir."
       },
       "save": "Will"
     },
@@ -7323,7 +7393,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Make your Speed much faster."
+        "en": "Make your Speed much faster.",
+        "pt": "Deixa seu Deslocamento muito mais rápido."
       }
     },
     {
@@ -7346,7 +7417,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Pelt creatures with unerring shards of magical force."
+        "en": "Pelt creatures with unerring shards of magical force.",
+        "pt": "Atinge criaturas com estilhaços de força mágica que nunca erram."
       }
     },
     {
@@ -7368,7 +7440,8 @@
         "Concentrate"
       ],
       "description": {
-        "en": "React to save a falling creature."
+        "en": "React to save a falling creature.",
+        "pt": "Reação: salva uma criatura que está caindo."
       }
     },
     {
@@ -7393,7 +7466,8 @@
         "Visual"
       ],
       "description": {
-        "en": "You make a target more charming to observers."
+        "en": "You make a target more charming to observers.",
+        "pt": "Você deixa o alvo mais encantador para quem o vê."
       }
     },
     {
@@ -7415,7 +7489,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Cover a target or an area with slippery grease."
+        "en": "Cover a target or an area with slippery grease.",
+        "pt": "Cobre um alvo ou uma área com graxa escorregadia."
       }
     },
     {
@@ -7438,7 +7513,8 @@
         "Void"
       ],
       "description": {
-        "en": "Creatures in a line take void damage and bleed."
+        "en": "Creatures in a line take void damage and bleed.",
+        "pt": "Criaturas em linha sofrem dano do vazio e sangram."
       },
       "save": "Fortitude"
     },
@@ -7462,7 +7538,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Wind blows out fires and knocks back objects and creatures."
+        "en": "Wind blows out fires and knocks back objects and creatures.",
+        "pt": "O vento apaga fogos e empurra objetos e criaturas."
       },
       "save": "Fortitude"
     },
@@ -7484,7 +7561,8 @@
         "Void"
       ],
       "description": {
-        "en": "You channel void energy to harm the living or heal the undead."
+        "en": "You channel void energy to harm the living or heal the undead.",
+        "pt": "Você canaliza energia do vazio para ferir os vivos ou curar mortos-vivos."
       }
     },
     {
@@ -7507,7 +7585,8 @@
         "Vitality"
       ],
       "description": {
-        "en": "Vital energy heals the living or harms the undead, either a single creature or all in a burst."
+        "en": "Vital energy heals the living or harms the undead, either a single creature or all in a burst.",
+        "pt": "Energia vital cura os vivos ou fere mortos-vivos, numa criatura ou em todas numa explosão."
       }
     },
     {
@@ -7531,7 +7610,8 @@
         "Water"
       ],
       "description": {
-        "en": "Damage and push a creature with a blast of water."
+        "en": "Damage and push a creature with a blast of water.",
+        "pt": "Fere e empurra uma criatura com um jato de água."
       },
       "save": "AC"
     },
@@ -7555,7 +7635,8 @@
         "Misfortune"
       ],
       "description": {
-        "en": "Curse a creature with misfortune."
+        "en": "Curse a creature with misfortune.",
+        "pt": "Amaldiçoa uma criatura com azar."
       },
       "save": "Will"
     },
@@ -7580,7 +7661,8 @@
         "Visual"
       ],
       "description": {
-        "en": "Make yourself look like a different creature."
+        "en": "Make yourself look like a different creature.",
+        "pt": "Faz você parecer outra criatura."
       }
     },
     {
@@ -7604,7 +7686,8 @@
         "Visual"
       ],
       "description": {
-        "en": "Form a convincing illusion of an object."
+        "en": "Form a convincing illusion of an object.",
+        "pt": "Cria uma ilusão convincente de um objeto."
       }
     },
     {
@@ -7626,7 +7709,8 @@
         "Vitality"
       ],
       "description": {
-        "en": "Empower attacks with vital energy to damage the undead."
+        "en": "Empower attacks with vital energy to damage the undead.",
+        "pt": "Fortalece ataques com energia vital para ferir mortos-vivos."
       }
     },
     {
@@ -7648,7 +7732,8 @@
         "Move"
       ],
       "description": {
-        "en": "Make an impressive leap."
+        "en": "Make an impressive leap.",
+        "pt": "Dá um salto impressionante."
       }
     },
     {
@@ -7671,7 +7756,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You create light, medium, or heavy armor out of junk that you immediately don."
+        "en": "You create light, medium, or heavy armor out of junk that you immediately don.",
+        "pt": "Você cria uma armadura leve, média ou pesada de sucata e a veste na hora."
       }
     },
     {
@@ -7694,7 +7780,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You coalesce junk together to make an improvised explosive device."
+        "en": "You coalesce junk together to make an improvised explosive device.",
+        "pt": "Você junta sucata para fazer um explosivo improvisado."
       }
     },
     {
@@ -7717,7 +7804,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Pieces of junk clamp around the target’s limbs, locking them in place like a series of makeshift manacles."
+        "en": "Pieces of junk clamp around the target’s limbs, locking them in place like a series of makeshift manacles.",
+        "pt": "Pedaços de sucata prendem os membros do alvo como algemas improvisadas."
       },
       "save": "Reflex"
     },
@@ -7741,7 +7829,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Junk comes flying together to form a temporary weapon."
+        "en": "Junk comes flying together to form a temporary weapon.",
+        "pt": "A sucata voa e se junta numa arma temporária."
       }
     },
     {
@@ -7764,7 +7853,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You corrode a useful piece of tech into obsolete junk."
+        "en": "You corrode a useful piece of tech into obsolete junk.",
+        "pt": "Você corrói uma tecnologia útil até virar sucata obsoleta."
       },
       "save": "basic Reflex"
     },
@@ -7788,7 +7878,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Make a lock much harder to open."
+        "en": "Make a lock much harder to open.",
+        "pt": "Deixa uma fechadura muito mais difícil de abrir."
       }
     },
     {
@@ -7812,7 +7903,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Repair one non-magical item."
+        "en": "Repair one non-magical item.",
+        "pt": "Conserta um item não mágico."
       }
     },
     {
@@ -7835,7 +7927,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Unleash mental damage on a target."
+        "en": "Unleash mental damage on a target.",
+        "pt": "Libera dano mental num alvo."
       },
       "save": "basic Will"
     },
@@ -7859,7 +7952,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Mentally impart 10 minutes’ worth of information in an instant."
+        "en": "Mentally impart 10 minutes’ worth of information in an instant.",
+        "pt": "Transmite mentalmente 10 minutos de informação num instante."
       }
     },
     {
@@ -7885,7 +7979,8 @@
         "Subtle"
       ],
       "description": {
-        "en": "Cause a comm unit to ring out its owner’s theme song."
+        "en": "Cause a comm unit to ring out its owner’s theme song.",
+        "pt": "Faz um comunicador tocar a música-tema do dono."
       }
     },
     {
@@ -7909,7 +8004,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Ward yourself with magical armor."
+        "en": "Ward yourself with magical armor.",
+        "pt": "Protege você com uma armadura mágica."
       }
     },
     {
@@ -7931,7 +8027,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Make a spell attack roll against the target’s AC, dealing 1d12 piercing damage on a hit with a tech target becomes glitching 2."
+        "en": "Make a spell attack roll against the target’s AC, dealing 1d12 piercing damage on a hit with a tech target becomes glitching 2.",
+        "pt": "Faça um ataque mágico contra a CA do alvo: 1d12 de dano perfurante ao acertar, e um alvo tecnológico fica com falha 2."
       },
       "save": "AC"
     },
@@ -7955,7 +8052,8 @@
         "Scrying"
       ],
       "description": {
-        "en": "You tap into the optical scanners of a machine and turn it into a live camera feed."
+        "en": "You tap into the optical scanners of a machine and turn it into a live camera feed.",
+        "pt": "Você acessa os sensores ópticos de uma máquina e os transforma numa câmera ao vivo."
       }
     },
     {
@@ -7978,7 +8076,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Heat up a creature and its held objects."
+        "en": "Heat up a creature and its held objects.",
+        "pt": "Esquenta uma criatura e os objetos que ela segura."
       },
       "save": "basic Reflex"
     },
@@ -8002,7 +8101,8 @@
         "Polymorph"
       ],
       "description": {
-        "en": "Turn into a nonthreatening animal."
+        "en": "Turn into a nonthreatening animal.",
+        "pt": "Vira um animal inofensivo."
       }
     },
     {
@@ -8025,7 +8125,8 @@
         "Summon"
       ],
       "description": {
-        "en": "Create a creature of force to perform minor tasks."
+        "en": "Create a creature of force to perform minor tasks.",
+        "pt": "Cria uma criatura de força para fazer tarefas simples."
       },
       "save": "Will"
     },
@@ -8050,7 +8151,8 @@
         "Nonlethal"
       ],
       "description": {
-        "en": "Cause a creature ongoing pain that sickens it."
+        "en": "Cause a creature ongoing pain that sickens it.",
+        "pt": "Causa dor contínua que deixa a criatura enjoada."
       },
       "save": "Will"
     },
@@ -8073,7 +8175,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Raise a creature’s AC."
+        "en": "Raise a creature’s AC.",
+        "pt": "Aumenta a CA de uma criatura."
       }
     },
     {
@@ -8096,7 +8199,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Hurl a cone of rocks to batter creatures."
+        "en": "Hurl a cone of rocks to batter creatures.",
+        "pt": "Arremessa um cone de pedras que golpeia as criaturas."
       },
       "save": "Reflex"
     },
@@ -8120,7 +8224,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You touch a computer screen, learning what it has recently displayed, even if it’s been rebooted or used for something else since then."
+        "en": "You touch a computer screen, learning what it has recently displayed, even if it’s been rebooted or used for something else since then.",
+        "pt": "Você toca uma tela e descobre o que ela mostrou recentemente, mesmo se foi reiniciada ou usada depois."
       }
     },
     {
@@ -8143,7 +8248,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You conjure a cloud of nanites that repair the target on a molecular level."
+        "en": "You conjure a cloud of nanites that repair the target on a molecular level.",
+        "pt": "Você conjura uma nuvem de nanitas que reparam o alvo em nível molecular."
       }
     },
     {
@@ -8165,7 +8271,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Protect a creature from being attacked."
+        "en": "Protect a creature from being attacked.",
+        "pt": "Protege uma criatura de ser atacada."
       }
     },
     {
@@ -8188,7 +8295,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You snap a layer of brittle scrap into place between you and the triggering blow, the scrap shatters and absorbs some of the force of the impact."
+        "en": "You snap a layer of brittle scrap into place between you and the triggering blow, the scrap shatters and absorbs some of the force of the impact.",
+        "pt": "Você põe uma camada de sucata frágil entre você e o golpe; ela se quebra e absorve parte do impacto."
       }
     },
     {
@@ -8211,7 +8319,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You spray a blast of jagged scrap in an area in front of you."
+        "en": "You spray a blast of jagged scrap in an area in front of you.",
+        "pt": "Você dispara uma rajada de sucata afiada numa área à sua frente."
       },
       "save": "Reflex"
     },
@@ -8234,7 +8343,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Change weapon to a different energy type and deal bonus damage of the original type."
+        "en": "Change weapon to a different energy type and deal bonus damage of the original type.",
+        "pt": "Muda o tipo de energia da arma e causa dano extra do tipo original."
       }
     },
     {
@@ -8259,7 +8369,8 @@
         "Sleep"
       ],
       "description": {
-        "en": "Put creatures in a small area to sleep."
+        "en": "Put creatures in a small area to sleep.",
+        "pt": "Põe as criaturas de uma área pequena para dormir."
       },
       "save": "Will"
     },
@@ -8284,7 +8395,8 @@
         "Sonic"
       ],
       "description": {
-        "en": "Let loose a scream that affects creatures in a cone."
+        "en": "Let loose a scream that affects creatures in a cone.",
+        "pt": "Solta um grito que afeta as criaturas num cone."
       },
       "save": "Fortitude"
     },
@@ -8309,7 +8421,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Heal the target and bolster them against mental attacks."
+        "en": "Heal the target and bolster them against mental attacks.",
+        "pt": "Cura o alvo e o fortalece contra ataques mentais."
       }
     },
     {
@@ -8333,7 +8446,8 @@
         "Spirit"
       ],
       "description": {
-        "en": "Continually transfer your health to someone else."
+        "en": "Continually transfer your health to someone else.",
+        "pt": "Transfere sua saúde continuamente para outra pessoa."
       }
     },
     {
@@ -8356,7 +8470,8 @@
         "Summon"
       ],
       "description": {
-        "en": "Conjure an animal to fight for you."
+        "en": "Conjure an animal to fight for you.",
+        "pt": "Conjura um animal para lutar por você."
       }
     },
     {
@@ -8378,7 +8493,8 @@
         "Summon"
       ],
       "description": {
-        "en": "Conjure a construct to fight on your behalf."
+        "en": "Conjure a construct to fight on your behalf.",
+        "pt": "Conjura um construto para lutar por você."
       }
     },
     {
@@ -8401,7 +8517,8 @@
         "Summon"
       ],
       "description": {
-        "en": "Conjure a fey to fight on your behalf."
+        "en": "Conjure a fey to fight on your behalf.",
+        "pt": "Conjura uma fada para lutar por você."
       }
     },
     {
@@ -8423,7 +8540,8 @@
         "Summon"
       ],
       "description": {
-        "en": "Conjure a plant or fungus to fight on your behalf."
+        "en": "Conjure a plant or fungus to fight on your behalf.",
+        "pt": "Conjura uma planta ou fungo para lutar por você."
       }
     },
     {
@@ -8445,7 +8563,8 @@
         "Summon"
       ],
       "description": {
-        "en": "Summon a robot to fight for you."
+        "en": "Summon a robot to fight for you.",
+        "pt": "Invoca um robô para lutar por você."
       }
     },
     {
@@ -8469,7 +8588,8 @@
         "Summon"
       ],
       "description": {
-        "en": "Conjure an undead to fight on your behalf."
+        "en": "Conjure an undead to fight on your behalf.",
+        "pt": "Conjura um morto-vivo para lutar por você."
       }
     },
     {
@@ -8490,7 +8610,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Increase the damage done by the next attack of a weapon."
+        "en": "Increase the damage done by the next attack of a weapon.",
+        "pt": "Aumenta o dano do próximo ataque de uma arma."
       }
     },
     {
@@ -8512,7 +8633,8 @@
         "Fortune"
       ],
       "description": {
-        "en": "Your next attack is especially accurate."
+        "en": "Your next attack is especially accurate.",
+        "pt": "Seu próximo ataque é especialmente preciso."
       }
     },
     {
@@ -8535,7 +8657,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Increase your speed for an hour."
+        "en": "Increase your speed for an hour.",
+        "pt": "Aumenta seu deslocamento por uma hora."
       }
     },
     {
@@ -8559,7 +8682,8 @@
         "Sonic"
       ],
       "description": {
-        "en": "Call down a thunderbolt."
+        "en": "Call down a thunderbolt.",
+        "pt": "Invoca um raio do céu."
       },
       "save": "basic Reflex"
     },
@@ -8582,7 +8706,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You wish for your next shot to go where you desire."
+        "en": "You wish for your next shot to go where you desire.",
+        "pt": "Você deseja que o próximo tiro vá para onde quiser."
       }
     },
     {
@@ -8605,7 +8730,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "A wisp of floating light distracts your enemies."
+        "en": "A wisp of floating light distracts your enemies.",
+        "pt": "Um fogo-fátuo de luz flutuante distrai seus inimigos."
       },
       "save": "Will"
     },
@@ -8629,7 +8755,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Move and harm foes with a hand of acid."
+        "en": "Move and harm foes with a hand of acid.",
+        "pt": "Move e fere inimigos com uma mão de ácido."
       },
       "save": "Reflex"
     },
@@ -8652,7 +8779,8 @@
         "Polymorph"
       ],
       "description": {
-        "en": "Turn into a dangerous animal."
+        "en": "Turn into a dangerous animal.",
+        "pt": "Vira um animal perigoso."
       }
     },
     {
@@ -8675,7 +8803,8 @@
         "Prediction"
       ],
       "description": {
-        "en": "Predict whether a course of action brings good fortune."
+        "en": "Predict whether a course of action brings good fortune.",
+        "pt": "Prevê se uma ação vai trazer boa sorte."
       }
     },
     {
@@ -8698,7 +8827,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You redirect magical power through your target’s circuitry, stimulating hybrid magical and technological healing."
+        "en": "You redirect magical power through your target’s circuitry, stimulating hybrid magical and technological healing.",
+        "pt": "Você redireciona poder mágico pelos circuitos do alvo, causando uma cura híbrida mágica e tecnológica."
       }
     },
     {
@@ -8722,7 +8852,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Fire one to three flaming bolts at different foes."
+        "en": "Fire one to three flaming bolts at different foes.",
+        "pt": "Dispara de um a três raios flamejantes em inimigos diferentes."
       },
       "save": "AC"
     },
@@ -8747,7 +8878,8 @@
         "Visual"
       ],
       "description": {
-        "en": "Target’s form becomes blurry and hard to hit."
+        "en": "Target’s form becomes blurry and hard to hit.",
+        "pt": "A forma do alvo fica borrada e difícil de acertar."
       }
     },
     {
@@ -8768,7 +8900,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You use some of your magic to empower a weapon, creating an idealized version of the armament."
+        "en": "You use some of your magic to empower a weapon, creating an idealized version of the armament.",
+        "pt": "Você usa magia para fortalecer uma arma, criando uma versão idealizada dela."
       }
     },
     {
@@ -8793,7 +8926,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Suppress strong emotions and hostility."
+        "en": "Suppress strong emotions and hostility.",
+        "pt": "Suprime emoções fortes e hostilidade."
       },
       "save": "Will"
     },
@@ -8818,7 +8952,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Send nanites to dissolve your target."
+        "en": "Send nanites to dissolve your target.",
+        "pt": "Manda nanitas dissolverem o alvo."
       },
       "save": "AC"
     },
@@ -8841,7 +8976,8 @@
         "Metal"
       ],
       "description": {
-        "en": "A tangle of golden and copper threads fills the space around you and trails behind you, making it difficult for others to pass."
+        "en": "A tangle of golden and copper threads fills the space around you and trails behind you, making it difficult for others to pass.",
+        "pt": "Fios dourados e de cobre enchem o espaço ao seu redor e o seguem, dificultando a passagem dos outros."
       }
     },
     {
@@ -8865,7 +9001,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Treat a curse, disease, or poison."
+        "en": "Treat a curse, disease, or poison.",
+        "pt": "Trata uma maldição, doença ou veneno."
       }
     },
     {
@@ -8890,7 +9027,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Counteract fleeing, frightened, stupefied, and related conditions."
+        "en": "Counteract fleeing, frightened, stupefied, and related conditions.",
+        "pt": "Neutraliza fuga, medo, estupefação e condições parecidas."
       }
     },
     {
@@ -8913,7 +9051,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You configure a heap of scrap within range into a fully functioning vehicle."
+        "en": "You configure a heap of scrap within range into a fully functioning vehicle.",
+        "pt": "Você monta um monte de sucata ao alcance num veículo que funciona."
       }
     },
     {
@@ -8935,7 +9074,8 @@
         "Unholy"
       ],
       "description": {
-        "en": "You fuse an unholy spirit into the target, causing it to morph into a visibly horrifying version."
+        "en": "You fuse an unholy spirit into the target, causing it to morph into a visibly horrifying version.",
+        "pt": "Você funde um espírito profano ao alvo, que se transforma numa versão horrível."
       }
     },
     {
@@ -8958,7 +9098,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Feed multiple creatures with conjured food."
+        "en": "Feed multiple creatures with conjured food.",
+        "pt": "Alimenta várias criaturas com comida conjurada."
       }
     },
     {
@@ -8983,7 +9124,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Suppress all light in an area."
+        "en": "Suppress all light in an area.",
+        "pt": "Suprime toda a luz numa área."
       }
     },
     {
@@ -9007,7 +9149,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "See in the dark."
+        "en": "See in the dark.",
+        "pt": "Enxerga no escuro."
       }
     },
     {
@@ -9031,7 +9174,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Make a creature deaf."
+        "en": "Make a creature deaf.",
+        "pt": "Deixa uma criatura surda."
       },
       "save": "Fortitude"
     },
@@ -9055,7 +9199,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Sense the surface thoughts of nearby creatures."
+        "en": "Sense the surface thoughts of nearby creatures.",
+        "pt": "Sente os pensamentos superficiais das criaturas próximas."
       }
     },
     {
@@ -9079,7 +9224,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "End a spell or suppress an item’s magic."
+        "en": "End a spell or suppress an item’s magic.",
+        "pt": "Encerra uma magia ou suprime a magia de um item."
       }
     },
     {
@@ -9104,7 +9250,8 @@
         "Visual"
       ],
       "description": {
-        "en": "Broadcast grim news that forces others to pay attention."
+        "en": "Broadcast grim news that forces others to pay attention.",
+        "pt": "Transmite notícias sombrias que obrigam os outros a prestar atenção."
       },
       "save": "Will"
     },
@@ -9128,7 +9275,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Leave an illusory message to be triggered at a later date."
+        "en": "Leave an illusory message to be triggered at a later date.",
+        "pt": "Deixa uma mensagem ilusória que dispara mais tarde."
       }
     },
     {
@@ -9151,7 +9299,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You create a shield emoji that protects you from harm and explodes in a burst of blinding light when it’s broken into magical code."
+        "en": "You create a shield emoji that protects you from harm and explodes in a burst of blinding light when it’s broken into magical code.",
+        "pt": "Você cria um emoji de escudo que te protege e explode numa luz ofuscante quando se desfaz em código mágico."
       },
       "save": "Fortitude"
     },
@@ -9175,7 +9324,8 @@
         "Polymorph"
       ],
       "description": {
-        "en": "Cause a creature to grow in size."
+        "en": "Cause a creature to grow in size.",
+        "pt": "Faz uma criatura crescer."
       }
     },
     {
@@ -9199,7 +9349,8 @@
         "Wood"
       ],
       "description": {
-        "en": "Sprout plants to hinder movement in an area."
+        "en": "Sprout plants to hinder movement in an area.",
+        "pt": "Faz plantas brotarem e atrapalharem o movimento numa área."
       }
     },
     {
@@ -9222,7 +9373,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Protect a creature from severe cold or heat."
+        "en": "Protect a creature from severe cold or heat.",
+        "pt": "Protege uma criatura de frio ou calor extremos."
       }
     },
     {
@@ -9247,7 +9399,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Cause a gem to glow eternally."
+        "en": "Cause a gem to glow eternally.",
+        "pt": "Faz uma gema brilhar para sempre."
       }
     },
     {
@@ -9269,7 +9422,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Gain temporary Hit Points."
+        "en": "Gain temporary Hit Points.",
+        "pt": "Ganha Pontos de Vida temporários."
       }
     },
     {
@@ -9292,7 +9446,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Summoned fire moves at your command."
+        "en": "Summoned fire moves at your command.",
+        "pt": "Fogo invocado se move sob seu comando."
       },
       "save": "Reflex"
     },
@@ -9315,7 +9470,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Create a semicorporeal figure that carries your touch spells to targets."
+        "en": "Create a semicorporeal figure that carries your touch spells to targets.",
+        "pt": "Cria uma figura semicorpórea que leva suas magias de toque até os alvos."
       }
     },
     {
@@ -9339,7 +9495,8 @@
         "Polymorph"
       ],
       "description": {
-        "en": "Take the shape of a humanoid."
+        "en": "Take the shape of a humanoid.",
+        "pt": "Assume a forma de um humanoide."
       }
     },
     {
@@ -9365,7 +9522,8 @@
         "Visual"
       ],
       "description": {
-        "en": "Form a convincing illusion of a creature."
+        "en": "Form a convincing illusion of a creature.",
+        "pt": "Cria uma ilusão convincente de uma criatura."
       }
     },
     {
@@ -9388,7 +9546,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Inject nanobots into the body of a foe that begin to consume it."
+        "en": "Inject nanobots into the body of a foe that begin to consume it.",
+        "pt": "Injeta nanorrobôs no corpo de um inimigo, que começam a consumi-lo."
       },
       "save": "AC"
     },
@@ -9410,7 +9569,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Implant a virus into the target that can cause it to glitch."
+        "en": "Implant a virus into the target that can cause it to glitch.",
+        "pt": "Implanta um vírus no alvo que pode fazê-lo falhar."
       },
       "save": "Fortitude"
     },
@@ -9434,7 +9594,8 @@
         "Subtle"
       ],
       "description": {
-        "en": "A creature can’t be seen until it attacks."
+        "en": "A creature can’t be seen until it attacks.",
+        "pt": "Uma criatura fica invisível até atacar."
       }
     },
     {
@@ -9457,7 +9618,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You shape nearby junk into a minibot of 1st level or lower whose formula you used as this spell’s locus."
+        "en": "You shape nearby junk into a minibot of 1st level or lower whose formula you used as this spell’s locus.",
+        "pt": "Você molda sucata próxima num minirrobô de 1º nível ou menor, cuja fórmula foi o foco desta magia."
       }
     },
     {
@@ -9479,7 +9641,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Make a door, lock, or container easier to open, and possibly open it immediately."
+        "en": "Make a door, lock, or container easier to open, and possibly open it immediately.",
+        "pt": "Facilita abrir uma porta, fechadura ou recipiente, e talvez o abra na hora."
       }
     },
     {
@@ -9503,7 +9666,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Laughter impedes a creature’s actions."
+        "en": "Laughter impedes a creature’s actions.",
+        "pt": "O riso atrapalha as ações de uma criatura."
       },
       "save": "Will"
     },
@@ -9527,7 +9691,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Plant a mental bomb in a tech item that affects a user when they next attempt to use the item."
+        "en": "Plant a mental bomb in a tech item that affects a user when they next attempt to use the item.",
+        "pt": "Planta uma bomba mental num item tecnológico que afeta quem tentar usá-lo."
       }
     },
     {
@@ -9550,7 +9715,8 @@
         "Water"
       ],
       "description": {
-        "en": "Conceal creatures with a cloud of mist."
+        "en": "Conceal creatures with a cloud of mist.",
+        "pt": "Esconde criaturas numa nuvem de névoa."
       }
     },
     {
@@ -9574,7 +9740,8 @@
         "Sonic"
       ],
       "description": {
-        "en": "Damage and deafen creatures with a powerful din."
+        "en": "Damage and deafen creatures with a powerful din.",
+        "pt": "Fere e ensurdece criaturas com um estrondo poderoso."
       },
       "save": "Fortitude"
     },
@@ -9599,7 +9766,8 @@
         "Wood"
       ],
       "description": {
-        "en": "Confer a tree’s resilience and flammability."
+        "en": "Confer a tree’s resilience and flammability.",
+        "pt": "Dá a resistência (e a inflamabilidade) de uma árvore."
       }
     },
     {
@@ -9623,7 +9791,8 @@
         "Wood"
       ],
       "description": {
-        "en": "Meld into or turn into a plant."
+        "en": "Meld into or turn into a plant.",
+        "pt": "Funde-se a uma planta ou vira uma."
       }
     },
     {
@@ -9646,7 +9815,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Your eyes boil with magical energy, building up pressure behind the locus until it bursts forth."
+        "en": "Your eyes boil with magical energy, building up pressure behind the locus until it bursts forth.",
+        "pt": "Seus olhos fervem de energia mágica, acumulando pressão atrás do foco até explodir para fora."
       },
       "save": "basic Reflex"
     },
@@ -9670,7 +9840,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Make a creature believe everyone is a threat."
+        "en": "Make a creature believe everyone is a threat.",
+        "pt": "Faz uma criatura acreditar que todos são uma ameaça."
       },
       "save": "Will"
     },
@@ -9695,7 +9866,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "A corpse doesn’t decay and can’t become undead."
+        "en": "A corpse doesn’t decay and can’t become undead.",
+        "pt": "Um cadáver não apodrece e não pode virar morto-vivo."
       }
     },
     {
@@ -9719,7 +9891,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Protect a creature from one type of energy damage."
+        "en": "Protect a creature from one type of energy damage.",
+        "pt": "Protege uma criatura de um tipo de dano de energia."
       }
     },
     {
@@ -9744,7 +9917,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Dazzling light counters invisibility and concealment."
+        "en": "Dazzling light counters invisibility and concealment.",
+        "pt": "Uma luz ofuscante anula invisibilidade e ocultação."
       },
       "save": "Reflex"
     },
@@ -9768,7 +9942,8 @@
         "Morph"
       ],
       "description": {
-        "en": "With a flash of magic, two of your limbs grow wires and plating before snapping together into a robotic structure, ending in an oversized and empowered robot fist."
+        "en": "With a flash of magic, two of your limbs grow wires and plating before snapping together into a robotic structure, ending in an oversized and empowered robot fist.",
+        "pt": "Num lampejo mágico, dois membros seus ganham fios e placas e se unem num punho robótico enorme e poderoso."
       }
     },
     {
@@ -9792,7 +9967,8 @@
         "Revelation"
       ],
       "description": {
-        "en": "Reveal invisible creatures to your sight."
+        "en": "Reveal invisible creatures to your sight.",
+        "pt": "Revela criaturas invisíveis para você."
       }
     },
     {
@@ -9816,7 +9992,8 @@
         "Wood"
       ],
       "description": {
-        "en": "Transform unworked wood into a shape of your choice."
+        "en": "Transform unworked wood into a shape of your choice.",
+        "pt": "Transforma madeira bruta na forma que quiser."
       }
     },
     {
@@ -9837,7 +10014,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Absorb half the damage another would take."
+        "en": "Absorb half the damage another would take.",
+        "pt": "Absorve metade do dano que outro sofreria."
       }
     },
     {
@@ -9860,7 +10038,8 @@
         "Sonic"
       ],
       "description": {
-        "en": "Shatter an object with a high-frequency sonic attack."
+        "en": "Shatter an object with a high-frequency sonic attack.",
+        "pt": "Despedaça um objeto com um ataque sônico de alta frequência."
       }
     },
     {
@@ -9883,7 +10062,8 @@
         "Polymorph"
       ],
       "description": {
-        "en": "Reduce a willing creature to Tiny size."
+        "en": "Reduce a willing creature to Tiny size.",
+        "pt": "Reduz uma criatura voluntária ao tamanho minúsculo."
       }
     },
     {
@@ -9906,7 +10086,8 @@
         "Prediction"
       ],
       "description": {
-        "en": "You sift through the infosphere and gain insight about a topic."
+        "en": "You sift through the infosphere and gain insight about a topic.",
+        "pt": "Você vasculha a infosfera e obtém informações sobre um assunto."
       }
     },
     {
@@ -9929,7 +10110,8 @@
         "Subtle"
       ],
       "description": {
-        "en": "Mute all sound from a willing creature."
+        "en": "Mute all sound from a willing creature.",
+        "pt": "Silencia todo som de uma criatura voluntária."
       }
     },
     {
@@ -9951,7 +10133,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Touch an object to get the gist of the data in it."
+        "en": "Touch an object to get the gist of the data in it.",
+        "pt": "Toca um objeto para ter uma ideia dos dados nele."
       }
     },
     {
@@ -9976,7 +10159,8 @@
         "Spirit"
       ],
       "description": {
-        "en": "You channel your own life force into a spear of energy."
+        "en": "You channel your own life force into a spear of energy.",
+        "pt": "Você canaliza a própria força vital numa lança de energia."
       },
       "save": "AC"
     },
@@ -10002,7 +10186,8 @@
         "Vitality"
       ],
       "description": {
-        "en": "Counteract blinded, dazzled, deafened, enfeebled, sickened, and related conditions."
+        "en": "Counteract blinded, dazzled, deafened, enfeebled, sickened, and related conditions.",
+        "pt": "Neutraliza cegueira, ofuscamento, surdez, enfraquecimento, enjoo e condições parecidas."
       }
     },
     {
@@ -10023,7 +10208,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Communicate with animals."
+        "en": "Communicate with animals.",
+        "pt": "Comunica-se com animais."
       }
     },
     {
@@ -10047,7 +10233,8 @@
         "Spirit"
       ],
       "description": {
-        "en": "Project a weapon imbued with spiritual power."
+        "en": "Project a weapon imbued with spiritual power.",
+        "pt": "Projeta uma arma imbuída de poder espiritual."
       },
       "save": "AC"
     },
@@ -10072,7 +10259,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Keep track of a willing creature’s location and well-being."
+        "en": "Keep track of a willing creature’s location and well-being.",
+        "pt": "Acompanha a localização e o bem-estar de uma criatura voluntária."
       }
     },
     {
@@ -10095,7 +10283,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Dull a target’s mind and make spell casting unreliable."
+        "en": "Dull a target’s mind and make spell casting unreliable.",
+        "pt": "Embota a mente do alvo e deixa a conjuração dele instável."
       },
       "save": "Will"
     },
@@ -10119,7 +10308,8 @@
         "Summon"
       ],
       "description": {
-        "en": "Conjure an elemental to fight on your behalf."
+        "en": "Conjure an elemental to fight on your behalf.",
+        "pt": "Conjura um elemental para lutar por você."
       }
     },
     {
@@ -10143,7 +10333,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Counteract clumsy, grabbed, paralyzed, or related conditions."
+        "en": "Counteract clumsy, grabbed, paralyzed, or related conditions.",
+        "pt": "Neutraliza desajeitado, agarrado, paralisado e condições parecidas."
       }
     },
     {
@@ -10165,7 +10356,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You upgrade a weapon to fire ammunition that can make precise adjustments to its position in space to better track targets."
+        "en": "You upgrade a weapon to fire ammunition that can make precise adjustments to its position in space to better track targets.",
+        "pt": "Você melhora uma arma para disparar munição que ajusta a trajetória e rastreia melhor os alvos."
       }
     },
     {
@@ -10189,7 +10381,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Disarm, Reposition, Shove, or Trip a creature telekinetically."
+        "en": "Disarm, Reposition, Shove, or Trip a creature telekinetically.",
+        "pt": "Desarma, reposiciona, empurra ou derruba uma criatura por telecinese."
       }
     },
     {
@@ -10211,7 +10404,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Rewind time to do some damage with a missed attack."
+        "en": "Rewind time to do some damage with a missed attack.",
+        "pt": "Volta o tempo para causar algum dano com um ataque que errou."
       }
     },
     {
@@ -10234,7 +10428,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Grant understanding of a language to one creature."
+        "en": "Grant understanding of a language to one creature.",
+        "pt": "Dá a uma criatura o entendimento de um idioma."
       }
     },
     {
@@ -10258,7 +10453,8 @@
         "Wood"
       ],
       "description": {
-        "en": "Cause plant matter to sprout from a computer and impede the area around it."
+        "en": "Cause plant matter to sprout from a computer and impede the area around it.",
+        "pt": "Faz plantas brotarem de um computador e atrapalharem a área ao redor."
       },
       "save": "Reflex"
     },
@@ -10282,7 +10478,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Insert psychically intense emotions into the target, causing it to react differently as a result."
+        "en": "Insert psychically intense emotions into the target, causing it to react differently as a result.",
+        "pt": "Insere emoções psíquicas intensas no alvo, que passa a reagir de outro jeito."
       },
       "save": "Will"
     },
@@ -10305,7 +10502,8 @@
         "Void"
       ],
       "description": {
-        "en": "The target is now healed by the void and hurt by life energy."
+        "en": "The target is now healed by the void and hurt by life energy.",
+        "pt": "O alvo passa a ser curado pelo vazio e ferido pela energia vital."
       },
       "save": "Will"
     },
@@ -10330,7 +10528,8 @@
         "Water"
       ],
       "description": {
-        "en": "Allow creatures to breathe underwater."
+        "en": "Allow creatures to breathe underwater.",
+        "pt": "Permite que criaturas respirem debaixo d'água."
       }
     },
     {
@@ -10354,7 +10553,8 @@
         "Water"
       ],
       "description": {
-        "en": "Buoy a creature so it can walk on water."
+        "en": "Buoy a creature so it can walk on water.",
+        "pt": "Faz uma criatura flutuar para andar sobre a água."
       }
     },
     {
@@ -10374,7 +10574,8 @@
         "Concentrate"
       ],
       "description": {
-        "en": "An angelic messenger swarms the attacking creature with nonsensical data derived from prayers emanating from their tech devices."
+        "en": "An angelic messenger swarms the attacking creature with nonsensical data derived from prayers emanating from their tech devices.",
+        "pt": "Um mensageiro angelical inunda o atacante com dados sem sentido vindos de preces dos dispositivos dele."
       },
       "save": "Will"
     },
@@ -10398,7 +10599,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Take control of a mindless undead."
+        "en": "Take control of a mindless undead.",
+        "pt": "Assume o controle de um morto-vivo sem mente."
       }
     },
     {
@@ -10423,7 +10625,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Strike a target blind."
+        "en": "Strike a target blind.",
+        "pt": "Deixa um alvo cego."
       },
       "save": "Fortitude"
     },
@@ -10447,7 +10650,8 @@
         "Vitality"
       ],
       "description": {
-        "en": "You deploy a station in an adjacent empty space that floats in the air, fueling combatants and keeping them ready to fight on."
+        "en": "You deploy a station in an adjacent empty space that floats in the air, fueling combatants and keeping them ready to fight on.",
+        "pt": "Você instala, num espaço adjacente, uma estação flutuante que abastece os combatentes e os mantém prontos para lutar."
       }
     },
     {
@@ -10470,7 +10674,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You deploy sentry turrets to attack intruders."
+        "en": "You deploy sentry turrets to attack intruders.",
+        "pt": "Você instala torretas sentinelas que atacam invasores."
       },
       "save": "basic Reflex"
     },
@@ -10494,7 +10699,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You interrupt a creature’s speech with a censoring emoji resembling a speaker with a line through it or a giant red X around its mouth or speakers."
+        "en": "You interrupt a creature’s speech with a censoring emoji resembling a speaker with a line through it or a giant red X around its mouth or speakers.",
+        "pt": "Você interrompe a fala de uma criatura com um emoji de censura (alto-falante riscado ou um grande X vermelho na boca)."
       },
       "save": "Will"
     },
@@ -10520,7 +10726,8 @@
         "Unholy"
       ],
       "description": {
-        "en": "Ray of unholy darkness deals cold damage, dispels light, and harms holy targets."
+        "en": "Ray of unholy darkness deals cold damage, dispels light, and harms holy targets.",
+        "pt": "Um raio de escuridão profana causa dano de frio, dissipa luz e fere alvos sagrados."
       },
       "save": "AC"
     },
@@ -10544,7 +10751,8 @@
         "Scrying"
       ],
       "description": {
-        "en": "Hear through an invisible magical sensor."
+        "en": "Hear through an invisible magical sensor.",
+        "pt": "Ouve por um sensor mágico invisível."
       }
     },
     {
@@ -10567,7 +10775,8 @@
         "Metal"
       ],
       "description": {
-        "en": "Conjure a temporary cabin sheltered from the elements."
+        "en": "Conjure a temporary cabin sheltered from the elements.",
+        "pt": "Conjura uma cabana temporária protegida do clima."
       }
     },
     {
@@ -10589,7 +10798,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Cause mental damage and possibly make a worshipper unable to cast spells."
+        "en": "Cause mental damage and possibly make a worshipper unable to cast spells.",
+        "pt": "Causa dano mental e talvez impeça um devoto de conjurar magias."
       },
       "save": "Will"
     },
@@ -10612,7 +10822,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You create a dancer emoji that inspires all that follow in its footsteps."
+        "en": "You create a dancer emoji that inspires all that follow in its footsteps.",
+        "pt": "Você cria um emoji dançarino que inspira todos que seguem seus passos."
       }
     },
     {
@@ -10635,7 +10846,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Depower a tech creature or equipment."
+        "en": "Depower a tech creature or equipment.",
+        "pt": "Descarrega uma criatura ou equipamento tecnológico."
       },
       "save": "Will"
     },
@@ -10659,7 +10871,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Bring a flying creature to the ground."
+        "en": "Bring a flying creature to the ground.",
+        "pt": "Traz uma criatura voadora para o chão."
       },
       "save": "Fortitude"
     },
@@ -10686,7 +10899,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Manipulate electromagnetic forces on a target, pulling them closer and dealing electricity damage."
+        "en": "Manipulate electromagnetic forces on a target, pulling them closer and dealing electricity damage.",
+        "pt": "Manipula forças eletromagnéticas no alvo, puxando-o para perto e causando dano elétrico."
       },
       "save": "AC"
     },
@@ -10711,7 +10925,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You conjure an emoji of a weapon."
+        "en": "You conjure an emoji of a weapon.",
+        "pt": "Você conjura um emoji de arma."
       },
       "save": "AC"
     },
@@ -10736,7 +10951,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Your speech makes creatures fascinated with you."
+        "en": "Your speech makes creatures fascinated with you.",
+        "pt": "Seu discurso deixa as criaturas fascinadas por você."
       },
       "save": "Will"
     },
@@ -10763,7 +10979,8 @@
         "Void"
       ],
       "description": {
-        "en": "Shoot a ray that decays matter."
+        "en": "Shoot a ray that decays matter.",
+        "pt": "Dispara um raio que decompõe a matéria."
       },
       "save": "AC"
     },
@@ -10787,7 +11004,8 @@
         "Morph"
       ],
       "description": {
-        "en": "The target’s senses improve with feline ears, eyes, and whiskers."
+        "en": "The target’s senses improve with feline ears, eyes, and whiskers.",
+        "pt": "Os sentidos do alvo melhoram com orelhas, olhos e bigodes felinos."
       }
     },
     {
@@ -10810,7 +11028,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "An explosion of fire in an area burns creatures."
+        "en": "An explosion of fire in an area burns creatures.",
+        "pt": "Uma explosão de fogo queima as criaturas numa área."
       },
       "save": "basic Reflex"
     },
@@ -10833,7 +11052,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Make a weapon affect incorporeal creatures."
+        "en": "Make a weapon affect incorporeal creatures.",
+        "pt": "Faz uma arma afetar criaturas incorpóreas."
       }
     },
     {
@@ -10856,7 +11076,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Speed up a creature so it can attack or move more often."
+        "en": "Speed up a creature so it can attack or move more often.",
+        "pt": "Acelera uma criatura para atacar ou se mover mais vezes."
       }
     },
     {
@@ -10879,7 +11100,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Stoke a creature's inner heroism to make it more competent."
+        "en": "Stoke a creature's inner heroism to make it more competent.",
+        "pt": "Desperta o heroísmo interior de uma criatura para torná-la mais competente."
       }
     },
     {
@@ -10903,7 +11125,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "You extract a memory from the target and replay it as a holographic vision."
+        "en": "You extract a memory from the target and replay it as a holographic vision.",
+        "pt": "Você extrai uma memória do alvo e a reproduz como uma visão holográfica."
       },
       "save": "Will"
     },
@@ -10930,7 +11153,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "A ray of burning light deals extra damage to fiends and other unholy creatures."
+        "en": "A ray of burning light deals extra damage to fiends and other unholy creatures.",
+        "pt": "Um raio de luz ardente causa dano extra a corruptores e outras criaturas profanas."
       },
       "save": "AC"
     },
@@ -10954,7 +11178,8 @@
         "Teleportation"
       ],
       "description": {
-        "en": "You create a mystical bond between the targets, allowing them to switch positions."
+        "en": "You create a mystical bond between the targets, allowing them to switch positions.",
+        "pt": "Você cria um vínculo místico entre os alvos para trocarem de posição."
       }
     },
     {
@@ -10974,7 +11199,8 @@
         "Concentrate"
       ],
       "description": {
-        "en": "Recall massive amounts of information in an instant."
+        "en": "Recall massive amounts of information in an instant.",
+        "pt": "Lembra de uma enorme quantidade de informação num instante."
       }
     },
     {
@@ -10998,7 +11224,8 @@
         "Visual"
       ],
       "description": {
-        "en": "Shifting colors dazzle and fascinate creatures."
+        "en": "Shifting colors dazzle and fascinate creatures.",
+        "pt": "Cores mutantes ofuscam e fascinam criaturas."
       },
       "save": "Will"
     },
@@ -11021,7 +11248,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You enhance your next round of ammunition with the might of the elements, empowering the next round in the chamber."
+        "en": "You enhance your next round of ammunition with the might of the elements, empowering the next round in the chamber.",
+        "pt": "Você fortalece a próxima munição com o poder dos elementos."
       }
     },
     {
@@ -11044,7 +11272,8 @@
         "Polymorph"
       ],
       "description": {
-        "en": "Turn into a dangerous giant insect."
+        "en": "Turn into a dangerous giant insect.",
+        "pt": "Vira um inseto gigante perigoso."
       }
     },
     {
@@ -11069,7 +11298,8 @@
         "Visual"
       ],
       "description": {
-        "en": "You use your comm unit as a focus for communication, projecting messages to those nearby."
+        "en": "You use your comm unit as a focus for communication, projecting messages to those nearby.",
+        "pt": "Você usa o comunicador como foco para projetar mensagens a quem está perto."
       }
     },
     {
@@ -11092,7 +11322,8 @@
         "Radiation"
       ],
       "description": {
-        "en": "Create a burst of magically enhanced radiation."
+        "en": "Create a burst of magically enhanced radiation.",
+        "pt": "Cria uma explosão de radiação ampliada por magia."
       },
       "save": "Fortitude"
     },
@@ -11115,7 +11346,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Float an object or creature a few feet off the ground."
+        "en": "Float an object or creature a few feet off the ground.",
+        "pt": "Faz um objeto ou criatura flutuar a pouca altura do chão."
       }
     },
     {
@@ -11136,7 +11368,8 @@
         "Concentrate"
       ],
       "description": {
-        "en": "Protect a creature from harmful environments."
+        "en": "Protect a creature from harmful environments.",
+        "pt": "Protege uma criatura de ambientes nocivos."
       }
     },
     {
@@ -11159,7 +11392,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Lightning strikes all creatures in a line."
+        "en": "Lightning strikes all creatures in a line.",
+        "pt": "Um relâmpago atinge todas as criaturas numa linha."
       },
       "save": "basic Reflex"
     },
@@ -11185,7 +11419,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Learn the direction to an object."
+        "en": "Learn the direction to an object.",
+        "pt": "Descobre a direção de um objeto."
       }
     },
     {
@@ -11210,7 +11445,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Read a creature’s surface thoughts."
+        "en": "Read a creature’s surface thoughts.",
+        "pt": "Lê os pensamentos superficiais de uma criatura."
       },
       "save": "Will"
     },
@@ -11235,7 +11471,8 @@
         "Polymorph"
       ],
       "description": {
-        "en": "You can either transform into junk or merge with it."
+        "en": "You can either transform into junk or merge with it.",
+        "pt": "Você vira sucata ou se funde a ela."
       }
     },
     {
@@ -11259,7 +11496,8 @@
         "Polymorph"
       ],
       "description": {
-        "en": "Meld into or turn into a stone."
+        "en": "Meld into or turn into a stone.",
+        "pt": "Funde-se a uma pedra ou vira uma."
       }
     },
     {
@@ -11283,7 +11521,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Freeze a creature in place."
+        "en": "Freeze a creature in place.",
+        "pt": "Congela uma criatura no lugar."
       },
       "save": "Will"
     },
@@ -11307,7 +11546,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Alter gravity’s effects on you."
+        "en": "Alter gravity’s effects on you.",
+        "pt": "Altera os efeitos da gravidade sobre você."
       }
     },
     {
@@ -11331,7 +11571,8 @@
         "Morph"
       ],
       "description": {
-        "en": "A magical robotic headpiece builds out from you, transforming your brain into a central processing unit and bolstering your mind."
+        "en": "A magical robotic headpiece builds out from you, transforming your brain into a central processing unit and bolstering your mind.",
+        "pt": "Um capacete robótico mágico se forma em você, transformando seu cérebro numa unidade central de processamento e fortalecendo sua mente."
       },
       "save": "basic Will"
     },
@@ -11355,7 +11596,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "The target becomes invisible to almost everyone."
+        "en": "The target becomes invisible to almost everyone.",
+        "pt": "O alvo fica invisível para quase todos."
       }
     },
     {
@@ -11378,7 +11620,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Share a sense of agonizing pain with the target, dealing mental damage."
+        "en": "Share a sense of agonizing pain with the target, dealing mental damage.",
+        "pt": "Compartilha uma dor agonizante com o alvo, causando dano mental."
       },
       "save": "Will"
     },
@@ -11406,7 +11649,8 @@
         "Morph"
       ],
       "description": {
-        "en": "Your arms become fiery wings."
+        "en": "Your arms become fiery wings.",
+        "pt": "Seus braços viram asas de fogo."
       }
     },
     {
@@ -11429,7 +11673,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Make a creature slower, reducing its actions."
+        "en": "Make a creature slower, reducing its actions.",
+        "pt": "Deixa uma criatura mais lenta, reduzindo suas ações."
       },
       "save": "Fortitude"
     },
@@ -11455,7 +11700,8 @@
         "Wood"
       ],
       "description": {
-        "en": "Communicate with plants and plant creatures."
+        "en": "Communicate with plants and plant creatures.",
+        "pt": "Comunica-se com plantas e criaturas vegetais."
       }
     },
     {
@@ -11477,7 +11723,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Deal slashing damage as targets age horribly in a tight beam area."
+        "en": "Deal slashing damage as targets age horribly in a tight beam area.",
+        "pt": "Causa dano cortante enquanto os alvos envelhecem horrivelmente num feixe estreito."
       },
       "save": "Fortitude"
     },
@@ -11500,7 +11747,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Magical battery-powered children’s toys fill the area and begin rolling, bumping, and flipping over one another."
+        "en": "Magical battery-powered children’s toys fill the area and begin rolling, bumping, and flipping over one another.",
+        "pt": "Brinquedos mágicos a pilha enchem a área e começam a rolar, esbarrar e capotar uns sobre os outros."
       },
       "save": "varies"
     },
@@ -11524,7 +11772,8 @@
         "Morph"
       ],
       "description": {
-        "en": "You upgrade the weapons and armor of the target."
+        "en": "You upgrade the weapons and armor of the target.",
+        "pt": "Você melhora as armas e a armadura do alvo."
       }
     },
     {
@@ -11549,7 +11798,8 @@
         "Void"
       ],
       "description": {
-        "en": "Deal void damage and gain temporary Hit Points with a touch."
+        "en": "Deal void damage and gain temporary Hit Points with a touch.",
+        "pt": "Causa dano do vazio e ganha Pontos de Vida temporários com um toque."
       },
       "save": "basic Fortitude"
     },
@@ -11574,7 +11824,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Protect a creature or object from magical detection."
+        "en": "Protect a creature or object from magical detection.",
+        "pt": "Protege uma criatura ou objeto de detecção mágica."
       }
     },
     {
@@ -11600,7 +11851,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Eldritch voices impart secrets that lead the target astray."
+        "en": "Eldritch voices impart secrets that lead the target astray.",
+        "pt": "Vozes sobrenaturais contam segredos que desviam o alvo do caminho."
       },
       "save": "Will"
     },
@@ -11625,7 +11877,8 @@
         "Wood"
       ],
       "description": {
-        "en": "Grow a wall of brambles."
+        "en": "Grow a wall of brambles.",
+        "pt": "Faz crescer uma muralha de espinheiros."
       }
     },
     {
@@ -11648,7 +11901,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Create a wall of gusting winds that hinders movement and ranged attacks."
+        "en": "Create a wall of gusting winds that hinders movement and ranged attacks.",
+        "pt": "Cria uma muralha de rajadas de vento que atrapalha o movimento e os ataques à distância."
       }
     },
     {
@@ -11671,7 +11925,8 @@
         "Polymorph"
       ],
       "description": {
-        "en": "Turn into a flying combatant."
+        "en": "Turn into a flying combatant.",
+        "pt": "Vira um combatente voador."
       }
     },
     {
@@ -11694,7 +11949,8 @@
         "Summon"
       ],
       "description": {
-        "en": "You imbue your armor with a fragment of your own will, causing the outer plating to fly off you and assist in the fight of its own accord."
+        "en": "You imbue your armor with a fragment of your own will, causing the outer plating to fly off you and assist in the fight of its own accord.",
+        "pt": "Você dá à sua armadura um fragmento da sua vontade: as placas externas se soltam e ajudam na luta sozinhas."
       }
     },
     {
@@ -11717,7 +11973,8 @@
         "Sonic"
       ],
       "description": {
-        "en": "Damage and deafen creatures with a dissonant song."
+        "en": "Damage and deafen creatures with a dissonant song.",
+        "pt": "Fere e ensurdece criaturas com uma canção dissonante."
       },
       "save": "Will"
     },
@@ -11741,7 +11998,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You conjure a barrage of emojis that rain from the sky."
+        "en": "You conjure a barrage of emojis that rain from the sky.",
+        "pt": "Você conjura uma chuva de emojis que caem do céu."
       },
       "save": "basic Reflex"
     },
@@ -11764,7 +12022,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You use magical tech to create a ring that’s 1 inch thick, 10 feet wide, and 10 feet high."
+        "en": "You use magical tech to create a ring that’s 1 inch thick, 10 feet wide, and 10 feet high.",
+        "pt": "Você usa tecnologia mágica para criar um anel de 2,5 cm de espessura, 3 m de largura e 3 m de altura."
       }
     },
     {
@@ -11786,7 +12045,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You bind together magic and science to create a shield generator in an empty adjacent space."
+        "en": "You bind together magic and science to create a shield generator in an empty adjacent space.",
+        "pt": "Você une magia e ciência para criar um gerador de escudo num espaço adjacente vazio."
       }
     },
     {
@@ -11809,7 +12069,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You create an emoji of an explosion that erupts into a mass of flames."
+        "en": "You create an emoji of an explosion that erupts into a mass of flames.",
+        "pt": "Você cria um emoji de explosão que irrompe numa massa de chamas."
       },
       "save": "basic Reflex"
     },
@@ -11833,7 +12094,8 @@
         "Metal"
       ],
       "description": {
-        "en": "A massive tangle of interconnected computer cables springs forth from every direction at once."
+        "en": "A massive tangle of interconnected computer cables springs forth from every direction at once.",
+        "pt": "Um emaranhado enorme de cabos de computador brota de todas as direções ao mesmo tempo."
       },
       "save": "Reflex"
     },
@@ -11858,7 +12120,8 @@
         "Morph"
       ],
       "description": {
-        "en": "Rocky skin enhances the target’s offensive and defensive capabilities."
+        "en": "Rocky skin enhances the target’s offensive and defensive capabilities.",
+        "pt": "Uma pele rochosa melhora o ataque e a defesa do alvo."
       }
     },
     {
@@ -11881,7 +12144,8 @@
         "Scrying"
       ],
       "description": {
-        "en": "See through an invisible magical sensor."
+        "en": "See through an invisible magical sensor.",
+        "pt": "Vê por um sensor mágico invisível."
       }
     },
     {
@@ -11905,7 +12169,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Befuddle a creature, making it act randomly."
+        "en": "Befuddle a creature, making it act randomly.",
+        "pt": "Confunde uma criatura, fazendo-a agir ao acaso."
       },
       "save": "Will"
     },
@@ -11928,7 +12193,8 @@
         "Radiation"
       ],
       "description": {
-        "en": "You summon forth an intangible field of thousands of tiny control rods to absorb ambient radiation."
+        "en": "You summon forth an intangible field of thousands of tiny control rods to absorb ambient radiation.",
+        "pt": "Você invoca um campo intangível de milhares de barras de controle minúsculas que absorvem a radiação do ambiente."
       }
     },
     {
@@ -11950,7 +12216,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Make a temporary object."
+        "en": "Make a temporary object.",
+        "pt": "Cria um objeto temporário."
       }
     },
     {
@@ -11974,7 +12241,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Find out whether scrying effects are in the area."
+        "en": "Find out whether scrying effects are in the area.",
+        "pt": "Descobre se há efeitos de vidência na área."
       }
     },
     {
@@ -11998,7 +12266,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Counteract magic that enters this sphere."
+        "en": "Counteract magic that enters this sphere.",
+        "pt": "Neutraliza a magia que entra nesta esfera."
       }
     },
     {
@@ -12021,7 +12290,8 @@
         "Spirit"
       ],
       "description": {
-        "en": "Damage and hinder creatures opposing your deity’s will."
+        "en": "Damage and hinder creatures opposing your deity’s will.",
+        "pt": "Fere e atrapalha criaturas que se opõem à vontade da sua divindade."
       },
       "save": "Fortitude"
     },
@@ -12045,7 +12315,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Channel unspeakable powers to create a sickening quagmire of horrors."
+        "en": "Channel unspeakable powers to create a sickening quagmire of horrors.",
+        "pt": "Canaliza poderes indizíveis para criar um lamaçal nauseante de horrores."
       },
       "save": "Will"
     },
@@ -12070,7 +12341,8 @@
         "Visual"
       ],
       "description": {
-        "en": "You overwhelm a creature’s senses with a barrage of different emojis, each eliciting a different sensation, memory, or otherwise deeply rooted connection that causes their brain to overload with information."
+        "en": "You overwhelm a creature’s senses with a barrage of different emojis, each eliciting a different sensation, memory, or otherwise deeply rooted connection that causes their brain to overload with information.",
+        "pt": "Você sobrecarrega os sentidos de uma criatura com uma rajada de emojis diferentes, cada um despertando uma sensação ou lembrança, até o cérebro dela travar."
       },
       "save": "Will"
     },
@@ -12094,7 +12366,8 @@
         "Poison"
       ],
       "description": {
-        "en": "A burst of deadly decay erupts in the area."
+        "en": "A burst of deadly decay erupts in the area.",
+        "pt": "Uma explosão de decomposição mortal irrompe na área."
       },
       "save": "Reflex"
     },
@@ -12118,7 +12391,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Flames protect you from cold and harm those that touch you."
+        "en": "Flames protect you from cold and harm those that touch you.",
+        "pt": "Chamas te protegem do frio e ferem quem te toca."
       }
     },
     {
@@ -12141,7 +12415,8 @@
         "Teleportation"
       ],
       "description": {
-        "en": "Protect yourself from most damage as you teleport erratically."
+        "en": "Protect yourself from most damage as you teleport erratically.",
+        "pt": "Você se protege da maioria dos danos teleportando de forma errática."
       }
     },
     {
@@ -12165,7 +12440,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Grant a target a fly Speed."
+        "en": "Grant a target a fly Speed.",
+        "pt": "Dá ao alvo Deslocamento de voo."
       }
     },
     {
@@ -12189,7 +12465,8 @@
         "Vitality"
       ],
       "description": {
-        "en": "The target regenerates."
+        "en": "The target regenerates.",
+        "pt": "O alvo se regenera."
       }
     },
     {
@@ -12215,7 +12492,8 @@
         "Mental"
       ],
       "description": {
-        "en": "You create a terrifying ghost emoji that only the target can see."
+        "en": "You create a terrifying ghost emoji that only the target can see.",
+        "pt": "Você cria um emoji de fantasma aterrorizante que só o alvo enxerga."
       },
       "save": "Will"
     },
@@ -12238,7 +12516,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You create a convincing holographic copy of yourself."
+        "en": "You create a convincing holographic copy of yourself.",
+        "pt": "Você cria uma cópia holográfica convincente de si mesmo."
       }
     },
     {
@@ -12260,7 +12539,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Make even the most unlikely lies more believable."
+        "en": "Make even the most unlikely lies more believable.",
+        "pt": "Torna até as mentiras mais improváveis mais críveis."
       }
     },
     {
@@ -12282,7 +12562,8 @@
         "Water"
       ],
       "description": {
-        "en": "Force creatures back with a damaging line of water."
+        "en": "Force creatures back with a damaging line of water.",
+        "pt": "Empurra criaturas para trás com uma linha de água que causa dano."
       },
       "save": "Fortitude"
     },
@@ -12306,7 +12587,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You craft a dangerous computer virus."
+        "en": "You craft a dangerous computer virus.",
+        "pt": "Você cria um vírus de computador perigoso."
       },
       "save": "Fortitude"
     },
@@ -12331,7 +12613,8 @@
         "Teleportation"
       ],
       "description": {
-        "en": "You fire the locus and instantly transfer yourself along the beam, transforming you and your equipment into photons for a fraction of a second."
+        "en": "You fire the locus and instantly transfer yourself along the beam, transforming you and your equipment into photons for a fraction of a second.",
+        "pt": "Você dispara o foco e se transfere pelo feixe, virando fótons (você e seu equipamento) por uma fração de segundo."
       }
     },
     {
@@ -12354,7 +12637,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Harden a creature to resist physical attacks."
+        "en": "Harden a creature to resist physical attacks.",
+        "pt": "Endurece uma criatura para resistir a ataques físicos."
       }
     },
     {
@@ -12378,7 +12662,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Plague a creature’s dreams with disturbing nightmares."
+        "en": "Plague a creature’s dreams with disturbing nightmares.",
+        "pt": "Atormenta os sonhos de uma criatura com pesadelos."
       },
       "save": "Will"
     },
@@ -12405,7 +12690,8 @@
         "Misfortune"
       ],
       "description": {
-        "en": "Curse a creature to be off-putting and abrasive."
+        "en": "Curse a creature to be off-putting and abrasive.",
+        "pt": "Amaldiçoa uma criatura para ficar desagradável e grosseira."
       },
       "save": "Will"
     },
@@ -12429,7 +12715,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Opaque bubble prevents detection, dreams, perception, and scrying."
+        "en": "Opaque bubble prevents detection, dreams, perception, and scrying.",
+        "pt": "Uma bolha opaca impede detecção, sonhos, percepção e vidência."
       }
     },
     {
@@ -12452,7 +12739,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Keep a creature on its current plane."
+        "en": "Keep a creature on its current plane.",
+        "pt": "Mantém uma criatura no plano em que está."
       },
       "save": "Will"
     },
@@ -12477,7 +12765,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Get a piece of advice about an upcoming event."
+        "en": "Get a piece of advice about an upcoming event.",
+        "pt": "Recebe um conselho sobre um acontecimento próximo."
       }
     },
     {
@@ -12500,7 +12789,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Alter, erase, or implant memories."
+        "en": "Alter, erase, or implant memories.",
+        "pt": "Altera, apaga ou implanta memórias."
       },
       "save": "Will"
     },
@@ -12524,7 +12814,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Reshape a cube of stone."
+        "en": "Reshape a cube of stone.",
+        "pt": "Remodela um cubo de pedra."
       }
     },
     {
@@ -12546,7 +12837,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Talk to a computer."
+        "en": "Talk to a computer.",
+        "pt": "Conversa com um computador."
       }
     },
     {
@@ -12572,7 +12864,8 @@
         "Subtle"
       ],
       "description": {
-        "en": "Suggest a course of action a creature must follow."
+        "en": "Suggest a course of action a creature must follow.",
+        "pt": "Sugere uma ação que a criatura precisa seguir."
       },
       "save": "Will"
     },
@@ -12596,7 +12889,8 @@
         "Scrying"
       ],
       "description": {
-        "en": "You create an invisible security camera with 1 HP and AC 10 anywhere within 10 feet on a solid surface."
+        "en": "You create an invisible security camera with 1 HP and AC 10 anywhere within 10 feet on a solid surface.",
+        "pt": "Você cria uma câmera de segurança invisível (1 PV, CA 10) numa superfície sólida a até 3 m."
       }
     },
     {
@@ -12619,7 +12913,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Have a corpse answer three questions."
+        "en": "Have a corpse answer three questions.",
+        "pt": "Faz um cadáver responder três perguntas."
       },
       "save": "Will"
     },
@@ -12644,7 +12939,8 @@
         "Mental"
       ],
       "description": {
-        "en": "H Communicate telepathically with any creatures near you."
+        "en": "H Communicate telepathically with any creatures near you.",
+        "pt": "Comunica-se por telepatia com qualquer criatura perto de você."
       }
     },
     {
@@ -12667,7 +12963,8 @@
         "Teleportation"
       ],
       "description": {
-        "en": "Teleport a moderate distance."
+        "en": "Teleport a moderate distance.",
+        "pt": "Teleporta-se a uma distância moderada."
       }
     },
     {
@@ -12690,7 +12987,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Repel effects that would hold a creature in place."
+        "en": "Repel effects that would hold a creature in place.",
+        "pt": "Repele efeitos que prenderiam uma criatura no lugar."
       }
     },
     {
@@ -12715,7 +13013,8 @@
         "Polymorph"
       ],
       "description": {
-        "en": "Transform your body into vapor."
+        "en": "Transform your body into vapor.",
+        "pt": "Transforma seu corpo em vapor."
       }
     },
     {
@@ -12741,7 +13040,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Show the target a vision of their own death, causing fear and mental damage."
+        "en": "Show the target a vision of their own death, causing fear and mental damage.",
+        "pt": "Mostra ao alvo uma visão da própria morte, causando medo e dano mental."
       },
       "save": "Will"
     },
@@ -12766,7 +13066,8 @@
         "Vitality"
       ],
       "description": {
-        "en": "Radiate vitality that heals creatures that touch you."
+        "en": "Radiate vitality that heals creatures that touch you.",
+        "pt": "Irradia vitalidade que cura quem te toca."
       }
     },
     {
@@ -12789,7 +13090,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Create a blazing wall that burns creatures that pass through."
+        "en": "Create a blazing wall that burns creatures that pass through.",
+        "pt": "Cria uma muralha ardente que queima quem a atravessa."
       }
     },
     {
@@ -12811,7 +13113,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Burden a target with pain and mental damage, weighing it down."
+        "en": "Burden a target with pain and mental damage, weighing it down.",
+        "pt": "Sobrecarrega o alvo com dor e dano mental, deixando-o pesado."
       },
       "save": "Will"
     },
@@ -12837,7 +13140,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Send a creature back to its home plane."
+        "en": "Send a creature back to its home plane.",
+        "pt": "Manda uma criatura de volta ao plano de origem."
       },
       "save": "Will"
     },
@@ -12864,7 +13168,8 @@
         "Visual"
       ],
       "description": {
-        "en": "You create an emoji so bright that it wears sunshades to protect itself from its own light."
+        "en": "You create an emoji so bright that it wears sunshades to protect itself from its own light.",
+        "pt": "Você cria um emoji tão brilhante que ele usa óculos escuros para se proteger da própria luz."
       },
       "save": "Fortitude"
     },
@@ -12887,7 +13192,8 @@
         "Vitality"
       ],
       "description": {
-        "en": "React to revive a character at the moment of its death."
+        "en": "React to revive a character at the moment of its death.",
+        "pt": "Reação: revive um personagem no momento da morte."
       }
     },
     {
@@ -12909,7 +13215,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Transform a target into a crab."
+        "en": "Transform a target into a crab.",
+        "pt": "Transforma o alvo num caranguejo."
       },
       "save": "Fortitude"
     },
@@ -12933,7 +13240,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Push a target away and damage creatures nearby."
+        "en": "Push a target away and damage creatures nearby.",
+        "pt": "Empurra um alvo para longe e fere as criaturas próximas."
       },
       "save": "AC and basic Reflex"
     },
@@ -12958,7 +13266,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Temporarily take control of a machine."
+        "en": "Temporarily take control of a machine.",
+        "pt": "Assume temporariamente o controle de uma máquina."
       },
       "save": "Will"
     },
@@ -12983,7 +13292,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You conjure a swirling eddy of magical force, battering your targets and hindering their movement."
+        "en": "You conjure a swirling eddy of magical force, battering your targets and hindering their movement.",
+        "pt": "Você conjura um redemoinho de força mágica que golpeia os alvos e atrapalha o movimento deles."
       },
       "save": "basic Reflex"
     },
@@ -13008,7 +13318,8 @@
         "Spirit"
       ],
       "description": {
-        "en": "Call divine fire from the sky."
+        "en": "Call divine fire from the sky.",
+        "pt": "Invoca fogo divino do céu."
       },
       "save": "Reflex"
     },
@@ -13031,7 +13342,8 @@
         "Polymorph"
       ],
       "description": {
-        "en": "You surround your target with shimmering divine magic that coalesces into technological armor, building them a large, resilient shell."
+        "en": "You surround your target with shimmering divine magic that coalesces into technological armor, building them a large, resilient shell.",
+        "pt": "Você envolve o alvo em magia divina cintilante que vira uma armadura tecnológica, criando uma casca grande e resistente."
       }
     },
     {
@@ -13053,7 +13365,8 @@
         "Mental"
       ],
       "description": {
-        "en": "The target retrains in its dreams."
+        "en": "The target retrains in its dreams.",
+        "pt": "O alvo retreina durante os sonhos."
       }
     },
     {
@@ -13076,7 +13389,8 @@
         "Polymorph"
       ],
       "description": {
-        "en": "Turn into an elemental."
+        "en": "Turn into an elemental.",
+        "pt": "Vira um elemental."
       }
     },
     {
@@ -13100,7 +13414,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Trick a scrying spell."
+        "en": "Trick a scrying spell.",
+        "pt": "Engana uma magia de vidência."
       }
     },
     {
@@ -13125,7 +13440,8 @@
         "Subtle"
       ],
       "description": {
-        "en": "Cause a creature to believe one thing is another, to notice something that isn't there, or to be unable to detect something."
+        "en": "Cause a creature to believe one thing is another, to notice something that isn't there, or to be unable to detect something.",
+        "pt": "Faz uma criatura achar que uma coisa é outra, ver algo que não existe ou não perceber algo."
       }
     },
     {
@@ -13149,7 +13465,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Fill a cone or burst with cold winds and snowdrifts."
+        "en": "Fill a cone or burst with cold winds and snowdrifts.",
+        "pt": "Enche um cone ou explosão com ventos gelados e montes de neve."
       },
       "save": "basic Reflex"
     },
@@ -13176,7 +13493,8 @@
         "Visual"
       ],
       "description": {
-        "en": "Create an imaginary scene containing multiple creatures and objects."
+        "en": "Create an imaginary scene containing multiple creatures and objects.",
+        "pt": "Cria uma cena imaginária com várias criaturas e objetos."
       }
     },
     {
@@ -13199,7 +13517,8 @@
         "Metal"
       ],
       "description": {
-        "en": "Skewer a creature with a cold iron spike."
+        "en": "Skewer a creature with a cold iron spike.",
+        "pt": "Espeta uma criatura com uma estaca de ferro frio."
       },
       "save": "Reflex"
     },
@@ -13224,7 +13543,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Open a temporary passage through a surface."
+        "en": "Open a temporary passage through a surface.",
+        "pt": "Abre uma passagem temporária numa superfície."
       }
     },
     {
@@ -13249,7 +13569,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Uncover knowledge and memories in a creature’s mind."
+        "en": "Uncover knowledge and memories in a creature’s mind.",
+        "pt": "Revela conhecimentos e memórias na mente de uma criatura."
       },
       "save": "Will"
     },
@@ -13275,7 +13596,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Teleport from tree to tree."
+        "en": "Teleport from tree to tree.",
+        "pt": "Teleporta-se de árvore em árvore."
       }
     },
     {
@@ -13298,7 +13620,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Unleash a blast of electricity that shorts out tech equipment."
+        "en": "Unleash a blast of electricity that shorts out tech equipment.",
+        "pt": "Solta uma descarga elétrica que queima equipamentos tecnológicos."
       },
       "save": "Reflex"
     },
@@ -13321,7 +13644,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You form a transparent wall of hardlight featuring payment terms in many languages."
+        "en": "You form a transparent wall of hardlight featuring payment terms in many languages.",
+        "pt": "Você forma uma parede transparente de luz sólida com condições de pagamento em vários idiomas."
       }
     },
     {
@@ -13345,7 +13669,8 @@
         "Wood"
       ],
       "description": {
-        "en": "Turn into a dangerous plant creature."
+        "en": "Turn into a dangerous plant creature.",
+        "pt": "Vira uma criatura vegetal perigosa."
       }
     },
     {
@@ -13368,7 +13693,8 @@
         "Spirit"
       ],
       "description": {
-        "en": "You project an emoji of your deity’s religious symbol around yourself."
+        "en": "You project an emoji of your deity’s religious symbol around yourself.",
+        "pt": "Você projeta ao seu redor um emoji do símbolo religioso da sua divindade."
       },
       "save": "basic Fortitude"
     },
@@ -13391,7 +13717,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "The plates of your armor harden and become more reflective, enhanced with defensive magic."
+        "en": "The plates of your armor harden and become more reflective, enhanced with defensive magic.",
+        "pt": "As placas da sua armadura endurecem e ficam mais refletoras, reforçadas com magia defensiva."
       }
     },
     {
@@ -13413,7 +13740,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You rewrite the target’s DNA as if it was code, painfully warping its biological functions to mimic the processes of a robot: its body becomes visibly robotic as its blood vessels form circuit-like patterns, its bones twist into straight lines, its movements become jerky, and its voice grows halting."
+        "en": "You rewrite the target’s DNA as if it was code, painfully warping its biological functions to mimic the processes of a robot: its body becomes visibly robotic as its blood vessels form circuit-like patterns, its bones twist into straight lines, its movements become jerky, and its voice grows halting.",
+        "pt": "Você reescreve o DNA do alvo como se fosse código, deformando dolorosamente o corpo dele para imitar um robô: vasos viram circuitos, ossos ficam retos e os movimentos ficam travados."
       },
       "save": "Will"
     },
@@ -13438,7 +13766,8 @@
         "Scrying"
       ],
       "description": {
-        "en": "Invisible eye transmits what it sees to you."
+        "en": "Invisible eye transmits what it sees to you.",
+        "pt": "Um olho invisível transmite para você o que vê."
       }
     },
     {
@@ -13462,7 +13791,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Send a message to a creature anywhere on the planet and get a reply."
+        "en": "Send a message to a creature anywhere on the planet and get a reply.",
+        "pt": "Envia uma mensagem a uma criatura em qualquer lugar do planeta e recebe resposta."
       }
     },
     {
@@ -13485,7 +13815,8 @@
         "Shadow"
       ],
       "description": {
-        "en": "Shape a damaging cone of shadow substance to deal damage of a type you choose."
+        "en": "Shape a damaging cone of shadow substance to deal damage of a type you choose.",
+        "pt": "Molda um cone de sombra que causa dano do tipo que você escolher."
       },
       "save": "basic Reflex or Will (target’s choice)"
     },
@@ -13510,7 +13841,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Communicate with natural and worked stone."
+        "en": "Communicate with natural and worked stone.",
+        "pt": "Comunica-se com pedra natural e trabalhada."
       }
     },
     {
@@ -13536,7 +13868,8 @@
         "Subtle"
       ],
       "description": {
-        "en": "Plant a suggestion in a creature’s mind that it must follow when a trigger occurs."
+        "en": "Plant a suggestion in a creature’s mind that it must follow when a trigger occurs.",
+        "pt": "Planta uma sugestão na mente de uma criatura, que ela segue quando um gatilho acontecer."
       },
       "save": "Will"
     },
@@ -13558,7 +13891,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Convince yourself a creature or object doesn’t exist so you can’t affect each other."
+        "en": "Convince yourself a creature or object doesn’t exist so you can’t affect each other.",
+        "pt": "Convence-se de que uma criatura ou objeto não existe, para que vocês não possam afetar um ao outro."
       }
     },
     {
@@ -13581,7 +13915,8 @@
         "Summon"
       ],
       "description": {
-        "en": "Conjure a celestial to fight for you."
+        "en": "Conjure a celestial to fight for you.",
+        "pt": "Conjura um celestial para lutar por você."
       }
     },
     {
@@ -13606,7 +13941,8 @@
         "Summon"
       ],
       "description": {
-        "en": "Conjure a dragon to fight on your behalf."
+        "en": "Conjure a dragon to fight on your behalf.",
+        "pt": "Conjura um dragão para lutar por você."
       }
     },
     {
@@ -13629,7 +13965,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You call forth a spectra tasked with monitoring the Drift and presenting its gift to technologically advanced civilizations."
+        "en": "You call forth a spectra tasked with monitoring the Drift and presenting its gift to technologically advanced civilizations.",
+        "pt": "Você chama um espectro encarregado de vigiar a Deriva e oferecer seu dom a civilizações avançadas."
       }
     },
     {
@@ -13651,7 +13988,8 @@
         "Summon"
       ],
       "description": {
-        "en": "Conjure an aberration to fight on your behalf."
+        "en": "Conjure an aberration to fight on your behalf.",
+        "pt": "Conjura uma aberração para lutar por você."
       }
     },
     {
@@ -13674,7 +14012,8 @@
         "Unholy"
       ],
       "description": {
-        "en": "Conjure a fiend to fight on your behalf."
+        "en": "Conjure a fiend to fight on your behalf.",
+        "pt": "Conjura um corruptor para lutar por você."
       }
     },
     {
@@ -13696,7 +14035,8 @@
         "Summon"
       ],
       "description": {
-        "en": "Conjure a giant to fight on your behalf."
+        "en": "Conjure a giant to fight on your behalf.",
+        "pt": "Conjura um gigante para lutar por você."
       }
     },
     {
@@ -13718,7 +14058,8 @@
         "Summon"
       ],
       "description": {
-        "en": "Conjure a planar monitor to fight on your behalf."
+        "en": "Conjure a planar monitor to fight on your behalf.",
+        "pt": "Conjura um monitor planar para lutar por você."
       }
     },
     {
@@ -13741,7 +14082,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Slow creatures with a mental blast."
+        "en": "Slow creatures with a mental blast.",
+        "pt": "Deixa criaturas lentas com uma explosão mental."
       },
       "save": "Will"
     },
@@ -13765,7 +14107,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You rapidly overheat the systems of a technological weapon, causing it to expel a devastating wave of heat."
+        "en": "You rapidly overheat the systems of a technological weapon, causing it to expel a devastating wave of heat.",
+        "pt": "Você superaquece os sistemas de uma arma tecnológica, que solta uma onda de calor devastadora."
       },
       "save": "basic Reflex"
     },
@@ -13791,7 +14134,8 @@
         "Mental"
       ],
       "description": {
-        "en": "You gather the message threads of thousands of angry technology users from the infosphere, making their pain a reality for your target whenever they use technology."
+        "en": "You gather the message threads of thousands of angry technology users from the infosphere, making their pain a reality for your target whenever they use technology.",
+        "pt": "Você reúne milhares de reclamações de usuários irritados da infosfera e faz o alvo sentir essa dor sempre que usar tecnologia."
       },
       "save": "Will"
     },
@@ -13814,7 +14158,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Move a large object."
+        "en": "Move a large object.",
+        "pt": "Move um objeto grande."
       }
     },
     {
@@ -13838,7 +14183,8 @@
         "Poison"
       ],
       "description": {
-        "en": "A bank of poison fog rolls away from you."
+        "en": "A bank of poison fog rolls away from you.",
+        "pt": "Uma camada de névoa venenosa se espalha a partir de você."
       },
       "save": "basic Fortitude"
     },
@@ -13863,7 +14209,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Let a creature understand and speak all languages."
+        "en": "Let a creature understand and speak all languages.",
+        "pt": "Faz uma criatura entender e falar todos os idiomas."
       }
     },
     {
@@ -13887,7 +14234,8 @@
         "Water"
       ],
       "description": {
-        "en": "Sculpt a foot-thick wall of ice that blocks sight and can chill creatures."
+        "en": "Sculpt a foot-thick wall of ice that blocks sight and can chill creatures.",
+        "pt": "Esculpe uma muralha de gelo de 30 cm que bloqueia a visão e pode congelar criaturas."
       }
     },
     {
@@ -13910,7 +14258,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You sculpt a barrier of trash that blocks sight and once broken, impedes foes."
+        "en": "You sculpt a barrier of trash that blocks sight and once broken, impedes foes.",
+        "pt": "Você esculpe uma barreira de lixo que bloqueia a visão e, ao quebrar, atrapalha os inimigos."
       }
     },
     {
@@ -13933,7 +14282,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Shape a wall of stone."
+        "en": "Shape a wall of stone.",
+        "pt": "Molda uma muralha de pedra."
       }
     },
     {
@@ -13957,7 +14307,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Drive creatures in an area to despair."
+        "en": "Drive creatures in an area to despair.",
+        "pt": "Leva as criaturas de uma área ao desespero."
       },
       "save": "Will"
     },
@@ -13984,7 +14335,8 @@
         "Nonlethal"
       ],
       "description": {
-        "en": "A wave of hostile intent washes over your enemies."
+        "en": "A wave of hostile intent washes over your enemies.",
+        "pt": "Uma onda de intenção hostil passa pelos seus inimigos."
       },
       "save": "Will"
     },
@@ -14008,7 +14360,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "An arc of lightning jumps from creature to creature."
+        "en": "An arc of lightning jumps from creature to creature.",
+        "pt": "Um arco de relâmpago salta de criatura em criatura."
       },
       "save": "basic Reflex"
     },
@@ -14032,7 +14385,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Create a cloud of corrosive nanites."
+        "en": "Create a cloud of corrosive nanites.",
+        "pt": "Cria uma nuvem de nanitas corrosivas."
       },
       "save": "basic Fortitude"
     },
@@ -14059,7 +14413,8 @@
         "Polymorph"
       ],
       "description": {
-        "en": "Transform the target into a harmless animal."
+        "en": "Transform the target into a harmless animal.",
+        "pt": "Transforma o alvo num animal inofensivo."
       },
       "save": "Fortitude"
     },
@@ -14082,7 +14437,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Reduce a creature or object to dust."
+        "en": "Reduce a creature or object to dust.",
+        "pt": "Reduz uma criatura ou objeto a pó."
       },
       "save": "AC and basic Fortitude"
     },
@@ -14109,7 +14465,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "A creature must obey your orders."
+        "en": "A creature must obey your orders.",
+        "pt": "Uma criatura precisa obedecer às suas ordens."
       },
       "save": "Will"
     },
@@ -14135,7 +14492,8 @@
         "Polymorph"
       ],
       "description": {
-        "en": "Turn into a dragon."
+        "en": "Turn into a dragon.",
+        "pt": "Vira um dragão."
       }
     },
     {
@@ -14159,7 +14517,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You capture and repeat the memory of a grenade’s explosion within its shell."
+        "en": "You capture and repeat the memory of a grenade’s explosion within its shell.",
+        "pt": "Você captura e repete a memória da explosão de uma granada dentro do invólucro dela."
       }
     },
     {
@@ -14183,7 +14542,8 @@
         "Vitality"
       ],
       "description": {
-        "en": "Create a vital energy field that heals those who remain within."
+        "en": "Create a vital energy field that heals those who remain within.",
+        "pt": "Cria um campo de energia vital que cura quem fica dentro."
       }
     },
     {
@@ -14207,7 +14567,8 @@
         "Polymorph"
       ],
       "description": {
-        "en": "You transform your body into a Large battle form made of junk."
+        "en": "You transform your body into a Large battle form made of junk.",
+        "pt": "Você transforma seu corpo numa forma de batalha Grande feita de sucata."
       }
     },
     {
@@ -14230,7 +14591,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Turn invisible and create a duplicate of yourself who acts like you."
+        "en": "Turn invisible and create a duplicate of yourself who acts like you.",
+        "pt": "Fica invisível e cria uma cópia sua que age como você."
       }
     },
     {
@@ -14255,7 +14617,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Stupefy a creature permanently."
+        "en": "Stupefy a creature permanently.",
+        "pt": "Deixa uma criatura estupefata para sempre."
       },
       "save": "Will"
     },
@@ -14279,7 +14642,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Turn a creature into a stone statue."
+        "en": "Turn a creature into a stone statue.",
+        "pt": "Transforma uma criatura numa estátua de pedra."
       },
       "save": "Fortitude"
     },
@@ -14304,7 +14668,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Create visions of an apocalypse to damage creatures mentally."
+        "en": "Create visions of an apocalypse to damage creatures mentally.",
+        "pt": "Cria visões de um apocalipse que ferem as criaturas mentalmente."
       },
       "save": "Will"
     },
@@ -14328,7 +14693,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Create a sudden vacuum in an atmosphere, damaging creatures with decompression."
+        "en": "Create a sudden vacuum in an atmosphere, damaging creatures with decompression.",
+        "pt": "Cria um vácuo repentino na atmosfera, ferindo criaturas com a descompressão."
       },
       "save": "basic Fortitude"
     },
@@ -14355,7 +14721,8 @@
         "Sonic"
       ],
       "description": {
-        "en": "Flash freeze a target and then render them to dust with sonic vibrations."
+        "en": "Flash freeze a target and then render them to dust with sonic vibrations.",
+        "pt": "Congela um alvo num instante e depois o reduz a pó com vibrações sônicas."
       },
       "save": "AC and Fortitude"
     },
@@ -14379,7 +14746,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Return a dead creature to life."
+        "en": "Return a dead creature to life.",
+        "pt": "Traz uma criatura morta de volta à vida."
       }
     },
     {
@@ -14404,7 +14772,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Prevent creatures from approaching you."
+        "en": "Prevent creatures from approaching you.",
+        "pt": "Impede que criaturas se aproximem de você."
       },
       "save": "Will"
     },
@@ -14427,7 +14796,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Turn into a flaming rocket and rush forward, damaging everyone in your path."
+        "en": "Turn into a flaming rocket and rush forward, damaging everyone in your path.",
+        "pt": "Vira um foguete flamejante e avança, ferindo todos no caminho."
       },
       "save": "Reflex"
     },
@@ -14452,7 +14822,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Spy on a creature you choose."
+        "en": "Spy on a creature you choose.",
+        "pt": "Espiona uma criatura que você escolher."
       },
       "save": "Will"
     },
@@ -14475,7 +14846,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You magnify the protective power of your shield, slamming it into the ground and causing it to grow into a wall up to 60 feet long, 30 feet high, and 1/4 inch thick."
+        "en": "You magnify the protective power of your shield, slamming it into the ground and causing it to grow into a wall up to 60 feet long, 30 feet high, and 1/4 inch thick.",
+        "pt": "Você amplia o poder protetor do escudo: ele bate no chão e vira uma muralha de até 18 m de comprimento, 9 m de altura e 6 mm de espessura."
       }
     },
     {
@@ -14499,7 +14871,8 @@
         "Void"
       ],
       "description": {
-        "en": "Create a chasm of slicing entropy that attacks creatures nearby."
+        "en": "Create a chasm of slicing entropy that attacks creatures nearby.",
+        "pt": "Cria um abismo de entropia cortante que ataca as criaturas próximas."
       },
       "save": "basic Reflex"
     },
@@ -14522,7 +14895,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You create a sphere of spiritual electricity."
+        "en": "You create a sphere of spiritual electricity.",
+        "pt": "Você cria uma esfera de eletricidade espiritual."
       }
     },
     {
@@ -14545,7 +14919,8 @@
         "Spirit"
       ],
       "description": {
-        "en": "Damage a creature’s spiritual essence."
+        "en": "Damage a creature’s spiritual essence.",
+        "pt": "Fere a essência espiritual de uma criatura."
       },
       "save": "basic Fortitude"
     },
@@ -14570,7 +14945,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Telekinetically strangle a target and hold it in place."
+        "en": "Telekinetically strangle a target and hold it in place.",
+        "pt": "Estrangula um alvo por telecinese e o mantém no lugar."
       },
       "save": "AC"
     },
@@ -14595,7 +14971,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Transport you and willing creatures a great distance."
+        "en": "Transport you and willing creatures a great distance.",
+        "pt": "Transporta você e criaturas voluntárias a uma grande distância."
       }
     },
     {
@@ -14620,7 +14997,8 @@
         "Revelation"
       ],
       "description": {
-        "en": "See through illusions and physical transformations."
+        "en": "See through illusions and physical transformations.",
+        "pt": "Enxerga através de ilusões e transformações físicas."
       }
     },
     {
@@ -14645,7 +15023,8 @@
         "Void"
       ],
       "description": {
-        "en": "Draw blood and life force from creatures in a cone, harming them and healing yourself."
+        "en": "Draw blood and life force from creatures in a cone, harming them and healing yourself.",
+        "pt": "Drena sangue e força vital das criaturas num cone, ferindo-as e curando você."
       },
       "save": "basic Fortitude"
     },
@@ -14671,7 +15050,8 @@
         "Visual"
       ],
       "description": {
-        "en": "Make a pattern of lights that dazzles and blinds creatures who enters the area."
+        "en": "Make a pattern of lights that dazzles and blinds creatures who enters the area.",
+        "pt": "Cria um padrão de luzes que ofusca e cega quem entra na área."
       },
       "save": "Will"
     },
@@ -14694,7 +15074,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You create 20-foot-tall metal coils that harness the power of electricity, arcing current between two unoccupied spaces up to 30 feet apart."
+        "en": "You create 20-foot-tall metal coils that harness the power of electricity, arcing current between two unoccupied spaces up to 30 feet apart.",
+        "pt": "Você cria bobinas de metal de 6 m que canalizam eletricidade, formando arcos entre dois espaços vazios a até 9 m."
       },
       "save": "basic Reflex"
     },
@@ -14718,7 +15099,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Create an invisible and durable plane of magical force."
+        "en": "Create an invisible and durable plane of magical force.",
+        "pt": "Cria um plano invisível e resistente de força mágica."
       }
     },
     {
@@ -14742,7 +15124,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Create a wall of damaging plasma energy."
+        "en": "Create a wall of damaging plasma energy.",
+        "pt": "Cria uma muralha de energia de plasma que causa dano."
       }
     },
     {
@@ -14766,7 +15149,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "See through most solid materials."
+        "en": "See through most solid materials.",
+        "pt": "Enxerga através da maioria dos materiais sólidos."
       }
     },
     {
@@ -14789,7 +15173,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Flash freeze and slow creatures."
+        "en": "Flash freeze and slow creatures.",
+        "pt": "Congela criaturas num instante e as deixa lentas."
       },
       "save": "Fortitude"
     },
@@ -14814,7 +15199,8 @@
         "Sonic"
       ],
       "description": {
-        "en": "You deliver a perfectly crafted command with the power of your voice, triggering mass reboots and shaking bodies apart."
+        "en": "You deliver a perfectly crafted command with the power of your voice, triggering mass reboots and shaking bodies apart.",
+        "pt": "Você dá um comando perfeito com a força da voz, causando reinicializações em massa e sacudindo corpos."
       },
       "save": "Fortitude"
     },
@@ -14836,7 +15222,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Set up a spell to trigger later under your choice of circumstances."
+        "en": "Set up a spell to trigger later under your choice of circumstances.",
+        "pt": "Prepara uma magia para disparar depois, nas condições que você escolher."
       }
     },
     {
@@ -14861,7 +15248,8 @@
         "Spirit"
       ],
       "description": {
-        "en": "Condemn the target to be rejected by reality."
+        "en": "Condemn the target to be rejected by reality.",
+        "pt": "Condena o alvo a ser rejeitado pela realidade."
       },
       "save": "basic Will"
     },
@@ -14888,7 +15276,8 @@
         "Void"
       ],
       "description": {
-        "en": "Explode a globe of darkness that deals cold damage, hurts the living, and overcomes light."
+        "en": "Explode a globe of darkness that deals cold damage, hurts the living, and overcomes light.",
+        "pt": "Explode um globo de escuridão que causa dano de frio, fere os vivos e vence a luz."
       },
       "save": "Reflex"
     },
@@ -14913,7 +15302,8 @@
         "Water"
       ],
       "description": {
-        "en": "You unleash a wave of emojis."
+        "en": "You unleash a wave of emojis.",
+        "pt": "Você solta uma onda de emojis."
       },
       "save": "Reflex"
     },
@@ -14938,7 +15328,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "A creature gains resistance to acid, cold, electricity, fire, force, sonic, vitality, and void damage."
+        "en": "A creature gains resistance to acid, cold, electricity, fire, force, sonic, vitality, and void damage.",
+        "pt": "Uma criatura ganha resistência a ácido, frio, eletricidade, fogo, força, sônico, vitalidade e vazio."
       }
     },
     {
@@ -14962,7 +15353,8 @@
         "Void"
       ],
       "description": {
-        "en": "Pull a living creature toward death or an undead creature toward destruction."
+        "en": "Pull a living creature toward death or an undead creature toward destruction.",
+        "pt": "Puxa uma criatura viva para a morte ou um morto-vivo para a destruição."
       }
     },
     {
@@ -14988,7 +15380,8 @@
         "Sonic"
       ],
       "description": {
-        "en": "You let out a vibrating howl that compels others to join in and deals damage."
+        "en": "You let out a vibrating howl that compels others to join in and deals damage.",
+        "pt": "Você solta um uivo vibrante que obriga os outros a uivar junto e causa dano."
       },
       "save": "Will"
     },
@@ -15015,7 +15408,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Transport creatures to another plane in the Multiverse."
+        "en": "Transport creatures to another plane in the Multiverse.",
+        "pt": "Transporta criaturas para outro plano do Multiverso."
       }
     },
     {
@@ -15038,7 +15432,8 @@
         "Spirit"
       ],
       "description": {
-        "en": "You create a ghostly, semi-corporeal turret made of divine force in an unoccupied space in range."
+        "en": "You create a ghostly, semi-corporeal turret made of divine force in an unoccupied space in range.",
+        "pt": "Você cria uma torreta fantasmagórica de força divina num espaço vazio ao alcance."
       },
       "save": "basic Reflex"
     },
@@ -15067,7 +15462,8 @@
         "Visual"
       ],
       "description": {
-        "en": "A creature’s fearsome illusory appearance frightens observers."
+        "en": "A creature’s fearsome illusory appearance frightens observers.",
+        "pt": "A aparência ilusória aterrorizante de uma criatura assusta quem a vê."
       }
     },
     {
@@ -15091,7 +15487,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Conjure a secure dwelling in a demiplane."
+        "en": "Conjure a secure dwelling in a demiplane.",
+        "pt": "Conjura uma morada segura num semiplano."
       }
     },
     {
@@ -15115,7 +15512,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Raise a barrier against teleportation and summoning."
+        "en": "Raise a barrier against teleportation and summoning.",
+        "pt": "Ergue uma barreira contra teleporte e invocação."
       }
     },
     {
@@ -15140,7 +15538,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Send your mind and soul into another creature’s body."
+        "en": "Send your mind and soul into another creature’s body.",
+        "pt": "Manda sua mente e alma para o corpo de outra criatura."
       },
       "save": "Will"
     },
@@ -15165,7 +15564,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Make an illusion of yourself you can cast spells through."
+        "en": "Make an illusion of yourself you can cast spells through.",
+        "pt": "Cria uma ilusão de você mesmo pela qual pode conjurar magias."
       }
     },
     {
@@ -15189,7 +15589,8 @@
         "Vitality"
       ],
       "description": {
-        "en": "Creature heals over time, regrows organs, and reattaches body parts."
+        "en": "Creature heals over time, regrows organs, and reattaches body parts.",
+        "pt": "A criatura se cura com o tempo, regenera órgãos e recoloca partes do corpo."
       }
     },
     {
@@ -15211,7 +15612,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Sense impressions of past events at your location."
+        "en": "Sense impressions of past events at your location.",
+        "pt": "Sente impressões de acontecimentos passados no lugar onde está."
       }
     },
     {
@@ -15234,7 +15636,8 @@
         "Plant"
       ],
       "description": {
-        "en": "You insert a pain-inducing root into the target’s nervous system."
+        "en": "You insert a pain-inducing root into the target’s nervous system.",
+        "pt": "Você insere uma raiz que causa dor no sistema nervoso do alvo."
       },
       "save": "Fortitude"
     },
@@ -15260,7 +15663,8 @@
         "Vitality"
       ],
       "description": {
-        "en": "A globe of sunlight deals fire damage, hurts undead, and overcomes darkness."
+        "en": "A globe of sunlight deals fire damage, hurts undead, and overcomes darkness.",
+        "pt": "Um globo de luz solar causa dano de fogo, fere mortos-vivos e vence a escuridão."
       },
       "save": "Reflex"
     },
@@ -15284,7 +15688,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Make multiple attacks against a creature especially accurate."
+        "en": "Make multiple attacks against a creature especially accurate.",
+        "pt": "Torna vários ataques contra uma criatura especialmente precisos."
       }
     },
     {
@@ -15305,7 +15710,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Let creatures avoid environmental hindrances."
+        "en": "Let creatures avoid environmental hindrances.",
+        "pt": "Permite que criaturas evitem obstáculos do ambiente."
       }
     },
     {
@@ -15329,7 +15735,8 @@
         "Void"
       ],
       "description": {
-        "en": "You scour the life from an area in a sphere of desolate darkness."
+        "en": "You scour the life from an area in a sphere of desolate darkness.",
+        "pt": "Você arranca a vida de uma área numa esfera de escuridão desolada."
       },
       "save": "Reflex"
     },
@@ -15353,7 +15760,8 @@
         "Metal"
       ],
       "description": {
-        "en": "Create a wall of solid steel."
+        "en": "Create a wall of solid steel.",
+        "pt": "Cria uma muralha de aço maciço."
       }
     },
     {
@@ -15378,7 +15786,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Confuse a creature, possibly permanently."
+        "en": "Confuse a creature, possibly permanently.",
+        "pt": "Confunde uma criatura, talvez para sempre."
       },
       "save": "Will"
     },
@@ -15400,7 +15809,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Create a record of your body in case you die."
+        "en": "Create a record of your body in case you die.",
+        "pt": "Cria um registro do seu corpo para o caso de você morrer."
       }
     },
     {
@@ -15423,7 +15833,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Bitter cold damages and freezes a creature."
+        "en": "Bitter cold damages and freezes a creature.",
+        "pt": "Um frio cortante fere e congela uma criatura."
       },
       "save": "Fortitude"
     },
@@ -15447,7 +15858,8 @@
         "Void"
       ],
       "description": {
-        "en": "Pull moisture from creatures, damaging them."
+        "en": "Pull moisture from creatures, damaging them.",
+        "pt": "Retira a umidade das criaturas, ferindo-as."
       },
       "save": "basic Fortitude"
     },
@@ -15471,7 +15883,8 @@
         "Subtle"
       ],
       "description": {
-        "en": "Make a creature invisible, silent, and undetectable by special senses."
+        "en": "Make a creature invisible, silent, and undetectable by special senses.",
+        "pt": "Deixa uma criatura invisível, silenciosa e indetectável por sentidos especiais."
       }
     },
     {
@@ -15493,7 +15906,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You fill the space around you with divine flames that protect allies within it and burn away those who mean you harm, especially from unholy and technological threats."
+        "en": "You fill the space around you with divine flames that protect allies within it and burn away those who mean you harm, especially from unholy and technological threats.",
+        "pt": "Você enche o espaço ao redor com chamas divinas que protegem os aliados e queimam quem quer te ferir, principalmente ameaças profanas e tecnológicas."
       }
     },
     {
@@ -15515,7 +15929,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Spiritual energy recovers a creature’s expended spell."
+        "en": "Spiritual energy recovers a creature’s expended spell.",
+        "pt": "Energia espiritual recupera uma magia já gasta de uma criatura."
       }
     },
     {
@@ -15538,7 +15953,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Shake the ground with a devastating earthquake."
+        "en": "Shake the ground with a devastating earthquake.",
+        "pt": "Sacode o chão com um terremoto devastador."
       }
     },
     {
@@ -15561,7 +15977,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Beelike elementals made of pure electricity swarm out of countless portals."
+        "en": "Beelike elementals made of pure electricity swarm out of countless portals.",
+        "pt": "Elementais em forma de abelha, feitos de eletricidade pura, saem em enxame de incontáveis portais."
       },
       "save": "Fortitude"
     },
@@ -15586,7 +16003,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Create a field of increased gravity in an area as you desire."
+        "en": "Create a field of increased gravity in an area as you desire.",
+        "pt": "Cria um campo de gravidade aumentada na área que quiser."
       }
     },
     {
@@ -15609,7 +16027,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Give a creature a day’s worth of recovery in an instant."
+        "en": "Give a creature a day’s worth of recovery in an instant.",
+        "pt": "Dá a uma criatura um dia inteiro de recuperação num instante."
       }
     },
     {
@@ -15632,7 +16051,8 @@
         "Polymorph"
       ],
       "description": {
-        "en": "Turn into a powerful monster."
+        "en": "Turn into a powerful monster.",
+        "pt": "Vira um monstro poderoso."
       }
     },
     {
@@ -15656,7 +16076,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Create an illusory fleet of ships that causes creatures to duck for cover."
+        "en": "Create an illusory fleet of ships that causes creatures to duck for cover.",
+        "pt": "Cria uma frota ilusória de naves que faz as criaturas procurarem abrigo."
       },
       "save": "Will"
     },
@@ -15682,7 +16103,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Learn the exact location of a creature or object."
+        "en": "Learn the exact location of a creature or object.",
+        "pt": "Descobre a localização exata de uma criatura ou objeto."
       }
     },
     {
@@ -15704,7 +16126,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "A cyclone inhibits flight and traps creatures."
+        "en": "A cyclone inhibits flight and traps creatures.",
+        "pt": "Um ciclone impede o voo e prende criaturas."
       }
     },
     {
@@ -15727,7 +16150,8 @@
         "Void"
       ],
       "description": {
-        "en": "Create a dense gravitational seed that sucks things in and deals massive void damage."
+        "en": "Create a dense gravitational seed that sucks things in and deals massive void damage.",
+        "pt": "Cria uma semente gravitacional densa que suga as coisas e causa dano do vazio enorme."
       },
       "save": "Reflex"
     },
@@ -15751,7 +16175,8 @@
         "Possession"
       ],
       "description": {
-        "en": "You project your mind into an advanced piece of technology, allowing you to interact with its systems as if they were your own body."
+        "en": "You project your mind into an advanced piece of technology, allowing you to interact with its systems as if they were your own body.",
+        "pt": "Você projeta sua mente numa tecnologia avançada e usa os sistemas dela como se fossem seu corpo."
       }
     },
     {
@@ -15775,7 +16200,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Overcome a target with an all consuming urge to dance."
+        "en": "Overcome a target with an all consuming urge to dance.",
+        "pt": "Domina o alvo com uma vontade incontrolável de dançar."
       },
       "save": "Will"
     },
@@ -15799,7 +16225,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Survive in a vacuum and gain wings that let you f ly in space."
+        "en": "Survive in a vacuum and gain wings that let you f ly in space.",
+        "pt": "Sobrevive no vácuo e ganha asas para voar no espaço."
       }
     },
     {
@@ -15823,7 +16250,8 @@
         "Radiation"
       ],
       "description": {
-        "en": "Create a nuclear explosion with fallout."
+        "en": "Create a nuclear explosion with fallout.",
+        "pt": "Cria uma explosão nuclear com precipitação radioativa."
       },
       "save": "Reflex"
     },
@@ -15848,7 +16276,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Call down a column of cosmic matter to burn and freeze."
+        "en": "Call down a column of cosmic matter to burn and freeze.",
+        "pt": "Faz descer uma coluna de matéria cósmica que queima e congela."
       },
       "save": "basic Reflex"
     },
@@ -15871,7 +16300,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Call down four pieces of the heavens to dealbludgeoning and elemental damage."
+        "en": "Call down four pieces of the heavens to dealbludgeoning and elemental damage.",
+        "pt": "Faz cair quatro pedaços do céu que causam dano de concussão e elemental."
       },
       "save": "basic Reflex"
     },
@@ -15897,7 +16327,8 @@
         "Prediction"
       ],
       "description": {
-        "en": "Danger sense warns you when a creature is in danger and protects it with good fortune."
+        "en": "Danger sense warns you when a creature is in danger and protects it with good fortune.",
+        "pt": "Um sentido de perigo avisa quando uma criatura está em risco e a protege com boa sorte."
       }
     },
     {
@@ -15919,7 +16350,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Make a creature collapse in on itself."
+        "en": "Make a creature collapse in on itself.",
+        "pt": "Faz uma criatura desabar sobre si mesma."
       },
       "save": "basic Fortitude"
     },
@@ -15942,7 +16374,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You send a brutal signal interruption straight into the central processor of a technological being."
+        "en": "You send a brutal signal interruption straight into the central processor of a technological being.",
+        "pt": "Você manda uma interrupção de sinal brutal direto ao processador central de um ser tecnológico."
       },
       "save": "Will"
     },
@@ -15968,7 +16401,8 @@
         "Void"
       ],
       "description": {
-        "en": "Instantly kill multiple creatures."
+        "en": "Instantly kill multiple creatures.",
+        "pt": "Mata várias criaturas instantaneamente."
       },
       "save": "Fortitude"
     },
@@ -15992,7 +16426,8 @@
         "Polymorph"
       ],
       "description": {
-        "en": "Fluidly change between different forms."
+        "en": "Fluidly change between different forms.",
+        "pt": "Troca de forma com fluidez."
       }
     },
     {
@@ -16017,7 +16452,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "You create a network of mind-controlling mycotoxins directly in targets’ brains, attempting to seize command and force them to obey you."
+        "en": "You create a network of mind-controlling mycotoxins directly in targets’ brains, attempting to seize command and force them to obey you.",
+        "pt": "Você cria uma rede de micotoxinas de controle mental no cérebro dos alvos, tentando dominá-los e forçá-los a obedecer."
       },
       "save": "Will"
     },
@@ -16043,7 +16479,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Frighten, deal mental damage, and possibly kill many targets."
+        "en": "Frighten, deal mental damage, and possibly kill many targets.",
+        "pt": "Assusta, causa dano mental e talvez mate muitos alvos."
       },
       "save": "Will"
     },
@@ -16067,7 +16504,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You call forth a titanic robot."
+        "en": "You call forth a titanic robot.",
+        "pt": "Você chama um robô titânico."
       }
     },
     {
@@ -16091,7 +16529,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Unleash a barrage of powerful telekinetic energy that has a variety of effects."
+        "en": "Unleash a barrage of powerful telekinetic energy that has a variety of effects.",
+        "pt": "Solta uma barragem de energia telecinética poderosa com vários efeitos."
       },
       "save": "see text"
     },
@@ -16117,7 +16556,8 @@
         "Void"
       ],
       "description": {
-        "en": "Scream, draining the living and causing void damage."
+        "en": "Scream, draining the living and causing void damage.",
+        "pt": "Grita, drenando os vivos e causando dano do vazio."
       },
       "save": "Fortitude"
     },
@@ -16140,7 +16580,8 @@
         "Polymorph"
       ],
       "description": {
-        "en": "Transform into a battle form with benefits determined by your deity."
+        "en": "Transform into a battle form with benefits determined by your deity.",
+        "pt": "Assume uma forma de batalha com benefícios definidos pela sua divindade."
       }
     },
     {
@@ -16162,7 +16603,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "You rapidly conjure a small technological stronghold that surrounds you, and all enemies are pushed to the nearest safe empty space outside of the area."
+        "en": "You rapidly conjure a small technological stronghold that surrounds you, and all enemies are pushed to the nearest safe empty space outside of the area.",
+        "pt": "Você conjura rápido uma pequena fortaleza tecnológica ao seu redor e todos os inimigos são empurrados para o espaço livre mais próximo fora dela."
       }
     },
     {
@@ -16191,7 +16633,8 @@
         "Water"
       ],
       "description": {
-        "en": "Call an instant, devastating cataclysm."
+        "en": "Call an instant, devastating cataclysm.",
+        "pt": "Invoca um cataclismo instantâneo e devastador."
       },
       "save": "basic Reflex"
     },
@@ -16214,7 +16657,8 @@
         "Void"
       ],
       "description": {
-        "en": "Create a supermassive black hole that crushes those near it."
+        "en": "Create a supermassive black hole that crushes those near it.",
+        "pt": "Cria um buraco negro supermassivo que esmaga quem está perto."
       },
       "save": "Reflex"
     },
@@ -16238,7 +16682,8 @@
         "Mental"
       ],
       "description": {
-        "en": "Make creatures believe something is factual."
+        "en": "Make creatures believe something is factual.",
+        "pt": "Faz criaturas acreditarem que algo é verdade."
       },
       "save": "Will"
     },
@@ -16261,7 +16706,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Briefly stop time for everything but you."
+        "en": "Briefly stop time for everything but you.",
+        "pt": "Para o tempo por um instante para tudo, menos para você."
       }
     },
     {
@@ -16286,7 +16732,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Tear open a portal to another plane."
+        "en": "Tear open a portal to another plane.",
+        "pt": "Abre um portal para outro plano."
       }
     },
     {
@@ -16310,7 +16757,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Become briefly immune to everything."
+        "en": "Become briefly immune to everything.",
+        "pt": "Fica imune a tudo por um instante."
       }
     },
     {
@@ -16334,7 +16782,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Flexibly cast a 9th-rank spell from your tradition."
+        "en": "Flexibly cast a 9th-rank spell from your tradition.",
+        "pt": "Conjura com flexibilidade uma magia de 9º grau da sua tradição."
       }
     },
     {
@@ -16357,7 +16806,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Turn into a massive avatar of nature."
+        "en": "Turn into a massive avatar of nature.",
+        "pt": "Vira um enorme avatar da natureza."
       }
     },
     {
@@ -16379,7 +16829,8 @@
         "Manipulate"
       ],
       "description": {
-        "en": "Draw creatures into a VR game, except this time the game is real."
+        "en": "Draw creatures into a VR game, except this time the game is real.",
+        "pt": "Puxa criaturas para um jogo de realidade virtual, só que desta vez o jogo é real."
       }
     },
     {
@@ -16404,7 +16855,8 @@
         "Uncommon"
       ],
       "description": {
-        "en": "Recreate a destroyed object."
+        "en": "Recreate a destroyed object.",
+        "pt": "Recria um objeto destruído."
       }
     },
     {
@@ -16428,7 +16880,8 @@
         "Vitality"
       ],
       "description": {
-        "en": "Heal creatures in an area and return the dead to life temporarily."
+        "en": "Heal creatures in an area and return the dead to life temporarily.",
+        "pt": "Cura as criaturas numa área e traz os mortos de volta à vida por um tempo."
       }
     }
   ],

@@ -1,4 +1,4 @@
-# Changelog
+﻿# Changelog
 
 ## 1.3.0.0
 
@@ -8,7 +8,7 @@
 - **Caminhos programados:** pelo duplo clique o mestre grava pontos; o token anda a cada 6 s na exploração, um passo por turno no modo de turnos e um passo no próprio turno em combate.
 - **Tokens com tamanho:** minúsculo menor, grande 2x2, enorme 3x3, colossal 4x4.
 - **Itens de cura e de nave:** medkits tratam ferimentos, medpatches e elixires curam PV, soros dão PV temporários (botão Usar); seção própria de itens de nave no Starfinder.
-- **Executável para Linux (x86_64).**
+- **Executável para Linux (x86_64).** Usa X11/XWayland por padrão (no Wayland puro de alguns sistemas, como o WSLg, o desenho saía só num canto da janela).
 
 ### Outras adições
 - Correção do travamento ao criar NPCs.

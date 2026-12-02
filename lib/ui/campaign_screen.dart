@@ -576,6 +576,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   @override
   void dispose() {
+    if (_portraitPanel) {
+      SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+    }
     _autosave.stop();
     _broadcastTimer?.cancel();
     _clientSub?.cancel();
@@ -921,12 +924,31 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   bool _panelAllowed(String id) => !_dmPanels.contains(id) || _isDm;
 
+  /// No celular, fichas e listas abrem em retrato (tela cheia); a mesa, o
+  /// editor de mapa e o mapa-mundi ficam em paisagem.
+  static const _portraitPanels = {'sheets', 'rules', 'dice', 'bestiary', 'itemc', 'items', 'maps', 'music', 'settings'};
+
+  bool get _phone => Platform.isAndroid || Platform.isIOS;
+  bool get _portraitPanel => _phone && _mobilePanel != null && _portraitPanels.contains(_mobilePanel);
+
+  void _applyOrientation() {
+    if (!_phone) return;
+    SystemChrome.setPreferredOrientations(_portraitPanel
+        ? [DeviceOrientation.portraitUp]
+        : [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+  }
+
+  void _setMobilePanel(String? id) {
+    setState(() => _mobilePanel = id);
+    _applyOrientation();
+  }
+
   void _togglePanel(String id, {required bool desktop}) {
+    if (!desktop) {
+      _setMobilePanel(_mobilePanel == id ? null : id);
+      return;
+    }
     setState(() {
-      if (!desktop) {
-        _mobilePanel = _mobilePanel == id ? null : id;
-        return;
-      }
       if (id == 'dice') {
         _diceDocked = !_diceDocked;
         return;
@@ -1174,11 +1196,12 @@ class _CampaignScreenState extends State<CampaignScreen> {
         ]);
       });
     } else {
-      final panelWidth = (size.width * 0.55).clamp(300.0, 560.0);
+      final full = _portraitPanel;
+      final panelWidth = full ? size.width : (size.width * 0.55).clamp(300.0, 560.0);
       main = Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (_mobilePanel != null)
           Container(
-            width: panelWidth,
+            width: full ? null : panelWidth,
             margin: const EdgeInsets.only(right: 8),
             decoration: BoxDecoration(
               color: HubColors.panel.withValues(alpha: 0.97),
@@ -1198,15 +1221,21 @@ class _CampaignScreenState extends State<CampaignScreen> {
                   IconButton(
                     visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.close, size: 18),
-                    onPressed: () => setState(() => _mobilePanel = null),
+                    onPressed: () => _setMobilePanel(null),
                   ),
                 ]),
               ),
               Expanded(child: _panelContent(_mobilePanel!, desktop: false)),
             ]),
           ),
-        Expanded(child: table),
+        if (full) const SizedBox.shrink() else Expanded(child: table),
       ]);
+      if (full) {
+        // Retrato: o painel ocupa a largura toda ao lado da barra lateral.
+        main = Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(child: (main as Row).children.first),
+        ]);
+      }
     }
 
     return HubScaffold(

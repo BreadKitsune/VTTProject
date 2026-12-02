@@ -3,8 +3,9 @@
 ## 1.3.1.0
 
 ### Principais adições
-- **Efeitos sonoros de dados:** som de rolagem sempre que um d20 é rolado e um som especial no 20 natural.
+- **Efeitos sonoros de dados escolhidos pelo usuário:** nas configurações dentro do jogo, cada um escolhe um arquivo de áudio para a rolagem (toca quando o d20 começa a girar) e outro para o crítico (toca depois que o 20 natural aparece), ou fica sem som. O app não traz sons próprios.
 - **Volume de efeitos sonoros** nas configurações do hub e dentro do jogo.
+- Tradução para o português das descrições das habilidades de classe e das magias e dos nomes das criaturas do Starfinder 2e.
 
 ## 1.3.0.3
 

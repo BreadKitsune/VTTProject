@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.5.1
+
+### Principais adições
+- **Login do último servidor:** a tela de entrar numa partida já vem preenchida com o nome, o código, a senha e o endereço do último servidor. Os dados ficam num arquivo temporário que é apagado ao fechar o app.
+
 ## 1.3.5.0
 
 ### Principais adições

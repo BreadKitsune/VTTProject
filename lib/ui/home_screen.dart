@@ -5,6 +5,7 @@ import 'dart:ui' show AppExitType;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/last_server.dart';
 import '../core/app_version.dart';
 import '../core/l10n.dart';
 import '../core/menu_music.dart';
@@ -114,6 +115,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   Future<void> _quit() async {
     if (isDesktop) {
+      LastServer.clear();
       await ServicesBinding.instance.exitApplication(AppExitType.required);
     } else if (Platform.isAndroid) {
       await SystemNavigator.pop();

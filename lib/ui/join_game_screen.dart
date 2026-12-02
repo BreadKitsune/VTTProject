@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../core/l10n.dart';
+import '../core/last_server.dart';
 import '../games/game_system.dart';
 import '../core/app_version.dart';
 import '../net/net_session.dart';
@@ -28,6 +29,21 @@ class _JoinGameScreenState extends State<JoinGameScreen> {
   final _code = TextEditingController();
   final _password = TextEditingController();
   final _address = TextEditingController();
+  bool _hasAddress = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Último servidor desta sessão do app (apagado ao fechar o app).
+    final last = LastServer.load();
+    if (last != null) {
+      _name.text = last['name'] ?? '';
+      _code.text = last['code'] ?? '';
+      _password.text = last['password'] ?? '';
+      _address.text = last['address'] ?? '';
+      _hasAddress = _address.text.isNotEmpty;
+    }
+  }
 
   static String? validateName(String? v, AppStrings s) {
     final name = (v ?? '').trim();
@@ -44,6 +60,12 @@ class _JoinGameScreenState extends State<JoinGameScreen> {
 
   void _connect() {
     if (!_form.currentState!.validate()) return;
+    LastServer.save(
+      name: _name.text.trim(),
+      code: _code.text.trim(),
+      password: _password.text,
+      address: _address.text.trim(),
+    );
     Navigator.pushReplacement(
       context,
       fadeRoute(AssetLoadingScreen(
@@ -101,6 +123,7 @@ class _JoinGameScreenState extends State<JoinGameScreen> {
                   ),
                   const SizedBox(height: 8),
                   ExpansionTile(
+                    initiallyExpanded: _hasAddress,
                     tilePadding: EdgeInsets.zero,
                     title: Text(s.t('join.internet'), style: const TextStyle(fontSize: 14)),
                     children: [

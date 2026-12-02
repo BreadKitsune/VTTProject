@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/last_server.dart';
 import '../core/app_version.dart';
 import '../core/l10n.dart';
 import 'theme.dart';
@@ -72,6 +73,7 @@ Future<void> showUpdateDialog(BuildContext context, ReleaseInfo r) async {
     final file = await UpdateInstaller.download(asset.value, asset.key, (v) => progress.value = v);
     final exit = await UpdateInstaller.install(file);
     if (exit) {
+      LastServer.clear();
       await ServicesBinding.instance.exitApplication(AppExitType.required);
     }
   } catch (e) {

@@ -1,10 +1,12 @@
 import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'core/l10n.dart';
+import 'core/last_server.dart';
 import 'core/menu_music.dart';
 import 'core/platform.dart';
 import 'core/screen_diag.dart';
@@ -15,6 +17,15 @@ import 'ui/theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final settings = await AppSettings.load();
+  // Login do último servidor só vale enquanto o app está aberto.
+  LastServer.clear();
+  AppLifecycleListener(
+    onExitRequested: () async {
+      LastServer.clear();
+      return AppExitResponse.exit;
+    },
+    onDetach: LastServer.clear,
+  );
 
   if (isMobile) {
     // A mesa foi pensada para celular deitado (paisagem).

@@ -1,17 +1,35 @@
-# hub_augusto_vtt
+# Hub bizarro de Tabuleiros Virtuais de Augusto!
 
-A new Flutter project.
+Mesa virtual (VTT) em Flutter para RPGs e, futuramente, wargames. Windows, Linux, Android e iOS, em português e inglês.
 
-## Getting Started
+## Baixar
 
-This project is a starting point for a Flutter application.
+Veja a última versão em [Releases](https://github.com/BreadKitsune/VTTProject/releases):
 
-A few resources to get you started if this is your first Flutter project:
+- **Windows:** `HubAugusto-windows-x64.zip` (extraia e abra `hub_augusto_vtt.exe`)
+- **Android:** `HubAugusto-android.apk`
+- **Linux (x86_64):** `HubAugusto-linux-x64.tar.gz`, quando disponível
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+O app verifica se há versão nova ao abrir e só atualiza se você confirmar. No multiplayer, todos precisam estar na mesma versão.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Versionamento
+
+`X.Y.W.Z`: X = adição extrema (novo sistema ou jogo), Y = adição grande, W = adição notável, Z = correções e adições pequenas.
+
+## Sistemas incluídos
+
+- **D&D 5e:** regras do System Reference Document 5.1 (CC-BY-4.0), via dnd5eapi.co.
+- **Pathfinder 2e** e **Starfinder 2e:** regras compatíveis sob a ORC License da Paizo, com dados do Archives of Nethys. Textos resumidos com palavras próprias.
+
+Este projeto não é afiliado à Wizards of the Coast nem à Paizo Inc.
+
+## Desenvolvimento
+
+```
+flutter pub get
+flutter test
+flutter build windows --release
+flutter build apk --release
+```
+
+Os sistemas de jogo são definidos em JSON na pasta `games/` (veja `games/README.md`).

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.2.0
+
+### Principais adições
+- **Lista de fichas** na barra lateral com a imagem do token e o nome; clique duas vezes para abrir a ficha inteira (também com duplo clique no retrato da hotbar, para mestre e jogadores).
+- **PV no contorno do token:** verde com vida cheia, vai ficando vermelho e vira preto com uma caveira quando o personagem ou criatura cai.
+- **Mapa ativo para os jogadores:** o mestre escolhe qual mapa os jogadores veem e pode olhar ou editar outro mapa sem trocar o deles.
+- **Mapa centralizado** ao abrir a campanha; quando o mapa ativo muda, cada jogador vê o mapa centralizado no próprio token. Botão "Centralizar" no canto da mesa.
+
 ## 1.3.1.0
 
 ### Principais adições

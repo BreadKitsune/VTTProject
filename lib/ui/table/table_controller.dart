@@ -7,9 +7,16 @@ enum TableTool { move, paint, erase, light }
 /// Estado compartilhado da mesa: mapas, mapa ativo e ferramentas do editor.
 /// A mesa e o painel "Editor de mapas" da barra lateral usam o mesmo controle.
 class TableController extends ChangeNotifier {
-  TableController(this.campaign, {required this.onSaved}) {
+  TableController(this.campaign, {required this.onSaved, this.isClient = false}) {
     reload();
   }
+
+  /// Jogador: vê sempre o mapa ativo para os jogadores (escolhido pelo mestre).
+  final bool isClient;
+
+  /// Mapa que os jogadores estão vendo. O mestre pode olhar/editar outro
+  /// mapa sem trocar o dos jogadores.
+  late String playerMapId;
 
   /// Estado da campanha (save.campaign).
   Map<String, dynamic> campaign;
@@ -38,9 +45,29 @@ class TableController extends ChangeNotifier {
           .map((m) => TableMap.fromJson(Map<String, dynamic>.from(m))));
     if (maps.isEmpty) maps.add(blankMap('Mapa 1'));
     final wanted = campaign['activeMap'] as String?;
-    activeId = maps.any((m) => m.id == wanted) ? wanted! : maps.first.id;
+    final dmView = maps.any((m) => m.id == wanted) ? wanted! : maps.first.id;
+    final pm = campaign['playerMap'] as String?;
+    playerMapId = maps.any((m) => m.id == pm) ? pm! : dmView;
+    activeId = isClient ? playerMapId : (_dmViewKept(dmView));
     version++;
     notifyListeners();
+  }
+
+  // O mestre mantém o mapa que estava olhando ao receber atualizações.
+  String _dmViewKept(String fromSave) {
+    try {
+      if (maps.any((m) => m.id == activeId)) return activeId;
+    } catch (_) {}
+    return fromSave;
+  }
+
+  /// O mapa que o mestre está olhando é o dos jogadores?
+  bool get viewingPlayerMap => activeId == playerMapId;
+
+  /// Mestre: torna [id] o mapa ativo para os jogadores.
+  void setPlayerMap(String id) {
+    playerMapId = id;
+    save();
   }
 
   /// Mapa novo: começa pequeno (8×8) para entrar rápido; o mestre aumenta
@@ -59,7 +86,8 @@ class TableController extends ChangeNotifier {
   void save() {
     version++;
     campaign['maps'] = maps.map((m) => m.toJson()).toList();
-    campaign['activeMap'] = activeId;
+    if (!isClient) campaign['activeMap'] = activeId;
+    campaign['playerMap'] = playerMapId;
     notifyListeners();
     onSaved();
   }

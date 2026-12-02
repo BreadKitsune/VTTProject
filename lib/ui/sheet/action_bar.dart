@@ -24,6 +24,7 @@ class ActionBar extends StatefulWidget {
     required this.collapsible,
     required this.onAttack,
     this.onLog,
+    this.onOpenSheet,
   });
 
   final RulesEngine engine;
@@ -38,6 +39,9 @@ class ActionBar extends StatefulWidget {
 
   /// Registra no histórico da mesa (uso de ação, magia...).
   final void Function(Map<String, dynamic> entry)? onLog;
+
+  /// Duplo clique no retrato: abre a ficha inteira.
+  final VoidCallback? onOpenSheet;
 
   @override
   State<ActionBar> createState() => _ActionBarState();
@@ -239,7 +243,10 @@ class _ActionBarState extends State<ActionBar> {
     ];
 
     final items = <Widget>[
-      _Portrait(engine: e, character: c),
+      GestureDetector(
+        onDoubleTap: widget.onOpenSheet,
+        child: _Portrait(engine: e, character: c),
+      ),
       for (final g in groups) ...[const _Divider(), _TwoRows(children: g)],
       if (widget.mode != TableMode.exploration && actions.isNotEmpty) ...[
         const _Divider(),

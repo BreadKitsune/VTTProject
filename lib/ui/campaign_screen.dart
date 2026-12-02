@@ -93,7 +93,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
   String? _dmTokenId;
   late TableMode _mode;
   DateTime? _lastSaved;
-  late final TableController _table = TableController(_campaign, onSaved: _changed);
+  late final TableController _table = TableController(_campaign, onSaved: _changed, isClient: !widget.isDm);
 
   Map<String, dynamic> get _campaign => widget.save.campaign;
 
@@ -794,6 +794,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     _characters.add(created);
     _selectedId = created.id;
     _changed();
+    if (mounted) await _openSheet(created);
   }
 
   Future<void> _deleteCharacter(Character c) async {
@@ -971,7 +972,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
   }
 
   Rect _defaultRect(String id, Size area) {
-    final w = switch (id) { 'sheets' => 940.0, 'rules' => 820.0, 'items' => 520.0, 'world' => 400.0, 'music' => 420.0, _ => 380.0 };
+    final w = switch (id) { 'sheets' => 340.0, 'rules' => 820.0, 'items' => 520.0, 'world' => 400.0, 'music' => 420.0, _ => 380.0 };
     final h = switch (id) { 'map' => area.height - 24, 'items' => 560.0, _ => 620.0 };
     final x = id == 'map' ? area.width - w - 12 : 24.0 + _openWindows.indexOf(id) * 28;
     return Rect.fromLTWH(x.clamp(0, area.width - 200), 12.0 + (id == 'map' ? 0 : _openWindows.indexOf(id) * 28),
@@ -1074,25 +1075,6 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   bool get _phoneDrag => Platform.isAndroid || Platform.isIOS;
 
-  /// Seletor compacto de personagem (para painéis que mostram um por vez).
-  Widget _characterPicker() => SizedBox(
-        height: 48,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          children: [
-            for (final ch in _visibleCharacters)
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: _draggableSheet(ch, ChoiceChip(
-                  selected: ch.id == _selected?.id,
-                  label: Text(_engine.levelUpAvailable(ch) ? '${ch.name} ⬆' : ch.name),
-                  onSelected: (_) => setState(() => _selectedId = ch.id),
-                )),
-              ),
-          ],
-        ),
-      );
 
   /// Jogadores só veem/editam as próprias fichas; o mestre vê todas.
   List<Character> get _visibleCharacters =>
@@ -1154,6 +1136,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
             onChanged: _changed,
             collapsible: !desktop,
             onAttack: (atk, label) => _rollAttack(barChar, atk, label),
+            onOpenSheet: () => _openSheet(barChar),
             onLog: _log,
           );
 
@@ -1400,78 +1383,141 @@ class _CampaignScreenState extends State<CampaignScreen> {
   Widget _buildSheets(BuildContext context, bool wide) {
     final s = context.strings;
     final c = _selected;
-    final sheet = c == null
-        ? Center(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(s.t('sheet.none')),
-              const SizedBox(height: 12),
-              if (_isDm)
-                FilledButton.icon(
-                  onPressed: _newCharacter,
-                  icon: const Icon(Icons.person_add),
-                  label: Text(s.t('sheet.new')),
-                ),
-            ]),
-          )
-        : CharacterSheet(
-            key: ValueKey(c.id),
-            engine: _engine,
-            character: c,
-            mode: _mode,
-            onChanged: _changed,
-            onRoll: (label, line) => _rollLine(c, label, line),
-            onLevelUp: () => _offerLevelUp(c),
-            onDelete: () => _deleteCharacter(c),
-            onLog: _log,
-            isDm: _isDm,
-          );
-
-    if (!wide) {
-      return Column(children: [
-        Row(children: [
-          Expanded(child: _characterPicker()),
-          if (_isDm)
-            IconButton(tooltip: s.t('sheet.new'), icon: const Icon(Icons.person_add), onPressed: _newCharacter),
-        ]),
-        Expanded(child: sheet),
-      ]);
-    }
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return ListView(
+      padding: const EdgeInsets.all(8),
       children: [
-        SizedBox(
-          width: 210,
-          child: ListView(
-            padding: const EdgeInsets.all(8),
-            children: [
-              for (final ch in _visibleCharacters)
-                _draggableSheet(
-                  ch,
-                  _CharacterTile(
-                    engine: _engine,
-                    character: ch,
-                    selected: ch.id == c?.id,
-                    onTap: () => setState(() => _selectedId = ch.id),
-                  ),
+        if (_visibleCharacters.isEmpty)
+          Padding(padding: const EdgeInsets.all(12), child: Text(s.t('sheet.none'))),
+        for (final ch in _visibleCharacters)
+          _draggableSheet(
+            ch,
+            _SheetListTile(
+              character: ch,
+              selected: ch.id == c?.id,
+              levelUp: _engine.levelUpAvailable(ch),
+              onTap: () => setState(() => _selectedId = ch.id),
+              onOpen: () => _openSheet(ch),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+          child: Text(s.t(_isDm ? 'sheet.listHintDm' : 'sheet.listHint'),
+              style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+        ),
+        if (_isDm)
+          OutlinedButton.icon(
+            onPressed: _newCharacter,
+            icon: const Icon(Icons.person_add),
+            label: Text(s.t('sheet.new')),
+          ),
+      ],
+    );
+  }
+
+  /// Abre a ficha inteira numa janela (duplo clique na lista ou na hotbar).
+  Future<void> _openSheet(Character ch) async {
+    setState(() => _selectedId = ch.id);
+    final size = MediaQuery.sizeOf(context);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => Dialog(
+          insetPadding: EdgeInsets.all(size.width < 700 ? 8 : 24),
+          clipBehavior: Clip.antiAlias,
+          child: SizedBox(
+            width: min(1000, size.width - 16),
+            height: size.height - 48,
+            child: Stack(children: [
+              Positioned.fill(
+                child: CharacterSheet(
+                  key: ValueKey('dlg-${ch.id}'),
+                  engine: _engine,
+                  character: ch,
+                  mode: _mode,
+                  onChanged: () {
+                    _changed();
+                    setLocal(() {});
+                  },
+                  onRoll: (label, line) => _rollLine(ch, label, line),
+                  onLevelUp: () async {
+                    await _offerLevelUp(ch);
+                    setLocal(() {});
+                  },
+                  onDelete: () async {
+                    Navigator.pop(ctx);
+                    await _deleteCharacter(ch);
+                  },
+                  onLog: _log,
+                  isDm: _isDm,
                 ),
-              if (_isDm)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(s.t('table.dragSheetHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+              ),
+              Positioned(
+                right: 4,
+                top: 4,
+                child: IconButton.filledTonal(
+                  tooltip: ctx.tr('common.close'),
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(ctx),
                 ),
-              const SizedBox(height: 8),
-              if (_isDm)
-                OutlinedButton.icon(
-                  onPressed: _newCharacter,
-                  icon: const Icon(Icons.person_add),
-                  label: Text(s.t('sheet.new')),
-                ),
-            ],
+              ),
+            ]),
           ),
         ),
-        Expanded(child: sheet),
-      ],
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+}
+
+/// Item da lista de fichas: imagem do token (se houver) e nome.
+class _SheetListTile extends StatelessWidget {
+  const _SheetListTile({
+    required this.character,
+    required this.selected,
+    required this.levelUp,
+    required this.onTap,
+    required this.onOpen,
+  });
+
+  final Character character;
+  final bool selected;
+  final bool levelUp;
+  final VoidCallback onTap;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = character;
+    final img = c.tokenImage;
+    final hasImg = img != null && File(img).existsSync();
+    return Card(
+      color: selected ? HubColors.panelLight : HubColors.panel,
+      child: GestureDetector(
+        onDoubleTap: onOpen,
+        child: ListTile(
+          dense: true,
+          onTap: onTap,
+          leading: CircleAvatar(
+            radius: 20,
+            backgroundColor: HubColors.goldDeep,
+            backgroundImage: hasImg ? FileImage(File(img)) : null,
+            child: hasImg
+                ? null
+                : Text(c.name.isEmpty ? '?' : c.name[0].toUpperCase(),
+                    style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800)),
+          ),
+          title: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: c.owner == 'DM' ? null : Text(c.owner, style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (levelUp) const Icon(Icons.upgrade, size: 18, color: HubColors.gold),
+            IconButton(
+              tooltip: context.tr('sheet.open'),
+              icon: const Icon(Icons.open_in_full, size: 18),
+              onPressed: onOpen,
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -1509,73 +1555,6 @@ class _ModeBar extends StatelessWidget {
         ),
       ),
     ]);
-  }
-}
-
-class _CharacterTile extends StatelessWidget {
-  const _CharacterTile({
-    required this.engine,
-    required this.character,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final RulesEngine engine;
-  final Character character;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.strings;
-    final c = character;
-    final max = engine.maxHp(c);
-    final cls = engine.classOf(c);
-    return Card(
-      color: selected ? HubColors.panelLight : HubColors.panel,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(
-                child: Text(c.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-              ),
-              if (engine.levelUpAvailable(c))
-                const Icon(Icons.upgrade, size: 18, color: HubColors.gold),
-            ]),
-            Text(
-              '${cls == null ? '' : '${s.pick(cls['name'])} · '}${s.t('sheet.level', {'n': '${c.level}'})}',
-              style: const TextStyle(fontSize: 12, color: HubColors.textMuted),
-            ),
-            const SizedBox(height: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: (c.hp / max).clamp(0.0, 1.0),
-                minHeight: 5,
-                color: Color.lerp(HubColors.ember, const Color(0xFF4CAF50), c.hp / max),
-              ),
-            ),
-            if (c.conditions.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  c.conditions.map((a) => s.pick(engine.conditionDef(a.id)?['name'])).join(', '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: HubColors.ember),
-                ),
-              ),
-          ]),
-        ),
-      ),
-    );
   }
 }
 

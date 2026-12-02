@@ -74,6 +74,30 @@ class _TableViewState extends State<TableView> {
   Point<int>? _dragStart;
   Offset? _dragPos;
 
+  // Centralização: ao abrir a campanha e quando o mapa muda.
+  String? _centeredFor;
+  Size _viewport = Size.zero;
+
+  /// Centraliza a vista: jogador no próprio token (se houver), senão o mapa inteiro.
+  void _centerView() {
+    if (_viewport.isEmpty) return;
+    final m = map;
+    final size = m.pixelSize;
+    final fit = min(_viewport.width / (size.width + 40), _viewport.height / (size.height + 40));
+    var scale = fit.clamp(0.4, 1.2).toDouble();
+    Offset focus = Offset(size.width / 2, size.height / 2);
+    if (!widget.isDm) {
+      final mine = m.tokens.where(_isPlayerToken).where((t) => _characterOf(t)?.owner == widget.playerName).firstOrNull;
+      if (mine != null) {
+        focus = m.center(mine.x, mine.y);
+        scale = max(scale, 0.9);
+      }
+    }
+    _transform.value = Matrix4.identity()
+      ..translateByDouble(_viewport.width / 2 - focus.dx * scale, _viewport.height / 2 - focus.dy * scale, 0, 1)
+      ..scaleByDouble(scale, scale, 1, 1);
+  }
+
   // Ctrl+C / Ctrl+V do mestre: token copiado e casa sob o mouse.
   MapToken? _clipboard;
   Offset? _hover;
@@ -552,7 +576,15 @@ class _TableViewState extends State<TableView> {
         Align(alignment: Alignment.centerLeft, child: _toolbar(s)),
         const SizedBox(height: 6),
         Expanded(
-          child: ClipRRect(
+          child: LayoutBuilder(builder: (context, box) {
+            _viewport = Size(box.maxWidth, box.maxHeight);
+            if (_centeredFor != ctl.activeId) {
+              _centeredFor = ctl.activeId;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) setState(_centerView);
+              });
+            }
+            return ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: Stack(
               children: [
@@ -629,9 +661,19 @@ class _TableViewState extends State<TableView> {
                   Positioned(left: 8, top: 8, child: _initiativePanel(s, order)),
                 if (selected != null && widget.isDm && !ctl.playerView)
                   Positioned(right: 8, top: 8, child: _tokenPanel(s, selected)),
+                Positioned(
+                  right: 8,
+                  bottom: 8,
+                  child: IconButton.filledTonal(
+                    tooltip: s.t('table.center'),
+                    icon: const Icon(Icons.center_focus_strong),
+                    onPressed: () => setState(_centerView),
+                  ),
+                ),
               ],
             ),
-          ),
+          );
+          }),
         ),
       ],
     );
@@ -661,6 +703,23 @@ class _TableViewState extends State<TableView> {
                 _selectedToken = null;
                 ctl.selectMap(v!);
               },
+            ),
+          // Mapa ativo para os jogadores: o mestre pode olhar outro sem trocar o deles.
+          if (widget.isDm)
+            Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: ctl.viewingPlayerMap
+                  ? Chip(
+                      avatar: const Icon(Icons.visibility, size: 16, color: Color(0xFF4CD964)),
+                      label: Text(s.t('table.playersSeeThis')),
+                    )
+                  : ActionChip(
+                      avatar: const Icon(Icons.visibility_off, size: 16, color: HubColors.ember),
+                      label: Text(s.t('table.showToPlayers', {
+                        'map': ctl.maps.where((m) => m.id == ctl.playerMapId).firstOrNull?.name ?? '?',
+                      })),
+                      onPressed: () => ctl.setPlayerMap(ctl.activeId),
+                    ),
             )
           else
             Padding(
@@ -726,7 +785,11 @@ class _TableViewState extends State<TableView> {
 
     final f = t.footprint;
     final box = t.sizeCategory == 'tiny' ? cellSize * 0.6 : cellSize * f;
-    final ring = c == null ? dispositionColor(t.attitude) : Colors.black54;
+    // PV como contorno: verde (cheio) → vermelho → preto (caído, com caveira).
+    final down = hp != null && hp <= 0;
+    final ring = hp == null
+        ? (c == null ? dispositionColor(t.attitude) : Colors.black54)
+        : (down ? Colors.black : Color.lerp(const Color(0xFFE5332A), const Color(0xFF4CD964), hp)!);
     final band = map.ambient == Ambient.bright ? 'bright' : lightBand(_lightAt(t.x, t.y));
     final avatar = Container(
       width: box - 6,
@@ -734,12 +797,12 @@ class _TableViewState extends State<TableView> {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: Color(t.color),
-        border: Border.all(
-          color: isTurn ? Colors.white : (selected ? HubColors.gold : ring),
-          width: selected || isTurn ? 3 : 2,
-        ),
+        border: Border.all(color: ring, width: hp == null ? (selected || isTurn ? 3 : 2) : 3.5),
         boxShadow: [
-          BoxShadow(color: (isTurn ? Colors.white : Colors.black).withValues(alpha: 0.6), blurRadius: isTurn ? 12 : 4),
+          // Seleção (dourado) e turno (branco) viram brilho por fora do contorno de PV.
+          if (isTurn) const BoxShadow(color: Colors.white, blurRadius: 12, spreadRadius: 2),
+          if (selected && !isTurn) const BoxShadow(color: HubColors.gold, blurRadius: 10, spreadRadius: 2),
+          BoxShadow(color: Colors.black.withValues(alpha: 0.6), blurRadius: 4),
         ],
         image: tokenImg != null && _hasImage(tokenImg)
             ? DecorationImage(image: FileImage(File(tokenImg)), fit: BoxFit.cover)
@@ -808,18 +871,29 @@ class _TableViewState extends State<TableView> {
               alignment: Alignment.center,
               children: [
                 avatar,
-                if (hp != null)
+                // Caído/morto: caveira sobre o token escurecido.
+                if (down)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: Container(
+                        margin: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black.withValues(alpha: 0.55)),
+                        child: CustomPaint(painter: _SkullPainter()),
+                      ),
+                    ),
+                  ),
+                // Disposição de criaturas: ponto colorido (verde/amarelo/vermelho).
+                if (c == null && hp != null)
                   Positioned(
-                    bottom: 0,
-                    left: 6,
-                    right: 6,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(3),
-                      child: LinearProgressIndicator(
-                        value: hp,
-                        minHeight: 4,
-                        color: Color.lerp(HubColors.ember, const Color(0xFF4CAF50), hp),
-                        backgroundColor: Colors.black54,
+                    bottom: 1,
+                    right: 1,
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: dispositionColor(t.attitude),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.black, width: 1),
                       ),
                     ),
                   ),
@@ -1268,4 +1342,40 @@ class _PathPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PathPainter old) => true;
+}
+
+
+/// Caveira simples desenhada em código (token caído ou morto).
+class _SkullPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide * 0.26;
+    final bone = Paint()..color = const Color(0xFFEDE6D6);
+    canvas.drawCircle(c.translate(0, -r * 0.15), r, bone);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromCenter(center: c.translate(0, r * 0.8), width: r * 1.1, height: r * 0.7), Radius.circular(r * 0.15)),
+      bone,
+    );
+    final hole = Paint()..color = Colors.black;
+    canvas.drawCircle(c.translate(-r * 0.42, -r * 0.1), r * 0.27, hole);
+    canvas.drawCircle(c.translate(r * 0.42, -r * 0.1), r * 0.27, hole);
+    canvas.drawPath(
+      Path()
+        ..moveTo(c.dx, c.dy + r * 0.2)
+        ..lineTo(c.dx - r * 0.12, c.dy + r * 0.42)
+        ..lineTo(c.dx + r * 0.12, c.dy + r * 0.42)
+        ..close(),
+      hole,
+    );
+    final teeth = Paint()
+      ..color = Colors.black
+      ..strokeWidth = 1.2;
+    for (final dx in [-0.25, 0.0, 0.25]) {
+      canvas.drawLine(c.translate(r * dx, r * 0.55), c.translate(r * dx, r * 1.1), teeth);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter old) => false;
 }

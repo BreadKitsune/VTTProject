@@ -29,7 +29,9 @@ class IntroTiming {
   static const menu = (3900.0, 5000.0); // menu aparece
   static const musicFade = (500.0, 3200.0);
   static const blurStart = 24.0; // desfoque do fundo atrás do título
-  static const blurEnd = 3.5; // desfoque final do menu
+  // Sem desfoque no fim: desfocar o fundo animado a cada quadro pesava
+  // muito (principalmente no Linux) enquanto o menu ficava aberto.
+  static const blurEnd = 0.0; // desfoque final do menu
 }
 
 class HomeScreen extends StatefulWidget {
@@ -165,7 +167,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final centerY = _lerp(h / 2, endCenterY, move) + floatY;
     final titleOpacity = ms < IntroTiming.flash2.$2 ? 0.0 : punch.clamp(0.0, 1.0);
     final blur = _lerp(IntroTiming.blurStart, IntroTiming.blurEnd, move);
-    final glow = 1.6 - 0.6 * move + 0.2 * sin(_float.value * 2 * pi);
+    // O brilho pulsa só durante a introdução; depois fica fixo e o título
+    // não precisa ser redesenhado (as sombras borradas do texto são caras).
+    final glow = 1.6 - 0.6 * move + 0.2 * sin(_float.value * 2 * pi) * (1 - move);
 
     // Flashes: branco intenso que some rápido; preto até o 1º flash.
     double flash = 0;
@@ -196,7 +200,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             opacity: titleOpacity,
             child: Transform.scale(
               scale: scale,
-              child: FittedBox(child: HubTitle(glow: glow)),
+              child: RepaintBoundary(child: FittedBox(child: HubTitle(glow: glow))),
             ),
           ),
         ),

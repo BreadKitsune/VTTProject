@@ -27,7 +27,14 @@ class _ArcaneBackgroundState extends State<ArcaneBackground>
   @override
   void initState() {
     super.initState();
-    _ticker = createTicker((d) => _time.value = 12 + d.inMicroseconds / 1e6);
+    // ~30 quadros por segundo bastam para a névoa e as brasas, e cortam pela
+    // metade o custo do fundo enquanto um menu fica aberto.
+    var last = Duration.zero;
+    _ticker = createTicker((d) {
+      if (d - last < const Duration(milliseconds: 32)) return;
+      last = d;
+      _time.value = 12 + d.inMicroseconds / 1e6;
+    });
     if (widget.animate) _ticker.start();
   }
 

@@ -840,7 +840,10 @@ class _TableViewState extends State<TableView> {
       top: pos.dy,
       width: box,
       height: box,
-      child: Opacity(
+      // Camada própria por token: arrastar um token (ou mudar outro) não
+      // redesenha os outros, que reaproveitam a imagem já pronta.
+      child: RepaintBoundary(
+        child: Opacity(
         opacity: t.hidden || _translucent(t) ? 0.5 : 1,
         child: Tooltip(
           message: t.name,
@@ -952,6 +955,7 @@ class _TableViewState extends State<TableView> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.4.1
+
+### Principais adições
+- **Desempenho:**
+  - O menu inicial não desfoca mais o fundo animado a cada quadro, e o título para de ser redesenhado depois da introdução.
+  - O fundo animado dos menus roda a 30 quadros por segundo.
+  - Na mesa, cada token tem a própria camada de desenho: arrastar um token não redesenha os outros.
+- **Linux com NVIDIA (imagem ampliada num canto da janela):** o pacote traz o script `abrir-hub.sh`, que abre o app com o overlay da Steam, e isso corrige o desenho. Também funciona adicionar o app à Steam como jogo não Steam.
+
+### Outras adições
+- Linux: modo de diagnóstico de tela (`HUB_DEBUG_METRICS=1`) e `HUB_SAFE_WINDOW=1` para abrir sem o controle de janela.
+
 ## 1.3.4.0
 
 ### Principais adições

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
@@ -21,7 +23,21 @@ Future<void> main() async {
 
   runApp(HubApp(settings: settings, music: MenuMusic(settings)));
 
-  if (isDesktop) {
+  // Diagnóstico de tela (Linux): imprime tamanho e escala que o Flutter recebe.
+  if (safeWindow || Platform.environment['HUB_DEBUG_METRICS'] == '1') {
+    void report() {
+      for (final v in WidgetsBinding.instance.platformDispatcher.views) {
+        debugPrint('HUB metrics: physical=${v.physicalSize.width.round()}x${v.physicalSize.height.round()} dpr=${v.devicePixelRatio} uiScale=${settings.uiScale}');
+      }
+    }
+    WidgetsBinding.instance.platformDispatcher.onMetricsChanged = () {
+      report();
+      WidgetsBinding.instance.handleMetricsChanged();
+    };
+    WidgetsBinding.instance.endOfFrame.then((_) => report());
+  }
+
+  if (canManageWindow) {
     // Tamanho/tela cheia só depois do primeiro quadro: no Linux, redimensionar
     // antes do runApp deixava o desenho preso no tamanho inicial (num canto da
     // janela, com o resto preto).

@@ -208,7 +208,7 @@ class AppSettings extends ChangeNotifier {
 
   /// Aplica o modo de janela atual (só no desktop).
   Future<void> applyWindow() async {
-    if (!isDesktop) return;
+    if (!canManageWindow) return;
     final window = WindowManager.instance.getCurrent();
     if (window == null) return;
     switch (_windowMode) {

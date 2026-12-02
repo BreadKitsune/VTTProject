@@ -1724,6 +1724,7 @@ class _HostDialogState extends State<_HostDialog> {
   final _password = TextEditingController();
   late HostSession? _session = widget.session;
   List<String> _ips = const [];
+  List<String> _ipv6 = const [];
   bool _busy = false;
 
   @override
@@ -1731,6 +1732,9 @@ class _HostDialogState extends State<_HostDialog> {
     super.initState();
     HostSession.localAddresses().then((v) {
       if (mounted) setState(() => _ips = v);
+    });
+    HostSession.globalIPv6().then((v) {
+      if (mounted) setState(() => _ipv6 = v);
     });
   }
 
@@ -1765,6 +1769,41 @@ class _HostDialogState extends State<_HostDialog> {
             SelectableText(
               [for (final ip in _ips) '$ip:${_session!.port}', '127.0.0.1:${_session!.port}'].join('\n'),
               style: const TextStyle(fontFamily: 'monospace'),
+            ),
+            const SizedBox(height: 8),
+            Text(s.t('net.internet'), style: const TextStyle(color: HubColors.textMuted)),
+            ValueListenableBuilder<String>(
+              valueListenable: _session!.routerStatus,
+              builder: (context, status, _) => ValueListenableBuilder<String?>(
+                valueListenable: _session!.publicIp,
+                builder: (context, ip, _) {
+                  final addr = ip == null ? null : '$ip:${_session!.port}';
+                  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (addr != null && status == 'ok')
+                      Row(children: [
+                        SelectableText(addr, style: const TextStyle(fontFamily: 'monospace', color: HubColors.gold)),
+                        IconButton(
+                          icon: const Icon(Icons.copy, size: 18),
+                          onPressed: () => Clipboard.setData(ClipboardData(text: addr)),
+                        ),
+                      ]),
+                    if (_ipv6.isNotEmpty) ...[
+                      Text(s.t('net.ipv6'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+                      SelectableText(
+                        _ipv6.map((a) => '[$a]:${_session!.port}').join('\n'),
+                        style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                      ),
+                    ],
+                    Text(
+                      s.t('net.router.$status', {'port': '${_session!.port}'}),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: status == 'ok' ? const Color(0xFF4CAF50) : (status == 'trying' ? HubColors.textMuted : HubColors.ember),
+                      ),
+                    ),
+                  ]);
+                },
+              ),
             ),
             const SizedBox(height: 8),
             Text(s.t('net.players'), style: const TextStyle(color: HubColors.textMuted)),

@@ -11,6 +11,7 @@ void main() {
       'maps': [],
     };
     final host = HostSession(
+      openRouter: false,
       code: 'ABCD2345',
       password: 'segredo',
       welcome: () => {'system': {'id': 'dnd5e'}, 'campaign': campaign, 'campaignName': 'Teste'},
@@ -53,6 +54,7 @@ void main() {
 
   test('descoberta na rede local pelo código', () async {
     final host = HostSession(
+      openRouter: false,
       code: 'ZZZZ9999',
       password: '1234',
       welcome: () => {'system': {}, 'campaign': {}},
@@ -66,6 +68,7 @@ void main() {
 
   test('mestre remove jogador e encerra a sala', () async {
     final host = HostSession(
+      openRouter: false,
       code: 'KICK2345',
       password: '1234',
       welcome: () => {'system': {}, 'campaign': {}},

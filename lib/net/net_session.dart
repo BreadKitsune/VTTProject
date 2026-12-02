@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../core/app_version.dart';
+import 'upnp.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// Multiplayer em topologia estrela: o computador do mestre é o servidor
@@ -41,7 +42,11 @@ class HostSession {
     required this.password,
     required this.welcome,
     required this.onAction,
+    this.openRouter = true,
   });
+
+  /// Tenta abrir a porta no roteador (UPnP). Desligado nos testes.
+  final bool openRouter;
 
   final String code;
   final String password;
@@ -60,33 +65,96 @@ class HostSession {
   Timer? _beacon;
   int port = NetConfig.defaultPort;
 
+  /// Porta no roteador (UPnP): trying, ok, failed (sem UPnP) ou cgnat (a
+  /// operadora não dá IP público; só Hamachi/VPN resolve).
+  final ValueNotifier<String> routerStatus = ValueNotifier('trying');
+
+  /// IP público (do roteador, via UPnP) para os jogadores digitarem.
+  final ValueNotifier<String?> publicIp = ValueNotifier(null);
+  UpnpPortMapper? _upnp;
+  bool _mapped = false;
+
   bool get running => _server != null;
 
   Future<void> start() async {
-    try {
-      _server = await HttpServer.bind(InternetAddress.anyIPv4, NetConfig.defaultPort);
-    } on SocketException {
-      // Porta ocupada (ex.: outra partida aberta): usa qualquer porta livre.
-      _server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
-    }
+    _server = await _bind(NetConfig.defaultPort) ?? await _bind(0); // 0: porta ocupada, usa qualquer livre
+    if (_server == null) throw const SocketException('bind');
     port = _server!.port;
     _server!.listen(_handleRequest, onError: (_) {});
     try {
       _udp = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0)..broadcastEnabled = true;
+      await _loadBroadcasts();
       _beacon = Timer.periodic(const Duration(seconds: 1), (_) => _sendBeacon());
       _sendBeacon();
     } catch (_) {
       // Sem UDP: ainda dá para entrar digitando IP:porta.
     }
+    if (openRouter) {
+      unawaited(_openRouter());
+    } else {
+      routerStatus.value = 'failed';
+    }
+  }
+
+  /// Pede ao roteador (UPnP) para encaminhar a porta da partida a este
+  /// computador e descobre o IP público.
+  Future<void> _openRouter() async {
+    try {
+      final upnp = await UpnpPortMapper.discover();
+      if (upnp == null || _server == null) {
+        routerStatus.value = 'failed';
+        return;
+      }
+      _upnp = upnp;
+      _mapped = await upnp.addPortMapping(port);
+      final ip = await upnp.externalIp();
+      publicIp.value = ip;
+      if (ip != null && isPrivateIPv4(ip)) {
+        routerStatus.value = 'cgnat';
+      } else {
+        routerStatus.value = _mapped ? 'ok' : 'failed';
+      }
+    } catch (_) {
+      routerStatus.value = 'failed';
+    }
+  }
+
+  /// Escuta em IPv4 e IPv6 ao mesmo tempo (IPv6 costuma chegar direto, sem
+  /// o NAT do roteador). Sem IPv6 no sistema, fica só no IPv4.
+  static Future<HttpServer?> _bind(int port) async {
+    try {
+      return await HttpServer.bind(InternetAddress.anyIPv6, port, v6Only: false);
+    } catch (_) {}
+    try {
+      return await HttpServer.bind(InternetAddress.anyIPv4, port);
+    } catch (_) {
+      return null;
+    }
   }
 
   void _sendBeacon() {
     final data = utf8.encode('${NetConfig.beaconPrefix}|$code|$port');
-    for (final addr in [InternetAddress('255.255.255.255'), InternetAddress.loopbackIPv4]) {
+    for (final addr in [InternetAddress('255.255.255.255'), InternetAddress.loopbackIPv4, ..._subnetBroadcasts]) {
       try {
         _udp?.send(data, addr, NetConfig.discoveryPort);
       } catch (_) {}
     }
+  }
+
+  List<InternetAddress> _subnetBroadcasts = const [];
+
+  Future<void> _loadBroadcasts() async {
+    try {
+      final out = <InternetAddress>[];
+      for (final ni in await NetworkInterface.list(type: InternetAddressType.IPv4)) {
+        for (final a in ni.addresses) {
+          if (a.isLoopback) continue;
+          final parts = a.address.split('.');
+          out.add(InternetAddress('${parts[0]}.${parts[1]}.${parts[2]}.255'));
+        }
+      }
+      _subnetBroadcasts = out;
+    } catch (_) {}
   }
 
   /// Endereços IPv4 desta máquina (para mostrar ao mestre).
@@ -97,6 +165,21 @@ class HostSession {
         if (!a.isLoopback) out.add(a.address);
       }
     }
+    return out;
+  }
+
+  /// IPv6 públicos desta máquina (sem link-local fe80:: e sem fc/fd::).
+  static Future<List<String>> globalIPv6() async {
+    final out = <String>[];
+    try {
+      for (final ni in await NetworkInterface.list(type: InternetAddressType.IPv6)) {
+        for (final a in ni.addresses) {
+          final s = a.address.toLowerCase();
+          if (a.isLoopback || a.isLinkLocal || s.startsWith('fc') || s.startsWith('fd')) continue;
+          if (s.startsWith('2') || s.startsWith('3')) out.add(a.address.split('%').first);
+        }
+      }
+    } catch (_) {}
     return out;
   }
 
@@ -139,12 +222,10 @@ class HostSession {
         _clients.add(me!);
         players.value = _clients.map((c) => c.name).toList();
         final w = welcome();
-        socket.add(jsonEncode({
-          'type': 'welcome',
-          'you': name,
-          ...w,
-          'assets': _assetsFor(Map<String, dynamic>.from((w['campaign'] as Map?) ?? const {}), all: true),
-        }));
+        // Boas-vindas leves (sem arquivos): pela internet, mandar imagens e
+        // músicas junto estourava o tempo de espera do jogador.
+        socket.add(jsonEncode({'type': 'welcome', 'you': name, ...w}));
+        unawaited(_sendAssets(socket, _assetsFor(Map<String, dynamic>.from((w['campaign'] as Map?) ?? const {}), all: true)));
         return;
       }
       onAction(me!.name, msg);
@@ -179,13 +260,28 @@ class HostSession {
     return out;
   }
 
+  /// Manda os arquivos um por mensagem, cedendo a vez entre eles.
+  Future<void> _sendAssets(WebSocket socket, Map<String, String> assets) async {
+    for (final e in assets.entries) {
+      if (socket.closeCode != null) return;
+      try {
+        socket.add(jsonEncode({'type': 'asset', 'path': e.key, 'data': e.value}));
+      } catch (_) {
+        return;
+      }
+      await Future<void>.delayed(Duration.zero);
+    }
+  }
+
   /// Envia o estado atual da campanha a todos os jogadores.
   void broadcastState(Map<String, dynamic> campaign) {
     if (_clients.isEmpty) return;
-    final msg = jsonEncode({'type': 'state', 'campaign': campaign, 'assets': _assetsFor(campaign)});
+    final msg = jsonEncode({'type': 'state', 'campaign': campaign});
+    final assets = _assetsFor(campaign);
     for (final c in List.of(_clients)) {
       try {
         c.socket.add(msg);
+        if (assets.isNotEmpty) unawaited(_sendAssets(c.socket, assets));
       } catch (_) {}
     }
   }
@@ -205,6 +301,10 @@ class HostSession {
   Future<void> stop() async {
     _beacon?.cancel();
     _udp?.close();
+    if (_mapped) {
+      _mapped = false;
+      unawaited(_upnp?.deletePortMapping(port));
+    }
     for (final c in List.of(_clients)) {
       try {
         c.socket.add(jsonEncode({'type': 'closing'}));
@@ -241,7 +341,17 @@ class ClientSession {
   final Map<String, dynamic> welcome;
   final Directory _assetDir;
   final Map<String, String> _assetPaths = {};
-  final StreamController<Map<String, dynamic>> _states = StreamController.broadcast();
+  late final StreamController<Map<String, dynamic>> _states = StreamController.broadcast(onListen: () {
+    final r = _replay;
+    _replay = null;
+    if (r != null) Timer.run(() => _states.add(r));
+  });
+
+  /// Último estado (cru, com os caminhos do mestre): reaplicado quando
+  /// chegam arquivos novos, para as imagens e músicas aparecerem.
+  String? _lastRaw;
+  Map<String, dynamic>? _replay;
+  Timer? _assetTimer;
   final Completer<void> _closed = Completer();
 
   /// Estados da campanha vindos do mestre (caminhos de imagem já trocados
@@ -280,8 +390,24 @@ class ClientSession {
     required String code,
     required String password,
   }) async {
-    final host = address.contains(':') ? address : '$address:${NetConfig.defaultPort}';
-    final socket = await WebSocket.connect('ws://$host').timeout(const Duration(seconds: 8));
+    final host = normalizeAddress(address);
+    final WebSocket socket;
+    try {
+      socket = await WebSocket.connect('ws://$host').timeout(const Duration(seconds: 12));
+    } on TimeoutException {
+      throw ConnectFailed('timeout', host);
+    } on SocketException catch (e) {
+      final refused = (e.osError?.message ?? e.message).toLowerCase();
+      throw ConnectFailed(
+          refused.contains('refused') || refused.contains('recus') || e.osError?.errorCode == 10061 || e.osError?.errorCode == 111
+              ? 'refused'
+              : 'unreachable',
+          host);
+    } on WebSocketException {
+      throw ConnectFailed('notHub', host);
+    } on HttpException {
+      throw ConnectFailed('notHub', host);
+    }
     socket.pingInterval = const Duration(seconds: 5);
     socket.add(jsonEncode({'type': 'hello', 'name': name, 'code': code, 'password': password, 'version': appVersion}));
     final first = Completer<Map<String, dynamic>>();
@@ -303,7 +429,14 @@ class ClientSession {
     }, onError: (Object e) {
       if (!first.isCompleted) first.completeError(e);
     });
-    final msg = await first.future.timeout(const Duration(seconds: 10));
+    final Map<String, dynamic> msg;
+    try {
+      msg = await first.future.timeout(const Duration(seconds: 30));
+    } on TimeoutException {
+      await sub.cancel();
+      await socket.close();
+      throw ConnectFailed('noWelcome', host);
+    }
     if (msg['type'] == 'reject') {
       await sub.cancel();
       await socket.close();
@@ -322,6 +455,7 @@ class ClientSession {
       ..code = code
       ..password = password;
     session._saveAssets((msg['assets'] as Map?) ?? const {});
+    session._lastRaw = jsonEncode(msg['campaign']);
     session._rewrite(msg['campaign'] as Map<String, dynamic>);
     for (final q in queue) {
       session._handle(q);
@@ -334,12 +468,37 @@ class ClientSession {
       endReason = '${msg['type']}';
       return;
     }
+    if (msg['type'] == 'asset') {
+      _saveAssets({msg['path']: msg['data']});
+      // Vários arquivos seguidos: reaplica o estado uma vez só, no fim.
+      _assetTimer?.cancel();
+      _assetTimer = Timer(const Duration(milliseconds: 300), _reemit);
+      return;
+    }
     if (msg['type'] == 'state') {
       _saveAssets((msg['assets'] as Map?) ?? const {});
       final campaign = msg['campaign'] as Map<String, dynamic>;
+      _lastRaw = jsonEncode(campaign);
       _rewrite(campaign);
-      _states.add(campaign);
+      _emit(campaign);
     }
+  }
+
+  void _emit(Map<String, dynamic> campaign) {
+    if (_states.isClosed) return;
+    if (_states.hasListener) {
+      _states.add(campaign);
+    } else {
+      _replay = campaign; // a tela da mesa ainda não começou a ouvir
+    }
+  }
+
+  void _reemit() {
+    final raw = _lastRaw;
+    if (raw == null) return;
+    final campaign = jsonDecode(raw) as Map<String, dynamic>;
+    _rewrite(campaign);
+    _emit(campaign);
   }
 
   void _saveAssets(Map assets) {
@@ -383,6 +542,7 @@ class ClientSession {
   }
 
   void _finish() {
+    _assetTimer?.cancel();
     if (!_closed.isCompleted) _closed.complete();
     _states.close();
   }
@@ -392,6 +552,28 @@ class ClientSession {
     await _socket.close();
     _finish();
   }
+}
+
+/// `ip:porta` pronto para a URL: completa a porta padrão e põe IPv6 entre
+/// colchetes (ex.: `2804::1` → `[2804::1]:47600`).
+String normalizeAddress(String address) {
+  final a = address.trim();
+  if (a.startsWith('[')) return a.contains(']:') ? a : '$a:${NetConfig.defaultPort}';
+  final colons = ':'.allMatches(a).length;
+  if (colons > 1) return '[$a]:${NetConfig.defaultPort}'; // IPv6 sem porta
+  return colons == 1 ? a : '$a:${NetConfig.defaultPort}';
+}
+
+/// Não deu para falar com o mestre: timeout (sem resposta: roteador ou
+/// firewall do mestre), refused (nada ouvindo nessa porta), unreachable,
+/// notHub (respondeu, mas não é uma partida do Hub) ou noWelcome.
+class ConnectFailed implements Exception {
+  ConnectFailed(this.kind, this.address);
+  final String kind;
+  final String address;
+
+  @override
+  String toString() => 'ConnectFailed($kind, $address)';
 }
 
 class JoinRejected implements Exception {

@@ -210,6 +210,8 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
           client: client,
         )),
       );
+    } on ConnectFailed catch (e) {
+      if (mounted) setState(() => _error = s.t('net.fail.${e.kind}', {'address': e.address}));
     } on JoinRejected catch (e) {
       if (mounted) {
         setState(() => _error = s.t('net.reject.${e.reason}', {'host': e.hostVersion ?? '?', 'mine': appVersion}));

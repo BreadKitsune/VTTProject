@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.5.0
+
+### Principais adições
+- **Multiplayer pela internet:**
+  - O app pede ao roteador para abrir a porta da partida sozinho (UPnP) e mostra ao mestre o IP público para passar aos jogadores.
+  - Quando o roteador não abre a porta, ou quando a operadora não dá IP público (CGNAT), a janela "Abrir partida" explica o que fazer.
+  - O mestre também aceita conexões por IPv6, que muitas vezes chegam direto, sem abrir porta. O jogador pode digitar um endereço IPv6.
+- **Erros de conexão claros:** em vez de "TimeoutException", o jogador vê o motivo (mestre sem resposta, porta fechada, conexão recusada, endereço errado).
+
+### Correções
+- **Android:** o APK não tinha permissão de internet, então não conectava a nenhuma partida.
+- **Entrada pela internet:** as imagens e músicas iam todas junto com a mesa, e o tempo de espera estourava em conexões mais lentas. Agora a mesa chega primeiro e os arquivos vêm um a um logo depois.
+- O anúncio da partida na rede local sai por todas as placas de rede, o que ajuda com VPN, Hamachi e Wi-Fi com cabo ao mesmo tempo.
+- iOS: aviso de uso da rede local, exigido para encontrar partidas.
+
 ## 1.3.4.1
 
 ### Principais adições

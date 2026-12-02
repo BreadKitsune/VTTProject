@@ -631,12 +631,6 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   void _log(Map<String, dynamic> entry) {
     final e = {...entry, 'at': DateTime.now().toIso8601String()};
-    // Som de rolagem quando um d20 é rolado.
-    if (RegExp(r'd20', caseSensitive: false).hasMatch('${entry['expr'] ?? ''}')) {
-      Sfx.diceRoll(AppSettingsScope.of(context).effectiveSfxVolume);
-    }
-    // 20 natural: som de crítico.
-    if (entry['crit'] == 'nat20') Sfx.criticalHit(AppSettingsScope.of(context).effectiveSfxVolume);
     setState(() {
       _rollLog.insert(0, e);
       if (_rollLog.length > 100) _rollLog.removeRange(100, _rollLog.length);
@@ -659,6 +653,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         'detail': r.breakdown,
         'crit': r.isNatural20 ? 'nat20' : (r.isNatural1 ? 'nat1' : null),
       });
+      _show3d(label ?? expr, r); // d20: dado 3D e sons
     } on FormatException catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     }
@@ -702,9 +697,17 @@ class _CampaignScreenState extends State<CampaignScreen> {
   /// Dado 3D para testes (d20); dano e outras rolagens não animam.
   void _show3d(String label, DiceResult r, {String? extra}) {
     final st = AppSettingsScope.of(context);
-    if (!st.dice3d || r.groups.isEmpty || r.groups.first.sides != 20) return;
+    if (r.groups.isEmpty || r.groups.first.sides != 20) return;
     final g = r.groups.first;
     final natural = g.kept.length == 1 ? g.kept.first : null;
+    // Sons escolhidos pelo usuário: rolagem quando o dado começa a girar e
+    // crítico só depois que o valor aparece (fim da animação).
+    final vol = st.effectiveSfxVolume;
+    Sfx.diceRoll(st.sfxDice, vol);
+    if (natural == 20) {
+      Future<void>.delayed(Duration(milliseconds: st.dice3d ? 1350 : 250), () => Sfx.criticalHit(st.sfxCrit, vol));
+    }
+    if (!st.dice3d) return;
     final mod = r.total - g.subtotal;
     showDiceRoll(
       context,

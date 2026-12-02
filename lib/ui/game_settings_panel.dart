@@ -1,5 +1,9 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
+import '../audio/sfx.dart';
+import '../core/image_store.dart';
 import '../core/l10n.dart';
 import '../core/platform.dart';
 import '../core/settings.dart';
@@ -65,6 +69,19 @@ class GameSettingsPanel extends StatelessWidget {
       _slider(s.t('settings.menuVolume'), st.menuVolume, (v) => st.menuVolume = v),
       _slider(s.t('gs.musicVolume'), st.musicVolume, (v) => st.musicVolume = v),
       _slider(s.t('settings.sfxVolume'), st.sfxVolume, (v) => st.sfxVolume = v),
+      _SfxPicker(
+        label: s.t('sfx.dice'),
+        path: st.sfxDice,
+        onChanged: (v) => st.sfxDice = v,
+        onTest: () => Sfx.diceRoll(st.sfxDice, st.effectiveSfxVolume),
+      ),
+      _SfxPicker(
+        label: s.t('sfx.crit'),
+        path: st.sfxCrit,
+        onChanged: (v) => st.sfxCrit = v,
+        onTest: () => Sfx.criticalHit(st.sfxCrit, st.effectiveSfxVolume),
+      ),
+      Text(s.t('sfx.hint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
       SectionTitle(s.t('gs.dice')),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
@@ -152,4 +169,46 @@ class GameSettingsPanel extends StatelessWidget {
         Expanded(child: Slider(value: value, divisions: 20, onChanged: on)),
         SizedBox(width: 40, child: Text('${(value * 100).round()}%', textAlign: TextAlign.end)),
       ]);
+}
+
+
+/// Escolha de um arquivo de som do usuário (ou nenhum).
+class _SfxPicker extends StatelessWidget {
+  const _SfxPicker({required this.label, required this.path, required this.onChanged, required this.onTest});
+  final String label;
+  final String? path;
+  final ValueChanged<String?> onChanged;
+  final VoidCallback onTest;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label),
+            Text(path == null ? s.t('sfx.none') : p.basename(path!),
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+          ]),
+        ),
+        if (path != null)
+          IconButton(tooltip: s.t('sfx.test'), icon: const Icon(Icons.play_arrow), onPressed: onTest),
+        IconButton(
+          tooltip: s.t('sfx.choose'),
+          icon: const Icon(Icons.audio_file_outlined, color: HubColors.gold),
+          onPressed: () async {
+            final files = await FilePicker.pickFiles(type: FileType.audio);
+            final src = files.firstOrNull?.path;
+            if (src == null) return;
+            onChanged(await ImageStore.import(src, 'sfx'));
+          },
+        ),
+        if (path != null)
+          IconButton(tooltip: s.t('sfx.clear'), icon: const Icon(Icons.volume_off_outlined), onPressed: () => onChanged(null)),
+      ]),
+    );
+  }
 }

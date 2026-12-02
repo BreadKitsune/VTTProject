@@ -39,6 +39,8 @@ class AppSettings extends ChangeNotifier {
   late String _distanceUnit;
   late double _musicVolume;
   late double _sfxVolume;
+  String? _sfxDice;
+  String? _sfxCrit;
 
   static Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -65,6 +67,8 @@ class AppSettings extends ChangeNotifier {
     s._distanceUnit = prefs.getString('distanceUnit') ?? 'm';
     s._musicVolume = prefs.getDouble('musicVolume') ?? 0.8;
     s._sfxVolume = prefs.getDouble('sfxVolume') ?? 0.8;
+    s._sfxDice = prefs.getString('sfxDice');
+    s._sfxCrit = prefs.getString('sfxCrit');
     return s;
   }
 
@@ -106,6 +110,22 @@ class AppSettings extends ChangeNotifier {
   set sfxVolume(double v) {
     _sfxVolume = v;
     _prefs.setDouble('sfxVolume', v);
+    notifyListeners();
+  }
+
+  /// Arquivo do som de rolagem (null = sem som).
+  String? get sfxDice => _sfxDice;
+  set sfxDice(String? v) {
+    _sfxDice = v;
+    v == null ? _prefs.remove('sfxDice') : _prefs.setString('sfxDice', v);
+    notifyListeners();
+  }
+
+  /// Arquivo do som do 20 natural (null = sem som).
+  String? get sfxCrit => _sfxCrit;
+  set sfxCrit(String? v) {
+    _sfxCrit = v;
+    v == null ? _prefs.remove('sfxCrit') : _prefs.setString('sfxCrit', v);
     notifyListeners();
   }
 

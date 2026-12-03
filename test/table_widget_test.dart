@@ -62,11 +62,11 @@ void main() {
       await tester.tap(find.text('Combate'));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(); // a iniciativa é rolada logo após o frame
-      expect(find.text('Rodada 1'), findsOneWidget);
+      expect(find.text('Rodada 1'), findsWidgets);
       expect(((save.campaign['combat'] as Map)['order'] as List).length, 1);
       await tester.tap(find.text('Próximo turno'));
       await tester.pump(const Duration(milliseconds: 200));
-      expect(find.text('Rodada 2'), findsOneWidget);
+      expect(find.text('Rodada 2'), findsWidgets);
 
       // Volta à exploração: a ordem de iniciativa é limpa.
       await tester.tap(find.text('Exploração'));

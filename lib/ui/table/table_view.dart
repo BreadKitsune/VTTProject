@@ -128,8 +128,17 @@ class _TableViewState extends State<TableView> {
     _transform.value = Matrix4.identity()..scaleByDouble(0.9, 0.9, 1, 1);
     HardwareKeyboard.instance.addHandler(_onKey);
     if (widget.isDm) {
-      _pathTimer = Timer.periodic(const Duration(seconds: 6), (_) {
-        if (mounted && widget.mode == TableMode.exploration && _dragToken == null) _stepPaths();
+      // Alinhado ao relógio do sistema (múltiplos de 6 s), igual ao relógio
+      // de turno da hotbar: a volta completa coincide com o passo da patrulha.
+      final wait = 6000 - DateTime.now().millisecondsSinceEpoch % 6000;
+      _pathTimer = Timer(Duration(milliseconds: wait), () {
+        if (!mounted) return;
+        void step() {
+          if (mounted && widget.mode == TableMode.exploration && _dragToken == null) _stepPaths();
+        }
+
+        step();
+        _pathTimer = Timer.periodic(const Duration(seconds: 6), (_) => step());
       });
     }
   }
@@ -402,7 +411,8 @@ class _TableViewState extends State<TableView> {
         x: spot.x,
         y: spot.y,
         characterId: ch.id,
-        disposition: ch.owner != 'DM' ? 'player' : null,
+        // Ficha arrastada pelo mestre = token de jogador, controlado ou não.
+        disposition: 'player',
         color: palette[map.tokens.length % palette.length],
       );
       map.tokens.add(t);
@@ -835,7 +845,11 @@ class _TableViewState extends State<TableView> {
     final home = (map.center(t.x, t.y) + map.center(t.x + f - 1, t.y + f - 1)) / 2;
     final pos = (dragging && _dragPos != null ? _dragPos! : home) - Offset(box / 2, box / 2);
 
-    return Positioned(
+    // Movimento fluido (patrulha, clique ou arrasto confirmado); durante o
+    // arrasto o token segue o dedo/mouse sem atraso.
+    return AnimatedPositioned(
+      duration: dragging ? Duration.zero : const Duration(milliseconds: 420),
+      curve: Curves.easeInOutCubic,
       left: pos.dx,
       top: pos.dy,
       width: box,

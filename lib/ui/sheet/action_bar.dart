@@ -1,6 +1,10 @@
+import 'dart:io';
+
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n.dart';
+import '../../games/translations.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
 import '../items/item_editor.dart' show costLabel, itemIcon;
@@ -25,7 +29,11 @@ class ActionBar extends StatefulWidget {
     required this.onAttack,
     this.onLog,
     this.onOpenSheet,
+    this.combat,
   });
+
+  /// Estado do combate da mesa (`order`, `current`, `round`) para o relógio.
+  final Map<String, dynamic>? combat;
 
   final RulesEngine engine;
   final Character character;
@@ -49,6 +57,16 @@ class ActionBar extends StatefulWidget {
 
 class _ActionBarState extends State<ActionBar> {
   late bool _open = !widget.collapsible;
+
+  /// Aba da hotbar: default, attacks, class, spells.
+  String _tab = 'default';
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(covariant ActionBar old) {
@@ -199,12 +217,6 @@ class _ActionBarState extends State<ActionBar> {
         _attackSlot(context, off, s.t('bar.offHand'), Icons.content_cut, e.runeModel ? 1 : 'bonus'),
     ];
 
-    // Magias da ficha.
-    final spells = [
-      for (final k in c.spells)
-        if ((k['custom'] == true ? k : e.spellById(k['id'])) case final sp?)
-          _spellSlot(context, Map<String, dynamic>.from(sp), prepared: k['prepared'] == true),
-    ];
 
     // Concedidas pelos itens equipados.
     final granted = [
@@ -234,56 +246,195 @@ class _ActionBarState extends State<ActionBar> {
           ),
     ];
 
-    final groups = <List<Widget>>[
-      [checks],
-      if (attacks.isNotEmpty) attacks,
-      basics,
-      if (spells.isNotEmpty) spells,
-      if (granted.isNotEmpty) granted,
-    ];
+    // Desarmado sempre aparece nos ataques (mesmo com arma na mão).
+    final unarmedSlot = unarmed == null || main?['baseId'] == unarmed['id']
+        ? null
+        : _attackSlot(context, {'kind': 'weapon', 'baseId': unarmed['id'], 'name': s.pick(unarmed['name'])},
+            s.t('bar.unarmed'), Icons.back_hand, attackCost);
 
-    final items = <Widget>[
-      GestureDetector(
-        onDoubleTap: widget.onOpenSheet,
-        child: _Portrait(engine: e, character: c),
-      ),
-      for (final g in groups) ...[const _Divider(), _TwoRows(children: g)],
-      if (widget.mode != TableMode.exploration && actions.isNotEmpty) ...[
-        const _Divider(),
-        Column(mainAxisSize: MainAxisSize.min, children: [
-          for (final a in actions) _ActionPips(def: a, character: c, onChanged: widget.onChanged),
-          TextButton.icon(
-            onPressed: () {
-              c.actionsUsed.clear();
-              widget.onChanged();
-            },
-            icon: const Icon(Icons.skip_next),
-            label: Text(s.t('bar.endTurn')),
-          ),
-        ]),
+    // Habilidades de classe do personagem (as agressivas vão para Ataques).
+    final aggressive = RegExp(r'rage|fúria|smite|sneak attack|strike|attack|damage|dano|ataque|golpe|flurry|surge',
+        caseSensitive: false);
+    final classFeats = <Widget>[];
+    final aggressiveFeats = <Widget>[];
+    for (final entry in e.classEntries(c)) {
+      for (final f in e.featuresFor(c, entry)) {
+        final name = s.pick(f['name']);
+        final desc = s.pick(f['description']);
+        final slot = _Slot(
+          icon: Icons.star_outline,
+          label: name,
+          tooltip: '$name\n$desc',
+          onTap: () {
+            _logUse(name, null, desc);
+            widget.onChanged();
+          },
+        );
+        if (aggressive.hasMatch('${originalText(f['name'])} $name')) {
+          aggressiveFeats.add(slot);
+        } else {
+          classFeats.add(slot);
+        }
+      }
+    }
+
+    // Magias por círculo (truques, 1º, 2º...) e magias de foco à parte.
+    final byLevel = <int, List<Widget>>{};
+    for (final k in c.spells) {
+      final sp = k['custom'] == true ? k : e.spellById(k['id']);
+      if (sp == null) continue;
+      final key = sp['focus'] == true ? 99 : ((sp['level'] as num?) ?? 0).toInt();
+      byLevel.putIfAbsent(key, () => []).add(_spellSlot(context, Map<String, dynamic>.from(sp), prepared: k['prepared'] == true));
+    }
+    final slots = e.spellSlots(c);
+    final pact = e.pactSlots(c);
+    String levelTitle(int l) {
+      if (l == 99) {
+        final label = e.focusCfg(c.classId)?['label'];
+        final max = ((e.spellCfg['focus'] as Map?)?['max'] as num?)?.toInt() ?? 1;
+        final left = max - (c.slotsUsed['focus'] ?? 0);
+        return '${label == null ? s.t('spell.focus') : s.pick(label)} · $left/$max';
+      }
+      if (l == 0) return s.t('spell.cantrips');
+      final total = l <= slots.length ? slots[l - 1] : 0;
+      final left = total - (c.slotsUsed['$l'] ?? 0);
+      final name = s.t(e.spellCfg['model'] == 'ranks' ? 'spell.rankN' : 'spell.levelN', {'n': '$l'});
+      if (total == 0 && pact != null && pact.$2 >= l) return '$name · ${pact.$1 - (c.slotsUsed['pact'] ?? 0)}/${pact.$1}';
+      return '$name · $left/$total';
+    }
+
+    Widget titled(String title, List<Widget> children) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 2),
+              child: Text(title, style: const TextStyle(fontSize: 11, color: Color(0xFFB9A6FF), fontWeight: FontWeight.w700)),
+            ),
+            _TwoRows(children: children),
+          ],
+        );
+
+    final turn = widget.mode != TableMode.exploration && actions.isNotEmpty
+        ? Column(mainAxisSize: MainAxisSize.min, children: [
+            for (final a in actions) _ActionPips(def: a, character: c, onChanged: widget.onChanged),
+            TextButton.icon(
+              onPressed: () {
+                c.actionsUsed.clear();
+                widget.onChanged();
+              },
+              icon: const Icon(Icons.skip_next),
+              label: Text(s.t('bar.endTurn')),
+            ),
+          ])
+        : null;
+
+    final groups = <Widget>[
+      if (_tab == 'default') ...[
+        _TwoRows(children: [checks, ...attacks]),
+        _TwoRows(children: basics),
+        if (byLevel[0] != null) titled(s.t('spell.cantrips'), byLevel[0]!),
+        if (granted.isNotEmpty) _TwoRows(children: granted),
+        ?turn,
+      ],
+      if (_tab == 'attacks') ...[
+        _TwoRows(children: [...attacks, ?unarmedSlot]),
+        if (aggressiveFeats.isNotEmpty) titled(s.t('bar.aggressive'), aggressiveFeats),
+      ],
+      if (_tab == 'class') ...[
+        if (classFeats.isNotEmpty) titled(s.t('bar.classActions'), classFeats),
+        if (granted.isNotEmpty) titled(s.t('bar.itemActions'), granted),
+        if (classFeats.isEmpty && granted.isEmpty) _empty(s.t('bar.noneHere')),
+      ],
+      if (_tab == 'spells') ...[
+        for (final l in byLevel.keys.toList()..sort()) titled(levelTitle(l), byLevel[l]!),
+        if (byLevel.isEmpty) _empty(s.t('spell.none')),
       ],
     ];
 
-    return Container(
-      key: const ValueKey('open'),
-      margin: const EdgeInsets.only(top: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    final tabs = Row(mainAxisSize: MainAxisSize.min, children: [
+      for (final t in const ['default', 'attacks', 'class', 'spells'])
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: InkWell(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
+            onTap: () => setState(() => _tab = t),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(
+                color: _tab == t ? HubColors.panelLight : HubColors.panel.withValues(alpha: 0.9),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
+                border: Border.all(color: HubColors.gold.withValues(alpha: _tab == t ? 0.9 : 0.4), width: 1.2),
+              ),
+              child: Text(s.t('bar.tab.$t'),
+                  style: TextStyle(fontSize: 12, fontWeight: _tab == t ? FontWeight.w800 : null, color: _tab == t ? HubColors.gold : null)),
+            ),
+          ),
+        ),
+    ]);
+
+    final panel = Container(
+      constraints: const BoxConstraints(minWidth: 280),
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [HubColors.panelLight.withValues(alpha: 0.95), HubColors.panel.withValues(alpha: 0.98)],
         ),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: HubColors.gold.withValues(alpha: 0.5), width: 1.4),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 18)],
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(mainAxisSize: MainAxisSize.min, children: items),
+      // Barra de rolagem embaixo: com muitas magias (1º ao 9º círculo) a
+      // hotbar passa da largura da tela.
+      child: Scrollbar(
+        controller: _scroll,
+        thumbVisibility: true,
+        child: SingleChildScrollView(
+          controller: _scroll,
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (var k = 0; k < groups.length; k++) ...[if (k > 0) const _Divider(), groups[k]],
+            ],
+          ),
+        ),
+      ),
+    );
+
+    return Padding(
+      key: const ValueKey('open'),
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          GestureDetector(
+            onDoubleTap: widget.onOpenSheet,
+            child: _Portrait(engine: e, character: c),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
+              tabs,
+              panel,
+            ]),
+          ),
+          const SizedBox(width: 6),
+          TurnClock(mode: widget.mode, combat: widget.combat, characterName: c.name),
+        ],
       ),
     );
   }
+
+  Widget _empty(String text) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(text, style: const TextStyle(color: HubColors.textMuted, fontSize: 12)),
+      );
 
   int _usesLeft(Map<String, dynamic> item, Map<String, dynamic> g) =>
       ((g['uses'] as num?) ?? 0).toInt() - ((item['usesSpent'] as Map?)?['${g['name'] ?? g['spellId']}'] as num? ?? 0).toInt();
@@ -625,27 +776,118 @@ class _Portrait extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = character;
     final max = engine.maxHp(c);
-    final ratio = (c.hp / max).clamp(0.0, 1.0);
+    final ratio = max <= 0 ? 0.0 : (c.hp / max).clamp(0.0, 1.0);
     final initials = c.name.trim().split(RegExp(r'\s+')).take(2).map((w) => w.isEmpty ? '' : w[0]).join();
+    final path = c.tokenImage ?? c.portraitImage;
+    final file = path != null && File(path).existsSync() ? File(path) : null;
     return Tooltip(
       message: '${c.name}\n${c.hp}/$max',
       child: SizedBox(
-        width: 52,
-        height: 52,
+        width: 88,
+        height: 88,
         child: Stack(alignment: Alignment.center, children: [
           SizedBox.expand(
             child: CircularProgressIndicator(
               value: ratio,
-              strokeWidth: 4,
+              strokeWidth: 5,
               color: Color.lerp(HubColors.ember, const Color(0xFF4CAF50), ratio),
-              backgroundColor: Colors.black26,
+              backgroundColor: Colors.black54,
             ),
           ),
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: HubColors.goldDeep,
-            child: Text(initials.toUpperCase(),
-                style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800)),
+          Container(
+            width: 74,
+            height: 74,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: HubColors.goldDeep,
+              border: Border.all(color: HubColors.gold.withValues(alpha: 0.6)),
+              image: file != null ? DecorationImage(image: FileImage(file), fit: BoxFit.cover) : null,
+            ),
+            alignment: Alignment.center,
+            child: file == null
+                ? Text(initials.toUpperCase(),
+                    style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800, fontSize: 22))
+                : null,
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Relógio de turno à direita da hotbar. Em combate mostra a rodada e de quem
+/// é a vez; na exploração gira e completa uma volta a cada 6 s, no mesmo
+/// compasso das patrulhas dos NPCs (as duas seguem o relógio do sistema).
+class TurnClock extends StatefulWidget {
+  const TurnClock({super.key, required this.mode, this.combat, required this.characterName});
+  final TableMode mode;
+  final Map<String, dynamic>? combat;
+  final String characterName;
+
+  /// Duração de uma volta (um turno de exploração).
+  static const period = Duration(seconds: 6);
+
+  /// Fração da volta atual pelo relógio do sistema (0 a 1).
+  static double phase() =>
+      (DateTime.now().millisecondsSinceEpoch % period.inMilliseconds) / period.inMilliseconds;
+
+  @override
+  State<TurnClock> createState() => _TurnClockState();
+}
+
+class _TurnClockState extends State<TurnClock> with SingleTickerProviderStateMixin {
+  late final Ticker _ticker = createTicker((_) {
+    if (widget.mode == TableMode.exploration) setState(() {});
+  })..start();
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final explore = widget.mode == TableMode.exploration;
+    final order = ((widget.combat?['order'] as List?) ?? const []).whereType<Map>().toList();
+    final current = order.isEmpty ? null : order[((widget.combat?['current'] as int?) ?? 0).clamp(0, order.length - 1)];
+    final round = (widget.combat?['round'] as int?) ?? 1;
+    final mine = current != null && '${current['name']}' == widget.characterName;
+    final value = explore ? TurnClock.phase() : (order.isEmpty ? 0.0 : (((widget.combat?['current'] as int?) ?? 0) + 1) / order.length);
+    return Tooltip(
+      message: explore ? s.t('clock.exploreHint') : s.t('clock.combatHint', {'round': '$round', 'name': '${current?['name'] ?? '—'}'}),
+      child: SizedBox(
+        width: 88,
+        height: 88,
+        child: Stack(alignment: Alignment.center, children: [
+          SizedBox.expand(
+            child: CircularProgressIndicator(
+              value: value,
+              strokeWidth: 5,
+              color: explore ? HubColors.gold : (mine ? const Color(0xFF4CD964) : HubColors.ember),
+              backgroundColor: Colors.black54,
+            ),
+          ),
+          Container(
+            width: 74,
+            height: 74,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: HubColors.panel,
+              border: Border.all(color: HubColors.gold.withValues(alpha: 0.5)),
+            ),
+            alignment: Alignment.center,
+            child: explore
+                ? const Icon(Icons.explore, color: HubColors.gold, size: 30)
+                : Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(s.t('clock.round', {'n': '$round'}), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+                    Text(mine ? s.t('clock.yourTurn') : '${current?['name'] ?? '—'}',
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: mine ? const Color(0xFF4CD964) : null)),
+                  ]),
           ),
         ]),
       ),

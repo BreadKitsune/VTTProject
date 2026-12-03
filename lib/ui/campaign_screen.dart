@@ -1170,6 +1170,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
             onAttack: (atk, label) => _rollAttack(barChar, atk, label),
             onOpenSheet: () => _openSheet(barChar),
             onLog: _log,
+            combat: _campaign['combat'] as Map<String, dynamic>?,
           );
 
     final showWorld = _isDm ? _dmWorldView : _world.shown;

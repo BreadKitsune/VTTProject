@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.2.0
+
+### Principais adições
+- **Fichas: exportar, importar e apagar.** A ficha vai para um arquivo `.hubsheet.json`, com o token e o retrato embutidos, e pode ser aberta em outra mesa. Só o mestre apaga fichas.
+- **Equipamento inicial do D&D 5e:** na etapa de itens, o jogador escolhe as opções do kit da classe ("(a) cota de malha ou (b)..."), inclusive armas de uma categoria. Os pacotes entram com o conteúdo na ficha.
+- **Personagem novo já equipado** em todos os sistemas: armadura, a arma de maior dano máximo e o escudo, quando cabe.
+- **Heranças versáteis do PF2e** (Aiuvarin, Dromaar, Changeling, Nefilim, Dhampir, Duskwalker) em todas as ancestralidades.
+- **Tradução:** nomes de todas as habilidades de classe e de todas as magias do D&D 5e (319) e do PF2e (629, incluindo as de foco).
+
 ## 1.4.1.0
 
 ### Principais adições

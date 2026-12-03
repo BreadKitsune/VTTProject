@@ -7,7 +7,7 @@ import '../../rules/rules_engine.dart';
 import '../theme.dart';
 import '../widgets/hub_widgets.dart';
 
-const itemKinds = ['weapon', 'armor', 'shield', 'wondrous', 'consumable', 'gear'];
+const itemKinds = ['weapon', 'armor', 'shield', 'wondrous', 'consumable', 'gear', 'reading'];
 
 /// Tags para organizar o inventário e dizer onde o item pode ser equipado.
 const itemTagList = [
@@ -39,11 +39,64 @@ IconData itemIcon(Map<String, dynamic> item) {
       'treasure' => Icons.paid_outlined,
       'consumable' => Icons.science_outlined,
       'wondrous' => Icons.auto_awesome,
+      'reading' => Icons.menu_book,
       _ => null,
     };
     if (icon != null) return icon;
   }
   return Icons.inventory_2_outlined;
+}
+
+/// Leitor de um item de leitura (nota, carta, livro), página por página.
+Future<void> showReadingItem(BuildContext context, Map<String, dynamic> item) {
+  final pages = ((item['pages'] as List?) ?? const []).map((p) => '$p').toList();
+  if (pages.isEmpty) pages.add('');
+  var page = 0;
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(builder: (ctx, setLocal) {
+      final s = ctx.strings;
+      return AlertDialog(
+        title: Row(children: [
+          const Icon(Icons.menu_book, color: HubColors.gold),
+          const SizedBox(width: 8),
+          Expanded(child: Text('${item['name']}', style: const TextStyle(fontFamily: headingFont))),
+        ]),
+        content: SizedBox(
+          width: 540,
+          height: 440,
+          child: Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF1E4C3),
+              borderRadius: BorderRadius.circular(8),
+              boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 8)],
+            ),
+            child: SingleChildScrollView(
+              child: SelectableText(
+                pages[page].trim().isEmpty ? s.t('item.noPages') : pages[page],
+                style: const TextStyle(color: Color(0xFF3B2A14), fontSize: 15, height: 1.45),
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          if (pages.length > 1) ...[
+            IconButton(
+              icon: const Icon(Icons.chevron_left),
+              onPressed: page > 0 ? () => setLocal(() => page--) : null,
+            ),
+            Text(s.t('item.pageOf', {'n': '${page + 1}', 'total': '${pages.length}'})),
+            IconButton(
+              icon: const Icon(Icons.chevron_right),
+              onPressed: page < pages.length - 1 ? () => setLocal(() => page++) : null,
+            ),
+          ],
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close'))),
+        ],
+      );
+    }),
+  );
 }
 
 /// Texto curto que resume um item: "Espada longa +1 · 1d8 cortante · Queimando ao acertar".
@@ -127,7 +180,7 @@ Future<void> showItemLibrary(
           ),
         );
         if (target == null) return;
-        target.inventory.add({...item, 'id': Character.newId(), 'qty': item['qty'] ?? 1});
+        target.inventory.add({...item, 'id': Character.newId(), 'qty': item['qty'] ?? 1, 'gift': Character.newId()});
         onChanged();
         if (ctx.mounted) {
           ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
@@ -217,6 +270,97 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
   late final _name = TextEditingController(text: _item['name'] as String? ?? '');
   late final _notes = TextEditingController(text: _item['notes'] as String? ?? '');
 
+  /// Item de leitura (nota, carta, livro): só nome e páginas de texto livre.
+  late final List<TextEditingController> _pages = [
+    for (final p in ((_item['pages'] as List?) ?? const [])) TextEditingController(text: '$p'),
+  ];
+  bool get _reading => kind == 'reading';
+
+  @override
+  void dispose() {
+    for (final p in _pages) {
+      p.dispose();
+    }
+    super.dispose();
+  }
+
+  Widget _modeSwitch(AppStrings s) => SegmentedButton<bool>(
+        segments: [
+          ButtonSegment(value: false, icon: const Icon(Icons.inventory_2_outlined), label: Text(s.t('item.gameItem'))),
+          ButtonSegment(value: true, icon: const Icon(Icons.menu_book), label: Text(s.t('item.readingItem'))),
+        ],
+        selected: {_reading},
+        onSelectionChanged: (v) => setState(() {
+          _item['kind'] = v.first ? 'reading' : 'gear';
+          _item.remove('baseId');
+          if (v.first && _pages.isEmpty) _pages.add(TextEditingController());
+        }),
+      );
+
+  Widget _readingEditor(AppStrings s) => AlertDialog(
+        title: Text(s.t(widget.initial == null ? 'item.new' : 'item.edit')),
+        content: SizedBox(
+          width: 600,
+          child: SingleChildScrollView(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              _modeSwitch(s),
+              const SizedBox(height: 8),
+              Text(s.t('item.readingHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+              TextField(
+                controller: _name,
+                autofocus: true,
+                maxLength: 60,
+                decoration: InputDecoration(labelText: s.t('inv.name')),
+                onChanged: (_) => setState(() {}),
+              ),
+              for (var i = 0; i < _pages.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: TextField(
+                    controller: _pages[i],
+                    minLines: 4,
+                    maxLines: 14,
+                    decoration: InputDecoration(
+                      labelText: s.t('item.page', {'n': '${i + 1}'}),
+                      alignLabelWithHint: true,
+                      suffixIcon: _pages.length > 1
+                          ? IconButton(
+                              tooltip: s.t('item.removePage'),
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () => setState(() => _pages.removeAt(i).dispose()),
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  icon: const Icon(Icons.note_add_outlined),
+                  label: Text(s.t('item.addPage')),
+                  onPressed: () => setState(() => _pages.add(TextEditingController())),
+                ),
+              ),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(s.t('common.cancel'))),
+          FilledButton(
+            onPressed: _name.text.trim().isEmpty
+                ? null
+                : () => Navigator.pop(context, <String, dynamic>{
+                      'id': _item['id'] ?? Character.newId(),
+                      'kind': 'reading',
+                      'name': _name.text.trim(),
+                      'qty': (_item['qty'] as num?) ?? 1,
+                      'pages': [for (final p in _pages) p.text],
+                    }),
+            child: Text(s.t('common.save')),
+          ),
+        ],
+      );
+
   RulesEngine get e => widget.engine;
   String get kind => _item['kind'] as String;
 
@@ -262,6 +406,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
     final extraTraits = ((_item['traits'] as List?) ?? const []).cast<String>().toSet();
     final damageTypes = (e.system.raw['damageTypes'] as Map?) ?? const {};
     final magic = e.magicCfg;
+    if (_reading) return _readingEditor(s);
 
     return AlertDialog(
       title: Text(s.t(widget.initial == null ? 'item.new' : 'item.edit')),
@@ -269,6 +414,8 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
         width: 600,
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            _modeSwitch(s),
+            const SizedBox(height: 8),
             TextField(
               controller: _name,
               autofocus: true,
@@ -283,7 +430,8 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
                   initialValue: kind,
                   decoration: InputDecoration(labelText: s.t('item.kind'), isDense: true),
                   items: [
-                    for (final k in itemKinds) DropdownMenuItem(value: k, child: Text(s.t('item.kind.$k'))),
+                    for (final k in itemKinds.where((k) => k != 'reading'))
+                      DropdownMenuItem(value: k, child: Text(s.t('item.kind.$k'))),
                   ],
                   onChanged: (v) => setState(() {
                     _item['kind'] = v;
@@ -829,7 +977,7 @@ class _ItemLibraryPanelState extends State<ItemLibraryPanel> {
       ),
     );
     if (target == null || !mounted) return;
-    target.inventory.add({...item, 'id': Character.newId(), 'qty': item['qty'] ?? 1});
+    target.inventory.add({...item, 'id': Character.newId(), 'qty': item['qty'] ?? 1, 'gift': Character.newId()});
     widget.onChanged();
     ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(s.t('item.given', {'item': '${item['name']}', 'name': target.name}))));

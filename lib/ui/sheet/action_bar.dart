@@ -41,7 +41,11 @@ class ActionBar extends StatefulWidget {
     this.onCastSpell,
     this.isDm = false,
     this.onBeforeAction,
+    this.currentEntry = false,
   });
+
+  /// A vez atual na iniciativa é deste personagem (mesmo para o mestre).
+  final bool currentEntry;
 
   /// O mestre usando a ficha: efeitos de habilidades valem na hora.
   final bool isDm;
@@ -157,8 +161,20 @@ class _ActionBarState extends State<ActionBar> {
     // Novo turno: o que foi feito antes não se desfaz mais por aqui.
     final key = '${widget.combat?['round']}/${widget.combat?['current']}';
     if (key != _turnKey) {
+      final first = _turnKey == null;
       _turnKey = key;
       _history.clear();
+      // Começou a minha vez: a ficha deste lado também zera as ações (assim
+      // uma cópia atrasada não deixa o jogador sem ações no turno novo).
+      if (!first && widget.currentEntry && widget.mode != TableMode.exploration) {
+        final c = widget.character;
+        c.actionsUsed
+          ..clear()
+          ..['moveLeft'] = widget.engine.runeModel ? 0 : _speedSquares;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) widget.onChanged();
+        });
+      }
     }
   }
 

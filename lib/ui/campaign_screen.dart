@@ -484,6 +484,63 @@ class _CampaignScreenState extends State<CampaignScreen> {
     }
   }
 
+  /// Itens que o mestre deu e o jogador já viu (o primeiro estado só marca).
+  final Set<String> _seenGifts = {};
+  bool _giftsSeeded = false;
+
+  /// Jogador: mostra "Você recebeu X" para os itens novos que o mestre deu.
+  void _checkGifts() {
+    final fresh = <(Character, Map<String, dynamic>)>[];
+    final me = widget.playerName.trim().toLowerCase();
+    for (final c in _characters) {
+      if (c.owner != widget.playerName && c.name.trim().toLowerCase() != me) continue;
+      for (final it in c.inventory) {
+        final g = it['gift'];
+        if (g == null) continue;
+        if (_seenGifts.add('${c.id}|$g') && _giftsSeeded) fresh.add((c, it));
+      }
+    }
+    _giftsSeeded = true;
+    if (fresh.isEmpty || !mounted) return;
+    final s = context.strings;
+    final several = fresh.map((x) => x.$1.id).toSet().length > 1;
+    final single = fresh.length == 1 && !several;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.card_giftcard, color: HubColors.gold, size: 40),
+        title: Text(
+          single ? s.t('gift.item', {'item': '${fresh.first.$2['name']}'}) : s.t('gift.title'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontFamily: headingFont, color: HubColors.gold),
+        ),
+        content: single
+            ? null
+            : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (final (c, it) in fresh)
+                  ListTile(
+                    dense: true,
+                    leading: Icon(itemIcon(it), color: HubColors.gold),
+                    title: Text('${(it['qty'] as num? ?? 1) > 1 ? '${it['qty']}× ' : ''}${it['name']}'),
+                    subtitle: several ? Text(s.t('gift.for', {'name': c.name})) : null,
+                  ),
+              ]),
+        actions: [
+          if (single && fresh.first.$2['kind'] == 'reading')
+            TextButton.icon(
+              icon: const Icon(Icons.menu_book),
+              label: Text(s.t('item.read')),
+              onPressed: () {
+                Navigator.pop(ctx);
+                showReadingItem(context, fresh.first.$2);
+              },
+            ),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close'))),
+        ],
+      ),
+    );
+  }
+
   /// Jogador: aplica o estado enviado pelo mestre (sem reenviar).
   void _applyRemoteState(Map<String, dynamic> campaign) {
     if (!mounted) return;
@@ -499,6 +556,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       _mode = TableMode.values.firstWhere((m) => m.name == _campaign['tableMode'], orElse: () => TableMode.exploration);
     });
     _table.reload(_campaign);
+    _checkGifts();
     final nowId = '${(_music['now'] as Map?)?['trackId']}';
     if (_musicConsent == false && _waitUntilChange != null && _waitUntilChange != nowId) {
       _waitUntilChange = null; // a música mudou: agora toca
@@ -1024,6 +1082,15 @@ class _CampaignScreenState extends State<CampaignScreen> {
     return tok != null && entry?['tokenId'] == tok.id;
   }
 
+  /// A vez atual da iniciativa é do token deste personagem?
+  bool _isCurrentEntry(Character c) {
+    final order = ((_combatState?['order'] as List?) ?? const []).whereType<Map>().toList();
+    if (order.isEmpty) return false;
+    final entry = order[((_combatState?['current'] as int?) ?? 0).clamp(0, order.length - 1)];
+    final tok = _tokenOf(c);
+    return tok != null && entry['tokenId'] == tok.id;
+  }
+
   void _endTurn(Character c) {
     if (_isDm) {
       _table.requestNextTurn?.call();
@@ -1122,7 +1189,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     final order = ((_combatState?['order'] as List?) ?? const []).whereType<Map>().toList();
     if (order.isEmpty) return true;
     final entry = order[((_combatState?['current'] as int?) ?? 0).clamp(0, order.length - 1)];
-    if (_mode == TableMode.turns) return entry['world'] == true;
+    if (_mode == TableMode.turns) return true; // modo turnos: criaturas livres
     if (!order.any((e) => e['tokenId'] == t.id)) return true; // fora do combate: livre
     return entry['tokenId'] == t.id;
   }
@@ -1734,6 +1801,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
             onCastSpell: (sp, lvl, refund) => _castSpell(barChar, sp, lvl, refund),
             isDm: _isDm,
             onBeforeAction: _isDm ? _snapshot : null,
+            currentEntry: _isCurrentEntry(barChar),
           );
 
     final showWorld = _isDm ? _dmWorldView : _world.shown;

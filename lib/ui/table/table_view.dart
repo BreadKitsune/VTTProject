@@ -19,6 +19,7 @@ import '../bestiary_panel.dart';
 import '../theme.dart';
 import 'table_controller.dart';
 import 'table_painter.dart';
+import 'turn_banner.dart';
 
 export 'table_controller.dart' show TableController, TableTool;
 
@@ -623,9 +624,10 @@ class _TableViewState extends State<TableView> {
       _resetCreatures(map.tokens.where(_isCreature));
       widget.onLog({'label': context.tr('turn.world'), 'expr': context.tr('turn.worldActs'), 'total': '🌍', 'detail': ''});
       ctl.save();
-      // Com jogadores na ordem e sem criaturas para o mestre usar, a vez
-      // volta sozinha para eles; senão, o mestre encerra o turno do Mundo.
-      if (order.any((e) => (e as Map)['world'] != true) && !map.tokens.any(_isCreature)) {
+      // Modo turnos é organização da exploração: com jogadores na ordem, a
+      // vez volta sozinha para eles depois do Mundo; sem jogadores, o mestre
+      // pula o turno quando quiser.
+      if (order.any((e) => (e as Map)['world'] != true)) {
         Future<void>.delayed(const Duration(milliseconds: 700), () {
           if (mounted && widget.mode == TableMode.turns) _nextTurn();
         });
@@ -699,8 +701,8 @@ class _TableViewState extends State<TableView> {
   /// turno do Mundo e contam como na ordem).
   bool _inTurnOrder(MapToken t) {
     final order = ((_combat['order'] as List?) ?? const []).whereType<Map>();
-    if (order.isEmpty) return false;
-    if (widget.mode == TableMode.turns) return order.any((e) => e['world'] == true);
+    // Modo turnos: criaturas do mestre agem livres (o Mundo é automático).
+    if (order.isEmpty || widget.mode == TableMode.turns) return false;
     return order.any((e) => e['tokenId'] == t.id);
   }
 
@@ -709,7 +711,7 @@ class _TableViewState extends State<TableView> {
     final order = ((_combat['order'] as List?) ?? const []).whereType<Map>().toList();
     if (widget.mode == TableMode.exploration || order.isEmpty) return true;
     final entry = order[((_combat['current'] as int?) ?? 0).clamp(0, order.length - 1)];
-    if (widget.mode == TableMode.turns && _isCreature(t)) return entry['world'] == true;
+    if (widget.mode == TableMode.turns && _isCreature(t)) return true;
     return entry['tokenId'] == t.id;
   }
 
@@ -880,6 +882,31 @@ class _TableViewState extends State<TableView> {
       }
     }
     watch.removeWhere((id, _) => !map.tokens.any((t) => t.id == id && _hiding(t)));
+    // Modo turnos: todo jogador tem a sua vez, escondido ou não; quem ficou
+    // de fora entra antes do turno do Mundo.
+    if (widget.mode == TableMode.turns) {
+      final order = ((_combat['order'] as List?) ?? const []).whereType<Map>().map((x) => Map<String, dynamic>.from(x)).toList();
+      if (order.isNotEmpty) {
+        var added = false;
+        for (final t in map.tokens.where(_isPlayerToken)) {
+          if (order.any((x) => x['tokenId'] == t.id)) continue;
+          final world = order.indexWhere((x) => x['world'] == true);
+          final entry = {'tokenId': t.id, 'name': t.name, 'init': '—', 'side': 'party'};
+          if (world >= 0) {
+            order.insert(world, entry);
+            final cur = (_combat['current'] as int?) ?? 0;
+            if (cur >= world) _combat['current'] = cur + 1;
+          } else {
+            order.add(entry);
+          }
+          added = true;
+        }
+        if (added) {
+          _combat['order'] = order;
+          changed = true;
+        }
+      }
+    }
     // Combate: jogador que não está escondido (foi visto, atacou ou saiu do
     // esconderijo) e ficou fora da ordem entra no fim da iniciativa.
     if (widget.mode == TableMode.combat) {
@@ -1306,6 +1333,7 @@ class _TableViewState extends State<TableView> {
                 ),
                 if (widget.mode != TableMode.exploration && order.isNotEmpty)
                   Positioned(left: 8, top: 8, child: _initiativePanel(s, order)),
+                Positioned.fill(child: _turnBanner(s)),
                 if (ctl.targeting != null)
                   Positioned(
                     top: 8,
@@ -1346,6 +1374,21 @@ class _TableViewState extends State<TableView> {
         ),
       ],
     );
+  }
+
+  /// "Turno de X" a cada troca de turno (combate e modo por turnos).
+  Widget _turnBanner(AppStrings s) {
+    var key = '';
+    var text = '';
+    final order = (_combat['order'] as List?) ?? const [];
+    if (widget.mode != TableMode.exploration && order.isNotEmpty) {
+      final cur = ((_combat['current'] as int?) ?? 0).clamp(0, order.length - 1);
+      final entry = order[cur] as Map;
+      final name = entry['world'] == true ? s.t('turn.world') : '${entry['name'] ?? ''}';
+      key = '${_combat['round']}|$cur|${entry['tokenId'] ?? 'world'}';
+      text = s.t('turn.banner', {'name': name});
+    }
+    return TurnBanner(turnKey: key, text: text);
   }
 
   bool _tokenShown(MapToken t, Set<int>? visible) {

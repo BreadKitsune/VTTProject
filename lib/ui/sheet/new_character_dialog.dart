@@ -14,6 +14,7 @@ import '../items/item_compendium.dart';
 import '../widgets/hub_widgets.dart';
 import 'character_sheet.dart' show signed;
 import 'level_up_dialog.dart' show showFeatPicker;
+import 'proficiency_view.dart';
 
 /// Criação de personagem: nome, classe, ancestralidade, jogador e,
 /// se o sistema definir `abilityGeneration`, o método de atributos
@@ -76,6 +77,27 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       .toList();
 
   bool get _usesShop => e.startingMoney != null;
+
+  /// Itens iniciais: por padrão só os que a classe sabe usar.
+  bool _showAllItems = false;
+
+  /// Opções de uma escolha do kit ("uma arma marcial"), filtradas pela
+  /// proficiência da classe (se o filtro esvaziar, mostra todas).
+  List<String> _pickFrom(Map pick) {
+    final from = ((pick['from'] as List?) ?? const []).map((x) => '$x').toList();
+    final cat = _catalog;
+    if (_showAllItems || cat == null) return from;
+    final ok = from.where((id) {
+      final it = cat.byId(id);
+      return it == null || e.classCanUse(_class, it);
+    }).toList();
+    return ok.isEmpty ? from : ok;
+  }
+
+  String? _pickValue(String key, List<String> from) {
+    final v = _kitPicks[key];
+    return v != null && from.contains(v) ? v : from.firstOrNull;
+  }
   bool get _usesKits => e.system.raw['startingEquipment'] is Map;
 
   @override
@@ -127,9 +149,9 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       }
       final picks = ((opt['picks'] as List?) ?? const []).whereType<Map>().toList();
       for (var pi = 0; pi < picks.length; pi++) {
-        final from = ((picks[pi]['from'] as List?) ?? const []).map((x) => '$x').toList();
+        final from = _pickFrom(picks[pi]);
         for (var n = 0; n < ((picks[pi]['count'] as num?)?.toInt() ?? 1); n++) {
-          final id = _kitPicks['$ci:$oi:$pi:$n'] ?? (from.isEmpty ? null : from.first);
+          final id = _pickValue('$ci:$oi:$pi:$n', from);
           if (id != null) add(id, 1);
         }
       }
@@ -276,6 +298,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
     for (final id in {..._fixedSkills, ..._skills}) {
       c.skillRanks[id] = (c.skillRanks[id] ?? 0) < 1 ? 1 : c.skillRanks[id]!;
     }
+    e.applyClassProficiencyRanks(c);
     final s = context.strings;
     c.inventory.addAll(_startingItems(s));
     // Todo personagem novo ganha um pacote de suprimentos (para os descansos);
@@ -638,6 +661,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         ),
         if (hp != null) _para(s.t('wiz.hp', {'hp': hp})),
         if (saves.isNotEmpty) _para(s.t('wiz.saves', {'list': saves.join(', ')})),
+        ClassProficiencies(engine: e, cls: c),
         if (_fixedSkills.isNotEmpty || _skillCfg.isNotEmpty)
           _para(s.t('wiz.classSkills', {
             'fixed': _fixedSkills.isEmpty ? '—' : _fixedSkills.map((id) => _skillName(s, id)).join(', '),
@@ -826,6 +850,14 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
     final items = _startingItems(s);
     return [
       SectionTitle(s.t('gen.equipment')),
+      SwitchListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        value: _showAllItems,
+        title: Text(s.t('prof.showAll')),
+        subtitle: Text(s.t('prof.showAllHint'), style: const TextStyle(fontSize: 11)),
+        onChanged: (v) => setState(() => _showAllItems = v),
+      ),
       if (_usesShop) ...[
         Text(s.t('gen.shopHint', {'money': s.pick(e.currencyCfg['startingText'])}),
             style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
@@ -834,7 +866,8 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
           icon: const Icon(Icons.storefront),
           label: Text(_bought == null ? s.t('gen.openShop') : s.t('gen.reopenShop')),
           onPressed: () async {
-            final r = await showStartingShop(context, engine: e, budget: e.startingMoney!);
+            final r = await showStartingShop(context,
+                engine: e, budget: e.startingMoney!, cls: _class, showAll: _showAllItems);
             if (r != null) {
               setState(() {
                 _bought = r.$1;
@@ -926,12 +959,12 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: DropdownButtonFormField<String>(
-                        initialValue: _kitPicks['$ci:$oi:$pi:$n'] ??
-                            ((picks[pi]['from'] as List?)?.isNotEmpty == true ? '${(picks[pi]['from'] as List).first}' : null),
+                        key: ValueKey('pick-$ci-$oi-$pi-$n-$_showAllItems'),
+                        initialValue: _pickValue('$ci:$oi:$pi:$n', _pickFrom(picks[pi])),
                         isExpanded: true,
                         decoration: InputDecoration(isDense: true, labelText: '${picks[pi]['label'] ?? ''}'),
                         items: [
-                          for (final id in ((picks[pi]['from'] as List?) ?? const []).map((x) => '$x'))
+                          for (final id in _pickFrom(picks[pi]))
                             DropdownMenuItem(value: id, child: Text(nameOf(id), overflow: TextOverflow.ellipsis)),
                         ],
                         onChanged: (v) => setState(() {

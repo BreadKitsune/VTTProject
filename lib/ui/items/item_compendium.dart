@@ -263,7 +263,7 @@ class _ItemCompendiumPanelState extends State<ItemCompendiumPanel> {
                 item: list[i],
                 characters: widget.isDm ? widget.characters : const [],
                 onGive: (c, inv) {
-                  c.inventory.add(inv);
+                  c.inventory.add({...inv, 'gift': Character.newId()});
                   widget.onChanged();
                 }),
           ),
@@ -413,17 +413,21 @@ Future<void> showCompendiumItem(BuildContext context,
 /// Loja da criação de personagem (PF2e/SF2e): gasta o dinheiro inicial em
 /// itens comuns de nível 0 ou 1. Devolve (itens comprados, troco) ou null.
 Future<(List<Map<String, dynamic>>, int)?> showStartingShop(BuildContext context,
-    {required RulesEngine engine, required int budget}) {
+    {required RulesEngine engine, required int budget, Map<String, dynamic>? cls, bool showAll = false}) {
   return showDialog<(List<Map<String, dynamic>>, int)>(
     context: context,
-    builder: (_) => _Shop(engine: engine, budget: budget),
+    builder: (_) => _Shop(engine: engine, budget: budget, cls: cls, showAll: showAll),
   );
 }
 
 class _Shop extends StatefulWidget {
-  const _Shop({required this.engine, required this.budget});
+  const _Shop({required this.engine, required this.budget, this.cls, this.showAll = false});
   final RulesEngine engine;
   final int budget;
+
+  /// Classe escolhida: por padrão a loja mostra só o que ela sabe usar.
+  final Map<String, dynamic>? cls;
+  final bool showAll;
 
   @override
   State<_Shop> createState() => _ShopState();
@@ -433,6 +437,7 @@ class _ShopState extends State<_Shop> {
   ItemCatalog? _cat;
   String _q = '';
   String? _category;
+  late bool _showAll = widget.showAll;
   final List<Map<String, dynamic>> _cart = [];
 
   int get _spent => _cart.fold(0, (a, i) => a + ((i['price'] as num?) ?? 0).toInt());
@@ -455,7 +460,11 @@ class _ShopState extends State<_Shop> {
         ? const <Map<String, dynamic>>[]
         : (filterItems(s, cat.items, _q, _category)
             .where((i) =>
-                i['price'] != null && ((i['level'] as num?) ?? 0) <= 1 && i['rarity'] == 'common' && i['starship'] != true)
+                i['price'] != null &&
+                ((i['level'] as num?) ?? 0) <= 1 &&
+                i['rarity'] == 'common' &&
+                i['starship'] != true &&
+                (_showAll || e.classCanUse(widget.cls, i)))
             .toList()
           // Itens importantes primeiro: armaduras, armas e escudos, depois o resto.
           ..sort((a, b) {
@@ -490,6 +499,14 @@ class _ShopState extends State<_Shop> {
                       ],
                       onChanged: (v) => setState(() => _category = v),
                     ),
+                    if (widget.cls != null)
+                      SwitchListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        value: _showAll,
+                        title: Text(s.t('prof.showAll')),
+                        onChanged: (v) => setState(() => _showAll = v),
+                      ),
                     Expanded(
                       child: ListView.builder(
                         itemCount: list.length,

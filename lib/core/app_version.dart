@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 /// Versão do app no formato X.Y.W.Z (combinado com José):
@@ -8,7 +9,9 @@ import 'package:path/path.dart' as p;
 /// W = adição notável (ex.: configurações), Z = correções e adições pequenas.
 ///
 /// Também é usada no multiplayer: só entra na sala quem tem a mesma versão.
-const appVersion = '1.4.2.0';
+/// Tem que bater com o `version:` do pubspec.yaml (o teste version_test
+/// confere), senão o app atualiza e continua achando que é a versão velha.
+const appVersion = '1.5.1.0';
 
 /// Repositório das releases no GitHub.
 const releaseRepo = 'BreadKitsune/VTTProject';
@@ -27,13 +30,26 @@ int compareVersions(String a, String b) {
 
 /// Uma release publicada no GitHub.
 class ReleaseInfo {
-  ReleaseInfo({required this.version, required this.notes, required this.page, required this.assets});
+  ReleaseInfo({
+    required this.version,
+    required this.notes,
+    required this.page,
+    required this.assets,
+    this.sizes = const {},
+    this.digests = const {},
+  });
   final String version;
   final String notes;
   final String page;
 
   /// nome do arquivo → URL de download.
   final Map<String, String> assets;
+
+  /// nome do arquivo → tamanho em bytes (para conferir o download).
+  final Map<String, int> sizes;
+
+  /// nome do arquivo → SHA-256 em hexadecimal, quando o GitHub informa.
+  final Map<String, String> digests;
 
   /// Arquivo desta plataforma: .zip do Windows, .apk do Android, .tar.gz do Linux.
   MapEntry<String, String>? get assetForThisPlatform {
@@ -70,11 +86,46 @@ class UpdateChecker {
           for (final a in ((j['assets'] as List?) ?? const []).whereType<Map>())
             '${a['name']}': '${a['browser_download_url']}',
         },
+        sizes: {
+          for (final a in ((j['assets'] as List?) ?? const []).whereType<Map>())
+            if (a['size'] is num) '${a['name']}': (a['size'] as num).toInt(),
+        },
+        digests: {
+          for (final a in ((j['assets'] as List?) ?? const []).whereType<Map>())
+            if ('${a['digest'] ?? ''}'.startsWith('sha256:')) '${a['name']}': '${a['digest']}'.substring(7).toLowerCase(),
+        },
       );
     } catch (_) {
       return null;
     } finally {
       client.close(force: true);
+    }
+  }
+
+  /// Arquivo que marca uma atualização em andamento (fica na pasta
+  /// temporária): `{"target": "1.5.1.0", "from": "1.5.0.0"}`.
+  static File get _marker => File(p.join(Directory.systemTemp.path, 'hubaugusto_update_state.json'));
+
+  /// Antes de instalar: guarda para qual versão está indo.
+  static void markAttempt(String target) {
+    try {
+      _marker.writeAsStringSync(jsonEncode({'target': target, 'from': appVersion}));
+    } catch (_) {}
+  }
+
+  /// Ao abrir o app: confere se a última atualização terminou. Devolve a
+  /// versão que não chegou a ser instalada, ou null (tudo certo / nada a ver).
+  static String? checkLastAttempt() {
+    try {
+      final f = _marker;
+      if (!f.existsSync()) return null;
+      final j = jsonDecode(f.readAsStringSync()) as Map;
+      final target = '${j['target'] ?? ''}';
+      f.deleteSync();
+      if (target.isEmpty) return null;
+      return compareVersions(appVersion, target) >= 0 ? null : target;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -89,7 +140,8 @@ class UpdateChecker {
 /// Baixa e instala a atualização (só depois do "sim" do usuário).
 class UpdateInstaller {
   /// Baixa [url] para a pasta temporária, informando o progresso (0..1).
-  static Future<File> download(String url, String name, void Function(double) onProgress) async {
+  static Future<File> download(String url, String name, void Function(double) onProgress,
+      {int? expectedSize, String? expectedSha256}) async {
     final client = HttpClient();
     try {
       final req = await client.getUrl(Uri.parse(url));
@@ -107,6 +159,15 @@ class UpdateInstaller {
         if (total > 0) onProgress(got / total);
       }
       await sink.close();
+      // Integridade: o arquivo tem que ter o tamanho e o SHA-256 do GitHub.
+      final len = await file.length();
+      if (expectedSize != null && expectedSize > 0 && len != expectedSize) {
+        throw HttpException('download incompleto ($len de $expectedSize bytes)');
+      }
+      if (expectedSha256 != null && expectedSha256.isNotEmpty) {
+        final hash = sha256.convert(await file.readAsBytes()).toString();
+        if (hash != expectedSha256) throw const HttpException('arquivo corrompido (SHA-256 diferente)');
+      }
       return file;
     } finally {
       client.close(force: true);
@@ -124,9 +185,19 @@ class UpdateInstaller {
       await script.writeAsString('''
 \$ErrorActionPreference = "Stop"
 Wait-Process -Id $pid -ErrorAction SilentlyContinue
+Start-Sleep -Seconds 1
 Expand-Archive -LiteralPath "${package.path}" -DestinationPath "$work" -Force
 \$src = Get-ChildItem -LiteralPath "$work" -Recurse -Filter "${p.basename(exe)}" | Select-Object -First 1
-Copy-Item -Path (Join-Path \$src.DirectoryName "*") -Destination "$installDir" -Recurse -Force
+\$want = (Get-FileHash -LiteralPath \$src.FullName -Algorithm SHA256).Hash
+# Copia de novo enquanto algum arquivo estiver preso, e confere o executável.
+for (\$i = 0; \$i -lt 10; \$i++) {
+  try {
+    Copy-Item -Path (Join-Path \$src.DirectoryName "*") -Destination "$installDir" -Recurse -Force
+    \$got = (Get-FileHash -LiteralPath "$exe" -Algorithm SHA256).Hash
+    if (\$got -eq \$want) { break }
+  } catch { }
+  Start-Sleep -Seconds 1
+}
 Start-Process -FilePath "$exe"
 ''');
       await Process.start('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script.path],

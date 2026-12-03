@@ -70,7 +70,9 @@ Future<void> showUpdateDialog(BuildContext context, ReleaseInfo r) async {
     ),
   );
   try {
-    final file = await UpdateInstaller.download(asset.value, asset.key, (v) => progress.value = v);
+    final file = await UpdateInstaller.download(asset.value, asset.key, (v) => progress.value = v,
+        expectedSize: r.sizes[asset.key], expectedSha256: r.digests[asset.key]);
+    UpdateChecker.markAttempt(r.version);
     final exit = await UpdateInstaller.install(file);
     if (exit) {
       LastServer.clear();

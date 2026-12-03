@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.5.1.0
+
+### Principais adições
+- **Proficiências da classe:** aparecem na escolha da classe ao criar a ficha e na aba Classe da ficha (armaduras e armas). No PF2e e no SF2e, cada classe agora traz suas proficiências, e o guerreiro já começa especialista em armas simples e marciais.
+- **Itens iniciais pela proficiência:** a loja (PF2e/SF2e) e as escolhas do kit (5e) mostram só armas e armaduras que a classe sabe usar. A opção **Mostrar todos os itens** libera o resto.
+- **CA atual à vista:** um selo com a CA fica no topo da ficha, no resumo de equipamento e acima dos espaços de equipamento do inventário.
+- **Itens de leitura:** ao criar um item, o mestre escolhe entre **Item de jogo** e **Item de leitura**. O de leitura é uma nota, carta ou livro com nome, texto livre e quantas páginas quiser; dois cliques abrem o leitor página por página.
+- **"Você recebeu X":** quando o mestre dá um item, o jogador vê um pop-up com o que recebeu (e pode ler na hora se for um item de leitura).
+- **"Turno de X":** a cada turno passado ou pulado, uma faixa com fonte decorada aparece no meio da mesa. No modo por turnos, o turno das criaturas aparece como **Mundo**.
+
+### Correções
+- **Economia do PF2e:** os preços dos itens estavam 100 vezes maiores (um item de 1 po custava 100 po), e os jogadores mal conseguiam comprar. Os 1.149 itens agora custam o valor certo em po, pp e pc, e um teste confere cada preço com o texto do Archive of Nethys. O SF2e e a 5e já estavam certos.
+- **Atualizador:** o app atualizava e continuava dizendo que era a versão antiga, oferecendo a mesma atualização sem fim. Agora:
+  - A versão do código e a do pacote são conferidas por teste.
+  - O download confere o tamanho e o SHA-256 informados pelo GitHub.
+  - No Windows, a cópia é refeita até o executável instalado bater com o baixado.
+  - Ao abrir, o app confere se chegou na versão baixada e avisa se a atualização não foi concluída.
+- **Modo por turnos:** quem estava escondido e pulava a vez não recebia o turno de novo depois do Mundo. No modo por turnos, todos os jogadores sempre entram na ordem e o Mundo devolve a vez sozinho.
+
 ## 1.5.0.0
 
 ### Principais adições

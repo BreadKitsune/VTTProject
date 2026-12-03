@@ -11,6 +11,7 @@ import '../items/item_editor.dart';
 import '../theme.dart';
 import '../widgets/rule_term.dart';
 import 'item_quick_editor.dart';
+import 'proficiency_view.dart';
 
 const _green = Color(0xFF4CD964);
 
@@ -150,11 +151,14 @@ class _InventoryGridState extends State<InventoryGrid> {
     final heavy = encumbered != null && load > encumbered;
     final selected = c.item(_selectedId);
 
-    final slots = Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [for (final slot in e.equipmentSlots) _slot(context, slot)],
-    );
+    final slots = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      AcLine(engine: e, character: c),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [for (final slot in e.equipmentSlots) _slot(context, slot)],
+      ),
+    ]);
 
     final bag = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
@@ -551,7 +555,7 @@ class _InventoryGridState extends State<InventoryGrid> {
         }
     }
     if (item == null) return;
-    c.inventory.add({...item, 'id': Character.newId()});
+    c.inventory.add({...item, 'id': Character.newId(), 'gift': Character.newId()});
     widget.onChanged();
     setState(() {});
   }
@@ -593,6 +597,7 @@ class _InventoryGridState extends State<InventoryGrid> {
 
   /// Duplo clique: detalhes do item e, se for consumível, "Consumir".
   Future<void> _itemMenu(Map<String, dynamic> item) async {
+    if (item['kind'] == 'reading') return showReadingItem(context, item);
     final s = context.strings;
     final consumable = e.isConsumable(item);
     final tool = item['use'] is Map && (item['use'] as Map)['treatWounds'] == true;

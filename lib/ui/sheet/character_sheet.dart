@@ -16,6 +16,7 @@ import 'action_bar.dart';
 import 'class_tab.dart';
 import 'inventory_grid.dart';
 import 'spells_tab.dart';
+import 'proficiency_view.dart';
 
 /// Pedido de rolagem vindo da ficha.
 typedef RollRequest = void Function(String label, StatLine line);
@@ -259,6 +260,8 @@ class _Header extends StatelessWidget {
                 }
               },
             ),
+            AcBadge(engine: e, character: c),
+            const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
@@ -1064,6 +1067,7 @@ class _Armor extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        AcLine(engine: e, character: c),
         // A armadura e o escudo vêm só do inventário (espaços de armadura e
         // mão secundária); aqui fica só o resumo.
         RuleTooltip(

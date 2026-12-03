@@ -67,6 +67,17 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _intro.forward();
+    // Conferência dupla: a versão instalada chegou mesmo na que foi baixada?
+    final failed = UpdateChecker.checkLastAttempt();
+    if (failed != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          duration: const Duration(seconds: 12),
+          content: Text(context.strings.t('update.notApplied', {'v': failed, 'cur': appVersion})),
+        ));
+      });
+    }
     UpdateChecker.newer().then((r) {
       if (mounted && r != null) setState(() => _update = r);
     });

@@ -564,6 +564,8 @@ class RulesEngine {
   /// Sem classe escolhida, ou classe sem a lista, assume proficiência.
   bool proficientIn(Character c, String? category) {
     if (category == null) return true;
+    // Paizo: escudo não pede proficiência; "sem armadura" sempre vale.
+    if (pfArmorModel && (category == 'shield' || category == 'unarmored')) return true;
     final list = classOf(c)?['armorProficiencies'] as List?;
     return list == null || list.contains(category);
   }
@@ -986,6 +988,52 @@ class RulesEngine {
               when i['kind'] == 'weapon' && weaponBase(i['baseId']) != null)
             i,
       ];
+
+  /// Classe proficiente com o item (armas, armaduras e escudos; o resto
+  /// sempre pode). Sem a lista na classe, assume que pode.
+  bool classCanUse(Map<String, dynamic>? cls, Map<String, dynamic> item) {
+    if (cls == null) return true;
+    final kind = '${item['kind'] ?? ''}';
+    if (kind == 'weapon') {
+      final list = cls['weaponProficiencies'] as List?;
+      final base = weaponBase(item['baseId']);
+      if (list == null || base == null) return true;
+      return list.contains(base['category']) || list.contains(base['id']);
+    }
+    final armorList = cls['armorProficiencies'] as List?;
+    if (armorList == null) return true;
+    if (kind == 'shield') return pfArmorModel || armorList.contains('shield');
+    if (kind == 'armor') {
+      final base = armorItems.where((a) => a['id'] == item['baseId']).firstOrNull;
+      if (base == null) return true;
+      final cat = '${base['category']}';
+      return armorList.contains(cat) || (pfArmorModel && cat == 'unarmored');
+    }
+    return true;
+  }
+
+  /// Paizo: na criação, os graus de proficiência em armas vêm da classe
+  /// (treinado nas categorias da lista; `proficiencyRanks` sobe alguns).
+  void applyClassProficiencyRanks(Character c) {
+    if (!runeModel) return;
+    final cls = classOf(c);
+    if (cls == null) return;
+    final list = (cls['weaponProficiencies'] as List?) ?? const [];
+    final ranks = (cls['proficiencyRanks'] as Map?) ?? const {};
+    for (final cat in const ['unarmed', 'simple', 'martial', 'advanced']) {
+      final key = '${cat}Rank';
+      if (!inputs.any((i) => i['id'] == key)) continue;
+      final r = ranks[cat] ?? (list.contains(cat) ? 1 : null);
+      if (r is num) c.inputs[key] = r;
+    }
+  }
+
+  /// CA atual (armadura, escudo, condições e efeitos).
+  int currentAc(Character c) {
+    final def = derivedDefs.where((d) => d['affectedAs'] == 'ac').firstOrNull;
+    if (def == null) return 10;
+    return derivedLine(c, def, derived(c)).total;
+  }
 
   /// 5e: proficiência da classe na arma (categoria ou arma específica).
   bool weaponProficient(Character c, Map<String, dynamic> base) {

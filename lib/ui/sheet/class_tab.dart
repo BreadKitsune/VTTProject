@@ -4,6 +4,7 @@ import '../../core/l10n.dart';
 import '../theme.dart';
 import '../widgets/hub_widgets.dart';
 import 'character_sheet.dart';
+import 'proficiency_view.dart';
 
 /// Aba "Classe": níveis por classe (multiclasse na 5e), escolha de subclasse,
 /// habilidades de classe liberadas e as próximas, e talentos/arquétipos extras.
@@ -156,6 +157,7 @@ class _ClassCard extends StatelessWidget {
                   style: const TextStyle(fontFamily: headingFont, fontSize: 20, fontWeight: FontWeight.w700)),
             ),
           ]),
+          ClassProficiencies(engine: e, cls: cls),
           if (subs.isNotEmpty) ...[
             const SizedBox(height: 8),
             Tooltip(

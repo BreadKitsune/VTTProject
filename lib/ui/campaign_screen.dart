@@ -10,6 +10,11 @@ import 'package:path/path.dart' as p;
 import 'package:file_picker/file_picker.dart';
 import '../rules/sheet_file.dart';
 import '../audio/sfx.dart';
+import '../combat/feature_effects.dart';
+import '../combat/combat.dart';
+import '../combat/spell_info.dart';
+import '../combat/targeting.dart';
+import '../games/translations.dart' show originalText;
 import '../core/dice.dart';
 import '../audio/music_engine.dart';
 import '../core/image_store.dart';
@@ -96,7 +101,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
   String? _dmTokenId;
   late TableMode _mode;
   DateTime? _lastSaved;
-  late final TableController _table = TableController(_campaign, onSaved: _changed, isClient: !widget.isDm);
+  late final TableController _table = TableController(_campaign, onSaved: _changed, isClient: !widget.isDm)
+    ..beforeTurn = () => _snapshot(turn: true);
 
   Map<String, dynamic> get _campaign => widget.save.campaign;
 
@@ -351,6 +357,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
   StreamSubscription<Map<String, dynamic>>? _clientSub;
   Timer? _broadcastTimer;
   final List<Map<String, dynamic>> _pendingLog = [];
+
+  /// Jogador: dano/cura nos alvos e fim de turno, para o mestre aplicar.
+  final List<Map<String, dynamic>> _pendingCombat = [];
   final Set<String> _uploaded = {};
 
   /// Mestre: caminho no jogador → cópia gravada aqui.
@@ -538,8 +547,14 @@ class _CampaignScreenState extends State<CampaignScreen> {
       incoming.owner = player; // o jogador não pode passar a ficha para outro
       incoming.tokenImage = mapImage(incoming.tokenImage);
       incoming.portraitImage = mapImage(incoming.portraitImage);
+      _applyEffectDecisions(incoming);
+      final rev = _revealedAt[incoming.id];
+      if (rev != null && DateTime.now().difference(rev).inSeconds < 10) incoming.tags.remove('hiding');
       _characters[i] = incoming;
       touched = true;
+      for (final fx in incoming.activeEffects.where((x) => x['pending'] == true && !_effectDecisions.containsKey(x['id']))) {
+        _askEffect(player, incoming, fx);
+      }
     }
     for (final raw in ((msg['tokens'] as List?) ?? const []).whereType<Map>()) {
       final map = _table.maps.where((m) => m.id == raw['mapId']).firstOrNull;
@@ -554,6 +569,37 @@ class _CampaignScreenState extends State<CampaignScreen> {
           ..y = y;
         touched = true;
       }
+    }
+    if (((msg['combat'] as List?) ?? const []).any((a) => a is Map && a['float'] == null)) _snapshot();
+    for (final a in ((msg['combat'] as List?) ?? const []).whereType<Map>()) {
+      if (a['endTurn'] == true) {
+        final order = (_combatState?['order'] as List?) ?? const [];
+        final cur = (_combatState?['current'] as int?) ?? 0;
+        final entry = cur < order.length ? order[cur] as Map? : null;
+        final tok = _table.map.tokens.where((t) => t.id == entry?['tokenId']).firstOrNull;
+        final owner = _characters.where((c) => c.id == tok?.characterId).firstOrNull?.owner;
+        if (owner == player) _table.requestNextTurn?.call();
+        continue;
+      }
+      if (a['float'] is Map) {
+        _pushFloat(Map<String, dynamic>.from(a['float'] as Map));
+        touched = true;
+        continue;
+      }
+      if (a['attacked'] is Map) {
+        final at = a['attacked'] as Map;
+        final tok = _table.map.tokens.where((t) => t.id == at['tokenId']).firstOrNull;
+        if (tok != null) _notifyAttacked(tok, '${at['by']}', surprise: at['surprise'] == true, missed: at['missed'] == true, attackerId: at['byToken'] as String?);
+        continue;
+      }
+      final tok = _table.map.tokens.where((t) => t.id == a['tokenId']).firstOrNull;
+      final cb = tok == null ? null : _combatantOf(tok);
+      if (cb == null) continue;
+      final dmg = (a['damage'] as num?)?.toInt() ?? 0;
+      final heal = (a['heal'] as num?)?.toInt() ?? 0;
+      if (dmg > 0) cb.takeDamage(dmg);
+      if (heal > 0) cb.heal(heal);
+      touched = true;
     }
     final log = ((msg['log'] as List?) ?? const []).whereType<Map>().toList();
     for (final e in log.reversed) {
@@ -597,8 +643,10 @@ class _CampaignScreenState extends State<CampaignScreen> {
             if (ids.contains(t.characterId)) {'mapId': m.id, 'id': t.id, 'x': t.x, 'y': t.y},
       ],
       'log': List.of(_pendingLog),
+      if (_pendingCombat.isNotEmpty) 'combat': List.of(_pendingCombat),
     });
     _pendingLog.clear();
+    _pendingCombat.clear();
   }
 
   @override
@@ -781,6 +829,509 @@ class _CampaignScreenState extends State<CampaignScreen> {
       if (atk.onHit.isNotEmpty) 'onHit': atk.onHit,
     });
     _show3d('${c.name} · $label', r, extra: '  ·  ${s.t('atk.damage')} ${dmg.total}');
+  }
+
+  // ---------------------------------------------------------- Ataque fora do combate
+
+  bool _askingCombat = false;
+
+  /// Quando o mestre tirou alguém do esconderijo: uma ficha atrasada do
+  /// jogador (ainda "escondendo") não o devolve ao esconderijo.
+  final Map<String, DateTime> _revealedAt = {};
+
+  /// Uma criatura hostil fora do combate foi atingida: o mestre decide se o
+  /// combate começa. Ataque de quem estava escondido = surpresa: as criaturas
+  /// que entram ficam surpresas (sem ações nem movimento no 1º turno delas).
+  Future<void> _notifyAttacked(MapToken target, String by, {bool surprise = false, bool missed = false, String? attackerId}) async {
+    if (target.creature == null || target.attitude != 'hostile') return;
+    final order = ((_combatState?['order'] as List?) ?? const []).whereType<Map>();
+    final inCombat = _mode == TableMode.combat && order.any((e) => e['tokenId'] == target.id);
+    if (inCombat) return;
+    if (!_isDm) {
+      _pendingCombat.add({
+        'attacked': {'tokenId': target.id, 'by': by, 'surprise': surprise, 'missed': missed, 'byToken': ?attackerId},
+      });
+      return;
+    }
+    // Quem atacou sai do esconderijo já na ficha do mestre (a cópia que vale),
+    // para entrar na ordem de iniciativa quando o combate começar.
+    final attackerTok = _table.map.tokens.where((t) => t.id == attackerId).firstOrNull;
+    final attacker = _characters.where((c) => c.id == attackerTok?.characterId).firstOrNull;
+    if (attacker != null) {
+      _revealedAt[attacker.id] = DateTime.now();
+      if (attacker.tags.remove('hiding')) _changed();
+    }
+    if (_askingCombat || !mounted) return;
+    _askingCombat = true;
+    final s = context.strings;
+    final start = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t('surprise.attackedTitle', {'name': target.name})),
+        content: Text(s.t(missed ? 'surprise.missed' : (surprise ? 'surprise.attackedSurprise' : 'surprise.attacked'),
+            {'by': by, 'name': target.name})),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('surprise.notNow'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('surprise.startCombat'))),
+        ],
+      ),
+    );
+    _askingCombat = false;
+    if (start != true || !mounted) return;
+    if (surprise) {
+      // Surpresos: o alvo e as criaturas hostis perto dos jogadores.
+      final players = _table.map.tokens.where((t) => t.isPlayer || _characters.any((c) => c.id == t.characterId && c.owner != 'DM'));
+      for (final t in _table.map.tokens) {
+        if (t.creature == null) continue;
+        final near = players.any((p) => _table.map.distance(p.x, p.y, t.x, t.y) <= 12);
+        if (t.id == target.id || (t.attitude == 'hostile' && near)) t.creature!['surprised'] = true;
+      }
+      // Quem surpreendeu rola a iniciativa com vantagem.
+      if (attackerId != null) _campaign['initAdvantage'] = [attackerId];
+      _log({'label': s.t('surprise.title'), 'expr': s.t('surprise.log'), 'total': '‼', 'detail': ''});
+    }
+    _table.save();
+    if (_mode == TableMode.combat) {
+      _campaign.remove('initAdvantage'); // a iniciativa já foi rolada
+      // Já em combate: o alvo entra no fim da ordem.
+      final o = ((_combatState?['order'] as List?) ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      if (!o.any((e) => e['tokenId'] == target.id)) {
+        o.add({'tokenId': target.id, 'name': target.name, 'init': '—', 'side': 'hostile'});
+        _combatState?['order'] = o;
+        _table.save();
+      }
+    } else {
+      await _setMode(TableMode.combat);
+    }
+  }
+
+  // ---------------------------------------------------------- Desfazer (mestre)
+
+  /// Estados salvos antes de cada ação (false) e de cada troca de turno (true).
+  final List<(bool, String)> _undoStack = [];
+
+  void _snapshot({bool turn = false}) {
+    if (!_isDm) return;
+    _sync();
+    _undoStack.add((turn, jsonEncode(_campaign)));
+    if (_undoStack.length > 40) _undoStack.removeAt(0);
+    _table.undoAction = _undoLastAction;
+    _table.undoTurn = _undoStack.any((e) => e.$1) ? _undoLastTurn : null;
+  }
+
+  void _restore(String json) {
+    _table.cancelTargeting();
+    final state = Map<String, dynamic>.from(jsonDecode(json) as Map);
+    // Desfazer não mexe na música, nas playlists, nem no mapa-mundi.
+    for (final k in const ['music', 'playlists', 'tracks', 'world']) {
+      if (_campaign.containsKey(k)) {
+        state[k] = _campaign[k];
+      } else {
+        state.remove(k);
+      }
+    }
+    _applyRemoteState(state);
+    _changed();
+  }
+
+  void _refreshUndo() {
+    _table.undoAction = _undoStack.isEmpty ? null : _undoLastAction;
+    _table.undoTurn = _undoStack.any((e) => e.$1) ? _undoLastTurn : null;
+    if (mounted) setState(() {});
+  }
+
+  void _undoLastAction() {
+    if (_undoStack.isEmpty) return;
+    final last = _undoStack.removeLast();
+    _restore(last.$2);
+    _log({'label': context.tr('undo.action'), 'expr': '', 'total': '↶', 'detail': ''});
+    _refreshUndo();
+  }
+
+  /// Volta para antes da última troca de turno (desfaz tudo desde então).
+  void _undoLastTurn() {
+    final i = _undoStack.lastIndexWhere((e) => e.$1);
+    if (i < 0) return;
+    final json = _undoStack[i].$2;
+    _undoStack.removeRange(i, _undoStack.length);
+    _restore(json);
+    _log({'label': context.tr('undo.turn'), 'expr': '', 'total': '↶', 'detail': ''});
+    _refreshUndo();
+  }
+
+  // ---------------------------------------------------------- Efeitos pedidos
+
+  /// Decisão do mestre por efeito: true aprovado, false recusado.
+  final Map<Object?, bool> _effectDecisions = {};
+
+  void _applyEffectDecisions(Character c) {
+    c.activeEffects.removeWhere((x) => _effectDecisions[x['id']] == false);
+    for (final x in c.activeEffects) {
+      if (_effectDecisions[x['id']] == true) x['pending'] = false;
+    }
+  }
+
+  Future<void> _askEffect(String player, Character c, Map<String, dynamic> fx) async {
+    _effectDecisions[fx['id']] = false; // até decidir, não vale
+    final s = context.strings;
+    final lines = describeEffects(Map<String, dynamic>.from((fx['effects'] as Map?) ?? const {}), pt: s.language.name == 'pt');
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t('feat.askTitle', {'player': player, 'name': '${fx['name']}'})),
+        content: Text('${c.name}\n${lines.map((l) => '• $l').join('\n')}'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('feat.deny'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('feat.approve'))),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    _effectDecisions[fx['id']] = ok == true;
+    final ch = _characters.where((x) => x.id == c.id).firstOrNull;
+    if (ch != null) _applyEffectDecisions(ch);
+    _log({
+      'label': '${c.name} · ${fx['name']}',
+      'expr': s.t(ok == true ? 'feat.approved' : 'feat.denied'),
+      'total': ok == true ? '✔' : '✖',
+      'detail': lines.join(' · '),
+    });
+    _changed();
+  }
+
+  // ---------------------------------------------------------- Combate
+
+  Map<String, dynamic>? get _combatState => _campaign['combat'] as Map<String, dynamic>?;
+
+  MapToken? _tokenOf(Character c) => _table.map.tokens.where((t) => t.characterId == c.id).firstOrNull;
+
+  Combatant? _combatantOf(MapToken t) {
+    final ch = _characters.where((c) => c.id == t.characterId).firstOrNull;
+    if (ch != null) return CharacterCombatant(_engine, ch);
+    if (t.creature != null) return CreatureCombatant(t.id, t.creature!, paizo: _engine.runeModel);
+    return null;
+  }
+
+  /// Turnos/combate: só age quem está na vez (o mestre pode sempre).
+  bool _isMyTurn(Character c) {
+    if (_mode == TableMode.exploration || _isDm) return true;
+    final order = (_combatState?['order'] as List?) ?? const [];
+    if (order.isEmpty) return true;
+    final cur = (_combatState?['current'] as int?) ?? 0;
+    final entry = cur < order.length ? order[cur] as Map? : null;
+    final tok = _tokenOf(c);
+    return tok != null && entry?['tokenId'] == tok.id;
+  }
+
+  void _endTurn(Character c) {
+    if (_isDm) {
+      _table.requestNextTurn?.call();
+    } else {
+      _pendingCombat.add({'endTurn': true});
+      _sendToHost();
+    }
+  }
+
+  /// Aplica o resultado no alvo: o mestre direto; o jogador manda ao mestre.
+  /// Dano aplicado pela última chamada de [_applyToTarget].
+  int _lastDealt = 0;
+
+  void _applyToTarget(MapToken t, Combatant cb, {int damage = 0, int heal = 0}) {
+    if (damage > 0) _lastDealt = damage;
+    if (_isDm) {
+      if (damage > 0) cb.takeDamage(damage);
+      if (heal > 0) cb.heal(heal);
+      _table.save();
+      _changed();
+    } else {
+      _pendingCombat.add({'tokenId': t.id, if (damage > 0) 'damage': damage, if (heal > 0) 'heal': heal});
+    }
+  }
+
+  String _degreeText(Degree d, {bool save = false}) {
+    final s = context.strings;
+    return switch (d) {
+      Degree.criticalSuccess => s.t(save ? 'combat.saveCrit' : 'combat.crit'),
+      Degree.success => s.t(save ? 'combat.saved' : 'combat.hit'),
+      Degree.failure => s.t(save ? 'combat.failed' : 'combat.miss'),
+      Degree.criticalFailure => s.t(save ? 'combat.failedCrit' : 'combat.missCrit'),
+    };
+  }
+
+  String _damageName(String? type) {
+    final s = context.strings;
+    if (type == null) return '';
+    final types = (_engine.system.raw['damageTypes'] as Map?) ?? const {};
+    final named = types[type];
+    if (named != null) return s.pick(named);
+    return s.language.name == 'pt' ? (damageWords[type] ?? type) : type;
+  }
+
+  /// A magia pede visão/linha de efeito? (texto do alvo, alcance ou descrição)
+  bool _spellNeedsSight(Map<String, dynamic> sp) {
+    final info = SpellInfo(sp);
+    if (info.isAttack) return true;
+    final text = '${originalText(sp['target'])} ${originalText(sp['range'])} ${originalText(sp['description'])}'.toLowerCase();
+    return RegExp(r'you can see|can see|line of sight|line of effect|visible|that you see|você possa ver|linha de visão|linha de efeito')
+        .hasMatch(text);
+  }
+
+  /// Texto que flutua sobre o token (todos na mesa veem).
+  void _float(MapToken t, String text, Color color, {String? crit}) {
+    final f = {
+      'id': '${DateTime.now().microsecondsSinceEpoch}-${t.id}',
+      'tokenId': t.id,
+      'text': text,
+      'color': color.toARGB32(),
+      'crit': ?crit,
+      'at': DateTime.now().millisecondsSinceEpoch,
+    };
+    _pushFloat(f);
+    if (!_isDm) _pendingCombat.add({'float': f});
+  }
+
+  void _pushFloat(Map<String, dynamic> f) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final list = ((_campaign['floats'] as List?) ?? const [])
+        .whereType<Map>()
+        .where((x) => now - ((x['at'] as num?) ?? 0) < 10000)
+        .toList()
+      ..add(f);
+    _campaign['floats'] = list.length > 20 ? list.sublist(list.length - 20) : list;
+    _table.floatsChanged();
+    if (_isDm) _broadcastSoon();
+  }
+
+  /// Dano do acerto na cor do tipo; crítico ou erro crítico em vermelho.
+  void _floatAttack(MapToken t, Degree d, int damage, String? type) {
+    final s = context.strings;
+    final crit = switch (d) {
+      Degree.criticalSuccess => s.t('combat.critFloat'),
+      Degree.criticalFailure => s.t('combat.fumbleFloat'),
+      _ => null,
+    };
+    final hit = d.index >= Degree.success.index;
+    if (!hit && crit == null) return;
+    _float(t, hit ? '-$damage' : '', damageColor(type ?? ''), crit: crit);
+  }
+
+  /// Criatura do mestre pode agir agora?
+  bool _creatureActive(MapToken t) {
+    if (_mode == TableMode.exploration) return true;
+    final order = ((_combatState?['order'] as List?) ?? const []).whereType<Map>().toList();
+    if (order.isEmpty) return true;
+    final entry = order[((_combatState?['current'] as int?) ?? 0).clamp(0, order.length - 1)];
+    if (_mode == TableMode.turns) return entry['world'] == true;
+    if (!order.any((e) => e['tokenId'] == t.id)) return true; // fora do combate: livre
+    return entry['tokenId'] == t.id;
+  }
+
+  int _creatureSpeed(MapToken t) {
+    final ft = t.creature?['speedFt'];
+    final feet = ft is num ? ft.toInt() : int.tryParse(RegExp(r'\d+').firstMatch('${ft ?? t.creature?['speed'] ?? ''}')?[0] ?? '');
+    return (feet ?? 30) ~/ 5;
+  }
+
+  /// Golpe de criatura com alvo: corpo a corpo alcança as casas em volta
+  /// (criaturas grandes alcançam mais); à distância, 12 casas.
+  void _creatureStrike(MapToken tok, Map st, int bonus, String label, [VoidCallback? refund]) {
+    final s = context.strings;
+    final raw = '${st['damage'] ?? ''}';
+    final m = RegExp(r'(\d+(?:d\d+)?(?:\s*[+-]\s*\d+)?)\s*([a-zA-Z]+)?').firstMatch(raw);
+    final dice = (m?[1] ?? '0').replaceAll(' ', '');
+    final type = m?[2]?.toLowerCase();
+    final ranged = st['kind'] == 'ranged';
+    _table.startTargeting(TargetRequest(
+      actorTokenId: tok.id,
+      label: label,
+      rangeSquares: ranged ? 12 : tok.footprint,
+      chance: (t) {
+        final cb = _combatantOf(t);
+        return cb == null ? null : attackChance(bonus, cb.ac);
+      },
+      chanceLabel: s.t('target.hit'),
+      needsSight: true,
+      onCancel: refund,
+      onConfirm: (targets) {
+        if (targets.isEmpty || !mounted) return;
+        final t = targets.first;
+        final cb = _combatantOf(t);
+        if (cb == null) return;
+        final res = CombatResolver(paizo: _engine.runeModel, roller: _roller)
+            .attack(cb, bonus: bonus, damage: dice, damageType: type, apply: false);
+        if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage);
+        _floatAttack(t, res.degree, res.damage, type);
+        final nat = res.roll.groups.isNotEmpty && res.roll.groups.first.kept.isNotEmpty ? res.roll.groups.first.kept.first : 0;
+        _log({
+          'label': '$label → ${cb.name}',
+          'expr': '1d20${bonus >= 0 ? '+$bonus' : '$bonus'} vs ${s.t('combat.ac')} ${cb.ac} · ${_degreeText(res.degree)}',
+          'total': res.total,
+          'detail': res.roll.breakdown,
+          'crit': nat == 20 ? 'nat20' : (nat == 1 ? 'nat1' : null),
+          if (res.hit) 'damage': res.damage,
+          if (res.hit && res.damageRoll != null)
+            'damageDetail': '$dice = ${res.damageRoll!.breakdown}${res.critical ? ' ×2' : ''} ${_damageName(type)}',
+        });
+        _show3d(label, res.roll, extra: res.hit ? '  ·  ${s.t('atk.damage')} ${res.damage}' : '  ·  ${_degreeText(res.degree)}');
+        _table.save();
+      },
+    ));
+  }
+
+  /// Ataque com arma: alcance em volta do token, 1º clique mostra a chance,
+  /// 2º rola contra a CA e tira os PV do alvo. Sem token, rola como antes.
+  void _attackWithTarget(Character c, Attack atk, String label, [VoidCallback? refund]) {
+    final s = context.strings;
+    final tok = _tokenOf(c);
+    if (tok == null) return _rollAttack(c, atk, label);
+    final base = atk.base;
+    final ranged = base['ranged'] == true;
+    final traits = [...atk.traits, ...((base['traits'] as List?) ?? const []).map((e) => '$e')].map((e) => e.toLowerCase());
+    final grid = (_engine.system.mapOf('movement')['gridSquare'] as num?)?.toDouble() ?? 1.5;
+    final range = ranged
+        ? (((base['range'] as num?)?.toDouble() ?? 24) / grid).round()
+        : (traits.contains('reach') ? 2 : 1);
+    final bonus = atk.line.total;
+    var mode = switch (atk.line.mode) { RollMode.advantage => 1, RollMode.disadvantage => -1, RollMode.normal => 0 };
+    // Escondido: vantagem contra quem está no combate.
+    if (c.tags.contains('hiding')) mode = mode < 0 ? 0 : 1;
+    _table.startTargeting(TargetRequest(
+      actorTokenId: tok.id,
+      label: '${c.name} · $label',
+      rangeSquares: range,
+      rollMode: mode,
+      chance: (t) {
+        final cb = _combatantOf(t);
+        return cb == null ? null : withRollMode(attackChance(bonus, cb.ac), mode);
+      },
+      chanceLabel: s.t('target.hit'),
+      needsSight: true,
+      onCancel: refund,
+      onConfirm: (targets) {
+        if (targets.isEmpty || !mounted) return;
+        final t = targets.first;
+        final cb = _combatantOf(t);
+        if (cb == null) return;
+        final res = CombatResolver(paizo: _engine.runeModel, roller: _roller)
+            .attack(cb, bonus: bonus, damage: atk.damage, damageType: atk.damageType, apply: false, rollMode: mode);
+        if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage);
+        _floatAttack(t, res.degree, res.damage, atk.damageType);
+        // Atacar revela quem estava escondido (entra no fim da iniciativa).
+        final wasHiding = c.tags.remove('hiding');
+        if (wasHiding) _changed();
+        if (res.hit) {
+          _notifyAttacked(t, c.name, surprise: wasHiding, attackerId: tok.id);
+        } else if (wasHiding) {
+          // Errou o ataque surpresa: o mestre decide, mas sem surpresa.
+          _notifyAttacked(t, c.name, missed: true, attackerId: tok.id);
+        }
+        final nat = res.roll.groups.isNotEmpty && res.roll.groups.first.kept.isNotEmpty ? res.roll.groups.first.kept.first : 0;
+        _log({
+          'label': '${c.name} · $label → ${cb.name}',
+          'expr': '${atk.line.rollExpression(_engine.checkDice)} vs ${s.t('combat.ac')} ${cb.ac} · ${_degreeText(res.degree)}',
+          'total': res.total,
+          'detail': res.roll.breakdown,
+          'crit': nat == 20 ? 'nat20' : (nat == 1 ? 'nat1' : null),
+          if (res.hit) 'damage': res.damage,
+          if (res.hit && res.damageRoll != null)
+            'damageDetail': '${atk.damage} = ${res.damageRoll!.breakdown}${res.critical ? ' ×2' : ''} ${_damageName(atk.damageType)}',
+          if (res.hit && atk.onHit.isNotEmpty) 'onHit': atk.onHit,
+        });
+        _show3d('${c.name} · $label', res.roll,
+            extra: res.hit ? '  ·  ${s.t('atk.damage')} ${res.damage}' : '  ·  ${_degreeText(res.degree)}');
+        if (!_isDm) _sendToHost();
+      },
+    ));
+  }
+
+  /// Magia com alvo/área (dados de combate em SpellInfo). Devolve false
+  /// quando a magia não tem alvo, e a hotbar só registra o lançamento.
+  bool _castSpell(Character c, Map<String, dynamic> sp, int? slotLevel, [VoidCallback? refund]) {
+    final s = context.strings;
+    final info = SpellInfo(sp);
+    final heals = info.healDice != null;
+    final tok = _tokenOf(c);
+    if (tok == null || (!info.needsTarget && !heals)) return false;
+    final name = s.pick(sp['name']);
+    final dc = _engine.spellDc(c) ?? 10;
+    final atkBonus = _engine.spellAttack(c) ?? 0;
+    final resolver = CombatResolver(paizo: _engine.runeModel, roller: _roller);
+    final squares = (info.rangeFeet / 5).floor();
+    final area = info.hasArea ? (info.areaFeet / 5).ceil().clamp(1, 60) : 0;
+
+    void resolveOne(MapToken t, List<String> lines) {
+      final cb = _combatantOf(t);
+      if (cb == null) return;
+      _lastDealt = 0;
+      if (info.isAttack) {
+        final res = resolver.attack(cb, bonus: atkBonus, damage: info.damageDice ?? '0', damageType: info.damageType, apply: false);
+        if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage);
+        _floatAttack(t, res.degree, res.damage, info.damageType);
+        lines.add('${cb.name}: ${res.total} vs ${s.t('combat.ac')} ${cb.ac} · ${_degreeText(res.degree)}'
+            '${res.hit ? ' · ${res.damage} ${_damageName(info.damageType)}' : ''}');
+      } else if (info.saveId != null) {
+        final res = resolver.save(cb,
+            saveId: info.saveId!, dc: dc, damage: info.damageDice, damageType: info.damageType, halfOnSave: info.halfOnSave, apply: false);
+        if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage);
+        if (res.damage > 0) _float(t, '-${res.damage}', damageColor(info.damageType ?? ''));
+        lines.add('${cb.name}: ${res.total} vs ${s.t('combat.dc')} $dc · ${_degreeText(res.degree, save: true)}'
+            '${info.damageDice != null ? ' · ${res.damage} ${_damageName(info.damageType)}' : ''}');
+      } else if (info.damageDice != null) {
+        final dmg = cb.adjustDamage(_roller.roll(info.damageDice!).total, info.damageType);
+        _applyToTarget(t, cb, damage: dmg);
+        if (dmg > 0) _float(t, '-$dmg', damageColor(info.damageType ?? ''));
+        lines.add('${cb.name}: $dmg ${_damageName(info.damageType)}');
+      }
+      if (_lastDealt > 0) {
+        _notifyAttacked(t, c.name, surprise: c.tags.contains('hiding'), attackerId: tok.id);
+      } else if (c.tags.contains('hiding') && info.needsTarget) {
+        _notifyAttacked(t, c.name, missed: true, attackerId: tok.id);
+      }
+      if (heals) {
+        final h = _roller.roll(info.healDice!).total;
+        _applyToTarget(t, cb, heal: h);
+        _float(t, '+$h', const Color(0xFF6FE38A));
+        lines.add('${cb.name}: +$h ${s.t('combat.hp')}');
+      }
+    }
+
+    double? chance(MapToken t) {
+      final cb = _combatantOf(t);
+      if (cb == null) return null;
+      if (info.isAttack) return attackChance(atkBonus, cb.ac);
+      if (info.saveId != null) return saveFailChance(cb.saveBonus(info.saveId!), dc);
+      return null;
+    }
+
+    _table.startTargeting(TargetRequest(
+      actorTokenId: tok.id,
+      label: '${c.name} · $name',
+      rangeSquares: squares,
+      areaRadius: area,
+      areaFromSelf: info.areaFromSelf,
+      needsSight: _spellNeedsSight(sp),
+      onCancel: refund,
+      chance: chance,
+      chanceLabel: s.t(info.isAttack ? 'target.hit' : 'target.fail'),
+      onConfirm: (targets) {
+        if (!mounted) return;
+        final lines = <String>[];
+        for (final t in targets) {
+          resolveOne(t, lines);
+        }
+        _log({
+          'label': '${c.name} · $name',
+          'expr': slotLevel == null || slotLevel == 0
+              ? (info.isAttack ? s.t('spell.d.attackRoll') : (info.saveId != null ? '${s.t('combat.dc')} $dc' : s.t('spell.cantrips')))
+              : s.t(_engine.spellCfg['model'] == 'ranks' ? 'spell.castRank' : 'spell.castLevel', {'n': '$slotLevel'}),
+          'total': '✦',
+          'detail': lines.isEmpty ? s.t('combat.noTargets') : lines.join('\n'),
+        });
+        if (!_isDm) _sendToHost();
+      },
+    ));
+    return true;
   }
 
   Future<void> _applyEffect(Map effect) async {
@@ -1158,6 +1709,11 @@ class _CampaignScreenState extends State<CampaignScreen> {
             onLog: _log,
             onChanged: () => _table.save(),
             collapsible: !desktop,
+            myTurn: _creatureActive(dmToken),
+            onEndTurn: _mode == TableMode.exploration ? null : () => _table.requestNextTurn?.call(),
+            onStrike: (st, bonus, label, refund) => _creatureStrike(dmToken, st, bonus, label, refund),
+            speedSquares: _creatureSpeed(dmToken),
+            onBeforeAction: _snapshot,
           )
         : barChar == null
         ? const SizedBox.shrink()
@@ -1169,10 +1725,15 @@ class _CampaignScreenState extends State<CampaignScreen> {
             onRoll: (label, line) => _rollLine(barChar, label, line),
             onChanged: _changed,
             collapsible: !desktop,
-            onAttack: (atk, label) => _rollAttack(barChar, atk, label),
+            onAttack: (atk, label, refund) => _attackWithTarget(barChar, atk, label, refund),
             onOpenSheet: () => _openSheet(barChar),
             onLog: _log,
             combat: _campaign['combat'] as Map<String, dynamic>?,
+            myTurn: _isMyTurn(barChar),
+            onEndTurn: () => _endTurn(barChar),
+            onCastSpell: (sp, lvl, refund) => _castSpell(barChar, sp, lvl, refund),
+            isDm: _isDm,
+            onBeforeAction: _isDm ? _snapshot : null,
           );
 
     final showWorld = _isDm ? _dmWorldView : _world.shown;

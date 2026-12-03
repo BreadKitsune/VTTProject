@@ -1,3 +1,5 @@
+import '../widgets/spell_details.dart';
+import '../../combat/spell_info.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n.dart';
@@ -168,7 +170,7 @@ class SpellsTab extends StatelessWidget {
       if ((sp['duration'] as String?)?.isNotEmpty ?? false) sp['duration'],
       if (sp['concentration'] == true) s.t('spell.concentration'),
       if (sp['ritual'] == true) s.t('spell.ritual'),
-      if (sp['save'] != null) '${s.t('spell.save')}: ${sp['save']}',
+      if (SpellInfo(sp).saveId != null) '${s.t('spell.save')}: ${SpellInfo(sp).saveId}',
     ].join(' · ');
     final prepared = k['prepared'] == true;
 
@@ -189,7 +191,10 @@ class SpellsTab extends StatelessWidget {
               ),
             ),
           Expanded(
-            child: RuleTooltip(
+            // Segurar o clique abre o pop-up completo da magia.
+            child: GestureDetector(
+              onLongPress: () => showSpellDetails(context, e, sp),
+              child: RuleTooltip(
               title: s.pick(sp['name']),
               explanation: [s.pick(sp['description']), if (sp['higher'] != null) s.pick(sp['higher'])].join('\n\n'),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -198,6 +203,12 @@ class SpellsTab extends StatelessWidget {
                   Text(details, style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
               ]),
             ),
+            ),
+          ),
+          IconButton(
+            tooltip: s.t('spell.details'),
+            icon: const Icon(Icons.info_outline, size: 18),
+            onPressed: () => showSpellDetails(context, e, sp),
           ),
           IconButton(
             tooltip: s.t('spell.cast'),

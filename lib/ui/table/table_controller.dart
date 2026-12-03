@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../combat/targeting.dart';
 import '../../table/table_map.dart';
 
 enum TableTool { move, paint, erase, light }
@@ -32,6 +33,43 @@ class TableController extends ChangeNotifier {
 
   /// Muda a cada alteração; névoa e camada do mapa só recalculam quando muda.
   int version = 0;
+
+  /// Alvo sendo escolhido para um ataque/magia (null = nenhum).
+  TargetRequest? targeting;
+
+  /// A mesa passa a vez (o mestre registra; a tela da campanha usa quando um
+  /// jogador encerra o próprio turno).
+  VoidCallback? requestNextTurn;
+
+  /// Mestre: chamado antes de passar a vez (ponto para desfazer o turno).
+  VoidCallback? beforeTurn;
+
+  /// Mestre: desfazer a última ação / o último turno (null = nada a desfazer).
+  VoidCallback? undoAction;
+  VoidCallback? undoTurn;
+
+  void startTargeting(TargetRequest r) {
+    targeting?.onCancel?.call(); // trocar de ação devolve a anterior
+    targeting = r;
+    notifyListeners();
+  }
+
+  /// Textos flutuantes novos no estado da campanha: redesenha a mesa.
+  void floatsChanged() => notifyListeners();
+
+  /// Cancela sem fazer a ação: o que ela gastou volta.
+  void cancelTargeting() {
+    final r = targeting;
+    targeting = null;
+    r?.onCancel?.call();
+    notifyListeners();
+  }
+
+  /// Ação confirmada: só fecha a escolha de alvo (o gasto fica).
+  void finishTargeting() {
+    targeting = null;
+    notifyListeners();
+  }
 
   TableMap get map => maps.firstWhere((m) => m.id == activeId);
 

@@ -82,14 +82,22 @@ class CreatureCombatant extends Combatant {
   @override
   String get name => '${creature['name'] is Map ? (creature['name'] as Map)['tr'] ?? (creature['name'] as Map)['en'] : creature['name']}';
   @override
-  int get ac => (creature['ac'] as num?)?.toInt() ?? 10;
+  int get ac {
+    final base = (creature['ac'] as num?)?.toInt() ?? 10;
+    // Desprevenido (off-guard, Paizo): -2 na CA.
+    final off = paizo && ((creature['conditions'] as Map?)?['off_guard'] ?? 0) as num > 0;
+    return off ? base - 2 : base;
+  }
   @override
   int get maxHp => (creature['hp'] as num?)?.toInt() ?? 1;
   @override
   int get hp => ((creature['hpNow'] ?? creature['hp']) as num?)?.toInt() ?? 1;
 
   @override
-  int saveBonus(String saveId) => ((creature['saves'] as Map?)?[saveId] as num?)?.toInt() ?? 0;
+  int saveBonus(String saveId) {
+    final v = (creature['saves'] as Map?)?[saveId] ?? (creature['attrs'] as Map?)?[saveId];
+    return (v as num?)?.toInt() ?? 0;
+  }
 
   @override
   int adjustDamage(int amount, String? type) {
@@ -173,13 +181,17 @@ class CombatResolver {
     return d;
   }
 
+  static String _d20(int b) => b < 0 ? '1d20$b' : '1d20+$b';
+
   static int _natural(DiceResult r) =>
       r.groups.isNotEmpty && r.groups.first.sides == 20 && r.groups.first.kept.isNotEmpty ? r.groups.first.kept.first : 0;
 
   /// Ataque: d20 + [bonus] contra a CA do alvo; no acerto rola [damage]
   /// (dobrado no crítico) e aplica no alvo, com resistências e fraquezas.
-  AttackResult attack(Combatant target, {required int bonus, required String damage, String? damageType, bool apply = true}) {
-    final r = roller.roll('1d20+$bonus');
+  AttackResult attack(Combatant target,
+      {required int bonus, required String damage, String? damageType, bool apply = true, int rollMode = 0}) {
+    final d = rollMode > 0 ? '2d20kh1' : (rollMode < 0 ? '2d20kl1' : '1d20');
+    final r = roller.roll(_d20(bonus).replaceFirst('1d20', d));
     final degree = degreeOf(r.total, target.ac, _natural(r));
     if (degree.index < Degree.success.index) return AttackResult(roll: r, total: r.total, degree: degree);
     final dmg = roller.roll(damage);
@@ -193,7 +205,7 @@ class CombatResolver {
   /// resultado: Paizo "básica" (crítico 0, sucesso ½, falha inteiro, falha
   /// crítica dobro); 5e com [halfOnSave] (sucesso ½, falha inteiro).
   SaveResult save(Combatant target, {required String saveId, required int dc, String? damage, String? damageType, bool halfOnSave = true, bool apply = true}) {
-    final r = roller.roll('1d20+${target.saveBonus(saveId)}');
+    final r = roller.roll(_d20(target.saveBonus(saveId)));
     final degree = degreeOf(r.total, dc, _natural(r));
     var amount = 0;
     if (damage != null) {

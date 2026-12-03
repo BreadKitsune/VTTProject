@@ -328,6 +328,8 @@ class RulesEngine {
         if (conditionDef(active.id) case final def?)
           ('cond:${def['id']}:${active.value}', active.value, (def['effects'] as Map?) ?? const {}),
       ...equipmentEffects(c).map((e) => ('equip:${e.$1}', 1, e.$2)),
+      for (final fx in c.activeEffects)
+        if (fx['pending'] != true && fx['effects'] is Map) ('feat:${fx['name']}', 1, fx['effects'] as Map),
     ];
 
     for (final (label, value, effects) in sources) {
@@ -1035,6 +1037,13 @@ class RulesEngine {
       dmgMod = str > 0 ? (str / 2).floor() : str;
     } else {
       dmgMod = 0;
+    }
+    // Habilidades em uso com bônus de dano corpo a corpo (ex.: Fúria).
+    if (!ranged) {
+      for (final fx in c.activeEffects) {
+        final b = fx['pending'] == true ? null : (fx['effects'] as Map?)?['damageBonus'];
+        if (b is num) dmgMod += b;
+      }
     }
     final extra = ((item['extraDamage'] as List?) ?? const []).whereType<Map>().toList();
     final expr = [

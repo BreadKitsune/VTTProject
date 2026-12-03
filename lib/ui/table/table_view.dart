@@ -125,6 +125,7 @@ class _TableViewState extends State<TableView> {
   void initState() {
     super.initState();
     ctl.addListener(_onController);
+    ctl.requestNextTurn = _nextTurn;
     _transform.value = Matrix4.identity()..scaleByDouble(0.9, 0.9, 1, 1);
     HardwareKeyboard.instance.addHandler(_onKey);
     if (widget.isDm) {
@@ -250,7 +251,8 @@ class _TableViewState extends State<TableView> {
       // Depois do frame: estas ações avisam a tela da campanha (setState).
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        if (widget.mode == TableMode.combat && ((_combat['order'] as List?) ?? const []).isEmpty) {
+        if (widget.mode != TableMode.exploration) {
+          // Turnos ou combate: nova ordem de iniciativa.
           _rollInitiative();
         } else if (widget.mode == TableMode.exploration && _combat.isNotEmpty) {
           _combat.clear();
@@ -269,7 +271,16 @@ class _TableViewState extends State<TableView> {
   bool _canMove(MapToken t) {
     if (widget.isDm) return true;
     final c = _characterOf(t);
-    return c != null && c.owner == widget.playerName;
+    if (c == null || c.owner != widget.playerName) return false;
+    if (widget.mode == TableMode.exploration || _outsideCombat(t)) return true;
+    return _isCurrentTurn(t) && (c.actionsUsed['moveLeft'] ?? 0) > 0;
+  }
+
+  /// É a vez deste token (turnos/combate)?
+  bool _isCurrentTurn(MapToken t) {
+    final order = ((_combat['order'] as List?) ?? const []).whereType<Map>().toList();
+    if (order.isEmpty) return false;
+    return order[((_combat['current'] as int?) ?? 0).clamp(0, order.length - 1)]['tokenId'] == t.id;
   }
 
   /// Tokens cuja visão revela o mapa para os jogadores.
@@ -340,6 +351,10 @@ class _TableViewState extends State<TableView> {
 
   void _applyTool(Offset local) {
     final c = _cellAt(local);
+    if (ctl.targeting != null) {
+      _areaTap(c);
+      return;
+    }
     if (!_editing) {
       setState(() => _selectedToken = null);
       return;
@@ -479,7 +494,11 @@ class _TableViewState extends State<TableView> {
 
   int? _speedSquares(MapToken t) {
     final c = _characterOf(t);
-    if (c == null) return null;
+    if (c == null) {
+      final ft = t.creature?['speedFt'];
+      final feet = ft is num ? ft.toInt() : int.tryParse(RegExp(r'\d+').firstMatch('${ft ?? t.creature?['speed'] ?? ''}')?[0] ?? '');
+      return feet == null ? null : feet ~/ 5;
+    }
     final speed = widget.engine.derived(c)['speed'];
     final grid = (widget.engine.system.mapOf('movement')['gridSquare'] as num?) ?? 1.5;
     return speed == null ? null : (speed / grid).floor();
@@ -498,6 +517,28 @@ class _TableViewState extends State<TableView> {
   void _rollInitiative() {
     final order = <Map<String, dynamic>>[];
     final initDef = widget.engine.derivedDefs.where((d) => d['affectedAs'] == 'initiative').firstOrNull;
+    if (widget.mode == TableMode.turns) {
+      // Modo por turnos: cada jogador rola; NPCs, monstros e objetos agem
+      // juntos no turno do Mundo, ao fim da rodada.
+      for (final t in map.tokens.where(_isPlayerToken)) {
+        final c = _characterOf(t);
+        final expr = c != null && initDef != null
+            ? widget.engine.derivedLine(c, initDef, widget.engine.derived(c)).rollExpression(widget.engine.checkDice)
+            : '1d20';
+        final r = _roller.roll(expr);
+        order.add({'tokenId': t.id, 'name': t.name, 'init': r.total, 'side': 'party'});
+        widget.onLog({'label': '${t.name} · ${context.tr('campaign.initiative')}', 'expr': expr, 'total': r.total, 'detail': r.breakdown});
+      }
+      order.sort((a, b) => (b['init'] as int).compareTo(a['init'] as int));
+      order.add({'world': true, 'name': context.tr('turn.world'), 'init': '—', 'side': 'world'});
+      _combat
+        ..['order'] = order
+        ..['current'] = 0
+        ..['round'] = 1;
+      _focusCurrent();
+      ctl.save();
+      return;
+    }
     // Combate só começa com jogadores no mapa. Entram: jogadores, aliados,
     // hostis a até 12 casas de algum jogador e quem o mestre forçou.
     final players = map.tokens.where((t) => t.characterId != null && _side(t) == 'party').toList();
@@ -509,13 +550,22 @@ class _TableViewState extends State<TableView> {
       return;
     }
     bool nearPlayers(MapToken t) => players.any((p) => map.distance(p.x, p.y, t.x, t.y) <= 12);
+    // Quem fez o ataque surpresa rola a iniciativa com vantagem (uma vez).
+    final advantaged = ((widget.campaign['initAdvantage'] as List?) ?? const []).map((e) => '$e').toSet();
+    widget.campaign.remove('initAdvantage');
     final fighters = map.tokens.where((t) {
+      if (_hiding(t)) return false; // escondido: fica de fora até ser visto
       final side = _side(t);
       if (side == 'party' || side == 'friendly') return true;
       if (t.forceCombat) return true;
       return side == 'hostile' && nearPlayers(t);
     });
     for (final t in fighters) {
+      // NPCs que entram em combate largam a patrulha.
+      if (t.characterId == null && t.path.isNotEmpty) {
+        t.path.clear();
+        t.pathIndex = 0;
+      }
       final c = _characterOf(t);
       var expr = '1d20';
       if (c != null && initDef != null) {
@@ -527,6 +577,7 @@ class _TableViewState extends State<TableView> {
             : ((((cr['attrs'] as Map?)?['dex']) as num?) ?? 0).toInt();
         expr = bonus == 0 ? '1d20' : (bonus > 0 ? '1d20+$bonus' : '1d20$bonus');
       }
+      if (advantaged.contains(t.id)) expr = _withAdvantage(expr);
       final r = _roller.roll(expr);
       order.add({'tokenId': t.id, 'name': t.name, 'init': r.total, 'side': _side(t)});
       widget.onLog({
@@ -545,18 +596,45 @@ class _TableViewState extends State<TableView> {
     ctl.save();
   }
 
+  /// Iniciativa com vantagem: 1d20 vira 2d20 (o maior); desvantagem anula.
+  String _withAdvantage(String expr) {
+    if (expr.startsWith('2d20kl1')) return expr.replaceFirst('2d20kl1', '1d20');
+    if (expr.startsWith('2d20kh1')) return expr;
+    final m = RegExp(r'^1?d20').firstMatch(expr);
+    return m == null ? '2d20kh1+$expr' : expr.replaceFirst(m[0]!, '2d20kh1');
+  }
+
   void _nextTurn() {
     final order = (_combat['order'] as List?) ?? const [];
     if (order.isEmpty) return;
+    ctl.beforeTurn?.call();
+    final ending = ((_combat['current'] as int?) ?? 0).clamp(0, order.length - 1);
+    _endSurprise(order[ending] as Map);
     var cur = ((_combat['current'] as int?) ?? 0) + 1;
     if (cur >= order.length) {
       cur = 0;
       _combat['round'] = ((_combat['round'] as int?) ?? 1) + 1;
     }
     _combat['current'] = cur;
+    final entry = order[cur] as Map;
+    if (entry['world'] == true) {
+      // Turno do Mundo: tudo que não é jogador age de uma vez.
+      _stepPaths();
+      _resetCreatures(map.tokens.where(_isCreature));
+      widget.onLog({'label': context.tr('turn.world'), 'expr': context.tr('turn.worldActs'), 'total': '🌍', 'detail': ''});
+      ctl.save();
+      // Com jogadores na ordem e sem criaturas para o mestre usar, a vez
+      // volta sozinha para eles; senão, o mestre encerra o turno do Mundo.
+      if (order.any((e) => (e as Map)['world'] != true) && !map.tokens.any(_isCreature)) {
+        Future<void>.delayed(const Duration(milliseconds: 700), () {
+          if (mounted && widget.mode == TableMode.turns) _nextTurn();
+        });
+      }
+      return;
+    }
     _focusCurrent();
     // No combate, quem tem caminho programado anda um passo no próprio turno.
-    final id = (order[cur] as Map)['tokenId'];
+    final id = entry['tokenId'];
     final t = map.tokens.where((t) => t.id == id).firstOrNull;
     if (t != null) _stepPaths(only: t);
     ctl.save();
@@ -569,11 +647,514 @@ class _TableViewState extends State<TableView> {
     final t = map.tokens.where((t) => t.id == id).firstOrNull;
     if (t == null) return;
     _selectedToken = t.id;
+    if (_isCreature(t)) _resetCreatures([t]);
     final c = _characterOf(t);
     if (c != null) {
       c.actionsUsed.clear(); // começa o turno com todas as ações
+      // Movimento do turno: na 5e já vem o deslocamento inteiro; no PF2e/SF2e
+      // andar é uma ação (Passada), que dá o deslocamento ao ser usada.
+      c.actionsUsed['moveLeft'] = widget.engine.runeModel ? 0 : (_speedSquares(t) ?? 0);
       widget.onSelectCharacter(c.id);
     }
+  }
+
+  // ---------------------------------------------------------- Criaturas
+
+  /// Criatura do compêndio controlada pelo mestre (sem ficha de personagem).
+  bool _isCreature(MapToken t) => t.creature != null && t.characterId == null;
+
+  Map<String, dynamic> _creatureUsed(MapToken t) =>
+      (t.creature!['actionsUsed'] as Map<String, dynamic>?) ?? (t.creature!['actionsUsed'] = <String, dynamic>{});
+
+  /// Começo do turno da criatura: todas as ações e o movimento (no PF2e/SF2e
+  /// o movimento vem da Passada).
+  void _resetCreatures(Iterable<MapToken> tokens) {
+    for (final t in tokens) {
+      if (t.creature!['surprised'] == true) {
+        // Surpresa: nem ações nem movimento neste turno.
+        t.creature!['actionsUsed'] = <String, dynamic>{
+          for (final d in ((widget.engine.system.combat['actions'] as List?) ?? const []).whereType<Map>())
+            if (d['perTurn'] != null) '${d['id']}': d['perTurn'],
+          'moveLeft': 0,
+        };
+        continue;
+      }
+      t.creature!['actionsUsed'] = <String, dynamic>{'moveLeft': widget.engine.runeModel ? 0 : (_speedSquares(t) ?? 6)};
+    }
+  }
+
+  /// Fim do turno de quem estava surpreso: a surpresa acaba.
+  void _endSurprise(Map entry) {
+    if (entry['world'] == true) {
+      for (final t in map.tokens.where(_isCreature)) {
+        t.creature!.remove('surprised');
+      }
+      return;
+    }
+    final t = map.tokens.where((t) => t.id == entry['tokenId']).firstOrNull;
+    t?.creature?.remove('surprised');
+  }
+
+  /// O token está na ordem de iniciativa (no modo turnos, criaturas agem no
+  /// turno do Mundo e contam como na ordem).
+  bool _inTurnOrder(MapToken t) {
+    final order = ((_combat['order'] as List?) ?? const []).whereType<Map>();
+    if (order.isEmpty) return false;
+    if (widget.mode == TableMode.turns) return order.any((e) => e['world'] == true);
+    return order.any((e) => e['tokenId'] == t.id);
+  }
+
+  /// É a vez deste token agir? (criaturas no modo turnos: no turno do Mundo)
+  bool _turnActive(MapToken t) {
+    final order = ((_combat['order'] as List?) ?? const []).whereType<Map>().toList();
+    if (widget.mode == TableMode.exploration || order.isEmpty) return true;
+    final entry = order[((_combat['current'] as int?) ?? 0).clamp(0, order.length - 1)];
+    if (widget.mode == TableMode.turns && _isCreature(t)) return entry['world'] == true;
+    return entry['tokenId'] == t.id;
+  }
+
+  // ---------------------------------------------------------- Iniciativa: mortos
+
+  bool _fallenQueued = false;
+
+  bool _isDown(MapToken t) {
+    final c = _characterOf(t);
+    if (c != null) return widget.engine.isDead(c);
+    final cr = t.creature;
+    if (cr == null) return false;
+    return (((cr['hpNow'] ?? cr['hp']) as num?) ?? 1) <= 0;
+  }
+
+  /// Quem morre sai da iniciativa; quem volta à vida entra no fim da ordem.
+  void _syncFallen() {
+    final order = ((_combat['order'] as List?) ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    if (order.isEmpty) return;
+    final fallen = ((_combat['fallen'] as List?) ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    var cur = ((_combat['current'] as int?) ?? 0).clamp(0, order.length - 1);
+    final curId = order[cur]['tokenId'];
+    var changed = false;
+    MapToken? tok(Object? id) => map.tokens.where((t) => t.id == id).firstOrNull;
+    for (var i = order.length - 1; i >= 0; i--) {
+      final e = order[i];
+      if (e['world'] == true) continue;
+      final t = tok(e['tokenId']);
+      if (t == null || !_isDown(t)) continue;
+      order.removeAt(i);
+      fallen.add(e);
+      if (i < cur) cur--;
+      changed = true;
+      widget.onLog({'label': t.name, 'expr': context.tr('turn.leftOrder'), 'total': '☠', 'detail': ''});
+    }
+    for (final e in fallen.toList()) {
+      final t = tok(e['tokenId']);
+      if (t == null) {
+        fallen.remove(e);
+        changed = true;
+        continue;
+      }
+      if (_isDown(t)) continue;
+      fallen.remove(e);
+      final world = order.indexWhere((x) => x['world'] == true);
+      if (world >= 0) {
+        order.insert(world, e);
+        if (world <= cur && order.length > 1 && cur >= world) cur++;
+      } else {
+        order.add(e);
+      }
+      changed = true;
+      widget.onLog({'label': t.name, 'expr': context.tr('turn.backInOrder'), 'total': '✚', 'detail': ''});
+    }
+    if (!changed) return;
+    if (order.isEmpty) {
+      _combat
+        ..['order'] = order
+        ..['fallen'] = fallen
+        ..['current'] = 0;
+      ctl.save();
+      return;
+    }
+    if (cur >= order.length) {
+      cur = 0;
+      _combat['round'] = ((_combat['round'] as int?) ?? 1) + 1;
+    }
+    _combat
+      ..['order'] = order
+      ..['fallen'] = fallen
+      ..['current'] = cur;
+    if (order[cur]['tokenId'] != curId) _focusCurrent();
+    ctl.save();
+  }
+
+  // ---------------------------------------------------------- Esconder-se
+
+  bool _hideQueued = false;
+
+  bool _hiding(MapToken t) => _characterOf(t)?.tags.contains('hiding') ?? false;
+
+  /// Jogador fora da ordem do combate (escondido): anda sem gastar ações.
+  bool _outsideCombat(MapToken t) {
+    if (widget.mode != TableMode.combat) return false;
+    final order = ((_combat['order'] as List?) ?? const []).whereType<Map>();
+    return order.isNotEmpty && !order.any((e) => e['tokenId'] == t.id);
+  }
+
+  /// Visão no escuro ou visão na penumbra (low-light).
+  bool _nightVision(MapToken v) {
+    if (v.darkvision > 0) return true;
+    final senses = '${v.creature?['senses'] ?? ''}'.toLowerCase();
+    return RegExp(r'darkvision|low-light|visão no escuro|penumbra').hasMatch(senses);
+  }
+
+  int _perceptionOf(MapToken v) {
+    final c = _characterOf(v);
+    final e = widget.engine;
+    if (c != null) {
+      final def = [...e.otherChecks, ...e.saves].where((d) => d['id'] == 'perception').firstOrNull;
+      if (def != null) return e.save(c, def).total;
+      final sk = e.system.skills.where((d) => d['id'] == 'perception').firstOrNull;
+      return sk == null ? 0 : e.skill(c, sk).total;
+    }
+    final cr = v.creature ?? const {};
+    if (e.runeModel) return ((cr['perception'] as num?) ?? 0).toInt();
+    final sk = (cr['skills'] as Map?)?['perception'];
+    if (sk is num) return sk.toInt();
+    return ((((cr['attrs'] as Map?)?['wis']) as num?) ?? 0).toInt();
+  }
+
+  String _d20(int b, {bool dis = false}) => '${dis ? '2d20kl1' : '1d20'}${b >= 0 ? '+$b' : '$b'}';
+
+  /// Quem está escondido e entra no campo de visão de uma criatura faz um
+  /// teste de Furtividade contra a Percepção dela. Penumbra sem visão noturna:
+  /// a criatura rola com desvantagem; escuridão: ela não vê. Visto, o
+  /// jogador sai do esconderijo e, em combate, entra no fim da iniciativa.
+  void _syncHidden() {
+    final watch = Map<String, dynamic>.from((widget.campaign['hideWatch'] as Map?) ?? const {});
+    var changed = false;
+    final e = widget.engine;
+    final stealthDef = e.system.skills.where((d) => d['id'] == 'stealth').firstOrNull;
+    for (final t in map.tokens.where(_hiding)) {
+      final c = _characterOf(t)!;
+      final seenBefore = ((watch[t.id] as List?) ?? const []).map((x) => '$x').toSet();
+      final now = <String>{};
+      final band = map.ambient == Ambient.bright ? 'bright' : lightBand(_lightAt(t.x, t.y));
+      var revealed = false;
+      for (final v in map.tokens) {
+        if (v.id == t.id || _friendlySide(v) || _isDown(v) || (v.creature == null && v.characterId == null)) continue;
+        if (map.distance(v.x, v.y, t.x, t.y) > 30) continue;
+        final cells = map.line(v.x, v.y, t.x, t.y);
+        var blocked = false;
+        for (var i = 1; i < cells.length - 1; i++) {
+          if (map.blocksSight(cells[i].x, cells[i].y)) {
+            blocked = true;
+            break;
+          }
+        }
+        if (blocked) continue;
+        final night = _nightVision(v);
+        if (band == 'dark' && !night) continue; // no escuro, sem visão noturna: não vê
+        now.add(v.id);
+        if (seenBefore.contains(v.id) || revealed) continue;
+        // Entrou no campo de visão agora: Furtividade × Percepção.
+        final stealthExpr = stealthDef == null ? '1d20' : e.skill(c, stealthDef).rollExpression(e.checkDice);
+        final st = _roller.roll(stealthExpr);
+        final perExpr = _d20(_perceptionOf(v), dis: band == 'dim' && !night);
+        final per = _roller.roll(perExpr);
+        final seen = per.total >= st.total;
+        widget.onLog({
+          'label': '${v.name} → ${t.name}',
+          'expr': '${context.tr('hide.perception')} $perExpr = ${per.total} × ${context.tr('hide.stealth')} ${st.total}',
+          'total': seen ? '👁' : '🫥',
+          'detail': context.tr(seen ? 'hide.seen' : 'hide.unseen'),
+        });
+        if (seen) revealed = true;
+      }
+      if (revealed) {
+        c.tags.remove('hiding');
+        watch.remove(t.id);
+        changed = true;
+        continue;
+      }
+      if (now.length != seenBefore.length || !now.containsAll(seenBefore)) {
+        watch[t.id] = now.toList();
+        changed = true;
+      }
+    }
+    watch.removeWhere((id, _) => !map.tokens.any((t) => t.id == id && _hiding(t)));
+    // Combate: jogador que não está escondido (foi visto, atacou ou saiu do
+    // esconderijo) e ficou fora da ordem entra no fim da iniciativa.
+    if (widget.mode == TableMode.combat) {
+      final order = ((_combat['order'] as List?) ?? const []).whereType<Map>().map((x) => Map<String, dynamic>.from(x)).toList();
+      final fallen = ((_combat['fallen'] as List?) ?? const []).whereType<Map>().map((x) => x['tokenId']).toSet();
+      if (order.isNotEmpty) {
+        var added = false;
+        for (final t in map.tokens.where(_isPlayerToken)) {
+          if (_hiding(t) || _isDown(t) || fallen.contains(t.id) || order.any((x) => x['tokenId'] == t.id)) continue;
+          order.add({'tokenId': t.id, 'name': t.name, 'init': '—', 'side': 'party'});
+          widget.onLog({'label': t.name, 'expr': context.tr('hide.joins'), 'total': '⚔', 'detail': ''});
+          added = true;
+        }
+        if (added) {
+          _combat['order'] = order;
+          changed = true;
+        }
+      }
+    }
+    if (!changed) return;
+    widget.campaign['hideWatch'] = watch;
+    ctl.save();
+  }
+
+  // ---------------------------------------------------------- Flanqueio (Paizo)
+
+  bool _offGuard(MapToken t) {
+    final c = _characterOf(t);
+    if (c != null) return c.condition('off_guard') != null;
+    return ((((t.creature?['conditions'] as Map?)?['off_guard']) ?? 0) as num) > 0;
+  }
+
+  bool _flankQueued = false;
+
+  /// Lado para o flanqueio: jogadores e aliados contra neutros e hostis.
+  bool _friendlySide(MapToken t) {
+    final side = _side(t);
+    return side == 'party' || side == 'friendly';
+  }
+
+  /// Centro do espaço do token, em casas (tokens grandes ocupam mais).
+  Offset _cellCenter(MapToken t) => Offset(t.x + (t.footprint - 1) / 2, t.y + (t.footprint - 1) / 2);
+
+  /// [a] alcança [t] com ataque corpo a corpo? (casas vizinhas ao espaço)
+  bool _adjacent(MapToken a, MapToken t) {
+    final ax0 = a.x, ay0 = a.y, ax1 = a.x + a.footprint - 1, ay1 = a.y + a.footprint - 1;
+    final tx0 = t.x, ty0 = t.y, tx1 = t.x + t.footprint - 1, ty1 = t.y + t.footprint - 1;
+    final dx = ax0 > tx1 ? ax0 - tx1 : (tx0 > ax1 ? tx0 - ax1 : 0);
+    final dy = ay0 > ty1 ? ay0 - ty1 : (ty0 > ay1 ? ty0 - ay1 : 0);
+    return max(dx, dy) == 1;
+  }
+
+  /// Dois inimigos no alcance corpo a corpo, em lados diretamente opostos.
+  bool _flanked(MapToken t) {
+    final foes = map.tokens
+        .where((o) => o.id != t.id && _friendlySide(o) != _friendlySide(t) && !_isDown(o) && _adjacent(o, t))
+        .toList();
+    final c = _cellCenter(t);
+    int sgn(double v) => v > 0.01 ? 1 : (v < -0.01 ? -1 : 0);
+    for (var i = 0; i < foes.length; i++) {
+      for (var j = i + 1; j < foes.length; j++) {
+        final a = _cellCenter(foes[i]) - c, b = _cellCenter(foes[j]) - c;
+        if (sgn(a.dx) == -sgn(b.dx) && sgn(a.dy) == -sgn(b.dy)) return true;
+      }
+    }
+    return false;
+  }
+
+  /// Desprevenido automático para quem está flanqueado (só o que a mesa pôs
+  /// é tirado depois; o que o mestre marcou à mão fica).
+  void _syncFlanking() {
+    final auto = ((widget.campaign['autoOffGuard'] as List?) ?? const []).map((e) => '$e').toSet();
+    final before = Set.of(auto);
+    for (final t in map.tokens) {
+      final flanked = widget.mode != TableMode.exploration && !_isDown(t) && _flanked(t);
+      final c = _characterOf(t);
+      final cr = t.creature;
+      final has = c != null
+          ? c.condition('off_guard') != null
+          : (((cr?['conditions'] as Map?)?['off_guard'] ?? 0) as num) > 0;
+      if (flanked && !has) {
+        if (c != null) {
+          widget.engine.setConditionValue(c, 'off_guard', 1);
+        } else if (cr != null) {
+          cr['conditions'] = {...((cr['conditions'] as Map?) ?? const {}), 'off_guard': 1};
+        } else {
+          continue;
+        }
+        auto.add(t.id);
+      } else if (!flanked && has && auto.contains(t.id)) {
+        if (c != null) {
+          widget.engine.setConditionValue(c, 'off_guard', 0);
+        } else if (cr != null) {
+          cr['conditions'] = Map<String, dynamic>.from((cr['conditions'] as Map?) ?? const {})..remove('off_guard');
+        }
+        auto.remove(t.id);
+      } else if (!has) {
+        auto.remove(t.id);
+      }
+    }
+    if (auto.length == before.length && auto.containsAll(before)) return;
+    widget.campaign['autoOffGuard'] = auto.toList();
+    ctl.save();
+  }
+
+  // ---------------------------------------------------------- Textos flutuantes
+
+  /// Primeira vez (no relógio local) que cada texto flutuante apareceu aqui.
+  final Map<String, DateTime> _floatSeen = {};
+
+  List<Widget> _floats(TableMap m) {
+    final list = ((widget.campaign['floats'] as List?) ?? const []).whereType<Map>();
+    final now = DateTime.now();
+    final out = <Widget>[];
+    for (final f in list) {
+      final id = '${f['id']}';
+      final at = DateTime.fromMillisecondsSinceEpoch((f['at'] as num?)?.toInt() ?? 0);
+      // Ao abrir a campanha, textos antigos não reaparecem.
+      final seen = _floatSeen.putIfAbsent(id, () => now.difference(at).inSeconds.abs() > 15 ? DateTime(2000) : now);
+      if (now.difference(seen) > FloatingCombatText.duration) continue;
+      final t = m.tokens.where((t) => t.id == f['tokenId']).firstOrNull;
+      if (t == null) continue;
+      final c = map.center(t.x, t.y) + Offset((t.footprint - 1) * cellSize / 2, (t.footprint - 1) * cellSize / 2);
+      out.add(Positioned(
+        key: ValueKey('float-$id'),
+        left: c.dx - 90,
+        top: c.dy - 30,
+        width: 180,
+        child: IgnorePointer(
+          child: FloatingCombatText(
+            text: '${f['text'] ?? ''}',
+            color: Color((f['color'] as num?)?.toInt() ?? 0xFFFFFFFF),
+            crit: f['crit'] as String?,
+          ),
+        ),
+      ));
+    }
+    if (_floatSeen.length > 200) _floatSeen.removeWhere((_, v) => now.difference(v) > const Duration(minutes: 1));
+    return out;
+  }
+
+  // ---------------------------------------------------------------- Alvo
+
+  String? _targetPick;
+  Point<int>? _areaCenter;
+
+  MapToken? get _actorToken {
+    final id = ctl.targeting?.actorTokenId;
+    return id == null ? null : map.tokens.where((t) => t.id == id).firstOrNull;
+  }
+
+  void _cancelTargeting() {
+    _targetPick = null;
+    _areaCenter = null;
+    ctl.cancelTargeting();
+  }
+
+  bool _inRange(MapToken t) {
+    final a = _actorToken;
+    final req = ctl.targeting;
+    if (a == null || req == null) return false;
+    return map.distance(a.x, a.y, t.x, t.y) <= req.rangeSquares;
+  }
+
+  /// Primeiro clique no alvo: destaca e mostra a chance; segundo: confirma.
+  void _targetTap(MapToken t) {
+    final req = ctl.targeting;
+    if (req == null) return;
+    if (req.areaRadius > 0) {
+      _areaTap(Point(t.x, t.y));
+      return;
+    }
+    if (t.id == req.actorTokenId) return;
+    if (!_inRange(t)) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('target.outOfRange')), duration: const Duration(seconds: 2)));
+      return;
+    }
+    if (_targetPick == t.id) {
+      if (req.needsSight && _sightBlocked(Point(t.x, t.y))) {
+        _noSight();
+        return;
+      }
+      _targetPick = null;
+      ctl.finishTargeting();
+      req.onConfirm([t]);
+      return;
+    }
+    setState(() => _targetPick = t.id);
+  }
+
+  /// Algum sólido entre quem age e a casa [to]? (as pontas não contam)
+  bool _sightBlocked(Point<int> to) {
+    final a = _actorToken;
+    if (a == null) return false;
+    final cells = map.line(a.x, a.y, to.x, to.y);
+    for (var i = 1; i < cells.length - 1; i++) {
+      if (map.blocksSight(cells[i].x, cells[i].y)) return true;
+    }
+    return false;
+  }
+
+  void _noSight() => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(context.tr('target.noSight')), duration: const Duration(seconds: 2)));
+
+  /// Casa para onde vai a linha de visão (alvo ou centro da área).
+  Point<int>? get _sightTarget {
+    final req = ctl.targeting;
+    if (req == null || !req.needsSight) return null;
+    if (req.areaRadius > 0) return req.areaFromSelf ? null : _areaCenter;
+    final t = map.tokens.where((t) => t.id == _targetPick).firstOrNull;
+    return t == null ? null : Point(t.x, t.y);
+  }
+
+  /// Área: primeiro clique posiciona (dentro do alcance); segundo confirma.
+  void _areaTap(Point<int> cell) {
+    final req = ctl.targeting;
+    final a = _actorToken;
+    if (req == null || a == null || req.areaRadius <= 0) return;
+    final center = req.areaFromSelf ? Point(a.x, a.y) : cell;
+    if (!req.areaFromSelf && map.distance(a.x, a.y, cell.x, cell.y) > req.rangeSquares) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('target.outOfRange')), duration: const Duration(seconds: 2)));
+      return;
+    }
+    if (_areaCenter == center) {
+      if (req.needsSight && !req.areaFromSelf && _sightBlocked(center)) {
+        _noSight();
+        return;
+      }
+      final inside = map.tokens
+          .where((t) => map.distance(center.x, center.y, t.x, t.y) <= req.areaRadius)
+          .where((t) => !(req.areaFromSelf && t.id == a.id))
+          .toList();
+      _areaCenter = null;
+      ctl.finishTargeting();
+      req.onConfirm(inside);
+      return;
+    }
+    setState(() => _areaCenter = center);
+  }
+
+  /// Porcentagem de acerto acima do alvo escolhido: vermelho até 30%,
+  /// branco até 70% e verde acima.
+  Widget _chanceLabel(MapToken t) {
+    final req = ctl.targeting!;
+    final p = req.chance?.call(t);
+    final c = map.center(t.x, t.y);
+    final pct = p == null ? null : (p * 100).round();
+    final blocked = req.needsSight && _sightBlocked(Point(t.x, t.y));
+    final color = blocked
+        ? const Color(0xFFFF6B5E)
+        : (pct == null ? Colors.white : (pct <= 30 ? const Color(0xFFFF6B5E) : (pct <= 70 ? Colors.white : const Color(0xFF6FE38A))));
+    return Positioned(
+      left: c.dx - 70,
+      top: c.dy - cellSize * t.footprint / 2 - 34,
+      width: 140,
+      child: IgnorePointer(
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8), border: Border.all(color: color)),
+            child: blocked || pct == null
+                ? Text(
+                    blocked ? context.tr('target.noSight') : context.tr('target.confirm'),
+                    style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12),
+                  )
+                : Row(mainAxisSize: MainAxisSize.min, children: [
+                    // Só a porcentagem; seta verde = vantagem, vermelha = desvantagem.
+                    if (req.rollMode > 0) const Icon(Icons.arrow_upward, size: 16, color: Color(0xFF6FE38A)),
+                    if (req.rollMode < 0) const Icon(Icons.arrow_downward, size: 16, color: Color(0xFFFF4B4B)),
+                    Text('$pct%', style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 15)),
+                  ]),
+          ),
+        ),
+      ),
+    );
   }
 
   // ---------------------------------------------------------------- Layout
@@ -594,6 +1175,27 @@ class _TableViewState extends State<TableView> {
     }
     final order = ((_combat['order'] as List?) ?? const []).whereType<Map>().toList();
     final painting = _editing && ctl.tool != TableTool.light;
+    if (widget.isDm && widget.mode != TableMode.exploration && order.isNotEmpty && !_fallenQueued) {
+      _fallenQueued = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _fallenQueued = false;
+        if (mounted) _syncFallen();
+      });
+    }
+    if (widget.isDm && !_hideQueued) {
+      _hideQueued = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _hideQueued = false;
+        if (mounted) _syncHidden();
+      });
+    }
+    if (widget.isDm && widget.engine.conditionDef('off_guard') != null && !_flankQueued) {
+      _flankQueued = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _flankQueued = false;
+        if (mounted) _syncFlanking();
+      });
+    }
 
     return Column(
       children: [
@@ -663,8 +1265,29 @@ class _TableViewState extends State<TableView> {
                                 Positioned.fill(
                                   child: IgnorePointer(child: CustomPaint(painter: _PathPainter(map: m, token: selected))),
                                 ),
+                              if (ctl.targeting != null && _actorToken != null)
+                                Positioned.fill(
+                                  child: IgnorePointer(
+                                    child: CustomPaint(
+                                      painter: _TargetPainter(
+                                        map: m,
+                                        actor: _actorToken!,
+                                        range: ctl.targeting!.rangeSquares,
+                                        areaCenter: ctl.targeting!.areaRadius > 0
+                                            ? (ctl.targeting!.areaFromSelf ? Point(_actorToken!.x, _actorToken!.y) : _areaCenter)
+                                            : null,
+                                        areaRadius: ctl.targeting!.areaRadius,
+                                        sightTo: _sightTarget,
+                                        sightBlocked: _sightTarget != null && _sightBlocked(_sightTarget!),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               for (final t in m.tokens)
                                 if (_tokenShown(t, visible)) _token(t),
+                              if (ctl.targeting != null && _targetPick != null)
+                                for (final t in m.tokens.where((t) => t.id == _targetPick)) _chanceLabel(t),
+                              ..._floats(m),
                               if (_dragToken != null && _dragStart != null && _dragPos != null) _ruler(m),
                               if (cand.isNotEmpty)
                                 Positioned.fill(
@@ -681,8 +1304,30 @@ class _TableViewState extends State<TableView> {
                     ),
                   ),
                 ),
-                if (widget.mode == TableMode.combat && order.isNotEmpty)
+                if (widget.mode != TableMode.exploration && order.isNotEmpty)
                   Positioned(left: 8, top: 8, child: _initiativePanel(s, order)),
+                if (ctl.targeting != null)
+                  Positioned(
+                    top: 8,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: Material(
+                        color: HubColors.panel.withValues(alpha: 0.95),
+                        borderRadius: BorderRadius.circular(12),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            const Icon(Icons.gps_fixed, color: HubColors.gold, size: 18),
+                            const SizedBox(width: 8),
+                            Text('${ctl.targeting!.label} · ${s.t(ctl.targeting!.areaRadius > 0 ? 'target.pickArea' : 'target.pick')}'),
+                            const SizedBox(width: 8),
+                            TextButton(onPressed: _cancelTargeting, child: Text(s.t('common.cancel'))),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (selected != null && widget.isDm && !ctl.playerView)
                   Positioned(right: 8, top: 8, child: _tokenPanel(s, selected)),
                 Positioned(
@@ -718,6 +1363,12 @@ class _TableViewState extends State<TableView> {
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
+          if (widget.isDm && widget.mode == TableMode.exploration)
+            IconButton(
+              tooltip: s.t('undo.action'),
+              onPressed: ctl.undoAction,
+              icon: const Icon(Icons.undo),
+            ),
           if (widget.isDm)
             DropdownButton<String>(
               value: ctl.activeId,
@@ -824,6 +1475,9 @@ class _TableViewState extends State<TableView> {
         border: hp == null ? Border.all(color: ring, width: selected || isTurn ? 3 : 2) : null,
         boxShadow: [
           // Seleção (dourado) e turno (branco) viram brilho por fora do contorno de PV.
+          if (ctl.targeting != null && t.id == _targetPick) const BoxShadow(color: Color(0xFFFF6B3D), blurRadius: 16, spreadRadius: 4),
+          if (ctl.targeting != null && t.id != _targetPick && t.id != ctl.targeting!.actorTokenId && _inRange(t))
+            const BoxShadow(color: Color(0xFFFFD36B), blurRadius: 8, spreadRadius: 1),
           if (isTurn) const BoxShadow(color: Colors.white, blurRadius: 12, spreadRadius: 2),
           if (selected && !isTurn) const BoxShadow(color: HubColors.gold, blurRadius: 10, spreadRadius: 2),
           BoxShadow(color: Colors.black.withValues(alpha: 0.6), blurRadius: 4),
@@ -863,7 +1517,7 @@ class _TableViewState extends State<TableView> {
           message: t.name,
           waitDuration: const Duration(milliseconds: 600),
           child: GestureDetector(
-            onTap: () => _selectToken(t),
+            onTap: () => ctl.targeting != null ? _targetTap(t) : _selectToken(t),
             onDoubleTap: widget.isDm ? () => _tokenMenu(t) : null,
             onPanStart: movable
                 ? (d) {
@@ -881,11 +1535,39 @@ class _TableViewState extends State<TableView> {
                     // Casa de referência (canto superior esquerdo) para tokens grandes.
                     final cell = _cellAt(_dragPos! - Offset((f - 1) * cellSize / 2, (f - 1) * cellSize / 2));
                     final ghost = _translucent(t);
-                    final ok = _fits(t, cell.x, cell.y) && map.pathClear(t.x, t.y, cell.x, cell.y, translucent: ghost);
+                    var ok = _fits(t, cell.x, cell.y) && map.pathClear(t.x, t.y, cell.x, cell.y, translucent: ghost);
+                    // Turnos/combate: a ficha gasta o movimento do turno.
+                    final mover = _characterOf(t);
+                    final creatureMove = widget.mode != TableMode.exploration && _isCreature(t) && _inTurnOrder(t);
+                    final budgeted = widget.mode != TableMode.exploration &&
+                        ((mover != null && _isPlayerToken(t) && !_outsideCombat(t)) || creatureMove);
+                    final walked = map.distance(t.x, t.y, cell.x, cell.y);
+                    final left = mover != null && !creatureMove
+                        ? (mover.actionsUsed['moveLeft'] ?? 0)
+                        : ((_creatureUsed(t)['moveLeft'] as num?)?.toInt() ?? 0);
+                    if (ok && creatureMove && !_turnActive(t)) {
+                      ok = false;
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text(context.tr('turn.notYours')),
+                        duration: const Duration(seconds: 2),
+                      ));
+                    } else if (ok && budgeted && walked > left) {
+                      ok = false;
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text(context.tr('turn.noMovement', {'n': '$left'})),
+                        duration: const Duration(seconds: 2),
+                      ));
+                    } else if (ok && budgeted) {
+                      if (mover != null && !creatureMove) {
+                        mover.actionsUsed['moveLeft'] = left - walked;
+                      } else {
+                        _creatureUsed(t)['moveLeft'] = left - walked;
+                      }
+                    }
                     if (ok) {
                       t.x = cell.x;
                       t.y = cell.y;
-                    } else if (cell != Point(t.x, t.y)) {
+                    } else if (cell != Point(t.x, t.y) && !budgeted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text(context.tr('table.blocked')), duration: const Duration(seconds: 2)),
                       );
@@ -951,6 +1633,39 @@ class _TableViewState extends State<TableView> {
                     top: 0,
                     right: 2,
                     child: Icon(Icons.warning_amber, size: 14, color: HubColors.ember),
+                  ),
+                // Surpreso: estrelinha amarela no topo.
+                if (t.creature?['surprised'] == true)
+                  const Positioned(
+                    top: -8,
+                    child: Icon(Icons.flare, size: 16, color: Color(0xFFFFE45C), shadows: [Shadow(blurRadius: 3)]),
+                  ),
+                // Escondendo: olho riscado no canto inferior esquerdo.
+                if (_hiding(t))
+                  const Positioned(
+                    bottom: 0,
+                    left: 0,
+                    child: Icon(Icons.visibility_off, size: 15, color: Color(0xFFB9C8FF), shadows: [Shadow(blurRadius: 3)]),
+                  ),
+                // Desprevenido: "!" no canto superior esquerdo.
+                if (_offGuard(t))
+                  Positioned(
+                    top: -6,
+                    left: -6,
+                    child: IgnorePointer(
+                      child: Container(
+                        width: 18,
+                        height: 18,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFC233),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.black, width: 1.2),
+                          boxShadow: const [BoxShadow(color: Color(0xAAFFC233), blurRadius: 6)],
+                        ),
+                        child: const Text('!', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 13, height: 1)),
+                      ),
+                    ),
                   ),
                 // Na penumbra o token mostra o meio sol.
                 if (band == 'dim')
@@ -1073,6 +1788,20 @@ class _TableViewState extends State<TableView> {
                 ),
               ],
             ),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: s.t('undo.action'),
+                onPressed: ctl.undoAction,
+                icon: const Icon(Icons.undo, size: 18),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: s.t('undo.turn'),
+                onPressed: ctl.undoTurn,
+                icon: const Icon(Icons.history, size: 18),
+              ),
+            ]),
           ],
         ],
       ),
@@ -1476,4 +2205,145 @@ class _HpRingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _HpRingPainter old) => old.ratio != ratio;
+}
+
+
+/// Alcance em volta de quem age (e a área, quando houver).
+class _TargetPainter extends CustomPainter {
+  _TargetPainter({
+    required this.map,
+    required this.actor,
+    required this.range,
+    this.areaCenter,
+    this.areaRadius = 0,
+    this.sightTo,
+    this.sightBlocked = false,
+  });
+  final Point<int>? sightTo;
+  final bool sightBlocked;
+  final TableMap map;
+  final MapToken actor;
+  final int range;
+  final Point<int>? areaCenter;
+  final int areaRadius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = map.center(actor.x, actor.y);
+    if (range > 0) {
+      final r = (range + 0.5) * cellSize;
+      canvas.drawCircle(c, r, Paint()..color = const Color(0x22FFD36B));
+      canvas.drawCircle(c, r, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = const Color(0xCCFFD36B));
+    }
+    final a = areaCenter;
+    if (a != null && areaRadius > 0) {
+      final ac = map.center(a.x, a.y);
+      final ar = (areaRadius + 0.5) * cellSize;
+      canvas.drawCircle(ac, ar, Paint()..color = const Color(0x44FF6B3D));
+      canvas.drawCircle(ac, ar, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..color = const Color(0xEEFF6B3D));
+    }
+    // Linha de visão pontilhada: branca livre, vermelha obstruída.
+    final to = sightTo;
+    if (to != null) {
+      final b = map.center(to.x, to.y);
+      final d = b - c;
+      final len = d.distance;
+      if (len > 1) {
+        final dir = d / len;
+        final paint = Paint()
+          ..strokeWidth = 3
+          ..strokeCap = StrokeCap.round
+          ..color = sightBlocked ? const Color(0xFFFF4B4B) : Colors.white;
+        for (var x = 0.0; x < len; x += 14) {
+          canvas.drawLine(c + dir * x, c + dir * (x + 7 > len ? len : x + 7), paint);
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TargetPainter old) =>
+      old.actor.x != actor.x ||
+      old.actor.y != actor.y ||
+      old.range != range ||
+      old.areaCenter != areaCenter ||
+      old.areaRadius != areaRadius ||
+      old.sightTo != sightTo ||
+      old.sightBlocked != sightBlocked;
+}
+
+
+/// Texto de dano/cura que sobe devagar a partir do centro do token e some.
+/// [crit] aparece por cima, em vermelho forte com brilho.
+class FloatingCombatText extends StatefulWidget {
+  const FloatingCombatText({super.key, required this.text, required this.color, this.crit});
+  final String text;
+  final Color color;
+  final String? crit;
+
+  static const duration = Duration(milliseconds: 2600);
+
+  @override
+  State<FloatingCombatText> createState() => _FloatingCombatTextState();
+}
+
+class _FloatingCombatTextState extends State<FloatingCombatText> with SingleTickerProviderStateMixin {
+  late final AnimationController _a = AnimationController(vsync: this, duration: FloatingCombatText.duration)..forward();
+
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _a,
+      builder: (context, _) {
+        final v = Curves.easeOut.transform(_a.value);
+        if (_a.isCompleted) return const SizedBox.shrink();
+        return Transform.translate(
+          offset: Offset(0, -60 * v),
+          child: Opacity(
+            opacity: (1 - _a.value).clamp(0.0, 1.0),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (widget.crit != null)
+                Text(
+                  widget.crit!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFFFF1E1E),
+                    shadows: [
+                      Shadow(color: Color(0xFFFF5A5A), blurRadius: 12),
+                      Shadow(color: Color(0xFFFF0000), blurRadius: 22),
+                      Shadow(color: Colors.black, blurRadius: 2),
+                    ],
+                  ),
+                ),
+              if (widget.text.isNotEmpty)
+                Text(
+                  widget.text,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w900,
+                    color: widget.color,
+                    shadows: const [Shadow(color: Colors.black, blurRadius: 4), Shadow(color: Colors.black, blurRadius: 1)],
+                  ),
+                ),
+            ]),
+          ),
+        );
+      },
+    );
+  }
 }

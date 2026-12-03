@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.5.0.0
+
+### Principais adições
+- **Modos de turno e combate:**
+  - Em turnos, os jogadores rolam iniciativa e NPCs, criaturas e objetos agem juntos no turno do **Mundo**; sem jogadores, o mestre pula a vez.
+  - Em combate, só quem entrou na luta participa. Fora da sua vez, o jogador não mexe no token nem na hotbar.
+- **Ataques com alvo:** o alcance aparece em volta do token. O 1º clique destaca o alvo e mostra a chance de acerto (vermelho até 30%, branco até 70%, verde até 95%). O 2º clique rola contra a CA, mostra o dano e tira os PV do alvo.
+- **Magias com alvo e área:** a área fica destacada e cada criatura dentro dela faz a salvaguarda. Ataques mágicos rolam contra a CA e curas devolvem PV. Dados de área, salvaguarda, ataque e dano foram adicionados às magias dos 3 sistemas.
+- **Hotbar nova:**
+  - Botões com ícone e moldura por tipo: azul magia, vermelho ataque, amarelo classe, claro comum, cinza indisponível.
+  - Passar o mouse mostra o nome; segurar mostra o resumo, e nas magias o pop-up completo.
+- **Ações sempre à vista:** os ícones de ação, ação bônus e reação ficam ao lado do relógio. Na exploração, as ações gastas voltam a cada 6 segundos e o relógio pisca ao reiniciar.
+- **Contador de movimento:** em turnos e combate, ele substitui o relógio e o token não anda além do que resta. No PF2e e no SF2e, o movimento vem da ação Passada. Segurar o contador abre as regras de movimento.
+- **Criaturas do mestre no combate:**
+  - Elas andam só o deslocamento delas, gastam ações e atacam com alvo.
+  - Passam a vez para o próximo da iniciativa.
+  - No modo turnos, agem no turno do Mundo, que espera o mestre encerrar.
+- **Linha de visão:** uma linha pontilhada liga quem ataca ao alvo e fica vermelha quando algo sólido atrapalha. Ataques e magias que pedem visão não podem ser confirmados assim.
+- **Iniciativa viva:** quem morre sai da ordem; quem volta à vida entra no fim.
+- **Texto flutuante** sobre o token atingido: o dano sobe devagar na cor do tipo (branco comum, laranja fogo, rosa psíquico...), e "CRÍTICO!" ou "ERRO CRÍTICO!" aparece em vermelho com brilho.
+- **Flanqueio no PF2e/SF2e:** dois inimigos em lados opostos deixam o alvo desprevenido (-2 na CA) automaticamente.
+- **Habilidades de classe descritivas:** em vez de ir para o histórico, abrem um pop-up explicando a habilidade. Se ela custa ação, ação bônus ou reação, um botão com o ícone do custo gasta o recurso. Efeitos que a ficha entende (vantagem, bônus na CA, +dano corpo a corpo, como na Fúria) entram depois que o mestre aprova.
+- **Esconder-se:**
+  - A ação deixa o jogador "escondendo": quem está escondido não entra quando o combate começa e tem vantagem nos ataques.
+  - Ao entrar no campo de visão de uma criatura, rola Furtividade contra a Percepção dela. Na penumbra sem visão noturna, ela rola com desvantagem; no escuro, não vê.
+  - Visto ou depois de atacar, o jogador entra no fim da iniciativa.
+  - Enquanto escondido, o botão Esconder-se vira **Revelar-se**.
+- **Ataque surpresa:** atingir uma criatura hostil fora do combate avisa o mestre, que pode iniciar o combate. Se o atacante estava escondido, as criaturas hostis perto ficam surpresas e passam o 1º turno sem ações nem movimento. Quem surpreendeu rola a iniciativa com vantagem. Errar o ataque surpresa também avisa o mestre, mas sem surpresa.
+- **Desfazer:** o jogador desfaz a própria última ação (devolve o gasto); o mestre desfaz a última ação ou o último turno inteiro.
+
+### Outras adições
+- **Confirmação do alvo** mostra só a % de acerto, com seta verde para vantagem e vermelha para desvantagem; a vantagem entra na rolagem.
+- **Ataques múltiplos no PF2e/SF2e:** a penalidade é aplicada sozinha pelo número de ataques já feitos, sem escolher o Golpe.
+- **Ações só gastam quando feitas:** cancelar ou trocar o alvo devolve a ação, o espaço de magia e os usos do item (o movimento já andado não volta).
+- **Desprevenido à vista:** "!" amarelo no canto superior esquerdo do token, e o mestre liga/desliga desprevenido e as outras condições direto na hotbar da criatura.
+- NPCs que entram em combate perdem o caminho programado.
+- Ícones auxiliares com o mesmo tamanho do principal, na frente ou atrás dele, com 50% ou 100% de opacidade (campos `auxBehind` e `auxOpacity` no JSON).
+- **Pop-up de magia na ficha** (segurar ou tocar no "i"): custo, alcance, área, duração, ataque ou salvaguarda com o atributo, e o dano com a cor do tipo (fogo laranja etc.), também destacado no texto.
+- Criaturas do D&D 5e usam o modificador de atributo como salvaguarda quando o bestiário não traz o valor.
+- Rolagens com bônus negativo funcionam no combate.
+
 ## 1.4.2.0
 
 ### Principais adições

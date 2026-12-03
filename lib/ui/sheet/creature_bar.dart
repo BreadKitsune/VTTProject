@@ -6,6 +6,7 @@ import '../../rules/rules_engine.dart';
 import '../../table/table_map.dart';
 import '../bestiary_panel.dart';
 import '../theme.dart';
+import '../widgets/action_icon.dart';
 import 'action_bar.dart' show hotbarIcon;
 import 'character_sheet.dart' show signed;
 
@@ -21,7 +22,27 @@ class CreatureBar extends StatelessWidget {
     required this.onLog,
     required this.onChanged,
     required this.collapsible,
+    this.myTurn = true,
+    this.onEndTurn,
+    this.onStrike,
+    this.speedSquares = 6,
+    this.onBeforeAction,
   });
+
+  /// Antes de gastar algo (ponto para o mestre desfazer a ação).
+  final VoidCallback? onBeforeAction;
+
+  /// É a vez desta criatura (no modo turnos: o turno do Mundo).
+  final bool myTurn;
+
+  /// Passa a vez para o próximo da iniciativa.
+  final VoidCallback? onEndTurn;
+
+  /// Ataque com alvo na mesa (bônus já com a penalidade de ataques múltiplos).
+  final void Function(Map strike, int bonus, String label, VoidCallback refund)? onStrike;
+
+  /// Deslocamento em casas (a Passada do PF2e/SF2e dá isso de movimento).
+  final int speedSquares;
 
   final RulesEngine engine;
   final MapToken token;
@@ -41,6 +62,11 @@ class CreatureBar extends StatelessWidget {
 
   /// Gasta [n] ações (encontro). Falso se não houver.
   bool _spend(BuildContext context, Object? cost) {
+    if (!myTurn) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.strings.t('turn.notYours'))));
+      return false;
+    }
+    onBeforeAction?.call();
     if (mode == TableMode.exploration || cost == null || cost == 'free') return true;
     final id = cost is num ? 'action' : '$cost';
     final n = cost is num ? cost.toInt() : 1;
@@ -121,29 +147,27 @@ class CreatureBar extends StatelessWidget {
             st['kind'] == 'ranged' ? Icons.my_location : Icons.gavel,
             '${st['name']}',
             '${st['name']} ${signed(bonus)} · ${st['damage']}',
-            () async {
-              var n = 0;
-              if (paizo) {
-                final box = context.findRenderObject() as RenderBox;
-                final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
-                final pos = box.localToGlobal(Offset.zero, ancestor: overlay);
-                final pick = await showMenu<int>(
-                  context: context,
-                  position: RelativeRect.fromRect(pos & box.size, Offset.zero & overlay.size),
-                  items: [
-                    for (var i = 0; i < 3; i++)
-                      PopupMenuItem(
-                        value: i,
-                        child: Text(
-                            '${s.t('atk.strike', {'n': '${i + 1}'})}  ${signed(bonus - (agile ? 4 : 5) * i)}'),
-                      ),
-                  ],
-                );
-                if (pick == null) return;
-                n = pick;
+            () {
+              // Paizo: a penalidade de ataques múltiplos vem do nº de ataques já feitos.
+              final made = ((_used['strikes'] as num?) ?? 0).toInt();
+              final n = paizo ? made.clamp(0, 2) : 0;
+              final before = Map<String, dynamic>.from(_used);
+              void refund() {
+                final move = _used['moveLeft'];
+                _used
+                  ..clear()
+                  ..addAll(before);
+                if (move != null) _used['moveLeft'] = move;
+                onChanged();
               }
-              if (!context.mounted || !_spend(context, paizo ? 1 : 'action')) return;
+              if (!_spend(context, paizo ? 1 : 'action')) return;
+              _used['strikes'] = made + 1;
               final atk = bonus - (agile ? 4 : 5) * n;
+              if (onStrike != null) {
+                onStrike!(st, atk, '$name · ${st['name']}${n > 0 ? ' (${s.t('atk.strike', {'n': '${n + 1}'})})' : ''}', refund);
+                onChanged();
+                return;
+              }
               onRoll('$name · ${st['name']}', '1d20${atk >= 0 ? '+$atk' : '$atk'}');
               final dm = RegExp(r'\d+d\d+(?:\s*[+-]\s*\d+)?').firstMatch('${st['damage']}');
               if (dm != null) onRoll('$name · ${st['name']} (${s.t('bestiary.damage')})', dm[0]!.replaceAll(' ', ''));
@@ -170,6 +194,7 @@ class CreatureBar extends StatelessWidget {
       for (final a in engine.basicActions.where((a) => a['needsShield'] != true && a['roll'] == null))
         slot(hotbarIcon('${a['icon']}'), s.pick(a['name']), s.pick(a['description']), () {
           if (!_spend(context, a['cost'])) return;
+          if (paizo && a['id'] == 'stride') _used['moveLeft'] = ((_used['moveLeft'] as num?) ?? 0).toInt() + speedSquares;
           onLog({'label': '$name · ${s.pick(a['name'])}', 'expr': '', 'total': '⚡', 'detail': s.pick(a['description'])});
           onChanged();
         }),
@@ -203,39 +228,99 @@ class CreatureBar extends StatelessWidget {
           ),
         ),
       ),
+      // Condições da criatura (desprevenido etc.): o mestre vê e muda.
+      Builder(builder: (context) {
+        final conds = Map<String, dynamic>.from((cr['conditions'] as Map?) ?? const {});
+        final offGuard = ((conds['off_guard'] ?? 0) as num) > 0;
+        return Padding(
+          padding: const EdgeInsets.only(left: 4),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (engine.conditionDef('off_guard') != null)
+              Tooltip(
+                message: s.pick(engine.conditionDef('off_guard')!['name']),
+                child: IconButton(
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () {
+                    final c = Map<String, dynamic>.from((cr['conditions'] as Map?) ?? const {});
+                    if (offGuard) {
+                      c.remove('off_guard');
+                    } else {
+                      c['off_guard'] = 1;
+                    }
+                    cr['conditions'] = c;
+                    onChanged();
+                  },
+                  icon: Container(
+                    width: 22,
+                    height: 22,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: offGuard ? const Color(0xFFFFC233) : Colors.transparent,
+                      border: Border.all(color: const Color(0xFFFFC233)),
+                    ),
+                    child: Text('!',
+                        style: TextStyle(fontWeight: FontWeight.w900, color: offGuard ? Colors.black : const Color(0xFFFFC233))),
+                  ),
+                ),
+              ),
+            Tooltip(
+              message: [
+                s.t('sheet.conditions'),
+                for (final e in conds.entries)
+                  '${s.pick(engine.conditionDef(e.key)?['name'] ?? e.key)}${(e.value as num) > 1 ? ' ${e.value}' : ''}',
+              ].join('\n'),
+              child: IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _editConditions(context),
+                icon: Badge(
+                  isLabelVisible: conds.isNotEmpty,
+                  label: Text('${conds.length}'),
+                  child: const Icon(Icons.warning_amber, color: HubColors.ember),
+                ),
+              ),
+            ),
+          ]),
+        );
+      }),
       if (strikeSlots.isNotEmpty) ...[divider(), twoRows(strikeSlots)],
       if (abilitySlots.isNotEmpty) ...[divider(), twoRows(abilitySlots)],
       if (basics.isNotEmpty) ...[divider(), twoRows(basics)],
       if (mode != TableMode.exploration && actions.isNotEmpty) ...[
         divider(),
         Column(mainAxisSize: MainAxisSize.min, children: [
-          for (final a in actions)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(s.pick(a['name']), style: const TextStyle(fontSize: 10, color: HubColors.textMuted)),
-                const SizedBox(width: 4),
-                for (var i = 0; i < (a['perTurn'] as num).toInt(); i++)
-                  Container(
-                    width: 14,
-                    height: 14,
-                    margin: const EdgeInsets.symmetric(horizontal: 2),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: i < ((_used[a['id']] as num?) ?? 0) ? Colors.transparent : HubColors.gold,
-                      border: Border.all(color: HubColors.gold),
-                    ),
+          // Ações do turno sempre à vista e o movimento que resta.
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final a in actions)
+              for (var i = 0; i < (a['perTurn'] as num).toInt(); i++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 1),
+                  child: TurnResourceIcon(
+                    kind: a['id'] == 'reaction' ? 'reaction' : (a['id'] == 'bonus' ? 'bonus' : 'action'),
+                    available: i >= ((_used[a['id']] as num?) ?? 0),
+                    size: 20,
                   ),
-              ]),
-            ),
-          TextButton.icon(
-            onPressed: () {
-              _used.clear();
-              onChanged();
-            },
-            icon: const Icon(Icons.skip_next),
-            label: Text(s.t('bar.endTurn')),
-          ),
+                ),
+          ]),
+          const SizedBox(height: 4),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.directions_walk, size: 16, color: HubColors.textMuted),
+            const SizedBox(width: 4),
+            Text(s.t('move.squares', {'n': '${((_used['moveLeft'] as num?) ?? 0).toInt()}'}),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+          ]),
+          if (myTurn)
+            TextButton.icon(
+              onPressed: onEndTurn ??
+                  () {
+                    _used.clear();
+                    onChanged();
+                  },
+              icon: const Icon(Icons.skip_next),
+              label: Text(s.t('bar.endTurn')),
+            )
+          else
+            Text(s.t('turn.waitYourTurn'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
         ]),
       ],
     ];
@@ -257,6 +342,60 @@ class CreatureBar extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         child: Row(mainAxisSize: MainAxisSize.min, children: items),
       ),
+    );
+  }
+}
+
+extension on CreatureBar {
+  /// Lista de condições do sistema para ligar/desligar na criatura (as com
+  /// valor, como amedrontado 2, sobem e descem).
+  Future<void> _editConditions(BuildContext context) async {
+    final s = context.strings;
+    final defs = engine.system.conditions;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setD) {
+        final conds = Map<String, dynamic>.from((cr['conditions'] as Map?) ?? const {});
+        void set(String id, int v) {
+          if (v <= 0) {
+            conds.remove(id);
+          } else {
+            conds[id] = v;
+          }
+          cr['conditions'] = conds;
+          onChanged();
+          setD(() {});
+        }
+
+        return AlertDialog(
+          title: Text('${token.name} · ${s.t('sheet.conditions')}'),
+          content: SizedBox(
+            width: 380,
+            height: 420,
+            child: ListView(children: [
+              for (final d in defs)
+                Builder(builder: (_) {
+                  final id = '${d['id']}';
+                  final v = ((conds[id] ?? 0) as num).toInt();
+                  final valued = d['valued'] == true;
+                  return ListTile(
+                    dense: true,
+                    title: Text(s.pick(d['name'])),
+                    subtitle: Text(s.pick(d['description']), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    trailing: valued
+                        ? Row(mainAxisSize: MainAxisSize.min, children: [
+                            IconButton(icon: const Icon(Icons.remove), onPressed: v > 0 ? () => set(id, v - 1) : null),
+                            Text('$v'),
+                            IconButton(icon: const Icon(Icons.add), onPressed: () => set(id, v + 1)),
+                          ])
+                        : Switch(value: v > 0, onChanged: (on) => set(id, on ? 1 : 0)),
+                  );
+                }),
+            ]),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close')))],
+        );
+      }),
     );
   }
 }

@@ -1,15 +1,21 @@
 import 'dart:io';
 
+import 'dart:async';
+
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../combat/feature_effects.dart';
 import '../../core/l10n.dart';
+import '../../core/settings.dart';
 import '../../games/translations.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
 import '../items/item_editor.dart' show costLabel, itemIcon;
 import '../theme.dart';
 import '../widgets/rule_term.dart';
+import '../widgets/spell_details.dart';
+import '../widgets/action_icon.dart';
 import 'character_sheet.dart';
 
 /// Hotbar inferior central (estilo BG3) do personagem selecionado: retrato,
@@ -30,7 +36,28 @@ class ActionBar extends StatefulWidget {
     this.onLog,
     this.onOpenSheet,
     this.combat,
+    this.myTurn = true,
+    this.onEndTurn,
+    this.onCastSpell,
+    this.isDm = false,
+    this.onBeforeAction,
   });
+
+  /// O mestre usando a ficha: efeitos de habilidades valem na hora.
+  final bool isDm;
+
+  /// Mestre: antes de gastar algo (ponto para desfazer a ação).
+  final VoidCallback? onBeforeAction;
+
+  /// É a vez deste personagem (sempre verdadeiro na exploração).
+  final bool myTurn;
+
+  /// Encerra o turno (turnos/combate).
+  final VoidCallback? onEndTurn;
+
+  /// Magia lançada (depois de gastar espaço/ações): a mesa escolhe o alvo.
+  /// Devolve true quando a mesa cuidou da magia (alvo/área); senão, só registra.
+  final bool Function(Map<String, dynamic> spell, int? slotLevel, VoidCallback refund)? onCastSpell;
 
   /// Estado do combate da mesa (`order`, `current`, `round`) para o relógio.
   final Map<String, dynamic>? combat;
@@ -43,7 +70,8 @@ class ActionBar extends StatefulWidget {
   final bool collapsible;
 
   /// Rola um ataque com arma (acerto + dano + efeitos).
-  final void Function(Attack attack, String label) onAttack;
+  /// Ataque escolhido; [refund] devolve o gasto se o alvo for cancelado.
+  final void Function(Attack attack, String label, VoidCallback refund) onAttack;
 
   /// Registra no histórico da mesa (uso de ação, magia...).
   final void Function(Map<String, dynamic> entry)? onLog;
@@ -62,8 +90,62 @@ class _ActionBarState extends State<ActionBar> {
   String _tab = 'default';
   final _scroll = ScrollController();
 
+  Timer? _cycle;
+
+  /// Ponto de volta: ações, espaços/foco e usos do item como estão agora.
+  /// O movimento que já foi andado não volta.
+  VoidCallback _undoPoint([Map<String, dynamic>? item]) {
+    widget.onBeforeAction?.call(); // mestre: ponto para desfazer a ação
+    final c = widget.character;
+    final actions = Map.of(c.actionsUsed), slots = Map.of(c.slotsUsed);
+    final spent = item?['usesSpent'];
+    final copy = spent is Map ? Map<String, dynamic>.from(spent) : spent;
+    return () {
+      final move = c.actionsUsed['moveLeft'];
+      c.actionsUsed
+        ..clear()
+        ..addAll(actions);
+      if (move != null) c.actionsUsed['moveLeft'] = move;
+      c.slotsUsed
+        ..clear()
+        ..addAll(slots);
+      if (item != null) {
+        if (copy == null) {
+          item.remove('usesSpent');
+        } else {
+          item['usesSpent'] = copy;
+        }
+      }
+      widget.onChanged();
+    };
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _armCycle();
+  }
+
+  /// Na exploração, as ações gastas voltam a cada 6 s (no compasso do
+  /// relógio e das patrulhas: múltiplos de 6 s do relógio do sistema).
+  void _armCycle() {
+    _cycle?.cancel();
+    final wait = 6000 - DateTime.now().millisecondsSinceEpoch % 6000;
+    _cycle = Timer(Duration(milliseconds: wait), () {
+      if (!mounted) return;
+      final used = widget.character.actionsUsed;
+      if (widget.mode == TableMode.exploration && used.keys.any((k) => k != 'moveLeft' && (used[k] ?? 0) > 0)) {
+        used.removeWhere((k, _) => k != 'moveLeft');
+        _history.clear();
+        widget.onChanged();
+      }
+      _armCycle();
+    });
+  }
+
   @override
   void dispose() {
+    _cycle?.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -72,7 +154,15 @@ class _ActionBarState extends State<ActionBar> {
   void didUpdateWidget(covariant ActionBar old) {
     super.didUpdateWidget(old);
     if (old.collapsible != widget.collapsible) _open = !widget.collapsible;
+    // Novo turno: o que foi feito antes não se desfaz mais por aqui.
+    final key = '${widget.combat?['round']}/${widget.combat?['current']}';
+    if (key != _turnKey) {
+      _turnKey = key;
+      _history.clear();
+    }
   }
+
+  String? _turnKey;
 
   @override
   Widget build(BuildContext context) {
@@ -120,8 +210,27 @@ class _ActionBarState extends State<ActionBar> {
   }
 
   /// Gasta o custo no turno (fora da exploração). Falso se não há ações.
-  bool _spend(Object? cost) {
-    if (widget.mode == TableMode.exploration || cost == null || cost == 'free') return true;
+  /// Ações feitas neste turno/ciclo, da mais antiga à mais nova, para o
+  /// botão de desfazer do jogador.
+  final List<VoidCallback> _history = [];
+
+  bool _spend(Object? cost, {VoidCallback? undo}) {
+    if (undo != null) _lastPoint = undo;
+    final ok = _spendRaw(cost);
+    if (ok) _history.add(_lastPoint ?? () {});
+    _lastPoint = null;
+    return ok;
+  }
+
+  VoidCallback? _lastPoint;
+
+  bool _spendRaw(Object? cost) {
+    _lastPoint ??= _undoPoint();
+    if (!widget.myTurn) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.strings.t('turn.notYours'))));
+      return false;
+    }
+    if (cost == null || cost == 'free') return true;
     final c = widget.character;
     final defs = ((widget.engine.system.combat['actions'] as List?) ?? const []).whereType<Map>();
     final id = cost is num ? 'action' : '$cost';
@@ -164,31 +273,52 @@ class _ActionBarState extends State<ActionBar> {
     final s = context.strings;
     final e = widget.engine;
     final c = widget.character;
-    final actions = ((e.system.combat['actions'] as List?) ?? const [])
-        .whereType<Map>()
-        .where((a) => a['perTurn'] != null && a['id'] != 'map')
-        .toList();
 
     // Testes: atributos, iniciativa e salvaguardas num menu.
     final checks = _Slot(
       icon: Icons.casino,
+      spec: const ActionIconSpec('Dice'),
+      kind: ActionKind.basic,
       label: s.t('bar.checks'),
       tooltip: s.t('bar.checksHint'),
       onTap: () => _showChecks(context),
     );
 
     // Ações básicas do sistema.
+    final hidingNow = c.tags.contains('hiding');
     final basics = [
       for (final a in e.basicActions)
-        if (a['needsShield'] != true || e.hasShield(c))
+        if (a['id'] == 'hide' && hidingNow)
+          // Escondido: Esconder-se vira Revelar-se (sem custo).
+          _Slot(
+            icon: Icons.visibility,
+            spec: const ActionIconSpec('Person', aux: 'LowFog'),
+            kind: ActionKind.basic,
+            label: s.t('hide.reveal'),
+            tooltip: s.t('hide.revealTip'),
+            onTap: () {
+              c.tags.remove('hiding');
+              _logUse(s.t('hide.reveal'), null, s.t('hide.revealTip'));
+              widget.onChanged();
+            },
+          )
+        else if (a['needsShield'] != true || e.hasShield(c))
           _Slot(
             icon: hotbarIcon('${a['icon']}'),
+            spec: iconFor(Map<String, dynamic>.from(a), kind: ActionKind.basic),
+            kind: ActionKind.basic,
             label: s.pick(a['name']),
             tooltip: '${s.pick(a['name'])} · ${costLabel(s, e, a['cost'])}\n${s.pick(a['description'])}',
             cost: a['cost'],
             runeModel: e.runeModel,
             onTap: () {
               if (!_spend(a['cost'])) return;
+              // Esconder-se: fica "escondendo" até ser visto ou sair.
+              if (a['id'] == 'hide') c.tags.add('hiding');
+              // Passada (andar é uma ação): dá o deslocamento para usar no turno.
+              if (e.runeModel && a['id'] == 'stride') {
+                c.actionsUsed['moveLeft'] = (c.actionsUsed['moveLeft'] ?? 0) + _speedSquares;
+              }
               final line = _rollFor(a['roll'] as Map?);
               if (line != null) {
                 widget.onRoll(s.pick(a['name']), line);
@@ -229,6 +359,8 @@ class _ActionBarState extends State<ActionBar> {
         else
           _Slot(
             icon: Icons.bolt,
+            spec: iconFor(Map<String, dynamic>.from(g), kind: ActionKind.item),
+            kind: ActionKind.item,
             label: '${g['name']}',
             badge: itemIcon(item),
             tooltip: '${g['name']} · ${costLabel(s, e, g['cost'])}\n${g['description'] ?? ''}\n(${item['name']})'
@@ -261,16 +393,16 @@ class _ActionBarState extends State<ActionBar> {
       for (final f in e.featuresFor(c, entry)) {
         final name = s.pick(f['name']);
         final desc = s.pick(f['description']);
+        final isAggressive = aggressive.hasMatch('${originalText(f['name'])} $name');
         final slot = _Slot(
           icon: Icons.star_outline,
+          spec: iconFor(Map<String, dynamic>.from(f), kind: isAggressive ? ActionKind.attack : ActionKind.classAction),
+          kind: isAggressive ? ActionKind.attack : ActionKind.classAction,
           label: name,
           tooltip: '$name\n$desc',
-          onTap: () {
-            _logUse(name, null, desc);
-            widget.onChanged();
-          },
+          onTap: () => _featurePopup(context, Map<String, dynamic>.from(f), name, desc),
         );
-        if (aggressive.hasMatch('${originalText(f['name'])} $name')) {
+        if (isAggressive) {
           aggressiveFeats.add(slot);
         } else {
           classFeats.add(slot);
@@ -315,19 +447,6 @@ class _ActionBarState extends State<ActionBar> {
           ],
         );
 
-    final turn = widget.mode != TableMode.exploration && actions.isNotEmpty
-        ? Column(mainAxisSize: MainAxisSize.min, children: [
-            for (final a in actions) _ActionPips(def: a, character: c, onChanged: widget.onChanged),
-            TextButton.icon(
-              onPressed: () {
-                c.actionsUsed.clear();
-                widget.onChanged();
-              },
-              icon: const Icon(Icons.skip_next),
-              label: Text(s.t('bar.endTurn')),
-            ),
-          ])
-        : null;
 
     final groups = <Widget>[
       if (_tab == 'default') ...[
@@ -335,7 +454,6 @@ class _ActionBarState extends State<ActionBar> {
         _TwoRows(children: basics),
         if (byLevel[0] != null) titled(s.t('spell.cantrips'), byLevel[0]!),
         if (granted.isNotEmpty) _TwoRows(children: granted),
-        ?turn,
       ],
       if (_tab == 'attacks') ...[
         _TwoRows(children: [...attacks, ?unarmedSlot]),
@@ -388,24 +506,17 @@ class _ActionBarState extends State<ActionBar> {
       ),
       // Barra de rolagem embaixo: com muitas magias (1º ao 9º círculo) a
       // hotbar passa da largura da tela.
-      child: Scrollbar(
-        controller: _scroll,
-        thumbVisibility: true,
-        child: SingleChildScrollView(
-          controller: _scroll,
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              for (var k = 0; k < groups.length; k++) ...[if (k > 0) const _Divider(), groups[k]],
-            ],
-          ),
-        ),
-      ),
+      child: widget.myTurn
+          ? _scrolling(groups)
+          : Stack(alignment: Alignment.center, children: [
+              IgnorePointer(child: Opacity(opacity: 0.35, child: _scrolling(groups))),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)),
+                child: Text(s.t('turn.waitYourTurn'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ]),
     );
-
     return Padding(
       key: const ValueKey('open'),
       padding: const EdgeInsets.only(top: 6),
@@ -425,9 +536,245 @@ class _ActionBarState extends State<ActionBar> {
             ]),
           ),
           const SizedBox(width: 6),
-          TurnClock(mode: widget.mode, combat: widget.combat, characterName: c.name),
+          Column(mainAxisSize: MainAxisSize.min, children: [
+            if (c.activeEffects.isNotEmpty || c.tags.contains('hiding')) _effectsChips(context),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              _resources(context),
+              if (_history.isNotEmpty)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: s.t('undo.myAction'),
+                  onPressed: () {
+                    _history.removeLast()();
+                    setState(() {});
+                  },
+                  icon: const Icon(Icons.undo, size: 18),
+                ),
+            ]),
+            const SizedBox(height: 4),
+            GestureDetector(
+              onLongPress: () => _showMovementRules(context),
+              child: widget.mode == TableMode.exploration
+                  ? TurnClock(mode: widget.mode, combat: widget.combat, characterName: c.name)
+                  : _MovementCounter(engine: e, character: c, grantByAction: e.runeModel),
+            ),
+            if (widget.mode != TableMode.exploration && widget.myTurn && widget.onEndTurn != null)
+              TextButton.icon(
+                onPressed: widget.onEndTurn,
+                icon: const Icon(Icons.skip_next, size: 18),
+                label: Text(s.t('bar.endTurn')),
+              ),
+          ]),
         ],
       ),
+    );
+  }
+
+
+  Widget _scrolling(List<Widget> groups) => Scrollbar(
+    controller: _scroll,
+    thumbVisibility: true,
+    child: SingleChildScrollView(
+      controller: _scroll,
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (var k = 0; k < groups.length; k++) ...[if (k > 0) const _Divider(), groups[k]],
+        ],
+      ),
+    ),
+  );
+
+  int get _speedSquares {
+    final speed = widget.engine.derived(widget.character)['speed'] ?? 0;
+    final grid = (widget.engine.system.mapOf('movement')['gridSquare'] as num?) ?? 1.5;
+    return (speed / grid).floor();
+  }
+
+  /// Ações do turno sempre à vista: ação (verde), ação bônus (amarela) e
+  /// reação (laranja). Apagadas quando gastas.
+  Widget _resources(BuildContext context) {
+    final defs = ((widget.engine.system.combat['actions'] as List?) ?? const [])
+        .whereType<Map>()
+        .where((a) => a['perTurn'] != null && a['id'] != 'map')
+        .toList();
+    final c = widget.character;
+    return Tooltip(
+      message: defs.map((d) => '${context.strings.pick(d['name'])}: ${(d['perTurn'] as num).toInt() - (c.actionsUsed['${d['id']}'] ?? 0)}').join('\n'),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final d in defs)
+          for (var i = 0; i < (d['perTurn'] as num).toInt(); i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 1),
+              child: TurnResourceIcon(
+                kind: d['id'] == 'reaction' ? 'reaction' : (d['id'] == 'bonus' ? 'bonus' : 'action'),
+                available: i >= (c.actionsUsed['${d['id']}'] ?? 0),
+                size: 20,
+              ),
+            ),
+      ]),
+    );
+  }
+
+  /// Segurar o relógio/contador: a página de regras de movimento do sistema.
+  Future<void> _showMovementRules(BuildContext context) async {
+    final s = context.strings;
+    final refs = widget.engine.system.listOf('rulesReference');
+    final entry = refs.where((r) => r['id'] == 'movement').firstOrNull ??
+        refs.where((r) => r['id'] == 'basic').firstOrNull ??
+        refs.where((r) => r['id'] == 'combat').firstOrNull;
+    if (entry == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.pick(entry['name'])),
+        content: SizedBox(
+          width: 460,
+          child: SingleChildScrollView(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (final it in ((entry['entries'] as List?) ?? const []).whereType<Map>()) ...[
+                Text(s.pick(it['name']), style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
+                Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(s.pick(it['text']))),
+              ],
+            ]),
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close')))],
+      ),
+    );
+  }
+
+  /// Habilidade de classe descritiva: explica como funciona e, se custar
+  /// ação/ação bônus/reação, um botão com o ícone do custo gasta o recurso.
+  /// Efeitos que a ficha entende (vantagem, bônus) entram com a aprovação do
+  /// mestre.
+  Future<void> _featurePopup(BuildContext context, Map<String, dynamic> f, String name, String desc) async {
+    final s = context.strings;
+    final e = widget.engine;
+    final c = widget.character;
+    final text = '${originalText(f['description'])} $desc';
+    final cost = featureCost(f, text, paizo: e.runeModel);
+    final effects = featureEffects(f, text);
+    final pt = s.language.name == 'pt';
+    final active = c.activeEffects.any((x) => x['name'] == name);
+
+    void use() {
+      if (cost != null && !_spend(cost)) return;
+      _logUse(name, cost, desc);
+      if (effects != null && !active) {
+        c.activeEffects.add({
+          'id': '${DateTime.now().microsecondsSinceEpoch}',
+          'name': name,
+          'effects': effects,
+          'pending': !widget.isDm,
+        });
+        if (!widget.isDm) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.t('feat.askedDm'))));
+        }
+      }
+      widget.onChanged();
+    }
+
+    Widget costIcon() {
+      if (cost is num) {
+        return Row(mainAxisSize: MainAxisSize.min, children: [
+          for (var i = 0; i < cost.toInt(); i++) const TurnResourceIcon(kind: 'action', available: true, size: 20),
+        ]);
+      }
+      return TurnResourceIcon(kind: cost == 'reaction' ? 'reaction' : (cost == 'bonus' ? 'bonus' : 'action'), available: true, size: 20);
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(children: [
+          ActionIcon(spec: iconFor(f, kind: ActionKind.classAction), kind: ActionKind.classAction, size: 40),
+          const SizedBox(width: 10),
+          Expanded(child: Text(name)),
+        ]),
+        content: SizedBox(
+          width: 440,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(desc, style: const TextStyle(height: 1.4)),
+              if (effects != null) ...[
+                const SizedBox(height: 10),
+                Text(s.t('feat.effects'), style: const TextStyle(fontWeight: FontWeight.w800, color: HubColors.gold)),
+                for (final l in describeEffects(effects, pt: pt)) Text('• $l'),
+                if (!widget.isDm)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(s.t('feat.needsDm'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+                  ),
+              ],
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close'))),
+          if (active)
+            TextButton(
+              onPressed: () {
+                c.activeEffects.removeWhere((x) => x['name'] == name);
+                widget.onChanged();
+                Navigator.pop(ctx);
+              },
+              child: Text(s.t('feat.end')),
+            ),
+          if (cost != null || (effects != null && !active))
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.pop(ctx);
+                use();
+              },
+              icon: cost == null ? const Icon(Icons.play_arrow) : costIcon(),
+              label: Text(cost == null ? s.t('feat.activate') : '${s.t('feat.use')} · ${costLabel(s, e, cost)}'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Efeitos de habilidades em uso (ampulheta = esperando o mestre).
+  Widget _effectsChips(BuildContext context) {
+    final c = widget.character;
+    final s = context.strings;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 180),
+      child: Wrap(spacing: 4, runSpacing: 2, children: [
+        if (c.tags.contains('hiding'))
+          Tooltip(
+            message: s.t('hide.tip'),
+            child: InputChip(
+              visualDensity: VisualDensity.compact,
+              avatar: const Icon(Icons.visibility_off, size: 14),
+              label: Text(s.t('hide.hiding'), style: const TextStyle(fontSize: 11)),
+              onDeleted: () {
+                c.tags.remove('hiding');
+                widget.onChanged();
+              },
+            ),
+          ),
+        for (final fx in c.activeEffects)
+          Tooltip(
+            message: [
+              if (fx['pending'] == true) s.t('feat.pending'),
+              ...describeEffects(Map<String, dynamic>.from((fx['effects'] as Map?) ?? const {}), pt: s.language.name == 'pt'),
+            ].join('\n'),
+            child: InputChip(
+              visualDensity: VisualDensity.compact,
+              avatar: Icon(fx['pending'] == true ? Icons.hourglass_top : Icons.bolt, size: 14),
+              label: Text('${fx['name']}', style: const TextStyle(fontSize: 11)),
+              onDeleted: () {
+                c.activeEffects.remove(fx);
+                widget.onChanged();
+              },
+            ),
+          ),
+      ]),
     );
   }
 
@@ -448,7 +795,6 @@ class _ActionBarState extends State<ActionBar> {
   }
 
   Widget _attackSlot(BuildContext context, Map<String, dynamic> w, String hand, IconData icon, Object cost) {
-    final s = context.strings;
     final e = widget.engine;
     final c = widget.character;
     final first = e.attack(c, w);
@@ -456,6 +802,8 @@ class _ActionBarState extends State<ActionBar> {
     return Builder(builder: (context) {
       return _Slot(
         icon: icon,
+        spec: iconFor({...w, ...first.base, 'name': w['name']}, kind: ActionKind.attack, ranged: first.base['ranged'] == true),
+        kind: ActionKind.attack,
         label: name,
         value: signed(first.line.total),
         hot: first.line.affectedByCondition,
@@ -463,34 +811,19 @@ class _ActionBarState extends State<ActionBar> {
         cost: cost,
         runeModel: e.runeModel,
         onTap: () async {
+          final refund = _undoPoint();
           if (!e.runeModel) {
-            if (!_spend(cost)) return;
-            widget.onAttack(first, name);
+            if (!_spend(cost, undo: refund)) return;
+            widget.onAttack(first, name, refund);
             widget.onChanged();
             return;
           }
-          // Paizo: o nº do Golpe no turno define a penalidade de ataques múltiplos.
+          // Paizo: a penalidade de ataques múltiplos vem sozinha pelo nº de
+          // ataques já feitos (no turno, ou no ciclo de 6 s na exploração).
           final made = c.actionsUsed['strikes'] ?? 0;
-          final box = context.findRenderObject() as RenderBox;
-          final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
-          final pos = box.localToGlobal(Offset.zero, ancestor: overlay);
-          final strike = await showMenu<int>(
-            context: context,
-            position: RelativeRect.fromRect(pos & box.size, Offset.zero & overlay.size),
-            items: [
-              for (var i = 0; i < 3; i++)
-                PopupMenuItem(
-                  value: i,
-                  child: Text(
-                    '${s.t('atk.strike', {'n': '${i + 1}'})}  ${signed(e.attack(c, w, strike: i).line.total)}',
-                    style: TextStyle(fontWeight: i == made.clamp(0, 2) ? FontWeight.w800 : null),
-                  ),
-                ),
-            ],
-          );
-          if (strike == null || !_spend(cost)) return;
-          if (widget.mode != TableMode.exploration) c.actionsUsed['strikes'] = made + 1;
-          widget.onAttack(e.attack(c, w, strike: strike), name);
+          if (!_spend(cost, undo: refund)) return;
+          c.actionsUsed['strikes'] = made + 1;
+          widget.onAttack(e.attack(c, w, strike: made.clamp(0, 2)), name, refund);
           widget.onChanged();
         },
       );
@@ -509,6 +842,9 @@ class _ActionBarState extends State<ActionBar> {
         (grant != null && grant['uses'] != null && _usesLeft(fromItem!, grant) <= 0);
     return _Slot(
       icon: level == 0 ? Icons.auto_awesome : Icons.auto_fix_high,
+      spec: iconFor(sp, kind: ActionKind.spell),
+      kind: dim ? ActionKind.unavailable : ActionKind.spell,
+      onLongPress: () => showSpellDetails(context, e, sp),
       color: const Color(0xFF9B7BFF),
       label: s.pick(sp['name']),
       value: level == 0 ? null : '$level',
@@ -529,6 +865,11 @@ class _ActionBarState extends State<ActionBar> {
           return;
         }
         int? used;
+        if (!widget.myTurn) {
+          messenger?.showSnackBar(SnackBar(content: Text(s.t('turn.notYours'))));
+          return;
+        }
+        final refund = _undoPoint(fromItem);
         if (fromItem == null && level > 0) {
           used = e.useSlot(c, level);
           if (used == null) {
@@ -536,8 +877,15 @@ class _ActionBarState extends State<ActionBar> {
             return;
           }
         }
-        if (!_spend(cost)) return;
+        if (!_spend(cost, undo: refund)) {
+          refund(); // sem ações: o espaço de magia volta
+          return;
+        }
         if (grant != null) _consumeUse(fromItem!, grant);
+        if (widget.onCastSpell?.call(sp, used, refund) == true) {
+          widget.onChanged();
+          return;
+        }
         widget.onLog?.call({
           'label': '${c.name} · ${s.pick(sp['name'])}',
           'expr': level == 0
@@ -665,8 +1013,14 @@ class _Slot extends StatelessWidget {
     this.dim = false,
     this.badge,
     this.color = HubColors.gold,
+    this.spec,
+    this.kind = ActionKind.basic,
+    this.onLongPress,
   });
 
+  final ActionIconSpec? spec;
+  final ActionKind kind;
+  final VoidCallback? onLongPress;
   final IconData icon;
   final String label;
   final String tooltip;
@@ -685,15 +1039,54 @@ class _Slot extends StatelessWidget {
     final pips = cost is num ? (cost as num).toInt() : 0;
     return Padding(
       padding: const EdgeInsets.all(2),
+      // Passar o mouse mostra só o nome; segurar mostra o resumo da ação.
       child: Tooltip(
-        message: tooltip,
+        message: label,
         waitDuration: const Duration(milliseconds: 300),
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
           onTap: onTap,
+          onLongPress: onLongPress ??
+              () => showDialog<void>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: Row(children: [
+                        if (spec != null) ActionIcon(spec: spec!, kind: kind, size: 40),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(label)),
+                      ]),
+                      content: SizedBox(width: 380, child: Text(tooltip)),
+                      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.strings.t('common.close')))],
+                    ),
+                  ),
           child: Opacity(
             opacity: dim ? 0.4 : 1,
-            child: Container(
+            child: spec != null
+                ? Stack(children: [
+                    ActionIcon(spec: spec!, kind: dim ? ActionKind.unavailable : kind),
+                    if (value != null)
+                      Positioned(
+                        left: 3,
+                        bottom: 2,
+                        child: Text(value!,
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                                color: hot ? HubColors.ember : Colors.white,
+                                shadows: const [Shadow(blurRadius: 3)])),
+                      ),
+                    if (badge != null) Positioned(left: 3, top: 3, child: Icon(badge, size: 12, color: Colors.white70)),
+                    if (runeModel && (pips > 0 || cost == 'reaction'))
+                      Positioned(
+                        right: 3,
+                        top: 3,
+                        child: Row(children: [
+                          for (var i = 0; i < (cost == 'reaction' ? 1 : pips); i++)
+                            TurnResourceIcon(kind: cost == 'reaction' ? 'reaction' : 'action', available: true, size: 10),
+                        ]),
+                      ),
+                  ])
+                : Container(
               width: 52,
               height: 52,
               decoration: BoxDecoration(
@@ -854,7 +1247,10 @@ class _TurnClockState extends State<TurnClock> with SingleTickerProviderStateMix
     final current = order.isEmpty ? null : order[((widget.combat?['current'] as int?) ?? 0).clamp(0, order.length - 1)];
     final round = (widget.combat?['round'] as int?) ?? 1;
     final mine = current != null && '${current['name']}' == widget.characterName;
-    final value = explore ? TurnClock.phase() : (order.isEmpty ? 0.0 : (((widget.combat?['current'] as int?) ?? 0) + 1) / order.length);
+    final phase = TurnClock.phase();
+    final value = explore ? phase : (order.isEmpty ? 0.0 : (((widget.combat?['current'] as int?) ?? 0) + 1) / order.length);
+    // Pisca no fim da volta (o "turno" de exploração reinicia).
+    final flash = explore && phase < 0.08;
     return Tooltip(
       message: explore ? s.t('clock.exploreHint') : s.t('clock.combatHint', {'round': '$round', 'name': '${current?['name'] ?? '—'}'}),
       child: SizedBox(
@@ -865,8 +1261,8 @@ class _TurnClockState extends State<TurnClock> with SingleTickerProviderStateMix
             child: CircularProgressIndicator(
               value: value,
               strokeWidth: 5,
-              color: explore ? HubColors.gold : (mine ? const Color(0xFF4CD964) : HubColors.ember),
-              backgroundColor: Colors.black54,
+              color: flash ? Colors.white : (explore ? HubColors.gold : (mine ? const Color(0xFF4CD964) : HubColors.ember)),
+              backgroundColor: flash ? Colors.white54 : Colors.black54,
             ),
           ),
           Container(
@@ -945,53 +1341,6 @@ class _SlotButton extends StatelessWidget {
             ]),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ActionPips extends StatelessWidget {
-  const _ActionPips({required this.def, required this.character, required this.onChanged});
-  final Map def;
-  final Character character;
-  final VoidCallback onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.strings;
-    final id = def['id'] as String;
-    final total = (def['perTurn'] as num).toInt();
-    final used = character.actionsUsed[id] ?? 0;
-    return RuleTooltip(
-      title: s.pick(def['name']),
-      explanation: s.pick(def['description']),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(s.pick(def['name']), style: const TextStyle(fontSize: 10, color: HubColors.textMuted)),
-          const SizedBox(height: 4),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            for (var i = 0; i < total; i++)
-              GestureDetector(
-                onTap: () {
-                  // Clicar num marcador disponível gasta; num gasto, devolve.
-                  character.actionsUsed[id] = i < used ? i : i + 1;
-                  onChanged();
-                },
-                child: Container(
-                  width: 18,
-                  height: 18,
-                  margin: const EdgeInsets.symmetric(horizontal: 2),
-                  decoration: BoxDecoration(
-                    shape: id == 'reaction' ? BoxShape.rectangle : BoxShape.circle,
-                    borderRadius: id == 'reaction' ? BorderRadius.circular(4) : null,
-                    color: i < used ? Colors.transparent : HubColors.gold,
-                    border: Border.all(color: HubColors.gold),
-                  ),
-                ),
-              ),
-          ]),
-        ]),
       ),
     );
   }
@@ -1149,5 +1498,44 @@ class _RankSelector extends StatelessWidget {
           ),
         ),
     ]);
+  }
+}
+
+
+/// Contador de movimento (turnos/combate), no lugar do relógio: casas e
+/// metros que ainda dá para andar. No PF2e/SF2e, vem da ação Passada.
+class _MovementCounter extends StatelessWidget {
+  const _MovementCounter({required this.engine, required this.character, required this.grantByAction});
+  final RulesEngine engine;
+  final Character character;
+  final bool grantByAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final left = character.actionsUsed['moveLeft'] ?? 0;
+    final mv = engine.system.mapOf('movement');
+    final ft = AppSettingsScope.of(context).distanceUnit == 'ft';
+    final per = ft ? ((mv['gridSquareFeet'] as num?) ?? 5) : ((mv['gridSquare'] as num?) ?? 1.5);
+    final dist = left * per;
+    final distText = '${dist == dist.roundToDouble() ? dist.toInt() : dist.toStringAsFixed(1)} ${ft ? 'ft' : 'm'}';
+    return Tooltip(
+      message: s.t(grantByAction ? 'move.hintAction' : 'move.hint'),
+      child: Container(
+        width: 88,
+        height: 88,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: HubColors.panel,
+          border: Border.all(color: left > 0 ? const Color(0xFF6FE38A) : HubColors.ember, width: 3),
+        ),
+        alignment: Alignment.center,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.directions_walk, size: 20, color: left > 0 ? const Color(0xFF6FE38A) : HubColors.ember),
+          Text(distText, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+          Text(s.t('move.squares', {'n': '$left'}), style: const TextStyle(fontSize: 10, color: HubColors.textMuted)),
+        ]),
+      ),
+    );
   }
 }

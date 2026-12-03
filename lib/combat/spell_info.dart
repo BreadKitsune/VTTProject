@@ -1,0 +1,94 @@
+import 'package:material_ui/material_ui.dart';
+
+/// Leitura dos dados de combate de uma magia/ação, nos três sistemas:
+/// área, alcance, se é ataque ou salvaguarda (e qual) e o dano.
+class SpellInfo {
+  SpellInfo(this.data);
+  final Map<String, dynamic> data;
+
+  static String _text(Object? v) => v is Map ? '${v['en'] ?? v.values.first}' : '${v ?? ''}';
+
+  /// Rolagem de ataque (contra a CA do alvo).
+  bool get isAttack => data['attack'] == true;
+
+  /// Salvaguarda do alvo: id da defesa (fortitude/reflex/will ou str/dex...).
+  String? get saveId {
+    final s = data['save'];
+    if (s is Map) return '${s['defense'] ?? s['ability'] ?? ''}'.toLowerCase();
+    if (s is String && s.isNotEmpty) return s.toLowerCase();
+    return null;
+  }
+
+  /// Salvaguarda "básica" (Paizo) ou metade no sucesso (5e).
+  bool get halfOnSave {
+    final s = data['save'];
+    return s is Map && (s['basic'] == true || s['half'] == true);
+  }
+
+  String? get damageDice => (data['damage'] as Map?)?['dice'] as String?;
+  String? get damageType => (data['damage'] as Map?)?['type'] as String?;
+  String? get healDice => data['heal'] as String?;
+
+  /// Área: tipo (burst, cone, emanation, line, sphere...) e tamanho em pés.
+  String? get areaType => (data['area'] as Map?)?['type'] as String?;
+  int get areaFeet => ((data['area'] as Map?)?['feet'] as num?)?.toInt() ?? 0;
+  bool get hasArea => areaType != null && areaFeet > 0;
+
+  /// Área centrada em quem conjura (emanação, cone e linha saem do conjurador).
+  bool get areaFromSelf => const {'emanation', 'cone', 'line'}.contains(areaType);
+
+  /// Alcance em pés (0 = toque/pessoal). Lê "30 feet", "120 ft", "touch".
+  int get rangeFeet {
+    final r = _text(data['range']).toLowerCase();
+    if (r.contains('touch') || r.contains('toque')) return 5;
+    if (r.contains('self') || r.contains('pessoal')) return 0;
+    final m = RegExp(r'(\d+)\s*(feet|foot|ft|pés|pes)').firstMatch(r);
+    if (m != null) return int.parse(m.group(1)!);
+    if (r.contains('mile')) return 5280;
+    if (r.contains('sight') || r.contains('visão')) return 120;
+    return 30;
+  }
+
+  /// Precisa escolher um alvo (ataque, salvaguarda com alvo, ou área a distância).
+  bool get needsTarget => isAttack || saveId != null || damageDice != null || hasArea;
+}
+
+/// Cor de cada tipo de dano (para destacar nos textos e nos resultados).
+Color damageColor(String type) => switch (type.toLowerCase()) {
+      'fire' || 'fogo' || 'ígneo' => const Color(0xFFFF8A3D),
+      'cold' || 'frio' => const Color(0xFF7FD3FF),
+      'electricity' || 'lightning' || 'elétrico' || 'eletricidade' || 'relâmpago' => const Color(0xFFFFE45C),
+      'acid' || 'ácido' => const Color(0xFF9BE15D),
+      'poison' || 'veneno' => const Color(0xFF6CC24A),
+      'sonic' || 'thunder' || 'sônico' || 'trovão' => const Color(0xFFB6A3FF),
+      'force' || 'força' => const Color(0xFFD7B8FF),
+      'mental' || 'psychic' || 'psíquico' => const Color(0xFFFF7FD1),
+      'necrotic' || 'void' || 'negative' || 'necrótico' || 'vazio' => const Color(0xFF9E8FB2),
+      'radiant' || 'vitality' || 'positive' || 'radiante' || 'vital' => const Color(0xFFFFF1A8),
+      'spirit' || 'espiritual' => const Color(0xFFA8E6E1),
+      'bleed' || 'sangramento' => const Color(0xFFE0474C),
+      _ => const Color(0xFFFFFFFF), // físicos e comuns: branco
+    };
+
+const damageWords = {
+  'fire': 'fogo', 'cold': 'frio', 'electricity': 'eletricidade', 'lightning': 'relâmpago', 'acid': 'ácido', 'poison': 'veneno',
+  'sonic': 'sônico', 'thunder': 'trovão', 'force': 'força', 'mental': 'mental', 'psychic': 'psíquico', 'necrotic': 'necrótico',
+  'void': 'vazio', 'negative': 'negativo', 'radiant': 'radiante', 'vitality': 'vital', 'positive': 'positivo', 'spirit': 'espiritual',
+  'bleed': 'sangramento', 'slashing': 'cortante', 'piercing': 'perfurante', 'bludgeoning': 'contundente',
+};
+
+/// Texto com os tipos de dano destacados nas cores deles.
+TextSpan highlightDamage(String text, TextStyle base) {
+  final words = {...damageWords.keys, ...damageWords.values}.toList()..sort((a, b) => b.length.compareTo(a.length));
+  final re = RegExp('\\b(${words.map(RegExp.escape).join('|')})\\b', caseSensitive: false);
+  final spans = <TextSpan>[];
+  var last = 0;
+  for (final m in re.allMatches(text)) {
+    if (m.start > last) spans.add(TextSpan(text: text.substring(last, m.start)));
+    final w = m.group(0)!;
+    spans.add(TextSpan(text: w, style: TextStyle(color: damageColor(w), fontWeight: FontWeight.w700)));
+    last = m.end;
+  }
+  if (last < text.length) spans.add(TextSpan(text: text.substring(last)));
+  return TextSpan(style: base, children: spans);
+}

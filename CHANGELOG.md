@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.4.0.0
+
+### Principais adições
+- **Multiplayer pela internet sem servidor nem VPN:** o jogador entra só com o código e a senha da partida.
+  - O app procura primeiro na rede local e, se não achar, pela internet.
+  - Pela internet, usa a rede pública de pares do BitTorrent (a "DHT") só para os computadores se encontrarem pelo código. Depois os dois abrem o caminho nos roteadores ao mesmo tempo ("hole punching") e conversam direto.
+  - Os dados vão por um túnel UDP próprio, com entrega confiável e criptografia (ChaCha20-Poly1305) com o código e a senha da partida.
+  - A janela "Abrir partida" mostra se a conexão direta está pronta.
+- **Criação de personagem em etapas:**
+  - Nome, com um botão de dado para nome aleatório. A lista de nomes é editável em `Documentos/HubAugusto/names.json`.
+  - Raça e sub-raça/herança, com descrição, aparência, traços e o que a raça ganha ao subir de nível.
+  - Classe, com a função no jogo, os atributos principais, os PV por nível e as perícias da classe.
+  - Atributos, com os atributos principais da classe em destaque.
+  - Perícias treinadas: as da classe já vêm marcadas, e o jogador escolhe as outras (PF2e/SF2e: quantidade + modificador de INT).
+  - Equipamento: kit da classe ou loja do dinheiro inicial, com armaduras, armas e escudos primeiro.
+  - Todo personagem novo ganha um pacote de suprimentos (para as futuras regras de descanso). No D&D 5e, também um pergaminho de Revivificar.
+- **Aba Roleplay na ficha:** imagem do token, imagem por extenso, motivações e objetivos, história familiar, backstory, personalidade, defeitos e características físicas. O token agora aparece na parte principal da ficha.
+- **Sistemas reorganizados:**
+  - `system.json` é o sistema original (em inglês), com as regras.
+  - `_actions.json` guarda as ações e magias; `_bestiary.json`, as criaturas.
+  - As traduções ficam em `translations/<idioma>.json` e só trocam nomes e descrições.
+  - No multiplayer, o mestre manda as regras originais e cada jogador aplica a própria tradução.
+- **Idioma:** botão de idioma no menu do hub, com "Automático" (usa o idioma do computador). Nas configurações da campanha, a tradução do sistema fica salva para sempre e vale para todo sistema que tiver essa tradução.
+
 ## 1.3.5.2
 
 ### Principais adições

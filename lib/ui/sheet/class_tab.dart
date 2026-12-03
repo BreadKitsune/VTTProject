@@ -207,6 +207,21 @@ class _ClassCard extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Text(s.pick(f['description']), style: const TextStyle(fontSize: 13, height: 1.4)),
                 ),
+                // Mesma habilidade, efeito por subclasse (ex.: Canalizar Divindade).
+                for (final v in (((f['bySubclass'] as Map?)?[sub?['id']] as List?) ?? const []).whereType<Map>())
+                  Container(
+                    margin: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: HubColors.gold.withValues(alpha: 0.4)),
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${s.pick(sub?['name'])}: ${s.pick(v['name'])}',
+                          style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
+                      Text(s.pick(v['description']), style: const TextStyle(fontSize: 13, height: 1.4)),
+                    ]),
+                  ),
               ],
             ),
           if (next.isNotEmpty) ...[

@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.4.1.0
+
+### Principais adições
+- **Criação de personagem:**
+  - Nova etapa de subclasse para as classes que escolhem no 1º nível.
+  - Nova etapa de talentos iniciais (ancestralidade e classe) no PF2e/SF2e.
+  - Nova etapa de magias para conjuradores: truques, magias de 1º círculo e, no PF2e/SF2e, magias de foco à parte, com o nome de cada classe (composição, domínio, epifania, distorção...).
+  - Atributos recomendados para a classe com estrela e brilho verde.
+- **Hotbar nova:** imagem do token à esquerda, abas Padrão, Ataques, Classe e Magias (magias por círculo, com os usos restantes) e barra de rolagem.
+- **Relógio de turno:** em combate mostra a rodada e de quem é a vez; na exploração gira uma volta a cada 6 segundos, sincronizado com as patrulhas dos NPCs.
+- **Tokens com movimento fluido:** nada de teleporte, nem nas patrulhas nem ao mover.
+- **Base do combate:** fichas e criaturas como combatentes, ataque contra CA, salvaguarda contra CD, graus de sucesso (Paizo) e crítico no 20 (5e), resistências, fraquezas e imunidades.
+
+### Outras adições
+- Habilidades com um nome só e efeito por subclasse (ex.: Canalizar Divindade) mostram a parte de cada subclasse na ficha.
+- Ficha arrastada pelo mestre para o mapa sempre entra com a tag Jogador.
+- Traduções: resumos das heranças, traços raciais e nomes de subclasses.
+- Loja inicial: corrige a lista vazia quando o catálogo ainda carregava.
+
 ## 1.4.0.0
 
 ### Principais adições

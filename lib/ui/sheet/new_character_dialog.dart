@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../items/item_compendium.dart';
 import '../widgets/hub_widgets.dart';
 import 'character_sheet.dart' show signed;
+import 'level_up_dialog.dart' show showFeatPicker;
 
 /// Criação de personagem: nome, classe, ancestralidade, jogador e,
 /// se o sistema definir `abilityGeneration`, o método de atributos
@@ -217,6 +218,13 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
     c.keyAttribute = _classKey ?? e.keyAttributes(_classId).firstOrNull;
     c.portraitImage = _portraitImage;
     c.heritageId = _heritageId;
+    if (_subclassId != null) {
+      e.ensureClassLevels(c);
+      if (c.classLevels.isNotEmpty) c.classLevels.first['subclassId'] = _subclassId;
+    }
+    for (final entry in _feats.entries) {
+      if (entry.value != null) c.feats.add({...entry.value!, 'type': entry.key, 'level': 1});
+    }
     for (final id in {..._fixedSkills, ..._skills}) {
       c.skillRanks[id] = (c.skillRanks[id] ?? 0) < 1 ? 1 : c.skillRanks[id]!;
     }
@@ -251,14 +259,33 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
 
   int _step = 0;
   String? _heritageId;
+  String? _subclassId;
   final Set<String> _skills = {};
+
+  /// Talentos do 1º nível (Paizo): tipo → talento escolhido.
+  final Map<String, Map<String, dynamic>?> _feats = {};
+
+  /// Classe escolhe a subclasse já no 1º nível?
+  bool get _subclassAt1 =>
+      ((_class?['subclasses'] as List?) ?? const []).isNotEmpty && ((_class?['subclassLevel'] as num?)?.toInt() ?? 3) <= 1;
+
+  /// Tipos de talento ganhos no 1º nível (PF2e/SF2e: ancestralidade e classe).
+  List<String> get _featTypes => [
+        for (final f in (((e.system.raw['levelUp'] as Map?)?['feats'] as List?) ?? const []).whereType<Map>())
+          if (((f['levels'] as List?) ?? const []).contains(1)) '${f['type']}',
+      ];
+
+  /// Personagem provisório (para filtrar talentos pela classe e ancestralidade).
+  Character get _draft => Character(id: 'draft', name: _name.text, classId: _classId, ancestryId: _ancestryId);
 
   List<String> get _steps => [
         'name',
         if (e.ancestries.isNotEmpty) 'ancestry',
         if (e.classes.isNotEmpty) 'class',
+        if (_subclassAt1) 'subclass',
         if (e.generationMethods.isNotEmpty) 'attributes',
         if (e.system.skills.isNotEmpty) 'skills',
+        if (_featTypes.isNotEmpty) 'feats',
         'equipment',
       ];
 
@@ -302,6 +329,10 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
                     _freeBoosts.length != _freeCount ||
                     (e.keyAttributes(_classId).isNotEmpty && _classKey == null))),
         'skills' => _skills.length <= _skillPicks,
+        'subclass' => _subclassId != null,
+        // Só exige o talento quando dá para escolher (classe/ancestralidade definidas).
+        'feats' => _featTypes.every((t) =>
+            _feats[t] != null || (t == 'class' && _classId == null) || (t == 'ancestry' && _ancestryId == null)),
         'equipment' => !(_usesShop && _bought == null),
         _ => true,
       };
@@ -320,6 +351,8 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       'class' => _classStep(s, wide),
       'attributes' => _generation(s),
       'skills' => _skillsStep(s),
+      'subclass' => _subclassStep(s, wide),
+      'feats' => _featsStep(s),
       _ => _equipmentStep(s),
     };
 
@@ -487,6 +520,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         _pickList(e.ancestries, _ancestryId, (v) => setState(() {
               _ancestryId = v;
               _heritageId = null;
+              _feats.remove('ancestry');
               _syncBoostSlots();
             }), s),
         detail,
@@ -541,6 +575,8 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         wide,
         _pickList(e.classes, _classId, (v) => setState(() {
               _classId = v;
+              _subclassId = null;
+              _feats.remove('class');
               _skills.removeWhere(_fixedSkills.contains);
               _syncBoostSlots();
             }), s),
@@ -585,6 +621,58 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       ]),
     ];
   }
+
+  // ---- Subclasse (classes que escolhem no 1º nível)
+  List<Widget> _subclassStep(AppStrings s, bool wide) {
+    final subs = ((_class?['subclasses'] as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+    final sc = subs.where((x) => x['id'] == _subclassId).firstOrNull;
+    final features = ((sc?['features'] as List?) ?? const []).whereType<Map>().where((f) => ((f['level'] as num?) ?? 1) <= 1).toList();
+    return [
+      Text(s.t('wiz.subclassHint', {'label': s.pick(_class?['subclassLabel'] ?? s.t('class.subclass'))}),
+          style: const TextStyle(fontSize: 13)),
+      const SizedBox(height: 8),
+      _sideBySide(wide, _pickList(subs, _subclassId, (v) => setState(() => _subclassId = v), s), [
+        if (sc == null)
+          _para(s.t('wiz.pickSubclass'), muted: true)
+        else ...[
+          Text(s.pick(sc['name']), style: const TextStyle(fontFamily: headingFont, fontSize: 22, color: HubColors.gold)),
+          if ('${sc['description'] ?? ''}'.isNotEmpty) _para(s.pick(sc['description'])),
+          if (features.isNotEmpty) Text(s.t('wiz.level1Features'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          for (final f in features)
+            ExpansionTile(
+              dense: true,
+              tilePadding: EdgeInsets.zero,
+              title: Text(s.pick(f['name']), style: const TextStyle(fontSize: 13, color: HubColors.gold)),
+              children: [_para(s.pick(f['description'] ?? ''), muted: true)],
+            ),
+        ],
+      ]),
+    ];
+  }
+
+  // ---- Talentos do 1º nível (PF2e/SF2e)
+  List<Widget> _featsStep(AppStrings s) => [
+        Text(s.t('wiz.featsHint'), style: const TextStyle(fontSize: 13)),
+        const SizedBox(height: 8),
+        for (final type in _featTypes)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.stars, color: HubColors.gold),
+              title: Text(_feats[type] == null ? s.t('lvl.feat.$type') : s.featName(_feats[type]!)),
+              subtitle: Text(
+                _feats[type] == null ? s.t('lvl.pickFeat') : '${s.t('lvl.feat.$type')} · ${s.pick(_feats[type]!['summary'] ?? '')}',
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12),
+              ),
+              trailing: const Icon(Icons.search),
+              onTap: () async {
+                final f = await showFeatPicker(context, engine: e, character: _draft, type: type, level: 1);
+                if (f != null) setState(() => _feats[type] = f);
+              },
+            ),
+          ),
+      ];
 
   // ---- 6. Equipamento
   List<Widget> _equipmentStep(AppStrings s) => [
@@ -765,7 +853,8 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       ]),
       const SizedBox(height: 12),
       Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final id in _attrIds) KeyAttributeBox(label: attrName(id), value: signed(finals[id]!), isKey: id == _classKey),
+        for (final id in _attrIds)
+          KeyAttributeBox(label: attrName(id), value: signed(finals[id]!), isKey: id == _classKey || _primary.contains(id)),
       ]),
     ];
   }
@@ -777,10 +866,25 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
 
     Widget scoreRow(String id, Widget control) {
       final mod = e.modifier(Character(id: '', name: '', scores: {id: finals[id]!}), id);
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
+      final key = _primary.contains(id);
+      return Container(
+        margin: const EdgeInsets.symmetric(vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        decoration: key
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: primaryGreen, width: 1.5),
+                boxShadow: [BoxShadow(color: primaryGreen.withValues(alpha: 0.45), blurRadius: 12)],
+              )
+            : null,
         child: Row(children: [
-          SizedBox(width: 120, child: Text(attrName(id))),
+          SizedBox(
+            width: 120,
+            child: Row(children: [
+              if (key) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.star, size: 16, color: primaryGreen)),
+              Flexible(child: Text(attrName(id), style: TextStyle(fontWeight: key ? FontWeight.w700 : null))),
+            ]),
+          ),
           Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: control)),
           SizedBox(
             width: 70,
@@ -793,6 +897,18 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
 
     return [
       SectionTitle(s.t('gen.title')),
+      if (_primary.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(children: [
+            const Icon(Icons.star, size: 16, color: primaryGreen),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(s.t('wiz.primaryHint', {'list': _primary.map((id) => attrName(id)).join(', ')}),
+                  style: const TextStyle(fontSize: 12, color: primaryGreen)),
+            ),
+          ]),
+        ),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final m in e.generationMethods)
           ChoiceChip(
@@ -928,12 +1044,12 @@ class KeyAttributeBox extends StatelessWidget {
       decoration: BoxDecoration(
         color: HubColors.panelLight.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isKey ? HubColors.gold : HubColors.gold.withValues(alpha: 0.25), width: isKey ? 2 : 1),
-        boxShadow: isKey ? [BoxShadow(color: HubColors.gold.withValues(alpha: 0.55), blurRadius: 14)] : null,
+        border: Border.all(color: isKey ? primaryGreen : HubColors.gold.withValues(alpha: 0.25), width: isKey ? 2 : 1),
+        boxShadow: isKey ? [BoxShadow(color: primaryGreen.withValues(alpha: 0.5), blurRadius: 14)] : null,
       ),
       child: Column(children: [
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          if (isKey) const Icon(Icons.star, size: 14, color: HubColors.gold),
+          if (isKey) const Icon(Icons.star, size: 14, color: primaryGreen),
           Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
         ]),
         Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
@@ -941,3 +1057,6 @@ class KeyAttributeBox extends StatelessWidget {
     );
   }
 }
+
+/// Verde dos atributos recomendados para a classe.
+const primaryGreen = Color(0xFF4CD964);

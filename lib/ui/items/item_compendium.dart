@@ -453,7 +453,7 @@ class _ShopState extends State<_Shop> {
     final left = widget.budget - _spent;
     final list = cat == null
         ? const <Map<String, dynamic>>[]
-        : filterItems(s, cat.items, _q, _category)
+        : (filterItems(s, cat.items, _q, _category)
             .where((i) =>
                 i['price'] != null && ((i['level'] as num?) ?? 0) <= 1 && i['rarity'] == 'common' && i['starship'] != true)
             .toList()
@@ -462,7 +462,7 @@ class _ShopState extends State<_Shop> {
             int rank(Map i) => switch ('${i['kind']}') { 'armor' => 0, 'weapon' => 1, 'shield' => 2, _ => 3 };
             final r = rank(a).compareTo(rank(b));
             return r != 0 ? r : itemName(s, a).compareTo(itemName(s, b));
-          });
+          }));
     return AlertDialog(
       title: Text(s.t('shop.title', {'money': e.formatMoney(left, s.pick)})),
       content: SizedBox(

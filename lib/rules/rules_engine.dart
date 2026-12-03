@@ -829,13 +829,37 @@ class RulesEngine {
   /// Magias da lista das classes do personagem (5e: por classe; Paizo: tradição).
   List<Map<String, dynamic>> spellsAvailable(Character c) {
     final lists = casterClasses(c).map((x) => '${(x.$1['spellcasting'] as Map)['list']}').toSet();
-    if (lists.isEmpty) return allSpells;
-    return allSpells.where((s) {
+    // Magias de foco ficam à parte (gastam pontos de foco, não espaços).
+    final normal = allSpells.where((s) => s['focus'] != true).toList();
+    if (lists.isEmpty) return normal;
+    return normal.where((s) {
       if (lists.contains('any')) return true;
       final classes = ((s['classes'] as List?) ?? const []).map((e) => '$e');
       final trads = ((s['traditions'] as List?) ?? const []).map((e) => '$e');
       return classes.any(lists.contains) || trads.any(lists.contains);
     }).toList();
+  }
+
+  /// Truque (5e: nível 0; Paizo: traço Cantrip).
+  bool isCantrip(Map<String, dynamic> s) =>
+      (s['level'] as num?) == 0 || ((s['traits'] as List?) ?? const []).contains('Cantrip');
+
+  /// Configuração das magias de foco da classe (rótulo, pontos, escolhas).
+  Map<String, dynamic>? focusCfg(String? classId) {
+    final cls = classById(classId);
+    final f = (cls?['spellcasting'] as Map?)?['focus'] ?? cls?['focusSpells'];
+    return f is Map ? Map<String, dynamic>.from(f) : null;
+  }
+
+  /// Magias de foco da classe (PF2e/SF2e).
+  List<Map<String, dynamic>> focusSpells(String? classId) => allSpells
+      .where((s) => s['focus'] == true && ((s['classes'] as List?) ?? const []).contains(classId))
+      .toList();
+
+  /// Truques e magias que a classe escolhe no 1º nível (null se não conjura).
+  Map<String, dynamic>? startingSpells(String? classId) {
+    final st = (classById(classId)?['spellcasting'] as Map?)?['start'];
+    return st is Map ? Map<String, dynamic>.from(st) : null;
   }
 
   /// Gasta um espaço do [level] (ou o menor acima disponível). Devolve o nível usado.

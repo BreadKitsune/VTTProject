@@ -32,10 +32,15 @@ class SpellsTab extends StatelessWidget {
     ]..sort((a, b) => ((a.$2['level'] as num?) ?? 0).compareTo((b.$2['level'] as num?) ?? 0));
     final byLevel = <int, List<(Map<String, dynamic>, Map<String, dynamic>)>>{};
     for (final x in known) {
-      byLevel.putIfAbsent(((x.$2['level'] as num?) ?? 0).toInt(), () => []).add(x);
+      // Magias de foco num grupo à parte (gastam pontos de foco, não espaços).
+      final key = x.$2['focus'] == true ? 99 : ((x.$2['level'] as num?) ?? 0).toInt();
+      byLevel.putIfAbsent(key, () => []).add(x);
     }
 
-    String levelName(int l) => l == 0 ? s.t('spell.cantrips') : s.t(ranks ? 'spell.rankN' : 'spell.levelN', {'n': '$l'});
+    final focusLabel = e.focusCfg(c.classId)?['label'];
+    String levelName(int l) => l == 99
+        ? (focusLabel == null ? s.t('spell.focus') : s.pick(focusLabel))
+        : (l == 0 ? s.t('spell.cantrips') : s.t(ranks ? 'spell.rankN' : 'spell.levelN', {'n': '$l'}));
 
     return ListView(padding: const EdgeInsets.all(16), children: [
       if (ability == null)

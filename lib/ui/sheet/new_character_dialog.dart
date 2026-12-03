@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/dice.dart';
 import '../../core/image_store.dart';
 import '../../core/l10n.dart';
+import '../../games/translations.dart';
 import '../../core/name_generator.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
@@ -222,6 +223,12 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       e.ensureClassLevels(c);
       if (c.classLevels.isNotEmpty) c.classLevels.first['subclassId'] = _subclassId;
     }
+    for (final id in [..._cantrips, ..._firstSpells]) {
+      c.spells.add({'id': id, 'prepared': true});
+    }
+    for (final id in _focus) {
+      c.spells.add({'id': id, 'prepared': true, 'focus': true});
+    }
     for (final entry in _feats.entries) {
       if (entry.value != null) c.feats.add({...entry.value!, 'type': entry.key, 'level': 1});
     }
@@ -262,6 +269,35 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
   String? _subclassId;
   final Set<String> _skills = {};
 
+  /// Magias escolhidas na criação: truques, de 1º círculo e de foco.
+  final Set<String> _cantrips = {};
+  final Set<String> _firstSpells = {};
+  final Set<String> _focus = {};
+  String _spellQuery = '';
+
+  Map<String, dynamic>? get _startSpells => e.startingSpells(_classId);
+  Map<String, dynamic>? get _focusCfg => e.focusCfg(_classId);
+  bool get _hasSpellStep =>
+      ((_startSpells?['cantrips'] as num?) ?? 0) > 0 ||
+      _spellCount > 0 ||
+      (_focusCfg != null && e.focusSpells(_classId).any((s) => ((s['level'] as num?) ?? 1) <= 1));
+  int get _cantripCount => (_startSpells?['cantrips'] as num?)?.toInt() ?? 0;
+
+  /// Magias de 1º círculo: número fixo ou "mod+1" (atributo de conjuração + 1).
+  int get _spellCount {
+    final v = _startSpells?['spells'];
+    if (v is num) return v.toInt();
+    if (v == 'mod+1') {
+      final ab = (e.classById(_classId)?['spellcasting'] as Map?)?['ability'] as String?;
+      if (ab == null || !_attrIds.contains(ab)) return 1;
+      final mod = e.modifier(Character(id: '', name: '', scores: {ab: _finalScores[ab]!}), ab);
+      return (mod + 1).clamp(1, 10);
+    }
+    return 0;
+  }
+
+  int get _focusCount => (_focusCfg?['pick'] as num?)?.toInt() ?? 0;
+
   /// Talentos do 1º nível (Paizo): tipo → talento escolhido.
   final Map<String, Map<String, dynamic>?> _feats = {};
 
@@ -286,6 +322,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         if (e.generationMethods.isNotEmpty) 'attributes',
         if (e.system.skills.isNotEmpty) 'skills',
         if (_featTypes.isNotEmpty) 'feats',
+        if (_hasSpellStep) 'spells',
         'equipment',
       ];
 
@@ -330,6 +367,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
                     (e.keyAttributes(_classId).isNotEmpty && _classKey == null))),
         'skills' => _skills.length <= _skillPicks,
         'subclass' => _subclassId != null,
+        'spells' => _cantrips.length <= _cantripCount && _firstSpells.length <= _spellCount && _focus.length <= _focusCount,
         // Só exige o talento quando dá para escolher (classe/ancestralidade definidas).
         'feats' => _featTypes.every((t) =>
             _feats[t] != null || (t == 'class' && _classId == null) || (t == 'ancestry' && _ancestryId == null)),
@@ -353,6 +391,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       'skills' => _skillsStep(s),
       'subclass' => _subclassStep(s, wide),
       'feats' => _featsStep(s),
+      'spells' => _spellsStep(s),
       _ => _equipmentStep(s),
     };
 
@@ -576,6 +615,9 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         _pickList(e.classes, _classId, (v) => setState(() {
               _classId = v;
               _subclassId = null;
+              _cantrips.clear();
+              _firstSpells.clear();
+              _focus.clear();
               _feats.remove('class');
               _skills.removeWhere(_fixedSkills.contains);
               _syncBoostSlots();
@@ -673,6 +715,58 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
             ),
           ),
       ];
+
+  // ---- Magias iniciais (conjuradores)
+  List<Widget> _spellsStep(AppStrings s) {
+    final draft = _draft;
+    final q = _spellQuery.toLowerCase();
+    bool match(Map<String, dynamic> sp) =>
+        q.isEmpty || '${originalText(sp['name'])} ${translatedText(sp['name']) ?? ''}'.toLowerCase().contains(q);
+    final available = e.spellsAvailable(draft);
+    final cantrips = available.where(e.isCantrip).where(match).toList();
+    final first = available.where((sp) => !e.isCantrip(sp) && ((sp['level'] as num?) ?? 1) == 1).where(match).toList();
+    final focus = e.focusSpells(_classId).where((sp) => ((sp['level'] as num?) ?? 1) <= 1).where(match).toList();
+
+    Widget group(String title, String hint, List<Map<String, dynamic>> list, Set<String> chosen, int max) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SectionTitle('$title (${chosen.length}/$max)'),
+            if (hint.isNotEmpty) _para(hint, muted: true),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final sp in list)
+                Tooltip(
+                  message: s.pick(sp['description'] ?? ''),
+                  waitDuration: const Duration(milliseconds: 500),
+                  child: FilterChip(
+                    label: Text(s.pick(sp['name']), style: const TextStyle(fontSize: 12)),
+                    selected: chosen.contains(sp['id']),
+                    onSelected: (on) => setState(() {
+                      if (on && chosen.length < max) chosen.add('${sp['id']}');
+                      if (!on) chosen.remove(sp['id']);
+                    }),
+                  ),
+                ),
+            ]),
+          ],
+        );
+
+    return [
+      TextField(
+        decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: s.t('wiz.spellSearch'), isDense: true),
+        onChanged: (v) => setState(() => _spellQuery = v),
+      ),
+      if (_cantripCount > 0) group(s.t('wiz.cantrips'), s.t('wiz.cantripsHint'), cantrips, _cantrips, _cantripCount),
+      if (_spellCount > 0) group(s.t('wiz.firstSpells'), s.t('wiz.slotSpellsHint'), first, _firstSpells, _spellCount),
+      if (_focusCount > 0 && e.focusSpells(_classId).isNotEmpty)
+        group(
+          s.pick(_focusCfg?['label'] ?? s.t('spell.focus')),
+          s.t('wiz.focusHint', {'n': '${_focusCfg?['points'] ?? 1}'}),
+          focus,
+          _focus,
+          _focusCount,
+        ),
+    ];
+  }
 
   // ---- 6. Equipamento
   List<Widget> _equipmentStep(AppStrings s) => [

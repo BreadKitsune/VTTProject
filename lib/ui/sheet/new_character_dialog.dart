@@ -65,6 +65,16 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
   int _change = 0;
   String? _packId;
 
+  /// 5e: opção escolhida em cada escolha do kit e itens escolhidos nas
+  /// categorias ("uma arma marcial"): chave "escolha:opção:pick:n".
+  final Map<int, int> _kitChoice = {};
+  final Map<String, String> _kitPicks = {};
+
+  List<Map<String, dynamic>> get _kitOptions => (((e.system.raw['startingEquipment'] as Map?)?[_classId] as Map?)?['options'] as List? ?? const [])
+      .whereType<Map>()
+      .map((m) => Map<String, dynamic>.from(m))
+      .toList();
+
   bool get _usesShop => e.startingMoney != null;
   bool get _usesKits => e.system.raw['startingEquipment'] is Map;
 
@@ -89,9 +99,40 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
     if (!_usesKits || cat == null) return const [];
     final out = <Map<String, dynamic>>[];
     final start = (e.system.raw['startingEquipment'] as Map)[_classId] as Map?;
+    void add(String id, int qty) {
+      final it = cat.byId(id);
+      if (it == null) return;
+      final contents = ((it['contents'] as List?) ?? const []).whereType<Map>().toList();
+      if (contents.isNotEmpty) {
+        // Pacote (de explorador, de aventureiro...): entra o conteúdo.
+        for (final x in contents) {
+          add('${x['id']}', ((x['qty'] as num?)?.toInt() ?? 1) * qty);
+        }
+        return;
+      }
+      out.add(compendiumToInventory(e, s, it, qty: qty));
+    }
+
     for (final x in ((start?['fixed'] as List?) ?? const []).whereType<Map>()) {
-      final it = cat.byId('${x['id']}');
-      if (it != null) out.add(compendiumToInventory(e, s, it, qty: (x['qty'] as num?)?.toInt() ?? 1));
+      add('${x['id']}', (x['qty'] as num?)?.toInt() ?? 1);
+    }
+    final options = _kitOptions;
+    for (var ci = 0; ci < options.length; ci++) {
+      final opts = ((options[ci]['options'] as List?) ?? const []).whereType<Map>().toList();
+      if (opts.isEmpty) continue;
+      final oi = (_kitChoice[ci] ?? 0).clamp(0, opts.length - 1);
+      final opt = opts[oi];
+      for (final x in ((opt['items'] as List?) ?? const []).whereType<Map>()) {
+        add('${x['id']}', (x['qty'] as num?)?.toInt() ?? 1);
+      }
+      final picks = ((opt['picks'] as List?) ?? const []).whereType<Map>().toList();
+      for (var pi = 0; pi < picks.length; pi++) {
+        final from = ((picks[pi]['from'] as List?) ?? const []).map((x) => '$x').toList();
+        for (var n = 0; n < ((picks[pi]['count'] as num?)?.toInt() ?? 1); n++) {
+          final id = _kitPicks['$ci:$oi:$pi:$n'] ?? (from.isEmpty ? null : from.first);
+          if (id != null) add(id, 1);
+        }
+      }
     }
     final pack = cat.byId(_packId ?? '');
     for (final x in ((pack?['contents'] as List?) ?? const []).whereType<Map>()) {
@@ -258,6 +299,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       });
     }
     if (_usesShop) e.setMoneyTotal(c, _change);
+    _autoEquip(c);
     c.hp = e.maxHp(c);
     Navigator.pop<Character>(context, c);
   }
@@ -808,7 +850,11 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
                 style: const TextStyle(color: HubColors.gold)),
           ),
       ],
-      if (_usesKits) ...[
+      if (_usesKits && _kitOptions.isNotEmpty) ...[
+        Text(s.t('gen.kitChoicesHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+        if (_catalog == null) const LinearProgressIndicator() else ..._kitChoices(s),
+      ],
+      if (_usesKits && _kitOptions.isEmpty) ...[
         Text(s.t('gen.kitsHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
         if (_catalog == null)
           const LinearProgressIndicator()
@@ -823,11 +869,6 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
             ],
             onChanged: (v) => setState(() => _packId = v),
           ),
-        for (final c in ((((e.system.raw['startingEquipment'] as Map)[_classId] as Map?)?['choices'] as List?) ?? const []))
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text('• $c', style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
-          ),
       ],
       if (items.isNotEmpty)
         Padding(
@@ -841,6 +882,94 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
           ]),
         ),
     ];
+  }
+
+  /// 5e: uma linha por escolha do kit da classe ("(a) cota de malha ou (b)...").
+  List<Widget> _kitChoices(AppStrings s) {
+    final cat = _catalog!;
+    String nameOf(String id) {
+      final it = cat.byId(id);
+      return it == null ? id : itemName(s, it);
+    }
+
+    String optLabel(Map opt) {
+      final parts = [
+        for (final x in ((opt['items'] as List?) ?? const []).whereType<Map>())
+          '${(x['qty'] as num? ?? 1) > 1 ? '${x['qty']}× ' : ''}${nameOf('${x['id']}')}',
+        for (final pk in ((opt['picks'] as List?) ?? const []).whereType<Map>()) s.t('gen.kitPick', {'n': '${pk['count'] ?? 1}'}),
+      ];
+      return parts.join(' + ');
+    }
+
+    final options = _kitOptions;
+    return [
+      for (var ci = 0; ci < options.length; ci++)
+        Builder(builder: (context) {
+          final opts = ((options[ci]['options'] as List?) ?? const []).whereType<Map>().toList();
+          final oi = (_kitChoice[ci] ?? 0).clamp(0, opts.isEmpty ? 0 : opts.length - 1);
+          final picks = opts.isEmpty ? const <Map>[] : ((opts[oi]['picks'] as List?) ?? const []).whereType<Map>().toList();
+          return Card(
+            margin: const EdgeInsets.only(top: 6),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (var k = 0; k < opts.length; k++)
+                    ChoiceChip(
+                      label: Text(optLabel(opts[k]), style: const TextStyle(fontSize: 12)),
+                      selected: k == oi,
+                      onSelected: (_) => setState(() => _kitChoice[ci] = k),
+                    ),
+                ]),
+                for (var pi = 0; pi < picks.length; pi++)
+                  for (var n = 0; n < ((picks[pi]['count'] as num?)?.toInt() ?? 1); n++)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _kitPicks['$ci:$oi:$pi:$n'] ??
+                            ((picks[pi]['from'] as List?)?.isNotEmpty == true ? '${(picks[pi]['from'] as List).first}' : null),
+                        isExpanded: true,
+                        decoration: InputDecoration(isDense: true, labelText: '${picks[pi]['label'] ?? ''}'),
+                        items: [
+                          for (final id in ((picks[pi]['from'] as List?) ?? const []).map((x) => '$x'))
+                            DropdownMenuItem(value: id, child: Text(nameOf(id), overflow: TextOverflow.ellipsis)),
+                        ],
+                        onChanged: (v) => setState(() {
+                          if (v != null) _kitPicks['$ci:$oi:$pi:$n'] = v;
+                        }),
+                      ),
+                    ),
+              ]),
+            ),
+          );
+        }),
+    ];
+  }
+
+  /// Equipa armadura, a arma de maior dano máximo e o escudo (se der).
+  void _autoEquip(Character c) {
+    int maxDamage(Map<String, dynamic> it) {
+      final dmg = '${e.weaponBase(it['baseId'])?['damage'] ?? ''}';
+      final m = RegExp(r'(\d+)d(\d+)').firstMatch(dmg);
+      return m == null ? 0 : int.parse(m.group(1)!) * int.parse(m.group(2)!);
+    }
+
+    Map<String, dynamic>? slot(String id) => e.equipmentSlots.where((x) => x['id'] == id).firstOrNull;
+    final armorSlot = slot('armor');
+    final main = slot('mainHand');
+    final off = slot('offHand');
+    final armor = c.inventory.where((i) => i['kind'] == 'armor' && armorSlot != null && e.canEquip(armorSlot, i)).toList();
+    if (armor.isNotEmpty) e.equip(c, 'armor', '${armor.first['id']}');
+    final weapons = c.inventory.where((i) => i['kind'] == 'weapon' && main != null && e.canEquip(main, i)).toList()
+      ..sort((a, b) => maxDamage(b).compareTo(maxDamage(a)));
+    if (weapons.isNotEmpty) {
+      final w = weapons.first;
+      e.equip(c, 'mainHand', '${w['id']}');
+      final twoHands = '${e.weaponBase(w['baseId'])?['hands'] ?? ''}' == '2' ||
+          ((e.weaponBase(w['baseId'])?['traits'] as List?) ?? const []).any((t) => '$t'.toLowerCase().contains('two-hand'));
+      final shield = c.inventory.where((i) => i['kind'] == 'shield' && off != null && e.canEquip(off, i)).firstOrNull;
+      if (shield != null && !twoHands) e.equip(c, 'offHand', '${shield['id']}');
+    }
   }
 
   Widget _imagePicker(AppStrings s, String label, String? path, bool round, ValueChanged<String?> set) {

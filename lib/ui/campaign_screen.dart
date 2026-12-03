@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import 'package:file_picker/file_picker.dart';
+import '../rules/sheet_file.dart';
 import '../audio/sfx.dart';
 import '../core/dice.dart';
 import '../audio/music_engine.dart';
@@ -1430,6 +1432,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
               levelUp: _engine.levelUpAvailable(ch),
               onTap: () => setState(() => _selectedId = ch.id),
               onOpen: () => _openSheet(ch),
+              onExport: () => _exportCharacter(ch),
+              onDelete: _isDm ? () => _deleteCharacter(ch) : null,
             ),
           ),
         Padding(
@@ -1443,8 +1447,81 @@ class _CampaignScreenState extends State<CampaignScreen> {
             icon: const Icon(Icons.person_add),
             label: Text(s.t('sheet.new')),
           ),
+        const SizedBox(height: 6),
+        OutlinedButton.icon(
+          onPressed: _importCharacter,
+          icon: const Icon(Icons.file_open_outlined),
+          label: Text(s.t('sheet.import')),
+        ),
       ],
     );
+  }
+
+  /// Salva a ficha num arquivo (com as imagens), para levar a outra mesa.
+  Future<void> _exportCharacter(Character ch) async {
+    final s = context.strings;
+    final text = SheetFile.encode(ch, widget.system.id);
+    final name = '${ch.name.replaceAll(RegExp(r'[^\w\- ]'), '').trim().replaceAll(' ', '_')}.hubsheet.json';
+    try {
+      final uri = await FilePicker.saveFile(
+        dialogTitle: s.t('sheet.export'),
+        fileName: name.isEmpty ? 'ficha.hubsheet.json' : name,
+        bytes: utf8.encode(text),
+      );
+      final path = uri == null ? null : (uri.scheme == 'file' ? uri.toFilePath() : uri.toString());
+      if (path != null && isDesktop && uri!.scheme == 'file' && !File(path).existsSync()) await File(path).writeAsString(text);
+      if (path != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('sheet.exported', {'path': path}))));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  /// Abre um arquivo de ficha. O jogador importa para si; o mestre, para a mesa.
+  Future<void> _importCharacter() async {
+    final s = context.strings;
+    final picked = await FilePicker.pickFiles(type: FileType.any);
+    final path = picked.firstOrNull?.path;
+    if (path == null || !mounted) return;
+    try {
+      final bytes = await File(path).readAsBytes();
+      final r = await SheetFile.decode(utf8.decode(bytes), (b, ext) => ImageStore.saveBytes(b, 'characters', ext));
+      if (!mounted) return;
+      if (r.systemId.isNotEmpty && r.systemId != widget.system.id) {
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            content: Text(s.t('sheet.importOtherSystem', {'system': r.systemId})),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('common.cancel'))),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('common.confirm'))),
+            ],
+          ),
+        );
+        if (ok != true) return;
+      }
+      final ch = r.character;
+      if (!_isDm) {
+        ch.owner = widget.playerName;
+        setState(() {
+          _characters.add(ch);
+          _selectedId = ch.id;
+          _sync();
+        });
+        widget.client?.send({'newCharacter': ch.toJson()});
+        _sendToHost();
+      } else {
+        setState(() {
+          _characters.add(ch);
+          _selectedId = ch.id;
+        });
+        _changed();
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('sheet.imported', {'name': ch.name}))));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('sheet.importFailed'))));
+    }
   }
 
   /// Abre a ficha inteira numa janela (duplo clique na lista ou na hotbar).
@@ -1510,6 +1587,8 @@ class _SheetListTile extends StatelessWidget {
     required this.levelUp,
     required this.onTap,
     required this.onOpen,
+    required this.onExport,
+    this.onDelete,
   });
 
   final Character character;
@@ -1517,6 +1596,10 @@ class _SheetListTile extends StatelessWidget {
   final bool levelUp;
   final VoidCallback onTap;
   final VoidCallback onOpen;
+  final VoidCallback onExport;
+
+  /// Só o mestre apaga fichas.
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -1547,6 +1630,25 @@ class _SheetListTile extends StatelessWidget {
               tooltip: context.tr('sheet.open'),
               icon: const Icon(Icons.open_in_full, size: 18),
               onPressed: onOpen,
+            ),
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert, size: 18),
+              onSelected: (v) => v == 'export' ? onExport() : onDelete?.call(),
+              itemBuilder: (ctx) => [
+                PopupMenuItem(
+                  value: 'export',
+                  child: ListTile(dense: true, leading: const Icon(Icons.save_alt), title: Text(ctx.tr('sheet.export'))),
+                ),
+                if (onDelete != null)
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.delete_outline, color: HubColors.ember),
+                      title: Text(ctx.tr('sheet.delete'), style: const TextStyle(color: HubColors.ember)),
+                    ),
+                  ),
+              ],
             ),
           ]),
         ),

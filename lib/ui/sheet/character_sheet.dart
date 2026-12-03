@@ -77,6 +77,7 @@ class CharacterSheet extends StatelessWidget {
       SectionTitle(s.t('sheet.notes')),
       _Notes(sheet: this),
       const SizedBox(height: 12),
+      if (isDm)
       Align(
         alignment: Alignment.centerRight,
         child: TextButton.icon(

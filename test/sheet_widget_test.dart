@@ -55,13 +55,17 @@ void main() {
             find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)).first,
             'Tora');
         await tester.pump();
-        // PF2e/SF2e abrem nos aumentos de atributo; o teste usa o modo manual.
-        if (find.text('Manual').evaluate().isNotEmpty) {
-          await tester.ensureVisible(find.text('Manual'));
-          await tester.tap(find.text('Manual'));
-          await tester.pump();
+        // Criação em etapas: avança até o fim (modo manual nos atributos e
+        // loja do dinheiro inicial no PF2e/SF2e).
+        for (var step = 0; step < 10 && find.text('Criar personagem').evaluate().isEmpty; step++) {
+          if (find.text('Manual').evaluate().isNotEmpty) {
+            await tester.ensureVisible(find.text('Manual'));
+            await tester.tap(find.text('Manual'));
+            await tester.pump();
+          }
+          await tester.tap(find.text('Próximo'));
+          await tester.pump(const Duration(milliseconds: 300));
         }
-        // PF2e/SF2e: a loja do dinheiro inicial vem antes de concluir a ficha.
         if (find.text('Comprar equipamento').evaluate().isNotEmpty) {
           await tester.ensureVisible(find.text('Comprar equipamento'));
           await tester.tap(find.text('Comprar equipamento'));
@@ -69,7 +73,7 @@ void main() {
           await tester.tap(find.text('Concluir compras'));
           await tester.pump(const Duration(milliseconds: 300));
         }
-        await tester.tap(find.text('Confirmar'));
+        await tester.tap(find.text('Criar personagem'));
         await tester.pump(const Duration(milliseconds: 400));
 
         expect(find.text('Tora'), findsWidgets);
@@ -158,7 +162,9 @@ void main() {
           await tester.tap(find.text('Salvar').last);
           await tester.pump(const Duration(milliseconds: 300));
           final inv = ((save.campaign['characters'] as List).first as Map)['inventory'] as List;
-          expect((inv.single as Map)['name'], 'Botas élficas');
+          expect(inv.cast<Map>().map((i) => i['name']), contains('Botas élficas'));
+          // Todo personagem novo ganha o pacote de suprimentos.
+          expect(inv.cast<Map>().any((i) => (i['tags'] as List?)?.contains('supplies') ?? false), isTrue);
           expect(tester.takeException(), isNull);
 
           // Fecha a janela da ficha e abre o criador de itens e as regras pela barra lateral.

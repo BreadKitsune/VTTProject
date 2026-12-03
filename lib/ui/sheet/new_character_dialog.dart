@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/dice.dart';
 import '../../core/image_store.dart';
 import '../../core/l10n.dart';
+import '../../core/name_generator.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
@@ -215,84 +216,387 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
     c.tokenImage = _tokenImage;
     c.keyAttribute = _classKey ?? e.keyAttributes(_classId).firstOrNull;
     c.portraitImage = _portraitImage;
-    c.inventory.addAll(_startingItems(context.strings));
+    c.heritageId = _heritageId;
+    for (final id in {..._fixedSkills, ..._skills}) {
+      c.skillRanks[id] = (c.skillRanks[id] ?? 0) < 1 ? 1 : c.skillRanks[id]!;
+    }
+    final s = context.strings;
+    c.inventory.addAll(_startingItems(s));
+    // Todo personagem novo ganha um pacote de suprimentos (para os descansos);
+    // na 5e, também um pergaminho de Revivificar.
+    c.inventory.add({
+      'id': Character.newId(),
+      'name': s.t('wiz.supplies'),
+      'kind': 'gear',
+      'tags': ['supplies'],
+      'qty': 1,
+      'notes': s.t('wiz.suppliesNotes'),
+    });
+    if (e.system.id == 'dnd5e') {
+      c.inventory.add({
+        'id': Character.newId(),
+        'name': s.t('wiz.revivify'),
+        'kind': 'consumable',
+        'tags': ['scroll', 'revive'],
+        'qty': 1,
+        'notes': s.t('wiz.revivifyNotes'),
+      });
+    }
     if (_usesShop) e.setMoneyTotal(c, _change);
     c.hp = e.maxHp(c);
     Navigator.pop<Character>(context, c);
   }
 
+  // ---------------------------------------------------------------- Etapas
+
+  int _step = 0;
+  String? _heritageId;
+  final Set<String> _skills = {};
+
+  List<String> get _steps => [
+        'name',
+        if (e.ancestries.isNotEmpty) 'ancestry',
+        if (e.classes.isNotEmpty) 'class',
+        if (e.generationMethods.isNotEmpty) 'attributes',
+        if (e.system.skills.isNotEmpty) 'skills',
+        'equipment',
+      ];
+
+  Map<String, dynamic>? get _class => e.classes.where((c) => c['id'] == _classId).firstOrNull;
+  Map<String, dynamic> get _skillCfg => Map<String, dynamic>.from((_class?['skillChoices'] as Map?) ?? const {});
+  List<String> get _fixedSkills => ((_skillCfg['fixed'] as List?) ?? const []).map((x) => '$x').toList();
+
+  /// Atributos principais da classe (Paizo: atributo-chave; 5e: primários).
+  List<String> get _primary {
+    final keys = e.keyAttributes(_classId);
+    if (keys.isNotEmpty) return keys;
+    return ((_class?['primaryAttributes'] as List?) ?? const []).map((x) => '$x').toList();
+  }
+
+  /// Perícias que o jogador escolhe (classe + modificador de INT no Paizo).
+  int get _skillPicks {
+    var n = (_skillCfg['count'] as num?)?.toInt() ?? 0;
+    if (_skillCfg['plusInt'] == true) {
+      final intId = _attrIds.contains('int') ? 'int' : null;
+      if (intId != null) {
+        n += e.modifier(Character(id: '', name: '', scores: {intId: _finalScores[intId]!}), intId);
+      }
+    }
+    return n.clamp(0, 30);
+  }
+
+  List<String> get _skillPool {
+    final from = _skillCfg['from'];
+    final all = [for (final sk in e.system.skills) '${sk['id']}'];
+    if (from is List) return from.map((x) => '$x').toList();
+    return all;
+  }
+
+  bool _stepValid(String step) => switch (step) {
+        'name' => _name.text.trim().isNotEmpty,
+        'attributes' => !(_method == 'pointBuy' && _spent > _budget) &&
+            !(_usesPool && _assign.values.any((v) => v == null)) &&
+            !(_method == 'boosts' &&
+                (_ancFree.any((x) => x == null) ||
+                    _bgBoosts.any((x) => x == null) ||
+                    _freeBoosts.length != _freeCount ||
+                    (e.keyAttributes(_classId).isNotEmpty && _classKey == null))),
+        'skills' => _skills.length <= _skillPicks,
+        'equipment' => !(_usesShop && _bought == null),
+        _ => true,
+      };
+
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
-    DropdownButtonFormField<String?> dropdown(String label, String? value,
-            List<Map<String, dynamic>> items, ValueChanged<String?> on) =>
-        DropdownButtonFormField<String?>(
-          initialValue: value,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: label),
-          items: [
-            const DropdownMenuItem(value: null, child: Text('—')),
-            for (final i in items)
-              DropdownMenuItem(value: i['id'] as String, child: Text(s.pick(i['name']))),
-          ],
-          onChanged: on,
-        );
+    final steps = _steps;
+    final step = steps[_step.clamp(0, steps.length - 1)];
+    final last = _step >= steps.length - 1;
+    final wide = MediaQuery.sizeOf(context).width > 760;
+
+    final body = switch (step) {
+      'name' => _nameStep(s),
+      'ancestry' => _ancestryStep(s, wide),
+      'class' => _classStep(s, wide),
+      'attributes' => _generation(s),
+      'skills' => _skillsStep(s),
+      _ => _equipmentStep(s),
+    };
 
     return AlertDialog(
-      title: Text(s.t('sheet.new')),
+      title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(s.t('sheet.new')),
+        const SizedBox(height: 8),
+        // Etapas: as já vistas podem ser reabertas com um clique.
+        Wrap(spacing: 4, runSpacing: 4, children: [
+          for (var k = 0; k < steps.length; k++)
+            ChoiceChip(
+              visualDensity: VisualDensity.compact,
+              label: Text('${k + 1}. ${s.t('wiz.${steps[k]}')}', style: const TextStyle(fontSize: 12)),
+              selected: k == _step,
+              onSelected: k <= _step || steps.take(k).every(_stepValid) ? (_) => setState(() => _step = k) : null,
+            ),
+        ]),
+      ]),
       content: SizedBox(
-        width: 520,
+        width: wide ? 860 : 520,
+        height: 560,
         child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextField(
-                controller: _name,
-                autofocus: true,
-                maxLength: 40,
-                decoration: InputDecoration(labelText: s.t('sheet.name')),
-                onChanged: (_) => setState(() {}),
-                onSubmitted: (_) => _create(),
-              ),
-              if (e.classes.isNotEmpty) ...[
-                dropdown(s.t('sheet.class'), _classId, e.classes, (v) => setState(() {
-                      _classId = v;
-                      _syncBoostSlots();
-                    })),
-                const SizedBox(height: 12),
-              ],
-              if (e.ancestries.isNotEmpty) ...[
-                dropdown(s.t('sheet.ancestry'), _ancestryId, e.ancestries, (v) => setState(() {
-                      _ancestryId = v;
-                      _syncBoostSlots();
-                    })),
-                const SizedBox(height: 12),
-              ],
-              TextField(
-                controller: _owner,
-                enabled: !widget.lockOwner,
-                maxLength: 24,
-                decoration: InputDecoration(labelText: s.t('sheet.owner')),
-              ),
-              SectionTitle(s.t('gen.images')),
-              Row(children: [
-                Expanded(child: _imagePicker(s, s.t('gen.tokenImage'), _tokenImage, true, (v) => _tokenImage = v)),
-                const SizedBox(width: 10),
-                Expanded(child: _imagePicker(s, s.t('gen.portrait'), _portraitImage, false, (v) => _portraitImage = v)),
-              ]),
-              if (e.generationMethods.isNotEmpty) ..._generation(s),
-              if (_usesShop || _usesKits) ..._equipment(s),
-            ],
-          ),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: body),
         ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text(s.t('common.cancel'))),
-        FilledButton(onPressed: _valid ? _create : null, child: Text(s.t('common.confirm'))),
+        if (_step > 0) TextButton(onPressed: () => setState(() => _step--), child: Text(s.t('wiz.back'))),
+        if (!last)
+          FilledButton(
+            onPressed: _stepValid(step) ? () => setState(() => _step++) : null,
+            child: Text(s.t('wiz.next')),
+          )
+        else
+          FilledButton(onPressed: _valid ? _create : null, child: Text(s.t('wiz.create'))),
       ],
     );
   }
+
+  // ---- 1. Nome
+  List<Widget> _nameStep(AppStrings s) => [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: TextField(
+              controller: _name,
+              autofocus: true,
+              maxLength: 40,
+              decoration: InputDecoration(labelText: s.t('sheet.name')),
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+          IconButton.filledTonal(
+            tooltip: s.t('wiz.randomName'),
+            icon: const Icon(Icons.casino),
+            onPressed: () async {
+              final n = await NameGenerator.random();
+              if (n.isNotEmpty && mounted) setState(() => _name.text = n);
+            },
+          ),
+        ]),
+        if (NameGenerator.filePath != null)
+          Text(s.t('wiz.namesFile', {'path': NameGenerator.filePath!}),
+              style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _owner,
+          enabled: !widget.lockOwner,
+          maxLength: 24,
+          decoration: InputDecoration(labelText: s.t('sheet.owner')),
+        ),
+        SectionTitle(s.t('gen.images')),
+        Row(children: [
+          Expanded(child: _imagePicker(s, s.t('gen.tokenImage'), _tokenImage, true, (v) => _tokenImage = v)),
+          const SizedBox(width: 10),
+          Expanded(child: _imagePicker(s, s.t('gen.portrait'), _portraitImage, false, (v) => _portraitImage = v)),
+        ]),
+      ];
+
+  Widget _pickList(List<Map<String, dynamic>> items, String? selected, ValueChanged<String> on, AppStrings s) =>
+      Column(children: [
+        for (final i in items)
+          ListTile(
+            dense: true,
+            selected: i['id'] == selected,
+            selectedTileColor: HubColors.gold.withValues(alpha: 0.15),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            leading: Icon(i['id'] == selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                color: HubColors.gold, size: 18),
+            title: Text(s.pick(i['name'])),
+            onTap: () => on('${i['id']}'),
+          ),
+      ]);
+
+  Widget _sideBySide(bool wide, Widget list, List<Widget> detail) => wide
+      ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(width: 240, child: list),
+          const SizedBox(width: 16),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: detail)),
+        ])
+      : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [list, const Divider(), ...detail]);
+
+  Widget _para(String text, {bool muted = false}) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(text, style: TextStyle(fontSize: 13, color: muted ? HubColors.textMuted : null)),
+      );
+
+  // ---- 2. Raça / ancestralidade e sub-raça / herança
+  List<Widget> _ancestryStep(AppStrings s, bool wide) {
+    final a = _ancestry;
+    final heritages = ((a?['heritages'] as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+    final h = heritages.where((x) => x['id'] == _heritageId).firstOrNull;
+    final detail = <Widget>[
+      if (a == null)
+        _para(s.t('wiz.pickAncestry'), muted: true)
+      else ...[
+        Text(s.pick(a['name']), style: const TextStyle(fontFamily: headingFont, fontSize: 22, color: HubColors.gold)),
+        if ('${a['description'] ?? ''}'.isNotEmpty) _para(s.pick(a['description'])),
+        if ('${a['physical'] ?? ''}'.isNotEmpty) ...[
+          Text(s.t('wiz.physical'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          _para(s.pick(a['physical'])),
+        ],
+        Wrap(spacing: 6, runSpacing: 4, children: [
+          for (final f in ((a['fields'] as Map?) ?? const {}).entries)
+            Chip(visualDensity: VisualDensity.compact, label: Text('${s.t('wiz.field.${f.key}')}: ${f.value}', style: const TextStyle(fontSize: 11))),
+          for (final b in _ancFixed) Chip(visualDensity: VisualDensity.compact, label: Text('+ ${_attrName(s, b)}', style: const TextStyle(fontSize: 11))),
+          for (final b in _ancFlaws)
+            Chip(visualDensity: VisualDensity.compact, backgroundColor: HubColors.ember.withValues(alpha: 0.25), label: Text('− ${_attrName(s, b)}', style: const TextStyle(fontSize: 11))),
+        ]),
+        if (((a['traits'] as List?) ?? const []).isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(s.t('wiz.traits'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          for (final t in (a['traits'] as List).whereType<Map>())
+            ExpansionTile(
+              dense: true,
+              tilePadding: EdgeInsets.zero,
+              title: Text(s.pick(t['name']), style: const TextStyle(fontSize: 13, color: HubColors.gold)),
+              children: [_para(s.pick(t['text']), muted: true)],
+            ),
+        ],
+        if ('${a['progression'] ?? ''}'.isNotEmpty) ...[
+          Text(s.t('wiz.progression'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          _para(s.pick(a['progression'])),
+        ],
+        if (heritages.isNotEmpty) ...[
+          SectionTitle(s.pick(a['heritageLabel'] ?? s.t('wiz.heritage'))),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final x in heritages)
+              ChoiceChip(
+                label: Text(s.pick(x['name'])),
+                selected: x['id'] == _heritageId,
+                onSelected: (on) => setState(() => _heritageId = on ? '${x['id']}' : null),
+              ),
+          ]),
+          if (h != null) ...[
+            const SizedBox(height: 6),
+            if ('${h['bonuses'] ?? ''}'.isNotEmpty) _para('${h['bonuses']}'),
+            _para(s.pick(h['summary']), muted: true),
+          ],
+        ],
+      ],
+    ];
+    return [
+      _sideBySide(
+        wide,
+        _pickList(e.ancestries, _ancestryId, (v) => setState(() {
+              _ancestryId = v;
+              _heritageId = null;
+              _syncBoostSlots();
+            }), s),
+        detail,
+      ),
+    ];
+  }
+
+  String _attrName(AppStrings s, String id) =>
+      s.pick(e.system.attributes.where((a) => a['id'] == id).firstOrNull?['name'] ?? id);
+
+  // ---- 3. Classe
+  List<Widget> _classStep(AppStrings s, bool wide) {
+    final c = _class;
+    final fields = (c?['fields'] as Map?) ?? const {};
+    final hp = fields['hitDie'] != null ? 'd${fields['hitDie']}' : (fields['hp'] != null ? '${fields['hp']}' : null);
+    final saves = ((c?['saveRanks'] as Map?) ?? const {}).keys.map((k) {
+      final def = [...e.saves, ...e.otherChecks].where((d) => d['id'] == k).firstOrNull;
+      return def == null ? '$k' : s.pick(def['name']);
+    }).toList();
+    final detail = <Widget>[
+      if (c == null)
+        _para(s.t('wiz.pickClass'), muted: true)
+      else ...[
+        Text(s.pick(c['name']), style: const TextStyle(fontFamily: headingFont, fontSize: 22, color: HubColors.gold)),
+        Text(s.t('wiz.role'), style: const TextStyle(fontWeight: FontWeight.w700)),
+        _para('${c['description'] ?? ''}'.isEmpty ? '—' : s.pick(c['description'])),
+        Text(s.t('wiz.primary'), style: const TextStyle(fontWeight: FontWeight.w700)),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Wrap(spacing: 6, children: [
+            for (final k in _primary)
+              Chip(avatar: const Icon(Icons.star, size: 16, color: HubColors.gold), label: Text(_attrName(s, k))),
+          ]),
+        ),
+        if (hp != null) _para(s.t('wiz.hp', {'hp': hp})),
+        if (saves.isNotEmpty) _para(s.t('wiz.saves', {'list': saves.join(', ')})),
+        if (_fixedSkills.isNotEmpty || _skillCfg.isNotEmpty)
+          _para(s.t('wiz.classSkills', {
+            'fixed': _fixedSkills.isEmpty ? '—' : _fixedSkills.map((id) => _skillName(s, id)).join(', '),
+            'n': '${_skillCfg['count'] ?? 0}${_skillCfg['plusInt'] == true ? ' + INT' : ''}',
+          })),
+        if (((c['subclasses'] as List?) ?? const []).isNotEmpty)
+          _para(s.t('wiz.subclasses', {
+            'label': s.pick(c['subclassLabel'] ?? s.t('class.subclass')),
+            'level': '${c['subclassLevel'] ?? 1}',
+            'list': ((c['subclasses'] as List).whereType<Map>().map((x) => s.pick(x['name'])).join(', ')),
+          }), muted: true),
+      ],
+    ];
+    return [
+      _sideBySide(
+        wide,
+        _pickList(e.classes, _classId, (v) => setState(() {
+              _classId = v;
+              _skills.removeWhere(_fixedSkills.contains);
+              _syncBoostSlots();
+            }), s),
+        detail,
+      ),
+    ];
+  }
+
+  String _skillName(AppStrings s, String id) =>
+      s.pick(e.system.skills.where((x) => x['id'] == id).firstOrNull?['name'] ?? id);
+
+  // ---- 5. Perícias
+  List<Widget> _skillsStep(AppStrings s) {
+    final pool = _skillPool.where((id) => !_fixedSkills.contains(id)).toList();
+    final picks = _skillPicks;
+    return [
+      Text(s.t('wiz.skillsHint', {'n': '$picks'}), style: const TextStyle(fontSize: 13)),
+      for (final n in ((_skillCfg['notes'] as List?) ?? const []).where((x) => '$x'.trim().isNotEmpty))
+        _para('• $n', muted: true),
+      const SizedBox(height: 8),
+      if (_fixedSkills.isNotEmpty) ...[
+        Text(s.t('wiz.fixedSkills'), style: const TextStyle(fontWeight: FontWeight.w700)),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final id in _fixedSkills)
+            Chip(avatar: const Icon(Icons.lock, size: 14), label: Text(_skillName(s, id))),
+        ]),
+        const SizedBox(height: 10),
+      ],
+      Text(s.t('wiz.chosenSkills', {'n': '${_skills.length}', 'max': '$picks'}),
+          style: TextStyle(fontWeight: FontWeight.w700, color: _skills.length > picks ? HubColors.ember : HubColors.gold)),
+      const SizedBox(height: 6),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final id in pool)
+          FilterChip(
+            label: Text(_skillName(s, id)),
+            selected: _skills.contains(id),
+            onSelected: (on) => setState(() {
+              if (on && _skills.length < picks) _skills.add(id);
+              if (!on) _skills.remove(id);
+            }),
+          ),
+      ]),
+    ];
+  }
+
+  // ---- 6. Equipamento
+  List<Widget> _equipmentStep(AppStrings s) => [
+        if (_usesShop || _usesKits) ..._equipment(s) else _para(s.t('wiz.noEquipment'), muted: true),
+        SectionTitle(s.t('wiz.freebies')),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          Chip(avatar: const Icon(Icons.backpack, size: 16), label: Text(s.t('wiz.supplies'))),
+          if (e.system.id == 'dnd5e')
+            Chip(avatar: const Icon(Icons.auto_fix_high, size: 16), label: Text(s.t('wiz.revivify'))),
+        ]),
+        _para(s.t('wiz.freebiesHint'), muted: true),
+      ];
 
   List<Widget> _equipment(AppStrings s) {
     final items = _startingItems(s);

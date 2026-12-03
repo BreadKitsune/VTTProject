@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/services.dart';
 import 'dart:io';
@@ -101,13 +102,14 @@ class CharacterSheet extends StatelessWidget {
 
     return Card(
       child: DefaultTabController(
-        length: 4,
+        length: 5,
         child: Column(children: [
           TabBar(tabs: [
             Tab(text: s.t('sheet.tab.general')),
             Tab(text: s.t('sheet.tab.class')),
             Tab(text: s.t('sheet.tab.spells')),
             Tab(text: s.t('side.inventory')),
+            Tab(text: s.t('rp.tab')),
           ]),
           Expanded(
             child: TabBarView(
@@ -123,6 +125,7 @@ class CharacterSheet extends StatelessWidget {
                   onChanged: onChanged,
                   isDm: isDm,
                 ),
+                _RoleplayTab(key: ValueKey('rp-${character.id}'), sheet: this),
               ],
             ),
           ),
@@ -235,12 +238,8 @@ class _Header extends StatelessWidget {
       children: [
         Row(
           children: [
-            _CharacterImage(sheet: sheet, portrait: true),
-            const SizedBox(width: 8),
-            if (MediaQuery.sizeOf(context).width > 700) ...[
-              _CharacterImage(sheet: sheet, portrait: false),
-              const SizedBox(width: 12),
-            ],
+            _CharacterImage(sheet: sheet, portrait: false),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
                 c.name,
@@ -1177,10 +1176,83 @@ class _Notes extends StatelessWidget {
 }
 
 /// Retrato (ou imagem do token) na ficha: clique para ver grande, trocar a imagem.
+/// Aba Roleplay: token, imagem por extenso e a história do personagem.
+class _RoleplayTab extends StatefulWidget {
+  const _RoleplayTab({super.key, required this.sheet});
+  final CharacterSheet sheet;
+
+  static const fields = ['motivations', 'family', 'backstory', 'personality', 'flaws', 'appearance'];
+
+  @override
+  State<_RoleplayTab> createState() => _RoleplayTabState();
+}
+
+class _RoleplayTabState extends State<_RoleplayTab> {
+  Timer? _save;
+
+  @override
+  void dispose() {
+    if (_save?.isActive ?? false) {
+      _save!.cancel();
+      widget.sheet.onChanged();
+    }
+    super.dispose();
+  }
+
+  void _changed(String key, String value) {
+    widget.sheet.character.roleplay[key] = value;
+    _save?.cancel();
+    _save = Timer(const Duration(milliseconds: 700), widget.sheet.onChanged);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final c = widget.sheet.character;
+    final wide = MediaQuery.sizeOf(context).width > 700;
+    final images = Column(children: [
+      _CharacterImage(sheet: widget.sheet, portrait: false, size: 96),
+      const SizedBox(height: 4),
+      Text(s.t('gen.tokenImage'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+      const SizedBox(height: 12),
+      _CharacterImage(sheet: widget.sheet, portrait: true, size: 180),
+      const SizedBox(height: 4),
+      Text(s.t('gen.portrait'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+    ]);
+    final texts = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final k in _RoleplayTab.fields) ...[
+        SectionTitle(s.t('rp.$k')),
+        TextFormField(
+          initialValue: c.roleplay[k] ?? '',
+          minLines: k == 'backstory' ? 5 : 2,
+          maxLines: null,
+          decoration: InputDecoration(hintText: s.t('rp.$k.hint'), isDense: true),
+          onChanged: (v) => _changed(k, v),
+        ),
+      ],
+    ]);
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      if (wide)
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          images,
+          const SizedBox(width: 20),
+          Expanded(child: texts),
+        ])
+      else ...[
+        images,
+        texts,
+      ],
+    ]);
+  }
+}
+
 class _CharacterImage extends StatelessWidget {
-  const _CharacterImage({required this.sheet, required this.portrait});
+  const _CharacterImage({required this.sheet, required this.portrait, this.size});
   final CharacterSheet sheet;
   final bool portrait;
+
+  /// Largura (null = miniatura do cabeçalho).
+  final double? size;
 
   @override
   Widget build(BuildContext context) {
@@ -1225,8 +1297,8 @@ class _CharacterImage extends StatelessWidget {
                   ),
                 ),
         child: Container(
-          width: portrait ? 48 : 44,
-          height: portrait ? 64 : 44,
+          width: size ?? (portrait ? 48 : 44),
+          height: size == null ? (portrait ? 64 : 44) : (portrait ? size! * 4 / 3 : size),
           decoration: BoxDecoration(
             shape: portrait ? BoxShape.rectangle : BoxShape.circle,
             borderRadius: portrait ? BorderRadius.circular(8) : null,

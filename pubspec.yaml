@@ -68,6 +68,7 @@ flutter:
 
   assets:
     - assets/audio/
+    - assets/names/
     - games/dnd5e/
     - games/dnd5e/translations/
     - games/pf2e/

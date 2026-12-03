@@ -456,7 +456,13 @@ class _ShopState extends State<_Shop> {
         : filterItems(s, cat.items, _q, _category)
             .where((i) =>
                 i['price'] != null && ((i['level'] as num?) ?? 0) <= 1 && i['rarity'] == 'common' && i['starship'] != true)
-            .toList();
+            .toList()
+          // Itens importantes primeiro: armaduras, armas e escudos, depois o resto.
+          ..sort((a, b) {
+            int rank(Map i) => switch ('${i['kind']}') { 'armor' => 0, 'weapon' => 1, 'shield' => 2, _ => 3 };
+            final r = rank(a).compareTo(rank(b));
+            return r != 0 ? r : itemName(s, a).compareTo(itemName(s, b));
+          });
     return AlertDialog(
       title: Text(s.t('shop.title', {'money': e.formatMoney(left, s.pick)})),
       content: SizedBox(

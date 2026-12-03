@@ -48,6 +48,9 @@ class Character {
   String owner;
   String? classId;
   String? ancestryId;
+
+  /// Sub-raça (5e) ou herança (PF2e/SF2e).
+  String? heritageId;
   int level;
   int xp;
 
@@ -116,6 +119,9 @@ class Character {
   final List<ActiveCondition> conditions;
   String notes;
 
+  /// Roleplay: motivations, family, backstory, personality, flaws, appearance.
+  final Map<String, String> roleplay = {};
+
   /// D&D 5e: testes de resistência contra a morte (0–3 cada).
   int deathSuccesses = 0;
   int deathFailures = 0;
@@ -139,6 +145,7 @@ class Character {
         'owner': owner,
         'classId': classId,
         'ancestryId': ancestryId,
+        'heritageId': heritageId,
         'level': level,
         'xp': xp,
         'pendingMilestones': pendingMilestones,
@@ -166,6 +173,7 @@ class Character {
         'tempHp': tempHp,
         'conditions': conditions.map((c) => c.toJson()).toList(),
         'notes': notes,
+        'roleplay': roleplay,
         'deathSuccesses': deathSuccesses,
         'deathFailures': deathFailures,
       };
@@ -200,6 +208,8 @@ class Character {
           .toList(),
       notes: j['notes'] as String? ?? '',
     );
+    c.heritageId = j['heritageId'] as String?;
+    c.roleplay.addAll({for (final e in ((j['roleplay'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'});
     c.deathSuccesses = (j['deathSuccesses'] as num?)?.toInt() ?? 0;
     c.deathFailures = (j['deathFailures'] as num?)?.toInt() ?? 0;
     c.actionsUsed.addAll(ints(j['actionsUsed']));

@@ -83,7 +83,7 @@ void main() {
   });
 
   for (final mode in genModes) {
-    test('gerador "$mode": borda murada, piso conectado e portas em vértices', () {
+    test('gerador "$mode": borda (murada fora da cidade), piso e portas em vértices', () {
       for (final seed in [1, 2, 3, 7]) {
         final m = blank(36, 26);
         m.tokens.add(MapToken(id: 't', x: 0, y: 0, name: 'A'));
@@ -92,12 +92,18 @@ void main() {
         // Borda: um muro fechado com os 4 cantos perto dos cantos do mapa.
         final size = m.pixelSize;
         expect(
-            m.walls.any((w) =>
+            mode != 'cidade' && m.walls.any((w) =>
                 w.closed &&
                 w.pts.length == 4 &&
                 w.pts.any((p) => p.dx < 10 && p.dy < 10) &&
                 w.pts.any((p) => p.dx > size.width - 10 && p.dy > size.height - 10)),
-            isTrue);
+            mode != 'cidade');
+        if (mode == 'cidade') {
+          // Casas com piso de pedra ou madeira.
+          final indoor = m.floors.where((f) => f.kind == 'rect').skip(1).map((f) => f.tile).toSet()
+            ..removeWhere((id) => tileDef(id)?.roles.contains('road') == true && !id.contains('stone'));
+          expect(indoor.difference({'floor/wooden_floor', 'floor/mossy_stone', 'floor/sandstone'}), isEmpty);
+        }
         // Ninguém sai do mapa atravessando a borda.
         expect(m.stepBlocked(0, 0, -1, 0) || !m.canEnter(-1, 0), isTrue);
         // Portas presas em vértices de muro.

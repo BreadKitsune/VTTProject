@@ -31,21 +31,25 @@ MapGenResult generateMap(TableMap map, String mode, {int? seed}) {
     'laboratorio' => _lab(map, rnd),
     _ => _dungeon(map, rnd),
   };
-  // Borda sempre murada.
+  // Borda murada (menos na cidade: a muralha da vila fica além do mapa).
   final borderTile = _pick(rnd, TileLayer.wall, mode, avoid: (t) => t.seeThrough)!;
   const inset = 6.0;
   final size = map.pixelSize;
-  map.walls.add(WallLine(
-    id: TableMap.newId(),
-    tile: borderTile,
-    pts: [
-      const Offset(inset, inset),
-      Offset(size.width - inset, inset),
-      Offset(size.width - inset, size.height - inset),
-      Offset(inset, size.height - inset),
-    ],
-    closed: true,
-  ));
+  if (mode != 'cidade') {
+    map.walls.add(
+      WallLine(
+        id: TableMap.newId(),
+        tile: borderTile,
+        pts: [
+          const Offset(inset, inset),
+          Offset(size.width - inset, inset),
+          Offset(size.width - inset, size.height - inset),
+          Offset(inset, size.height - inset),
+        ],
+        closed: true,
+      ),
+    );
+  }
   map.layersChanged();
   map.lights.removeWhere((l) => !r.floorCells.contains(map.key(l.x, l.y)));
   if (r.floorCells.isNotEmpty) {
@@ -185,7 +189,9 @@ List<List<Offset>> _buildFromMask(
   double jitter = 0,
 }) {
   final w = map.width, h = map.height;
-  map.floors.add(FloorShape(id: TableMap.newId(), tile: baseTile, kind: 'rect', pts: [Offset.zero, Offset(w * _c, h * _c)]));
+  map.floors.add(
+    FloorShape(id: TableMap.newId(), tile: baseTile, kind: 'rect', pts: [Offset.zero, Offset(w * _c, h * _c)]),
+  );
   final loops = traceLoops(w, h, (x, y) => floor.contains(y * w + x));
   bool roundCorner(Point<int> p) {
     if (roundAt == null) return false;
@@ -224,19 +230,28 @@ bool _isVertex(TableMap map, Offset p) => map.walls.any((w) => w.pts.any((v) => 
 void _door(TableMap map, Random rnd, Offset a, Offset b, String tile, {bool lockedChance = false}) {
   if (!_isVertex(map, a) || !_isVertex(map, b)) return;
   if (map.doors.any((d) => (d.mid - (a + b) / 2).distance < 2)) return;
-  map.doors.add(DoorObj(
-    id: TableMap.newId(),
-    tile: tile,
-    a: a,
-    b: b,
-    side: rnd.nextBool() ? 1 : -1,
-    locked: lockedChance && rnd.nextDouble() < 0.15,
-  ));
+  map.doors.add(
+    DoorObj(
+      id: TableMap.newId(),
+      tile: tile,
+      a: a,
+      b: b,
+      side: rnd.nextBool() ? 1 : -1,
+      locked: lockedChance && rnd.nextDouble() < 0.15,
+    ),
+  );
 }
 
 /// Bocas dos corredores (entre a ponta do corredor e a casa vizinha de piso).
-void _corridorDoors(TableMap map, Random rnd, List<DungeonRect> corridors, Set<int> floor, String tile, double chance,
-    {bool lockedChance = false}) {
+void _corridorDoors(
+  TableMap map,
+  Random rnd,
+  List<DungeonRect> corridors,
+  Set<int> floor,
+  String tile,
+  double chance, {
+  bool lockedChance = false,
+}) {
   final w = map.width;
   bool fl(int x, int y) => x >= 0 && y >= 0 && x < w && y < map.height && floor.contains(y * w + x);
   for (final c in corridors) {
@@ -246,16 +261,28 @@ void _corridorDoors(TableMap map, Random rnd, List<DungeonRect> corridors, Set<i
         _door(map, rnd, Offset(c.x * _c, c.y * _c), Offset(c.x * _c, (c.y + 1) * _c), tile, lockedChance: lockedChance);
       }
       if (fl(c.x + c.w, c.y) && rnd.nextDouble() < chance) {
-        _door(map, rnd, Offset((c.x + c.w) * _c, c.y * _c), Offset((c.x + c.w) * _c, (c.y + 1) * _c), tile,
-            lockedChance: lockedChance);
+        _door(
+          map,
+          rnd,
+          Offset((c.x + c.w) * _c, c.y * _c),
+          Offset((c.x + c.w) * _c, (c.y + 1) * _c),
+          tile,
+          lockedChance: lockedChance,
+        );
       }
     } else if (c.w == 1) {
       if (fl(c.x, c.y - 1) && rnd.nextDouble() < chance) {
         _door(map, rnd, Offset(c.x * _c, c.y * _c), Offset((c.x + 1) * _c, c.y * _c), tile, lockedChance: lockedChance);
       }
       if (fl(c.x, c.y + c.h) && rnd.nextDouble() < chance) {
-        _door(map, rnd, Offset(c.x * _c, (c.y + c.h) * _c), Offset((c.x + 1) * _c, (c.y + c.h) * _c), tile,
-            lockedChance: lockedChance);
+        _door(
+          map,
+          rnd,
+          Offset(c.x * _c, (c.y + c.h) * _c),
+          Offset((c.x + 1) * _c, (c.y + c.h) * _c),
+          tile,
+          lockedChance: lockedChance,
+        );
       }
     }
   }
@@ -303,21 +330,28 @@ MapGenResult _dungeon(TableMap map, Random rnd) {
   }
   final wallTile = _pick(rnd, TileLayer.wall, 'masmorra', avoid: (t) => t.seeThrough)!;
   final floorTile = _pick(rnd, TileLayer.floor, 'masmorra', role: 'indoor')!;
-  _buildFromMask(map, rnd,
-      floor: floor,
-      wallTile: wallTile,
-      floorTile: floorTile,
-      baseTile: 'wall/dark_dungeon',
-      roundAt: (x, y) => round.contains(y * w + x));
+  _buildFromMask(
+    map,
+    rnd,
+    floor: floor,
+    wallTile: wallTile,
+    floorTile: floorTile,
+    baseTile: 'wall/dark_dungeon',
+    roundAt: (x, y) => round.contains(y * w + x),
+  );
   // Algumas salas com piso de destaque.
   final accent = _pick(rnd, TileLayer.floor, 'masmorra', role: 'accent');
   for (final r in layout.rooms) {
     if (accent == null || rnd.nextDouble() > 0.25 || round.contains(r.y * w + r.x)) continue;
     if (round.any((k) => r.contains(k % w, k ~/ w))) continue;
-    map.floors.add(FloorShape(id: TableMap.newId(), tile: accent, kind: 'rect', pts: [
-      Offset(r.x * _c, r.y * _c),
-      Offset((r.x + r.w) * _c, (r.y + r.h) * _c),
-    ]));
+    map.floors.add(
+      FloorShape(
+        id: TableMap.newId(),
+        tile: accent,
+        kind: 'rect',
+        pts: [Offset(r.x * _c, r.y * _c), Offset((r.x + r.w) * _c, (r.y + r.h) * _c)],
+      ),
+    );
   }
   _corridorDoors(map, rnd, layout.corridors, floor, _pick(rnd, TileLayer.door, 'masmorra')!, 0.6, lockedChance: true);
   return MapGenResult(floor, layout.rooms);
@@ -382,13 +416,16 @@ MapGenResult _cave(TableMap map, Random rnd) {
     };
   }
   final floor = best;
-  _buildFromMask(map, rnd,
-      floor: floor,
-      wallTile: _pick(rnd, TileLayer.wall, 'caverna', avoid: (t) => t.seeThrough)!,
-      floorTile: _pick(rnd, TileLayer.floor, 'caverna', role: 'outdoor')!,
-      baseTile: 'wall/cave_rock',
-      roundAt: (_, _) => true,
-      jitter: _c * 0.12);
+  _buildFromMask(
+    map,
+    rnd,
+    floor: floor,
+    wallTile: _pick(rnd, TileLayer.wall, 'caverna', avoid: (t) => t.seeThrough)!,
+    floorTile: _pick(rnd, TileLayer.floor, 'caverna', role: 'outdoor')!,
+    baseTile: 'wall/cave_rock',
+    roundAt: (_, _) => true,
+    jitter: _c * 0.12,
+  );
   // Abismos (perigo): manchas de "Abismo" no meio do piso, longe das bordas.
   final inner = floor.where((k) {
     final x = k % w, y = k ~/ w;
@@ -449,8 +486,16 @@ MapGenResult _lab(TableMap map, Random rnd) {
   }
   // Salas entre os corredores (afastadas 1 casa = parede grossa).
   final rooms = <DungeonRect>[];
-  final colEdges = [0, ...xs.expand((x) => [x, x + 2]), w];
-  final rowEdges = [0, ...ys.expand((y) => [y, y + 2]), h];
+  final colEdges = [
+    0,
+    ...xs.expand((x) => [x, x + 2]),
+    w,
+  ];
+  final rowEdges = [
+    0,
+    ...ys.expand((y) => [y, y + 2]),
+    h,
+  ];
   final mouths = <(Offset, Offset, bool)>[]; // a, b, vidro?
   for (var cy = 0; cy + 1 < rowEdges.length; cy += 2) {
     for (var cx = 0; cx + 1 < colEdges.length; cx += 2) {
@@ -465,9 +510,13 @@ MapGenResult _lab(TableMap map, Random rnd) {
       carve(rx0, ry0, rw, rh);
       // Vão até um corredor vizinho (porta) e talvez uma janela de vidro.
       final options = <(int, int, int, int)>[]; // casa do vão (x,y) e direção
-      if (colEdges[cx + 1] < w && xs.contains(colEdges[cx + 1])) options.add((rx1, ry0 + 1 + rnd.nextInt(max(1, rh - 2)), 1, 0));
+      if (colEdges[cx + 1] < w && xs.contains(colEdges[cx + 1])) {
+        options.add((rx1, ry0 + 1 + rnd.nextInt(max(1, rh - 2)), 1, 0));
+      }
       if (cx > 0 && xs.contains(colEdges[cx] - 2)) options.add((rx0 - 1, ry0 + 1 + rnd.nextInt(max(1, rh - 2)), -1, 0));
-      if (rowEdges[cy + 1] < h && ys.contains(rowEdges[cy + 1])) options.add((rx0 + 1 + rnd.nextInt(max(1, rw - 2)), ry1, 0, 1));
+      if (rowEdges[cy + 1] < h && ys.contains(rowEdges[cy + 1])) {
+        options.add((rx0 + 1 + rnd.nextInt(max(1, rw - 2)), ry1, 0, 1));
+      }
       if (cy > 0 && ys.contains(rowEdges[cy] - 2)) options.add((rx0 + 1 + rnd.nextInt(max(1, rw - 2)), ry0 - 1, 0, -1));
       options.shuffle(rnd);
       for (var i = 0; i < options.length && i < 2; i++) {
@@ -489,18 +538,25 @@ MapGenResult _lab(TableMap map, Random rnd) {
     }
   }
   final wallTile = _pick(rnd, TileLayer.wall, 'laboratorio', avoid: (t) => t.seeThrough)!;
-  _buildFromMask(map, rnd,
-      floor: floor,
-      wallTile: wallTile,
-      floorTile: _pick(rnd, TileLayer.floor, 'laboratorio', role: 'road')!,
-      baseTile: 'wall/scifi_steel');
+  _buildFromMask(
+    map,
+    rnd,
+    floor: floor,
+    wallTile: wallTile,
+    floorTile: _pick(rnd, TileLayer.floor, 'laboratorio', role: 'road')!,
+    baseTile: 'wall/scifi_steel',
+  );
   // Salas com piso próprio.
   for (final r in rooms) {
     final t = _pick(rnd, TileLayer.floor, 'laboratorio', role: 'indoor')!;
-    map.floors.add(FloorShape(id: TableMap.newId(), tile: t, kind: 'rect', pts: [
-      Offset(r.x * _c, r.y * _c),
-      Offset((r.x + r.w) * _c, (r.y + r.h) * _c),
-    ]));
+    map.floors.add(
+      FloorShape(
+        id: TableMap.newId(),
+        tile: t,
+        kind: 'rect',
+        pts: [Offset(r.x * _c, r.y * _c), Offset((r.x + r.w) * _c, (r.y + r.h) * _c)],
+      ),
+    );
   }
   final doorTile = _pick(rnd, TileLayer.door, 'laboratorio')!;
   final glass = tilesOf(TileLayer.wall, gen: 'laboratorio').where((t) => t.seeThrough).firstOrNull?.id;
@@ -521,14 +577,20 @@ MapGenResult _city(TableMap map, Random rnd) {
   final w = map.width, h = map.height;
   final grass = _pick(rnd, TileLayer.floor, 'cidade', role: 'outdoor')!;
   final road = _pick(rnd, TileLayer.floor, 'cidade', role: 'road')!;
-  map.floors.add(FloorShape(id: TableMap.newId(), tile: grass, kind: 'rect', pts: [Offset.zero, Offset(w * _c, h * _c)]));
+  map.floors.add(
+    FloorShape(id: TableMap.newId(), tile: grass, kind: 'rect', pts: [Offset.zero, Offset(w * _c, h * _c)]),
+  );
   // Ruas de terra (2 casas): uma ou duas em cada direção.
   final roadCells = <int>{};
   void roadRect(int x, int y, int rw, int rh) {
-    map.floors.add(FloorShape(id: TableMap.newId(), tile: road, kind: 'rect', pts: [
-      Offset(x * _c, y * _c),
-      Offset((x + rw) * _c, (y + rh) * _c),
-    ]));
+    map.floors.add(
+      FloorShape(
+        id: TableMap.newId(),
+        tile: road,
+        kind: 'rect',
+        pts: [Offset(x * _c, y * _c), Offset((x + rw) * _c, (y + rh) * _c)],
+      ),
+    );
     for (var yy = y; yy < y + rh; yy++) {
       for (var xx = x; xx < x + rw; xx++) {
         roadCells.add(yy * w + xx);
@@ -551,7 +613,9 @@ MapGenResult _city(TableMap map, Random rnd) {
   final wallTile = _pick(rnd, TileLayer.wall, 'cidade', avoid: (t) => t.seeThrough)!;
   final glass = tilesOf(TileLayer.wall, gen: 'cidade').where((t) => t.seeThrough).firstOrNull?.id;
   final doorTile = _pick(rnd, TileLayer.door, 'cidade')!;
-  final indoor = _pick(rnd, TileLayer.floor, 'cidade', role: 'indoor')!;
+  // Piso das casas: sempre pedra ou madeira.
+  const indoorFloors = ['floor/wooden_floor', 'floor/mossy_stone', 'floor/sandstone'];
+  String indoorPick() => indoorFloors[rnd.nextInt(indoorFloors.length)];
   for (var attempt = 0; attempt < 220 && houses.length < (w * h) ~/ 60; attempt++) {
     final hw = 4 + rnd.nextInt(4), hh = 4 + rnd.nextInt(3);
     final x = 1 + rnd.nextInt(max(1, w - hw - 2)), y = 1 + rnd.nextInt(max(1, h - hh - 2));
@@ -573,10 +637,14 @@ MapGenResult _city(TableMap map, Random rnd) {
       }
     }
     final wt = rnd.nextDouble() < 0.7 ? wallTile : _pick(rnd, TileLayer.wall, 'cidade', avoid: (t) => t.seeThrough)!;
-    map.floors.add(FloorShape(id: TableMap.newId(), tile: indoor, kind: 'rect', pts: [
-      Offset(x * _c, y * _c),
-      Offset((x + hw) * _c, (y + hh) * _c),
-    ]));
+    map.floors.add(
+      FloorShape(
+        id: TableMap.newId(),
+        tile: indoorPick(),
+        kind: 'rect',
+        pts: [Offset(x * _c, y * _c), Offset((x + hw) * _c, (y + hh) * _c)],
+      ),
+    );
     // Lado da porta: o que fica mais perto de uma rua.
     int distRoad(int cx, int cy, int dx, int dy) {
       for (var s = 1; s < 40; s++) {
@@ -595,7 +663,12 @@ MapGenResult _city(TableMap map, Random rnd) {
     ]..sort((a, b) => a.$2.compareTo(b.$2));
     final doorSide = sides.first.$1;
     // Cantos da casa no sentido horário; cada lado dividido em casas.
-    final corners = [Offset(x * _c, y * _c), Offset((x + hw) * _c, y * _c), Offset((x + hw) * _c, (y + hh) * _c), Offset(x * _c, (y + hh) * _c)];
+    final corners = [
+      Offset(x * _c, y * _c),
+      Offset((x + hw) * _c, y * _c),
+      Offset((x + hw) * _c, (y + hh) * _c),
+      Offset(x * _c, (y + hh) * _c),
+    ];
     // Aberturas: (lado, índice da casa no lado, porta?)
     final openings = <(int, int, bool)>[];
     final len = [hw, hh, hw, hh];
@@ -640,7 +713,12 @@ MapGenResult _city(TableMap map, Random rnd) {
     for (var y = 0; y < h; y++)
       for (var x = 0; x < w; x++) y * w + x,
   };
-  final start = DungeonRect(max(0, roadCells.isEmpty ? 1 : roadCells.first % w), roadCells.isEmpty ? 1 : roadCells.first ~/ w, 2, 2);
+  final start = DungeonRect(
+    max(0, roadCells.isEmpty ? 1 : roadCells.first % w),
+    roadCells.isEmpty ? 1 : roadCells.first ~/ w,
+    2,
+    2,
+  );
   return MapGenResult(floor, [start, ...houses]);
 }
 

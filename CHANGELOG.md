@@ -11,7 +11,7 @@
 - **Portas na mesa:** jogadores a 1 casa abrem e fecham portas com um toque (se ela abrir e não estiver trancada); o mestre abre e fecha qualquer porta. Porta fechada bloqueia passagem, visão e luz.
 - **Muros de verdade:** não se atravessa muro nem porta fechada. Uma casa coberta em 40% ou mais por muro fica sólida. Vidro bloqueia a passagem mas deixa ver.
 - **Névoa precisa:** a névoa de guerra e a luz são cortadas exatamente pelos muros e portas, não mais casa a casa.
-- **Gerador aleatório de mapas:** Cidade (grama, ruas de terra, casas com portas e janelas de vidro), Masmorra (salas, corredores, salas circulares e portas, algumas trancadas), Caverna (salões e caminhos tortuosos com abismos) e Laboratório (corredores e salas sci-fi com portas e vidro). A borda do mapa sempre fica murada.
+- **Gerador aleatório de mapas:** Cidade (grama, ruas de terra, casas com piso de pedra ou madeira, portas e janelas de vidro), Masmorra (salas, corredores, salas circulares e portas, algumas trancadas), Caverna (salões e caminhos tortuosos com abismos) e Laboratório (corredores e salas sci-fi com portas e vidro). A borda do mapa fica murada, menos na cidade, onde a muralha da vila fica além do mapa.
 - **Sistema de tiles novo:** as texturas ficam em `assets/tiles/<camada>/` e cada uma tem tags de geração (cidade, masmorra, caverna, laboratório) e papéis (rua, interior, exterior, destaque, janela). O terreno especial casa a casa (água, lava, abismo e tiles próprios) continua e fica por cima do chão.
 - **Multiplayer:**
   - Imagens importadas pelos jogadores não somem mais: ficam salvas nos arquivos da campanha do mestre.

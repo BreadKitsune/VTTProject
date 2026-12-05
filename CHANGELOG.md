@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.6.1.0
+
+### Principais adições
+- **Relógio de turno sempre rodando:** o relógio da hotbar não depende mais do token se mover. Na exploração ele gira sem parar, completa uma volta a cada 6 s (marcas de segundo, ponteiro e um pulso na virada) e fica no mesmo compasso para mestre e jogadores. Em turnos e combate, um anel com um pedaço por participante mostra a rodada e de quem é a vez (verde quando é a sua). O mestre também vê o relógio no canto da mesa, e os jogadores em turnos e combate.
+- **Portas por tamanho de criatura:** a área da porta em relação a uma casa decide quem passa, mesmo com muro cobrindo a maior parte da casa. 5%: minúsculas; 10%: pequenas; 20%: médias. Grandes precisam de uma porta com pelo menos 2 casas de largura, e criaturas maiores não usam portas. O mestre vê o tamanho e quem passa na edição da porta.
+- **Loja da criação de personagem:** filtros "Valor" (esconde o que custa mais que o dinheiro inicial, ligado por padrão) e "Só essenciais" (armaduras, armas, escudos e itens de cura).
+- **Mapas novos começam com grama:** os tiles antigos de exemplo saíram, e todo mapa novo vem coberto de grama.
+- **Edição presa ao grid:** pincel, formas, muros e portas não podem mais ser desenhados fora da grade do mapa.
+
+### Desempenho
+- A mesa desenha chão, muros, portas e grade numa imagem em cache e só refaz quando o mapa muda.
+- Geometria dos muros, luz e névoa ficam em cache por versão do mapa e só são recalculadas quando o mapa ou os tokens que veem mudam.
+- O cálculo da área visível ficou até 24 vezes mais rápido (em mapas de laboratório, de 120 ms para 5 ms).
+
 ## 1.6.0.0
 
 ### Principais adições

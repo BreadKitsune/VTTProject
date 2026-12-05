@@ -234,6 +234,24 @@ class DoorObj {
   double thickness;
 
   double get width => 12 * thickness;
+
+  /// Tamanho da porta em % de uma casa da grade (comprimento × espessura).
+  double sizeOfCell(double cell) => length * width / (cell * cell);
+
+  /// Uma criatura deste tamanho passa pela porta (aberta)? Minúscula: porta
+  /// de 5% da casa; pequena: 10%; média: 20%; grande: porta de 2 casas ou
+  /// mais; enorme e imensa não usam portas.
+  bool fits(String sizeCategory, double cell) {
+    final s = sizeOfCell(cell);
+    return switch (sizeCategory) {
+      'tiny' => s >= 0.05,
+      'small' => s >= 0.10,
+      'large' => length >= cell * 2 - 1 && s >= 0.20,
+      'huge' || 'gargantuan' => false,
+      _ => s >= 0.20,
+    };
+  }
+
   Offset get mid => (a + b) / 2;
   double get length => (b - a).distance;
 
@@ -353,7 +371,10 @@ class WallGeometry {
       }
     }
     for (final d in doors) {
-      if (d.open) continue;
+      if (d.open) {
+        openDoors.add(d);
+        continue;
+      }
       segs.add(WallSeg(d.a, d.b, d.width / 2, sight: true, move: true, doorId: d.id));
     }
     _bw = max(1, (cols + 2));
@@ -371,6 +392,28 @@ class WallGeometry {
     }
     _stamp = Int32List(segs.length);
     _computeSolid();
+    doorCells = {};
+    for (final d in openDoors) {
+      for (var k = 0; k < cellCenters.length; k++) {
+        if (distToSegment(cellCenters[k], d.a, d.b) <= cell * 0.75) (doorCells[k] ??= []).add(d);
+      }
+    }
+  }
+
+  /// A casa [k] dá passagem a esse tamanho? (sólida pelos muros só se uma
+  /// porta aberta que passa por ela comportar a criatura)
+  bool passable(int k, String sizeCategory) {
+    if (solid[k] == 0) return true;
+    return doorCells[k]?.any((d) => d.fits(sizeCategory, cell)) ?? false;
+  }
+
+  /// Passar de p a q atravessa o vão de uma porta aberta onde a criatura
+  /// não cabe?
+  bool doorTooSmall(Offset p, Offset q, String sizeCategory) {
+    for (final d in openDoors) {
+      if (!d.fits(sizeCategory, cell) && segmentsIntersect(p, q, d.a, d.b)) return true;
+    }
+    return false;
   }
 
   final int cols, rows;
@@ -379,6 +422,13 @@ class WallGeometry {
   /// Centro de cada casa do mapa (índice = chave da casa).
   final List<Offset> cellCenters;
   final List<WallSeg> segs = [];
+
+  /// Portas abertas (o vão delas decide quem passa, pelo tamanho).
+  final List<DoorObj> openDoors = [];
+
+  /// Portas abertas que passam por cada casa (casa sólida com porta aberta
+  /// deixa passar quem cabe na porta).
+  late final Map<int, List<DoorObj>> doorCells;
   late final int _bw, _bh;
   late final List<List<int>> _buckets;
   late final Int32List _stamp;
@@ -471,36 +521,78 @@ class WallGeometry {
   /// Polígono do que se vê a partir de [o] (raios até os muros), para a
   /// névoa precisa. [bounds] = limites do mapa.
   List<Offset> visibility(Offset o, Rect bounds) {
-    final cand = <WallSeg>[
-      for (final s in segs)
-        if (s.sight) s,
+    final border = [
       WallSeg(bounds.topLeft, bounds.topRight, 0, sight: true, move: true),
       WallSeg(bounds.topRight, bounds.bottomRight, 0, sight: true, move: true),
       WallSeg(bounds.bottomRight, bounds.bottomLeft, 0, sight: true, move: true),
       WallSeg(bounds.bottomLeft, bounds.topLeft, 0, sight: true, move: true),
     ];
-    final angles = <double>[for (var i = 0; i < 64; i++) i * pi * 2 / 64];
-    for (final s in cand) {
+    // Um ângulo por ponta de muro (sem repetir pontas compartilhadas).
+    final ends = <int, Offset>{};
+    for (final s in [...segs.where((s) => s.sight), ...border]) {
       for (final e in [s.a, s.b]) {
-        final a = atan2(e.dy - o.dy, e.dx - o.dx);
-        angles
-          ..add(a - 1e-4)
-          ..add(a)
-          ..add(a + 1e-4);
+        ends[(e.dx * 2).round() * 100003 + (e.dy * 2).round()] = e;
       }
+    }
+    final angles = <double>[for (var i = 0; i < 64; i++) i * pi * 2 / 64];
+    for (final e in ends.values) {
+      final a = atan2(e.dy - o.dy, e.dx - o.dx);
+      angles
+        ..add(a - 1e-4)
+        ..add(a)
+        ..add(a + 1e-4);
     }
     angles.sort();
     final far = bounds.longestSide * 2 + 10;
     final out = <Offset>[];
     for (final a in angles) {
       final q = o + Offset(cos(a), sin(a)) * far;
-      var best = 1.0;
-      for (final s in cand) {
+      var best = _nearestHit(o, q);
+      for (final s in border) {
         final t = rayHit(o, q, s.a, s.b);
         if (t != null && t < best) best = t;
       }
       out.add(o + (q - o) * best);
     }
     return out;
+  }
+
+  /// Primeiro muro (que bloqueia visão) no raio p→q, andando casa a casa
+  /// pela grade de baldes: para assim que achar o mais perto. 1 = nenhum.
+  double _nearestHit(Offset p, Offset q) {
+    if (segs.isEmpty) return 1;
+    _tick++;
+    var x = (p.dx / cell).floor(), y = (p.dy / cell).floor();
+    final dx = q.dx - p.dx, dy = q.dy - p.dy;
+    final stepX = dx > 0 ? 1 : -1, stepY = dy > 0 ? 1 : -1;
+    final tdx = dx == 0 ? double.infinity : cell / dx.abs();
+    final tdy = dy == 0 ? double.infinity : cell / dy.abs();
+    var tmx = dx == 0 ? double.infinity : ((stepX > 0 ? (x + 1) * cell - p.dx : p.dx - x * cell) / dx.abs());
+    var tmy = dy == 0 ? double.infinity : ((stepY > 0 ? (y + 1) * cell - p.dy : p.dy - y * cell) / dy.abs());
+    var best = 1.0;
+    for (var n = 0; n < (_bw + _bh) * 2 + 4; n++) {
+      if (x >= 0 && y >= 0 && x < _bw && y < _bh) {
+        for (final i in _buckets[y * _bw + x]) {
+          if (_stamp[i] == _tick) continue;
+          _stamp[i] = _tick;
+          final s = segs[i];
+          if (!s.sight) continue;
+          final t = rayHit(p, q, s.a, s.b);
+          if (t != null && t < best) best = t;
+        }
+      } else if ((stepX > 0 ? x >= _bw : x < 0) || (stepY > 0 ? y >= _bh : y < 0)) {
+        break; // saiu da grade
+      }
+      // O acerto mais perto já está antes da saída desta casa: pronto.
+      if (best <= min(tmx, tmy)) break;
+      if (tmx < tmy) {
+        tmx += tdx;
+        x += stepX;
+      } else {
+        tmy += tdy;
+        y += stepY;
+      }
+    }
+    return best;
   }
 }

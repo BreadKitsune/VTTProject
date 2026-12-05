@@ -652,7 +652,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       if (map == null || token == null || owner != player) continue;
       final x = (raw['x'] as num).toInt(), y = (raw['y'] as num).toInt();
       final ghost = token.translucent || _characters.any((c) => c.id == token.characterId && c.tags.contains('translucent'));
-      if (map.canEnter(x, y, translucent: ghost)) {
+      if (map.canEnter(x, y, translucent: ghost, size: token.sizeCategory)) {
         token
           ..x = x
           ..y = y;

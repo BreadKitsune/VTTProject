@@ -438,6 +438,19 @@ class _ShopState extends State<_Shop> {
   String _q = '';
   String? _category;
   late bool _showAll = widget.showAll;
+
+  /// Só itens que cabem no dinheiro inicial.
+  bool _affordable = true;
+
+  /// Só armaduras, armas, escudos e itens de cura.
+  bool _essentials = false;
+
+  static bool essential(Map i) {
+    final kind = '${i['kind']}';
+    if (kind == 'armor' || kind == 'weapon' || kind == 'shield') return true;
+    final use = i['use'];
+    return use is Map && (use['heal'] != null || use['tempHp'] != null || use['treatWounds'] == true);
+  }
   final List<Map<String, dynamic>> _cart = [];
 
   int get _spent => _cart.fold(0, (a, i) => a + ((i['price'] as num?) ?? 0).toInt());
@@ -464,6 +477,8 @@ class _ShopState extends State<_Shop> {
                 ((i['level'] as num?) ?? 0) <= 1 &&
                 i['rarity'] == 'common' &&
                 i['starship'] != true &&
+                (!_affordable || ((i['price'] as num?) ?? 0) <= widget.budget) &&
+                (!_essentials || essential(i)) &&
                 (_showAll || e.classCanUse(widget.cls, i)))
             .toList()
           // Itens importantes primeiro: armaduras, armas e escudos, depois o resto.
@@ -499,6 +514,20 @@ class _ShopState extends State<_Shop> {
                       ],
                       onChanged: (v) => setState(() => _category = v),
                     ),
+                    Wrap(spacing: 6, children: [
+                      FilterChip(
+                        label: Text(s.t('shop.affordable')),
+                        tooltip: s.t('shop.affordableHint'),
+                        selected: _affordable,
+                        onSelected: (v) => setState(() => _affordable = v),
+                      ),
+                      FilterChip(
+                        label: Text(s.t('shop.essentials')),
+                        tooltip: s.t('shop.essentialsHint'),
+                        selected: _essentials,
+                        onSelected: (v) => setState(() => _essentials = v),
+                      ),
+                    ]),
                     if (widget.cls != null)
                       SwitchListTile(
                         dense: true,

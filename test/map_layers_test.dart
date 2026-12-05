@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hub_augusto_vtt/table/map_generator.dart';
@@ -141,5 +140,32 @@ void main() {
       }
     }
     expect(seen.length / r.floorCells.length, greaterThan(0.95));
+  });
+  test('porta: tamanho da porta decide quem passa (5%, 10%, 20%, 2 casas)', () {
+    const c = TableMap.cell;
+    TableMap withDoor(double len, double thickness) {
+      final m = TableMap(id: 'm', name: 'M', width: 10, height: 10);
+      // Muro grosso (casas sólidas) com vão em y entre 4 e 4+len.
+      m.walls.add(WallLine(id: 'a', tile: 'wall/stone_brick', pts: [const Offset(5.5 * c, 0), const Offset(5.5 * c, 4 * c)], thickness: 3));
+      m.walls.add(WallLine(id: 'b', tile: 'wall/stone_brick', pts: [Offset(5.5 * c, 4 * c + len), Offset(5.5 * c, 10 * c)], thickness: 3));
+      m.doors.add(DoorObj(id: 'd', tile: 'door/wooden', a: const Offset(5.5 * c, 4 * c), b: Offset(5.5 * c, 4 * c + len), open: true, thickness: thickness));
+      m.layersChanged();
+      return m;
+    }
+
+    // 1 casa × 12 px = 25% da casa: médias passam.
+    var m = withDoor(c, 1);
+    expect(m.pathClear(3, 4, 7, 4, size: 'medium'), isTrue);
+    expect(m.pathClear(3, 4, 7, 4, size: 'large'), isFalse);
+    expect(m.pathClear(3, 4, 7, 4, size: 'huge'), isFalse);
+    // 1 casa × 6 px = 12,5%: pequenas sim, médias não.
+    m = withDoor(c, 0.5);
+    expect(m.pathClear(3, 4, 7, 4, size: 'small'), isTrue);
+    expect(m.pathClear(3, 4, 7, 4, size: 'medium'), isFalse);
+    expect(m.pathClear(3, 4, 7, 4, size: 'tiny'), isTrue);
+    // Porta de 2 casas: grandes passam.
+    m = withDoor(2 * c, 1);
+    expect(m.doors.single.fits('large', c), isTrue);
+    expect(m.doors.single.fits('gargantuan', c), isFalse);
   });
 }

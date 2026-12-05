@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'dart:ui' show Offset;
+
 import 'package:flutter/foundation.dart';
 
 import '../../combat/targeting.dart';
@@ -199,19 +201,20 @@ class TableController extends ChangeNotifier {
 
   /// Mapa novo: começa pequeno (8×8) para entrar rápido; o mestre aumenta
   /// em "Configurar mapa" se quiser.
-  TableMap blankMap(String name, {String fill = 'stone', int width = 8, int height = 8}) {
+  TableMap blankMap(String name, {String fill = 'floor/green_grass', int width = 8, int height = 8}) {
     final m = TableMap(id: TableMap.newId(), name: name, width: width, height: height);
-    for (var y = 0; y < m.height; y++) {
-      for (var x = 0; x < m.width; x++) {
-        m.tiles[m.key(x, y)] = fill;
-      }
-    }
+    // Começa sempre com chão de grama (camada de chão, sem tiles antigos).
+    m.floors.add(FloorShape(
+        id: TableMap.newId(), tile: fill, kind: 'rect', pts: [Offset.zero, Offset(m.pixelSize.width, m.pixelSize.height)]));
     return m;
   }
 
   /// Grava os mapas no estado da campanha e avisa quem estiver ouvindo.
   void save() {
     version++;
+    for (final m in maps) {
+      m.layersChanged(); // a assinatura é refeita só se algo mudou de fato
+    }
     campaign['maps'] = maps.map((m) => m.toJson()).toList();
     if (!isClient) campaign['activeMap'] = activeId;
     campaign['playerMap'] = playerMapId;
@@ -222,6 +225,7 @@ class TableController extends ChangeNotifier {
   /// Só redesenha (sem gravar), ex.: durante uma pincelada.
   void touch() {
     version++;
+    map.layersChanged();
     notifyListeners();
   }
 

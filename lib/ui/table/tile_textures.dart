@@ -14,6 +14,9 @@ class TileTextures extends ChangeNotifier {
   final Map<String, ui.Image> _images = {};
   final Set<String> _loading = {};
 
+  /// Quantas texturas já carregaram (muda a imagem em cache da mesa).
+  int get loaded => _images.length;
+
   ui.Image? image(String id) {
     final img = _images[id];
     if (img != null) return img;

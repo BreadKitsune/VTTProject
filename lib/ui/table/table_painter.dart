@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -43,10 +44,51 @@ class TablePainter extends CustomPainter {
   final bool showLights;
   final Point<int>? hoverCell;
 
+  // Camada fixa (tiles, chão, grade, muros e portas) vira uma imagem e só é
+  // refeita quando o desenho do mapa muda: mover tokens não redesenha nada disso.
+  static final Map<String, (ui.Image, double)> _staticCache = {};
+
+  static (ui.Image, double) _staticImage(String key, Size size, void Function(Canvas) draw) {
+    final hit = _staticCache.remove(key);
+    if (hit != null) {
+      _staticCache[key] = hit;
+      return hit;
+    }
+    // Mapas grandes: imagem reduzida (no máximo 4096 px de lado).
+    final scale = min(1.0, 4096 / max(size.width, size.height));
+    final rec = ui.PictureRecorder();
+    final c = Canvas(rec);
+    c.scale(scale);
+    draw(c);
+    final pic = rec.endRecording();
+    final img = pic.toImageSync(max(1, (size.width * scale).ceil()), max(1, (size.height * scale).ceil()));
+    pic.dispose();
+    final entry = (img, scale);
+    _staticCache[key] = entry;
+    while (_staticCache.length > 4) {
+      final old = _staticCache.remove(_staticCache.keys.first);
+      old?.$1.dispose();
+    }
+    return entry;
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final bg = Paint()..color = const Color(0xFF14111A);
     canvas.drawRect(Offset.zero & size, bg);
+    final full = map.pixelSize;
+    final (img, scale) = _staticImage(
+        '${map.layerSig}|${TileTextures.instance.loaded}|$dm', full, (c) => _paintStatic(c));
+    canvas.drawImageRect(
+      img,
+      Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+      Rect.fromLTWH(0, 0, img.width / scale, img.height / scale),
+      Paint()..filterQuality = scale < 1 ? FilterQuality.medium : FilterQuality.none,
+    );
+    _paintDynamic(canvas);
+  }
+
+  void _paintStatic(Canvas canvas) {
 
     for (var y = 0; y < map.height; y++) {
       for (var x = 0; x < map.width; x++) {
@@ -84,7 +126,9 @@ class TablePainter extends CustomPainter {
     }
 
     paintWallsAndDoors(canvas, map, dm: dm);
+  }
 
+  void _paintDynamic(Canvas canvas) {
     // Escuridão por nível de luz (estilo Minecraft): 15 = claro, 0 = escuro.
     final lv = light;
     if (lv != null) {

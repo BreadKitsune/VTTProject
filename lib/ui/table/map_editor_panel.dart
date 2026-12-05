@@ -615,7 +615,7 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
   static Future<void> mapSettingsFor(TableController controller, BuildContext context, {bool create = false}) async {
     final s = context.strings;
     final ctl = controller;
-    var fill = 'floor/mossy_stone';
+    var fill = 'floor/green_grass';
     final m = create ? ctl.blankMap('${s.t('table.map')} ${ctl.maps.length + 1}') : ctl.map;
     final name = TextEditingController(text: m.name);
     final w = TextEditingController(text: '${m.width}');
@@ -681,6 +681,7 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
     if (nw != m.width || nh != m.height) m.resize(nw, nh);
     if (create) {
       m.tiles.clear();
+      m.floors.clear();
       m.floors.add(FloorShape(
           id: TableMap.newId(), tile: fill, kind: 'rect', pts: [Offset.zero, Offset(m.pixelSize.width, m.pixelSize.height)]));
       ctl.maps.add(m);

@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'dart:async';
 
-import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../combat/feature_effects.dart';
@@ -16,6 +15,7 @@ import '../theme.dart';
 import '../widgets/rule_term.dart';
 import '../widgets/spell_details.dart';
 import '../widgets/action_icon.dart';
+import '../widgets/turn_clock.dart';
 import 'character_sheet.dart';
 
 /// Hotbar inferior central (estilo BG3) do personagem selecionado: retrato,
@@ -1217,89 +1217,6 @@ class _Portrait extends StatelessWidget {
                 ? Text(initials.toUpperCase(),
                     style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800, fontSize: 22))
                 : null,
-          ),
-        ]),
-      ),
-    );
-  }
-}
-
-/// Relógio de turno à direita da hotbar. Em combate mostra a rodada e de quem
-/// é a vez; na exploração gira e completa uma volta a cada 6 s, no mesmo
-/// compasso das patrulhas dos NPCs (as duas seguem o relógio do sistema).
-class TurnClock extends StatefulWidget {
-  const TurnClock({super.key, required this.mode, this.combat, required this.characterName});
-  final TableMode mode;
-  final Map<String, dynamic>? combat;
-  final String characterName;
-
-  /// Duração de uma volta (um turno de exploração).
-  static const period = Duration(seconds: 6);
-
-  /// Fração da volta atual pelo relógio do sistema (0 a 1).
-  static double phase() =>
-      (DateTime.now().millisecondsSinceEpoch % period.inMilliseconds) / period.inMilliseconds;
-
-  @override
-  State<TurnClock> createState() => _TurnClockState();
-}
-
-class _TurnClockState extends State<TurnClock> with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker((_) {
-    if (widget.mode == TableMode.exploration) setState(() {});
-  })..start();
-
-  @override
-  void dispose() {
-    _ticker.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.strings;
-    final explore = widget.mode == TableMode.exploration;
-    final order = ((widget.combat?['order'] as List?) ?? const []).whereType<Map>().toList();
-    final current = order.isEmpty ? null : order[((widget.combat?['current'] as int?) ?? 0).clamp(0, order.length - 1)];
-    final round = (widget.combat?['round'] as int?) ?? 1;
-    final mine = current != null && '${current['name']}' == widget.characterName;
-    final phase = TurnClock.phase();
-    final value = explore ? phase : (order.isEmpty ? 0.0 : (((widget.combat?['current'] as int?) ?? 0) + 1) / order.length);
-    // Pisca no fim da volta (o "turno" de exploração reinicia).
-    final flash = explore && phase < 0.08;
-    return Tooltip(
-      message: explore ? s.t('clock.exploreHint') : s.t('clock.combatHint', {'round': '$round', 'name': '${current?['name'] ?? '—'}'}),
-      child: SizedBox(
-        width: 88,
-        height: 88,
-        child: Stack(alignment: Alignment.center, children: [
-          SizedBox.expand(
-            child: CircularProgressIndicator(
-              value: value,
-              strokeWidth: 5,
-              color: flash ? Colors.white : (explore ? HubColors.gold : (mine ? const Color(0xFF4CD964) : HubColors.ember)),
-              backgroundColor: flash ? Colors.white54 : Colors.black54,
-            ),
-          ),
-          Container(
-            width: 74,
-            height: 74,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: HubColors.panel,
-              border: Border.all(color: HubColors.gold.withValues(alpha: 0.5)),
-            ),
-            alignment: Alignment.center,
-            child: explore
-                ? const Icon(Icons.explore, color: HubColors.gold, size: 30)
-                : Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text(s.t('clock.round', {'n': '$round'}), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
-                    Text(mine ? s.t('clock.yourTurn') : '${current?['name'] ?? '—'}',
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: mine ? const Color(0xFF4CD964) : null)),
-                  ]),
           ),
         ]),
       ),

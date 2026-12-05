@@ -289,19 +289,55 @@ class TableMap {
   final List<DoorObj> doors;
 
   WallGeometry? _geo;
+  String? _geoSig;
+  String? _sig;
+
+  /// Assinatura de tudo que é desenhado fixo no mapa (tiles, chão, muros,
+  /// portas, grade, tamanho). Mapas iguais (ex.: recarregados a cada
+  /// atualização do mestre) reaproveitam geometria e desenho em cache.
+  String get layerSig {
+    final s = _sig;
+    if (s != null) return s;
+    final raw = jsonEncode([
+      width,
+      height,
+      grid,
+      [for (final e in tiles.entries) '${e.key}=${e.value}'],
+      floors.map((f) => f.toJson()).toList(),
+      walls.map((w) => w.toJson()).toList(),
+      doors.map((d) => d.toJson()).toList(),
+      customTiles.map((t) => t.toJson()).toList(),
+    ]);
+    return _sig = '${raw.length}:${raw.hashCode}';
+  }
+
+  static final Map<String, WallGeometry> _geoCache = {};
 
   /// Muros/portas em segmentos, casas sólidas (40%) e linha de visão precisa.
-  WallGeometry get geo => _geo ??= WallGeometry(
-        cols: hex ? width + 1 : width,
-        rows: height,
-        cell: cell,
-        walls: walls,
-        doors: doors,
-        cellCenters: [for (var y = 0; y < height; y++) for (var x = 0; x < width; x++) center(x, y)],
-      );
+  WallGeometry get geo {
+    final sig = layerSig;
+    final g = _geo;
+    if (g != null && _geoSig == sig) return g;
+    _geoSig = sig;
+    final cached = _geoCache.remove(sig);
+    final built = cached ??
+        WallGeometry(
+          cols: hex ? width + 1 : width,
+          rows: height,
+          cell: cell,
+          walls: walls,
+          doors: doors,
+          cellCenters: [for (var y = 0; y < height; y++) for (var x = 0; x < width; x++) center(x, y)],
+        );
+    _geoCache[sig] = built; // o mais recente vai para o fim
+    while (_geoCache.length > 8) {
+      _geoCache.remove(_geoCache.keys.first);
+    }
+    return _geo = built;
+  }
 
-  /// Chamar depois de mudar muros ou portas (refaz a geometria).
-  void layersChanged() => _geo = null;
+  /// Chamar depois de mudar tiles, chão, muros ou portas.
+  void layersChanged() => _sig = null;
 
   Rect get pixelRect => Offset.zero & pixelSize;
 
@@ -459,31 +495,33 @@ class TableMap {
 
   /// Um token pode ficar neste quadrado? Nunca em intransitável; em sólido só
   /// se for translúcido. Quadrado sem tile conta como solo comum.
-  bool canEnter(int x, int y, {bool translucent = false}) {
+  bool canEnter(int x, int y, {bool translucent = false, String size = 'medium'}) {
     if (!inside(x, y)) return false;
     final t = tileAt(x, y);
     if (t != null && t.impassable) return false;
     if (translucent) return true;
     if (walls.isNotEmpty || doors.isNotEmpty) {
-      if (geo.solid[key(x, y)] == 1) return false;
+      if (!geo.passable(key(x, y), size)) return false;
     }
     return t == null || !(t.solid || t.opaque);
   }
 
   /// Passar da casa (x0,y0) para (x1,y1) atravessa um muro ou porta fechada?
-  bool stepBlocked(int x0, int y0, int x1, int y1, {bool translucent = false}) {
+  bool stepBlocked(int x0, int y0, int x1, int y1, {bool translucent = false, String size = 'medium'}) {
     if (translucent || (walls.isEmpty && doors.isEmpty)) return false;
-    return geo.crosses(center(x0, y0), center(x1, y1), sight: false);
+    final g = geo;
+    final a = center(x0, y0), b = center(x1, y1);
+    return g.crosses(a, b, sight: false) || g.doorTooSmall(a, b, size);
   }
 
   /// O caminho em linha reta de (x0,y0) até (x1,y1) passa só por quadrados
   /// permitidos (não atravessa paredes, a não ser translúcido).
-  bool pathClear(int x0, int y0, int x1, int y1, {bool translucent = false}) {
+  bool pathClear(int x0, int y0, int x1, int y1, {bool translucent = false, String size = 'medium'}) {
     final cells = line(x0, y0, x1, y1);
     for (var i = 1; i < cells.length; i++) {
       final p = cells[i];
-      if (!canEnter(p.x, p.y, translucent: translucent)) return false;
-      if (stepBlocked(cells[i - 1].x, cells[i - 1].y, p.x, p.y, translucent: translucent)) return false;
+      if (!canEnter(p.x, p.y, translucent: translucent, size: size)) return false;
+      if (stepBlocked(cells[i - 1].x, cells[i - 1].y, p.x, p.y, translucent: translucent, size: size)) return false;
     }
     return true;
   }
@@ -497,6 +535,14 @@ class TableMap {
   void resize(int w, int h) {
     final old = Map.of(tiles);
     final oldW = width;
+    // Chão que cobria o mapa inteiro continua cobrindo depois de mudar o tamanho.
+    final oldSize = pixelSize;
+    final full = [
+      for (final f in floors)
+        if (f.kind == 'rect' && f.pts.length == 2 && f.bounds.left <= 1 && f.bounds.top <= 1 &&
+            f.bounds.right >= oldSize.width - 1 && f.bounds.bottom >= oldSize.height - 1)
+          f,
+    ];
     tiles.clear();
     width = w;
     height = h;
@@ -505,6 +551,12 @@ class TableMap {
       if (inside(x, y)) tiles[key(x, y)] = v;
     });
     explored.clear();
+    final ns = pixelSize;
+    for (final f in full) {
+      f.pts
+        ..clear()
+        ..addAll([Offset.zero, Offset(ns.width, ns.height)]);
+    }
     layersChanged();
     for (final t in tokens) {
       t.x = t.x.clamp(0, w - 1);

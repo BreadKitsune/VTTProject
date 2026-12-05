@@ -141,18 +141,25 @@ void paintDoor(Canvas canvas, DoorObj d, {bool showState = false, double opacity
 
 /// Chão, muros e portas do mapa (abaixo da grade, da luz e da névoa).
 void paintLayers(Canvas canvas, TableMap map, {bool dm = false}) {
+  // Nada é pintado fora da grade.
+  canvas.save();
+  canvas.clipRect(map.pixelRect);
   for (final f in map.floors) {
     paintFloorShape(canvas, f);
   }
+  canvas.restore();
 }
 
 void paintWallsAndDoors(Canvas canvas, TableMap map, {bool dm = false}) {
+  canvas.save();
+  canvas.clipRect(map.pixelRect);
   for (final w in map.walls) {
     paintWall(canvas, w);
   }
   for (final d in map.doors) {
     paintDoor(canvas, d, showState: dm);
   }
+  canvas.restore();
 }
 
 // ============================================================================
@@ -260,12 +267,20 @@ class MapDrawSession extends ChangeNotifier {
 
   // ---------------------------------------------------------------- Eventos
 
+  /// Pontos sempre dentro da grade do mapa.
+  Offset _in(Offset p) {
+    final r = map.pixelRect;
+    return Offset(p.dx.clamp(r.left, r.right), p.dy.clamp(r.top, r.bottom));
+  }
+
   void hoverAt(Offset p) {
+    p = _in(p);
     hover = p; // na curva, o ponteiro define para onde ela entorta
     notifyListeners();
   }
 
   void panStart(Offset p) {
+    p = _in(p);
     hover = p;
     switch (tool) {
       case 'brush':
@@ -289,6 +304,7 @@ class MapDrawSession extends ChangeNotifier {
   }
 
   void panUpdate(Offset p) {
+    p = _in(p);
     hover = p;
     if (stroke.isNotEmpty) {
       if ((stroke.last - p).distance > ctl.brush / 3) stroke.add(p);
@@ -323,6 +339,7 @@ class MapDrawSession extends ChangeNotifier {
   }
 
   void tap(Offset raw) {
+    raw = _in(raw);
     hover = raw;
     final layer = ctl.layer;
     switch (tool) {

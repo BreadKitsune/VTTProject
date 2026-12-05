@@ -22,6 +22,7 @@ import 'table_controller.dart';
 import 'table_painter.dart';
 import 'tile_textures.dart';
 import 'turn_banner.dart';
+import '../widgets/turn_clock.dart';
 
 export 'table_controller.dart' show TableController, TableTool;
 
@@ -316,7 +317,7 @@ class _TableViewState extends State<TableView> {
   Uint8List? _lightNow() {
     if (map.ambient == Ambient.bright) return null;
     final key =
-        '${ctl.version}|${ctl.activeId}|${map.ambient.name}|${map.tokens.where((t) => t.lightRadius > 0).map((t) => '${t.x},${t.y},${t.lightRadius}').join(';')}';
+        '${map.layerSig}|${ctl.activeId}|${map.ambient.name}|${map.lights.map((l) => '${l.x},${l.y},${l.radius}').join(';')}|${map.tokens.where((t) => t.lightRadius > 0).map((t) => '${t.x},${t.y},${t.lightRadius}').join(';')}';
     if (key == _lightKey && _lightCache != null) return _lightCache;
     _lightKey = key;
     return _lightCache = lightLevels(map);
@@ -347,7 +348,7 @@ class _TableViewState extends State<TableView> {
     if (!map.fog) return null;
     final viewers = _viewers.toList();
     if (viewers.isEmpty) return _playerView ? <int>{} : null;
-    final key = '${ctl.version}|${ctl.activeId}|${viewers.map((t) => '${t.id}@${t.x},${t.y}').join(';')}|$_lightKey';
+    final key = '${map.layerSig}|${map.fog}|${ctl.activeId}|${viewers.map((t) => '${t.id}@${t.x},${t.y},${t.darkvision}').join(';')}|$_lightKey';
     if (key == _visKey && _visCache != null) return _visCache;
     final v = visibleCells(map, viewers, light: _lightNow());
     map.explored.addAll(v);
@@ -489,6 +490,19 @@ class _TableViewState extends State<TableView> {
                 value: isDouble,
                 onChanged: (v) => setLocal(() => isDouble = v),
               ),
+              Builder(builder: (_) {
+                // Quem passa pela porta (pelo tamanho dela em % da casa).
+                final probe = DoorObj(id: '', tile: tile, a: d.a, b: d.b, thickness: thick);
+                final pct = (probe.sizeOfCell(TableMap.cell) * 100).round();
+                final biggest = ['large', 'medium', 'small', 'tiny'].where((z) => probe.fits(z, TableMap.cell)).firstOrNull;
+                return Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    s.t('door.sizeInfo', {'pct': '$pct', 'who': s.t('door.fits.${biggest ?? 'none'}')}),
+                    style: const TextStyle(fontSize: 12, color: HubColors.textMuted),
+                  ),
+                );
+              }),
               Row(children: [
                 Text(s.t('editor.thickness')),
                 Expanded(
@@ -587,7 +601,7 @@ class _TableViewState extends State<TableView> {
     final f = t.footprint;
     for (var dy = 0; dy < f; dy++) {
       for (var dx = 0; dx < f; dx++) {
-        if (!map.canEnter(x + dx, y + dy, translucent: _translucent(t))) return false;
+        if (!map.canEnter(x + dx, y + dy, translucent: _translucent(t), size: t.sizeCategory)) return false;
       }
     }
     return true;
@@ -1530,6 +1544,23 @@ class _TableViewState extends State<TableView> {
                 ),
                 if (widget.mode != TableMode.exploration && order.isNotEmpty)
                   Positioned(left: 8, top: 8, child: _initiativePanel(s, order)),
+                // Relógio de turnos sempre à vista: o mestre em todos os modos;
+                // o jogador em turnos/combate (na exploração ele está na hotbar).
+                if (widget.isDm || widget.mode != TableMode.exploration)
+                  Positioned(
+                    right: 8,
+                    top: 8,
+                    child: IgnorePointer(
+                      child: TurnClock(
+                        mode: widget.mode,
+                        combat: _combat,
+                        size: 72,
+                        characterName: widget.isDm
+                            ? null
+                            : widget.characters.where((c) => c.owner == widget.playerName).firstOrNull?.name,
+                      ),
+                    ),
+                  ),
                 if (drawing)
                   Positioned(left: 0, right: 0, bottom: 12, child: Center(child: _drawBar(s))),
                 Positioned.fill(child: _turnBanner(s)),
@@ -1777,7 +1808,7 @@ class _TableViewState extends State<TableView> {
                     // Casa de referência (canto superior esquerdo) para tokens grandes.
                     final cell = _cellAt(_dragPos! - Offset((f - 1) * cellSize / 2, (f - 1) * cellSize / 2));
                     final ghost = _translucent(t);
-                    var ok = _fits(t, cell.x, cell.y) && map.pathClear(t.x, t.y, cell.x, cell.y, translucent: ghost);
+                    var ok = _fits(t, cell.x, cell.y) && map.pathClear(t.x, t.y, cell.x, cell.y, translucent: ghost, size: t.sizeCategory);
                     // Turnos/combate: a ficha gasta o movimento do turno.
                     final mover = _characterOf(t);
                     final creatureMove = widget.mode != TableMode.exploration && _isCreature(t) && _inTurnOrder(t);
@@ -1938,8 +1969,8 @@ class _TableViewState extends State<TableView> {
     final t = m.tokens.firstWhere((t) => t.id == _dragToken);
     final ghost = _translucent(t);
     final blocked =
-        !m.canEnter(cell.x, cell.y, translucent: ghost) ||
-        !m.pathClear(start.x, start.y, cell.x, cell.y, translucent: ghost);
+        !m.canEnter(cell.x, cell.y, translucent: ghost, size: t.sizeCategory) ||
+        !m.pathClear(start.x, start.y, cell.x, cell.y, translucent: ghost, size: t.sizeCategory);
     final limit = widget.mode == TableMode.exploration ? null : _speedSquares(t);
     final over = blocked || (limit != null && squares > limit);
     final label = blocked

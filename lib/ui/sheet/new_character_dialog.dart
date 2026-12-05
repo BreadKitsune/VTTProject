@@ -520,13 +520,6 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         if (NameGenerator.filePath != null)
           Text(s.t('wiz.namesFile', {'path': NameGenerator.filePath!}),
               style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _owner,
-          enabled: !widget.lockOwner,
-          maxLength: 24,
-          decoration: InputDecoration(labelText: s.t('sheet.owner')),
-        ),
         SectionTitle(s.t('gen.images')),
         Row(children: [
           Expanded(child: _imagePicker(s, s.t('gen.tokenImage'), _tokenImage, true, (v) => _tokenImage = v)),

@@ -12,9 +12,12 @@ class DungeonRect {
 
 /// Resultado da geração (útil para testes).
 class DungeonResult {
-  DungeonResult(this.rooms, this.corridors);
+  DungeonResult(this.rooms, this.corridors, [Set<int>? floorCells]) : floorCells = floorCells ?? {};
   final List<DungeonRect> rooms;
   final List<DungeonRect> corridors;
+
+  /// Casas de piso (chave = y * largura + x).
+  final Set<int> floorCells;
 }
 
 /// Gera uma masmorra "sala, corredor, sala, corredor...": salas de no mínimo
@@ -22,7 +25,20 @@ class DungeonResult {
 /// de outra para formar salas em L, T ou cruz. Tudo fora do piso vira vazio,
 /// com paredes em volta do piso.
 DungeonResult generateDungeon(TableMap map, {int? seed, String floor = 'stone', String wall = 'wall'}) {
-  final rnd = Random(seed);
+  final layout = dungeonLayout(map, Random(seed));
+  final floorCells = layout.floorCells;
+  final rooms = layout.rooms;
+  final first = rooms.first;
+  final w = map.width, h = map.height;
+  _paintDungeon(map, floorCells, floor, wall, w, h);
+  map.explored.clear();
+  map.lights.removeWhere((l) => !floorCells.contains(map.key(l.x, l.y)));
+  placeTokens(map, first, floorCells);
+  return layout;
+}
+
+/// Só a planta (salas, corredores e casas de piso), sem pintar o mapa.
+DungeonResult dungeonLayout(TableMap map, Random rnd, {double extraRoomChance = 0.4}) {
   final w = map.width, h = map.height;
   final floorCells = <int>{};
   final rooms = <DungeonRect>[];
@@ -108,12 +124,16 @@ DungeonResult generateDungeon(TableMap map, {int? seed, String floor = 'stone', 
     rooms.add(next);
     carve(next);
     // Sala dentro/encostada em outra: forma irregular.
-    if (rnd.nextDouble() < 0.4) {
+    if (rnd.nextDouble() < extraRoomChance) {
       final extra = room(next.x + rnd.nextInt(next.w), next.y + rnd.nextInt(next.h));
       if (extra != null) carve(extra);
     }
   }
 
+  return DungeonResult(rooms, corridors, floorCells);
+}
+
+void _paintDungeon(TableMap map, Set<int> floorCells, String floor, String wall, int w, int h) {
   // Pinta o mapa: piso, paredes ao redor do piso e vazio no resto.
   map.tiles.clear();
   for (var y = 0; y < h; y++) {
@@ -136,10 +156,11 @@ DungeonResult generateDungeon(TableMap map, {int? seed, String floor = 'stone', 
       map.tiles[k] = nearFloor ? wall : 'void';
     }
   }
-  map.explored.clear();
-  map.lights.removeWhere((l) => !floorCells.contains(map.key(l.x, l.y)));
+}
 
-  // Tokens vão para o piso, começando pela primeira sala.
+/// Tokens vão para o piso, começando pela sala [first].
+void placeTokens(TableMap map, DungeonRect first, Set<int> floorCells) {
+  final w = map.width;
   final spots = <Point<int>>[
     for (var y = first.y; y < first.y + first.h; y++)
       for (var x = first.x; x < first.x + first.w; x++) Point(x, y),
@@ -151,5 +172,4 @@ DungeonResult generateDungeon(TableMap map, {int? seed, String floor = 'stone', 
     t.x = spot.x;
     t.y = spot.y;
   }
-  return DungeonResult(rooms, corridors);
 }

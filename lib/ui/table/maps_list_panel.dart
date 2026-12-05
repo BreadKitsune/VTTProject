@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n.dart';
 import '../../table/table_map.dart';
 import '../theme.dart';
+import 'map_draw.dart';
 import 'map_editor_panel.dart';
 import 'table_controller.dart';
 
@@ -112,6 +113,27 @@ class MapThumbnailPainter extends CustomPainter {
         paint.color = Color(t.color);
         canvas.drawRect(Rect.fromLTWH(off.dx + x * cell, off.dy + y * cell, cell + 0.5, cell + 0.5), paint);
       }
+    }
+    // Chão e muros desenhados (cores médias, sem texturas).
+    if (map.floors.isNotEmpty || map.walls.isNotEmpty) {
+      canvas.save();
+      canvas.translate(off.dx, off.dy);
+      canvas.scale(cell / TableMap.cell);
+      for (final f in map.floors) {
+        paintFloorShape(canvas, f,
+            override: Paint()..color = f.tile.isEmpty ? const Color(0xFF14111A) : Color(tileDef(f.tile)?.color ?? 0xFF777777));
+      }
+      final wp = Paint()
+        ..style = PaintingStyle.stroke
+        ..color = const Color(0xFF1A1718);
+      for (final w in map.walls) {
+        wp.strokeWidth = w.width * 1.5;
+        final pts = w.path;
+        for (var i = 0; i + 1 < pts.length; i++) {
+          canvas.drawLine(pts[i], pts[i + 1], wp);
+        }
+      }
+      canvas.restore();
     }
     for (final t in map.tokens) {
       canvas.drawCircle(off + Offset((t.x + 0.5) * cell, (t.y + 0.5) * cell), (cell * 0.4).clamp(1.5, 8),

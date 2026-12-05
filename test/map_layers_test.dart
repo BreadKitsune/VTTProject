@@ -1,0 +1,139 @@
+import 'dart:convert';
+import 'dart:ui';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hub_augusto_vtt/table/map_generator.dart';
+import 'package:hub_augusto_vtt/table/table_map.dart';
+
+TableMap blank([int w = 10, int h = 10]) => TableMap(id: 'm', name: 'M', width: w, height: h);
+
+void main() {
+  const c = TableMap.cell;
+
+  test('muro fino na borda da casa bloqueia passo e visão, mas não a casa', () {
+    final m = blank();
+    // Muro vertical em x = 5 casas, de y 0 a 10.
+    m.walls.add(WallLine(id: 'w', tile: 'wall/stone_brick', pts: [const Offset(5 * c, 0), const Offset(5 * c, 10 * c)]));
+    m.layersChanged();
+    expect(m.canEnter(4, 3), isTrue);
+    expect(m.canEnter(5, 3), isTrue);
+    expect(m.stepBlocked(4, 3, 5, 3), isTrue);
+    expect(m.pathClear(2, 3, 8, 3), isFalse);
+    expect(m.pathClear(2, 3, 4, 6), isTrue);
+    expect(hasLineOfSight(m, 2, 3, 8, 3), isFalse);
+    expect(visibleCells(m, [MapToken(id: 't', x: 1, y: 1, name: 'A')]).contains(m.key(8, 1)), isFalse);
+  });
+
+  test('muro grosso cobrindo 40% da casa a torna sólida', () {
+    final m = blank();
+    m.walls.add(WallLine(
+        id: 'w', tile: 'wall/stone_brick', pts: [const Offset(0, 3.5 * c), const Offset(10 * c, 3.5 * c)], thickness: 2));
+    m.layersChanged();
+    expect(m.canEnter(4, 3), isFalse); // 24 px de 48 = 50%
+    expect(m.canEnter(4, 3, translucent: true), isTrue);
+    expect(m.canEnter(4, 5), isTrue);
+  });
+
+  test('vidro bloqueia movimento mas deixa ver', () {
+    final m = blank();
+    m.walls.add(WallLine(id: 'w', tile: 'wall/glass_panel', pts: [const Offset(5 * c, 0), const Offset(5 * c, 10 * c)]));
+    m.layersChanged();
+    expect(m.pathClear(2, 3, 8, 3), isFalse);
+    expect(hasLineOfSight(m, 2, 3, 8, 3), isTrue);
+  });
+
+  test('porta fechada bloqueia, aberta deixa passar; alcance de 1 casa', () {
+    final m = blank();
+    m.walls.add(WallLine(id: 'a', tile: 'wall/stone_brick', pts: [const Offset(5 * c, 0), const Offset(5 * c, 4 * c)]));
+    m.walls.add(WallLine(id: 'b', tile: 'wall/stone_brick', pts: [const Offset(5 * c, 5 * c), const Offset(5 * c, 10 * c)]));
+    final d = DoorObj(id: 'd', tile: 'door/wooden', a: const Offset(5 * c, 4 * c), b: const Offset(5 * c, 5 * c));
+    m.doors.add(d);
+    m.layersChanged();
+    expect(m.pathClear(3, 4, 7, 4), isFalse);
+    expect(hasLineOfSight(m, 3, 4, 7, 4), isFalse);
+    d.open = true;
+    m.layersChanged();
+    expect(m.pathClear(3, 4, 7, 4), isTrue);
+    expect(m.nearDoor(d, 4, 4), isTrue);
+    expect(m.nearDoor(d, 6, 4), isTrue);
+    expect(m.nearDoor(d, 2, 4), isFalse);
+    expect(m.doorAt(const Offset(5 * c + 3, 4.5 * c))?.id, 'd');
+  });
+
+  test('camadas vão e voltam do JSON', () {
+    final m = blank();
+    m.floors.add(FloorShape(id: 'f', tile: 'floor/green_grass', kind: 'circle', pts: [const Offset(10, 20)], r: 30));
+    m.walls.add(WallLine(id: 'w', tile: 'wall/red_brick', pts: [Offset.zero, const Offset(10, 0), const Offset(10, 10)], curve: true, thickness: 1.5));
+    m.doors.add(DoorObj(id: 'd', tile: 'door/elven', a: Offset.zero, b: const Offset(48, 0), isDouble: true, locked: true, side: -1));
+    final back = TableMap.fromJson(jsonDecode(jsonEncode(m.toJson())) as Map<String, dynamic>);
+    expect(back.floors.single.r, 30);
+    expect(back.walls.single.curve, isTrue);
+    expect(back.walls.single.thickness, 1.5);
+    expect(back.doors.single.isDouble, isTrue);
+    expect(back.doors.single.locked, isTrue);
+    expect(back.doors.single.side, -1);
+  });
+
+  test('catálogo: toda textura existe e todo modo tem chão, muro e porta', () {
+    for (final mode in genModes) {
+      expect(tilesOf(TileLayer.floor, gen: mode), isNotEmpty, reason: mode);
+      expect(tilesOf(TileLayer.wall, gen: mode), isNotEmpty, reason: mode);
+      if (mode != 'caverna') expect(tilesOf(TileLayer.door, gen: mode), isNotEmpty, reason: mode);
+    }
+  });
+
+  for (final mode in genModes) {
+    test('gerador "$mode": borda murada, piso conectado e portas em vértices', () {
+      for (final seed in [1, 2, 3, 7]) {
+        final m = blank(36, 26);
+        m.tokens.add(MapToken(id: 't', x: 0, y: 0, name: 'A'));
+        final r = generateMap(m, mode, seed: seed);
+        expect(r.floorCells, isNotEmpty);
+        // Borda: um muro fechado com os 4 cantos perto dos cantos do mapa.
+        final size = m.pixelSize;
+        expect(
+            m.walls.any((w) =>
+                w.closed &&
+                w.pts.length == 4 &&
+                w.pts.any((p) => p.dx < 10 && p.dy < 10) &&
+                w.pts.any((p) => p.dx > size.width - 10 && p.dy > size.height - 10)),
+            isTrue);
+        // Ninguém sai do mapa atravessando a borda.
+        expect(m.stepBlocked(0, 0, -1, 0) || !m.canEnter(-1, 0), isTrue);
+        // Portas presas em vértices de muro.
+        for (final d in m.doors) {
+          bool vertex(Offset p) => m.walls.any((w) => w.pts.any((v) => (v - p).distance < 1));
+          expect(vertex(d.a) && vertex(d.b), isTrue, reason: '$mode/$seed');
+        }
+        // O token foi para uma casa de piso.
+        final t = m.tokens.single;
+        expect(r.floorCells.contains(m.key(t.x, t.y)), isTrue, reason: '$mode/$seed');
+      }
+    });
+  }
+
+  test('masmorra: com portas abertas dá para chegar a todas as salas', () {
+    final m = blank(40, 30);
+    final r = generateMap(m, 'masmorra', seed: 11);
+    for (final d in m.doors) {
+      d.open = true;
+    }
+    m.layersChanged();
+    final start = r.floorCells.first;
+    final seen = <int>{start};
+    final queue = [start];
+    while (queue.isNotEmpty) {
+      final k = queue.removeLast();
+      final x = k % m.width, y = k ~/ m.width;
+      for (final (dx, dy) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+        final nx = x + dx, ny = y + dy;
+        final nk = m.key(nx, ny);
+        if (!m.inside(nx, ny) || !r.floorCells.contains(nk) || seen.contains(nk)) continue;
+        if (m.stepBlocked(x, y, nx, ny) || !m.canEnter(nx, ny)) continue;
+        seen.add(nk);
+        queue.add(nk);
+      }
+    }
+    expect(seen.length / r.floorCells.length, greaterThan(0.95));
+  });
+}

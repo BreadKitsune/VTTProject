@@ -178,7 +178,7 @@ void main() {
           expect(find.text('Condições'), findsWidgets);
           await tester.tap(find.byKey(const ValueKey('side-map')));
           await tester.pump(const Duration(milliseconds: 300));
-          expect(find.text('TILESET'), findsOneWidget);
+          expect(find.text('TEXTURAS'), findsOneWidget);
           expect(tester.takeException(), isNull);
         }
 

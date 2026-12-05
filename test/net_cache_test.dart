@@ -1,0 +1,89 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hub_augusto_vtt/net/client_cache.dart';
+import 'package:hub_augusto_vtt/net/net_session.dart';
+import 'package:path/path.dart' as p;
+
+void main() {
+  late Directory root;
+  setUp(() {
+    root = Directory.systemTemp.createTempSync('hub_cache_test');
+    ClientCache.rootOverride = root;
+  });
+  tearDown(() {
+    ClientCache.rootOverride = null;
+    try {
+      root.deleteSync(recursive: true);
+    } catch (_) {}
+  });
+
+  test('últimos 5 nomes, sem repetir, o mais recente primeiro', () async {
+    for (final n in ['Ana', 'Bia', 'Caio', 'Duda', 'Edu', 'Fê', 'ana']) {
+      await ClientCache.rememberName(n);
+    }
+    expect(await ClientCache.recentNames(), ['ana', 'Fê', 'Edu', 'Duda', 'Caio']);
+  });
+
+  test('segunda conexão usa o cache: não baixa de novo arquivos nem partes iguais', () async {
+    final img = File(p.join(root.path, 'token.png'))..writeAsBytesSync(List.generate(5000, (i) => i % 256));
+    final items = [for (var i = 0; i < 50; i++) {'id': 'i$i', 'name': 'Item $i'}];
+    final campaign = <String, dynamic>{
+      'characters': [
+        {'id': 'c1', 'name': 'Tora', 'owner': 'Ana', 'tokenImage': img.path},
+      ],
+      'items': items,
+      'maps': [],
+    };
+    final host = HostSession(
+      openRouter: false,
+      p2p: false,
+      code: 'ABCD2345',
+      password: 'segredo',
+      welcome: () => {'system': {'id': 'dnd5e'}, 'campaign': campaign, 'campaignName': 'Teste', 'campaignId': 'camp1'},
+      onAction: (_, _) {},
+    );
+    await host.start();
+    addTearDown(host.stop);
+
+    Future<ClientSession> join() =>
+        ClientSession.connect(address: '127.0.0.1:${host.port}', name: 'Ana', code: 'ABCD2345', password: 'segredo');
+
+    // 1ª vez: recebe tudo e o arquivo.
+    final a = await join();
+    expect(a.welcome['cachedParts'], isNull);
+    for (var i = 0; i < 30 && a.localAsset(img.path) == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    final local = a.localAsset(img.path);
+    expect(local, isNotNull);
+    expect(File(local!).readAsBytesSync(), img.readAsBytesSync());
+    expect(a.remoteOf(local), img.path);
+    await Future<void>.delayed(const Duration(milliseconds: 2300)); // grava as partes
+    await a.close();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+
+    // 2ª vez: as partes iguais vêm do cache e o arquivo já está aqui.
+    final b = await join();
+    addTearDown(b.close);
+    expect((b.welcome['cachedParts'] as List), containsAll(['characters', 'items', 'maps']));
+    expect(((b.welcome['campaign'] as Map)['items'] as List).length, 50);
+    for (var i = 0; i < 20 && b.localAsset(img.path) == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    expect(b.localAsset(img.path), local);
+
+    // Ping e lista da sala chegam ao jogador.
+    for (var i = 0; i < 40 && b.roster.value.isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    expect(b.roster.value.single['name'], 'Ana');
+
+    // Sala fechada: ninguém novo entra.
+    host.locked = true;
+    await expectLater(
+      ClientSession.connect(address: '127.0.0.1:${host.port}', name: 'Bia', code: 'ABCD2345', password: 'segredo'),
+      throwsA(isA<JoinRejected>().having((e) => e.reason, 'reason', 'locked')),
+    );
+  });
+}

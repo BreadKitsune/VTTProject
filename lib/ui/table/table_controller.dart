@@ -1,9 +1,21 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import '../../combat/targeting.dart';
 import '../../table/table_map.dart';
 
-enum TableTool { move, paint, erase, light }
+enum TableTool { move, paint, erase, light, draw }
+
+/// Camada do editor de mapas (paleta).
+enum EditLayer { floor, wall, object }
+
+/// Ferramentas de cada camada.
+const layerTools = {
+  EditLayer.floor: ['brush', 'rect', 'circle', 'poly', 'erase'],
+  EditLayer.wall: ['line', 'rect', 'circle', 'poly', 'curve', 'erase'],
+  EditLayer.object: ['door', 'select', 'erase'],
+};
 
 /// Estado compartilhado da mesa: mapas, mapa ativo e ferramentas do editor.
 /// A mesa e o painel "Editor de mapas" da barra lateral usam o mesmo controle.
@@ -30,6 +42,83 @@ class TableController extends ChangeNotifier {
   TableTool tool = TableTool.move;
   String paint = 'stone';
   bool playerView = false;
+
+  // ---------- Editor de mapas por camadas
+  EditLayer layer = EditLayer.floor;
+  String shapeTool = 'brush';
+  String floorTile = 'floor/green_grass';
+  String wallTile = 'wall/stone_brick';
+  String doorTile = 'door/wooden';
+
+  /// Raio do pincel em pixels do mapa (24 = meia casa).
+  double brush = 24;
+
+  /// Escala da espessura dos muros (1 = 1/4 de casa).
+  double wallThickness = 1;
+
+  /// Encaixar na grade (meia casa; retângulo na casa inteira).
+  bool snap = true;
+  bool doubleDoor = false;
+  bool doorOpenable = true;
+
+  // Desfazer do editor (até 5 passos), por mapa.
+  final List<(String, String)> _undo = [];
+  bool get canUndo => _undo.any((u) => u.$1 == activeId);
+
+  /// Guarda o estado das camadas antes de uma mudança.
+  void pushUndo() {
+    final m = map;
+    _undo.add((m.id, jsonEncode({
+      'floors': m.floors.map((f) => f.toJson()).toList(),
+      'walls': m.walls.map((w) => w.toJson()).toList(),
+      'doors': m.doors.map((d) => d.toJson()).toList(),
+    })));
+    while (_undo.length > 5) {
+      _undo.removeAt(0);
+    }
+  }
+
+  void undo() {
+    final i = _undo.lastIndexWhere((u) => u.$1 == activeId);
+    if (i < 0) return;
+    final j = jsonDecode(_undo.removeAt(i).$2) as Map<String, dynamic>;
+    final m = map;
+    m.floors
+      ..clear()
+      ..addAll((j['floors'] as List).map((e) => FloorShape.fromJson(Map<String, dynamic>.from(e as Map))));
+    m.walls
+      ..clear()
+      ..addAll((j['walls'] as List).map((e) => WallLine.fromJson(Map<String, dynamic>.from(e as Map))));
+    m.doors
+      ..clear()
+      ..addAll((j['doors'] as List).map((e) => DoorObj.fromJson(Map<String, dynamic>.from(e as Map))));
+    m.layersChanged();
+    save();
+  }
+
+  void setLayer(EditLayer l) {
+    layer = l;
+    shapeTool = layerTools[l]!.first;
+    tool = TableTool.draw;
+    notifyListeners();
+  }
+
+  void setShapeTool(String t) {
+    shapeTool = t;
+    tool = TableTool.draw;
+    notifyListeners();
+  }
+
+  /// Portas que o jogador abriu/fechou (vão para o mestre no próximo envio).
+  final List<Map<String, dynamic>> doorRequests = [];
+
+  /// Abre/fecha uma porta. Jogador: muda na hora e pede ao mestre.
+  void toggleDoor(DoorObj d) {
+    d.open = !d.open;
+    map.layersChanged();
+    if (isClient) doorRequests.add({'mapId': activeId, 'id': d.id, 'open': d.open});
+    save();
+  }
 
   /// Muda a cada alteração; névoa e camada do mapa só recalculam quando muda.
   int version = 0;

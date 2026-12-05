@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../table/table_map.dart';
 import '../theme.dart';
+import 'map_draw.dart';
+import 'tile_textures.dart';
 
 const double cellSize = TableMap.cell;
 
@@ -18,7 +20,15 @@ class TablePainter extends CustomPainter {
     required this.showLights,
     this.hoverCell,
     this.light,
-  });
+    this.sightPolys,
+    this.dm = false,
+  }) : super(repaint: TileTextures.instance);
+
+  /// Polígonos do que cada token vê (muros desenhados): névoa precisa.
+  final List<List<Offset>>? sightPolys;
+
+  /// Mestre editando: mostra cadeados das portas.
+  final bool dm;
 
   /// Nível de luz por casa (0–15); null com o mapa claro.
   final Uint8List? light;
@@ -41,7 +51,15 @@ class TablePainter extends CustomPainter {
     for (var y = 0; y < map.height; y++) {
       for (var x = 0; x < map.width; x++) {
         final t = map.tileAt(x, y);
-        if (t != null) _drawTile(canvas, x, y, t);
+        // Com chão desenhado, o terreno especial (água, lava, abismo) vai por cima.
+        if (t != null && (map.floors.isEmpty || !_special(t))) _drawTile(canvas, x, y, t);
+      }
+    }
+    paintLayers(canvas, map);
+    if (map.floors.isNotEmpty) {
+      for (final e in map.tiles.entries) {
+        final t = tileById(e.value, map.customTiles);
+        if (t != null && _special(t)) _drawTile(canvas, e.key % map.width, e.key ~/ map.width, t);
       }
     }
 
@@ -64,6 +82,8 @@ class TablePainter extends CustomPainter {
         canvas.drawLine(Offset(0, y * cellSize), Offset(map.width * cellSize, y * cellSize), grid);
       }
     }
+
+    paintWallsAndDoors(canvas, map, dm: dm);
 
     // Escuridão por nível de luz (estilo Minecraft): 15 = claro, 0 = escuro.
     final lv = light;
@@ -109,6 +129,26 @@ class TablePainter extends CustomPainter {
           }
         }
       }
+      // Muros desenhados: dentro das casas visíveis, o que fica atrás do muro
+      // também escurece (recorte pelos polígonos de visão).
+      final polys = sightPolys;
+      if (polys != null && polys.isNotEmpty) {
+        canvas.saveLayer(map.pixelRect.inflate(2), Paint());
+        for (final k in vis) {
+          final x = k % map.width, y = k ~/ map.width;
+          final paint = map.explored.contains(k) ? explored : hidden;
+          if (map.hex) {
+            canvas.drawPath(Path()..addPolygon(map.polygon(x, y), true), paint);
+          } else {
+            canvas.drawRect(Rect.fromLTWH(x * cellSize, y * cellSize, cellSize + 0.5, cellSize + 0.5), paint);
+          }
+        }
+        final clear = Paint()..blendMode = BlendMode.clear;
+        for (final poly in polys) {
+          if (poly.length >= 3) canvas.drawPath(Path()..addPolygon(poly, true), clear);
+        }
+        canvas.restore();
+      }
     }
 
     final h = hoverCell;
@@ -122,6 +162,8 @@ class TablePainter extends CustomPainter {
       );
     }
   }
+
+  static bool _special(TileType t) => t.impassable || t.difficult || t.light > 0 || t.custom || t.opaque;
 
   void _drawTile(Canvas canvas, int x, int y, TileType t) {
     final c = map.center(x, y);
@@ -230,6 +272,8 @@ class TablePainter extends CustomPainter {
       old.playerView != playerView ||
       old.showLights != showLights ||
       old.hoverCell != hoverCell ||
+      old.dm != dm ||
+      !identical(old.sightPolys, sightPolys) ||
       !identical(old.light, light);
 }
 

@@ -17,8 +17,10 @@ import '../../games/bestiary.dart';
 import '../../table/table_map.dart';
 import '../bestiary_panel.dart';
 import '../theme.dart';
+import 'map_draw.dart';
 import 'table_controller.dart';
 import 'table_painter.dart';
+import 'tile_textures.dart';
 import 'turn_banner.dart';
 
 export 'table_controller.dart' show TableController, TableTool;
@@ -113,6 +115,12 @@ class _TableViewState extends State<TableView> {
 
   String? _visKey;
   Set<int>? _visCache;
+  List<List<Offset>>? _visPolys;
+
+  /// Rascunho do editor de mapas por camadas (paleta).
+  late final MapDrawSession _draw = MapDrawSession(ctl)
+    ..onMessage = ((key) => _snack(context.tr(key)))
+    ..onEditDoor = _editDoor;
   final Map<String, bool> _imageExists = {};
 
   TableController get ctl => widget.controller;
@@ -150,6 +158,7 @@ class _TableViewState extends State<TableView> {
     HardwareKeyboard.instance.removeHandler(_onKey);
     _pathTimer?.cancel();
     ctl.removeListener(_onController);
+    _draw.dispose();
     super.dispose();
   }
 
@@ -237,7 +246,11 @@ class _TableViewState extends State<TableView> {
     ctl.save();
   }
 
+  String? _drawFor;
   void _onController() {
+    // Rascunho do editor some ao trocar de mapa ou de ferramenta.
+    if (_draw.busy && (ctl.tool != TableTool.draw || _drawFor != ctl.activeId)) _draw.cancel();
+    _drawFor = ctl.activeId;
     if (mounted) setState(() {});
   }
 
@@ -339,6 +352,9 @@ class _TableViewState extends State<TableView> {
     final v = visibleCells(map, viewers, light: _lightNow());
     map.explored.addAll(v);
     _visKey = key;
+    _visPolys = map.walls.isEmpty && map.doors.isEmpty
+        ? null
+        : [for (final t in viewers) map.geo.visibility(map.center(t.x, t.y), map.pixelRect)];
     return _visCache = v;
   }
 
@@ -357,6 +373,8 @@ class _TableViewState extends State<TableView> {
       return;
     }
     if (!_editing) {
+      final door = map.doorAt(local, tol: 16);
+      if (door != null && _useDoor(door)) return;
       setState(() => _selectedToken = null);
       return;
     }
@@ -385,10 +403,182 @@ class _TableViewState extends State<TableView> {
         ctl.save();
         return;
       case TableTool.move:
+      case TableTool.draw:
         return;
     }
     ctl.touch();
   }
+
+  void _snack(String text) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 2)));
+
+  /// Toque numa porta fora do editor. Mestre abre/fecha qualquer porta;
+  /// jogador só a até 1 casa de um token seu, e se a porta abrir e não
+  /// estiver trancada.
+  bool _useDoor(DoorObj d) {
+    if (widget.isDm) {
+      ctl.toggleDoor(d);
+      return true;
+    }
+    final vis = _visCache;
+    final mine = map.tokens.where((t) => _characterOf(t)?.owner == widget.playerName).toList();
+    if (mine.isEmpty) return false;
+    final c = map.cellAt(d.mid);
+    if (vis != null && !vis.contains(map.key(c.x, c.y)) && !mine.any((t) => map.nearDoor(d, t.x, t.y))) return false;
+    if (!mine.any((t) => map.nearDoor(d, t.x, t.y))) {
+      _snack(context.tr('door.tooFar'));
+    } else if (!d.openable) {
+      _snack(context.tr('door.stuck'));
+    } else if (d.locked && !d.open) {
+      _snack(context.tr('door.isLocked'));
+    } else {
+      ctl.toggleDoor(d);
+    }
+    return true;
+  }
+
+  /// Mestre (camada de objetos, "selecionar"): editar a porta.
+  Future<void> _editDoor(DoorObj d) async {
+    final s = context.strings;
+    final pt = s.language == AppLanguage.pt;
+    var openable = d.openable, locked = d.locked, open = d.open, isDouble = d.isDouble, side = d.side;
+    var tile = d.tile;
+    var thick = d.thickness;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text(s.t('door.edit')),
+          content: SizedBox(
+            width: 360,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              DropdownButtonFormField<String>(
+                initialValue: tile,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: s.t('editor.texture')),
+                items: [
+                  for (final t in tilesOf(TileLayer.door))
+                    DropdownMenuItem(
+                      value: t.id,
+                      child: Row(children: [TileSwatch(t.id, size: 22), const SizedBox(width: 8), Text(t.name(pt))]),
+                    ),
+                ],
+                onChanged: (v) => setLocal(() => tile = v!),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(s.t('door.openable')),
+                value: openable,
+                onChanged: (v) => setLocal(() => openable = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(s.t('door.locked')),
+                value: locked,
+                onChanged: (v) => setLocal(() => locked = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(s.t('door.open')),
+                value: open,
+                onChanged: (v) => setLocal(() => open = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(s.t('door.double')),
+                value: isDouble,
+                onChanged: (v) => setLocal(() => isDouble = v),
+              ),
+              Row(children: [
+                Text(s.t('editor.thickness')),
+                Expanded(
+                  child: Slider(
+                    value: thick,
+                    min: 0.5,
+                    max: 3,
+                    divisions: 10,
+                    label: thick.toStringAsFixed(2),
+                    onChanged: (v) => setLocal(() => thick = v),
+                  ),
+                ),
+              ]),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  icon: const Icon(Icons.swap_vert),
+                  label: Text(s.t('door.flip')),
+                  onPressed: () => setLocal(() => side = -side),
+                ),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'delete'),
+              child: Text(s.t('saves.delete'), style: const TextStyle(color: HubColors.ember)),
+            ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, 'save'), child: Text(s.t('common.save'))),
+          ],
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
+    ctl.pushUndo();
+    if (result == 'delete') {
+      map.doors.remove(d);
+    } else {
+      d
+        ..tile = tile
+        ..openable = openable
+        ..locked = locked
+        ..open = open
+        ..isDouble = isDouble
+        ..side = side
+        ..thickness = thick;
+    }
+    map.layersChanged();
+    ctl.save();
+  }
+
+  /// Barra flutuante do editor: desfazer, concluir e cancelar.
+  Widget _drawBar(AppStrings s) => ListenableBuilder(
+        listenable: Listenable.merge([_draw, ctl]),
+        builder: (context, _) {
+          final multi = ['poly', 'line'].contains(ctl.shapeTool);
+          return Material(
+            color: HubColors.panel.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(24),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(s.t('editor.hint.${ctl.shapeTool}'),
+                      style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+                ),
+                IconButton(
+                  tooltip: s.t('editor.undo'),
+                  icon: const Icon(Icons.undo),
+                  onPressed: ctl.canUndo ? ctl.undo : null,
+                ),
+                if (multi && _draw.busy)
+                  IconButton(
+                    tooltip: s.t('editor.finish'),
+                    icon: const Icon(Icons.check, color: HubColors.gold),
+                    onPressed: _draw.finish,
+                  ),
+                if (_draw.busy)
+                  IconButton(
+                    tooltip: s.t('common.cancel'),
+                    icon: const Icon(Icons.close),
+                    onPressed: _draw.cancel,
+                  ),
+              ]),
+            ),
+          );
+        },
+      );
 
   // ---------------------------------------------------------------- Tokens
 
@@ -843,15 +1033,7 @@ class _TableViewState extends State<TableView> {
       for (final v in map.tokens) {
         if (v.id == t.id || _friendlySide(v) || _isDown(v) || (v.creature == null && v.characterId == null)) continue;
         if (map.distance(v.x, v.y, t.x, t.y) > 30) continue;
-        final cells = map.line(v.x, v.y, t.x, t.y);
-        var blocked = false;
-        for (var i = 1; i < cells.length - 1; i++) {
-          if (map.blocksSight(cells[i].x, cells[i].y)) {
-            blocked = true;
-            break;
-          }
-        }
-        if (blocked) continue;
+        if (!hasLineOfSight(map, v.x, v.y, t.x, t.y)) continue;
         final night = _nightVision(v);
         if (band == 'dark' && !night) continue; // no escuro, sem visão noturna: não vê
         now.add(v.id);
@@ -1101,11 +1283,7 @@ class _TableViewState extends State<TableView> {
   bool _sightBlocked(Point<int> to) {
     final a = _actorToken;
     if (a == null) return false;
-    final cells = map.line(a.x, a.y, to.x, to.y);
-    for (var i = 1; i < cells.length - 1; i++) {
-      if (map.blocksSight(cells[i].x, cells[i].y)) return true;
-    }
-    return false;
+    return !hasLineOfSight(map, a.x, a.y, to.x, to.y);
   }
 
   void _noSight() => ScaffoldMessenger.of(context)
@@ -1201,7 +1379,8 @@ class _TableViewState extends State<TableView> {
       });
     }
     final order = ((_combat['order'] as List?) ?? const []).whereType<Map>().toList();
-    final painting = _editing && ctl.tool != TableTool.light;
+    final drawing = widget.isDm && ctl.tool == TableTool.draw;
+    final painting = _editing && ctl.tool != TableTool.light && !drawing;
     if (widget.isDm && widget.mode != TableMode.exploration && order.isNotEmpty && !_fallenQueued) {
       _fallenQueued = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1254,7 +1433,10 @@ class _TableViewState extends State<TableView> {
                       width: m.pixelSize.width,
                       height: m.pixelSize.height,
                       child: MouseRegion(
-                        onHover: (e) => _hover = e.localPosition,
+                        onHover: (e) {
+                          _hover = e.localPosition;
+                          if (drawing) _draw.hoverAt(e.localPosition);
+                        },
                         child: DragTarget<Object>(
                           onWillAcceptWithDetails: (d) =>
                               widget.isDm && (d.data is CreatureDrag || d.data is CharacterDrag),
@@ -1283,6 +1465,8 @@ class _TableViewState extends State<TableView> {
                                         playerView: _playerView,
                                         showLights: !_playerView,
                                         light: light,
+                                        sightPolys: visible == null ? null : _visPolys,
+                                        dm: widget.isDm && !_playerView,
                                       ),
                                     ),
                                   ),
@@ -1316,6 +1500,19 @@ class _TableViewState extends State<TableView> {
                                 for (final t in m.tokens.where((t) => t.id == _targetPick)) _chanceLabel(t),
                               ..._floats(m),
                               if (_dragToken != null && _dragStart != null && _dragPos != null) _ruler(m),
+                              // Editor por camadas: por cima de tudo (tokens não pegam o toque).
+                              if (drawing)
+                                Positioned.fill(
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTapUp: (d) => _draw.tap(d.localPosition),
+                                    onSecondaryTapUp: (_) => _draw.busy ? _draw.finish() : null,
+                                    onPanStart: (d) => _draw.panStart(d.localPosition),
+                                    onPanUpdate: (d) => _draw.panUpdate(d.localPosition),
+                                    onPanEnd: (_) => _draw.panEnd(),
+                                    child: CustomPaint(painter: MapDrawOverlay(_draw)),
+                                  ),
+                                ),
                               if (cand.isNotEmpty)
                                 Positioned.fill(
                                   child: IgnorePointer(
@@ -1333,6 +1530,8 @@ class _TableViewState extends State<TableView> {
                 ),
                 if (widget.mode != TableMode.exploration && order.isNotEmpty)
                   Positioned(left: 8, top: 8, child: _initiativePanel(s, order)),
+                if (drawing)
+                  Positioned(left: 0, right: 0, bottom: 12, child: Center(child: _drawBar(s))),
                 Positioned.fill(child: _turnBanner(s)),
                 if (ctl.targeting != null)
                   Positioned(

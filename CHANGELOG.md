@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.6.0.0
+
+### Principais adições
+- **Editor de mapas novo (ícone de paleta):** o navegador de mapas ficou separado da edição. O mapa agora é desenhado em três camadas, livres da grade (a grade só conta para movimento e alcance):
+  - **Chão:** pincel, retângulo (com encaixe na grade), círculo (centro e raio) e polígono (vértices), com 18 texturas de fantasia e sci-fi.
+  - **Muros:** sempre acima do chão. Reto (cada toque continua do vértice anterior), retângulo e polígono vazados, círculo e curva (dois pontos, mova para entortar e toque para confirmar), com escala de espessura e 11 texturas.
+  - **Objetos:** portas simples ou duplas presas a dois vértices de muro (a porta abre um vão no muro sozinha). Uma seta mostra o lado em que ela abre e o toque seguinte confirma. A porta pega a espessura do muro e pode ser editada pelo mestre: textura, trancada, aberta, pode ou não abrir, lado de abertura.
+  - **Desfazer** os últimos 5 passos e **Limpar camada**.
+- **Portas na mesa:** jogadores a 1 casa abrem e fecham portas com um toque (se ela abrir e não estiver trancada); o mestre abre e fecha qualquer porta. Porta fechada bloqueia passagem, visão e luz.
+- **Muros de verdade:** não se atravessa muro nem porta fechada. Uma casa coberta em 40% ou mais por muro fica sólida. Vidro bloqueia a passagem mas deixa ver.
+- **Névoa precisa:** a névoa de guerra e a luz são cortadas exatamente pelos muros e portas, não mais casa a casa.
+- **Gerador aleatório de mapas:** Cidade (grama, ruas de terra, casas com portas e janelas de vidro), Masmorra (salas, corredores, salas circulares e portas, algumas trancadas), Caverna (salões e caminhos tortuosos com abismos) e Laboratório (corredores e salas sci-fi com portas e vidro). A borda do mapa sempre fica murada.
+- **Sistema de tiles novo:** as texturas ficam em `assets/tiles/<camada>/` e cada uma tem tags de geração (cidade, masmorra, caverna, laboratório) e papéis (rua, interior, exterior, destaque, janela). O terreno especial casa a casa (água, lava, abismo e tiles próprios) continua e fica por cima do chão.
+- **Multiplayer:**
+  - Imagens importadas pelos jogadores não somem mais: ficam salvas nos arquivos da campanha do mestre.
+  - O jogador guarda os arquivos da campanha (imagens, áudio, itens) numa pasta temporária. Ao reconectar, o mestre confere o que ele já tem e manda só o que é novo.
+  - Os últimos 5 nomes usados aparecem numa seta no campo de nome.
+  - Tela da sala: o mestre primeiro e os jogadores abaixo, com o ping de cada um. Embaixo ficam as configurações da sala: código, senha e abrir ou fechar a sala. Os jogadores também veem a lista.
+  - Reconexão automática quando a conexão cai. Se não der, volta para a tela de conexão com o erro.
+- **Fichas no multiplayer:**
+  - Sem campo de dono: a ficha criada por um jogador já é dele.
+  - O mestre entrega uma ficha a um jogador presente pelo menu da ficha.
+  - Enquanto espera, o jogador pode pedir uma ficha que já usou nessa campanha, e o mestre vê "X quer utilizar ficha de Y, permitir?".
+
 ## 1.5.1.0
 
 ### Principais adições

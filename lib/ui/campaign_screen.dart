@@ -29,7 +29,7 @@ import '../rules/rules_engine.dart';
 import '../saves/save_repository.dart';
 import '../table/table_map.dart';
 import 'items/item_editor.dart';
-import 'join_game_screen.dart' show ConnectionErrorScreen;
+import 'join_game_screen.dart' show AssetLoadingScreen, ConnectionErrorScreen;
 import 'sheet/action_bar.dart';
 import 'sheet/character_sheet.dart';
 import 'sheet/creature_bar.dart';
@@ -50,6 +50,7 @@ import 'table/table_view.dart';
 import 'widgets/floating_window.dart';
 import 'theme.dart';
 import 'widgets/hub_widgets.dart';
+import '../net/client_cache.dart';
 
 /// Tela da campanha: fichas automatizadas, modo da mesa, regras do sistema
 /// e rolador de dados, com autosave a cada 5 minutos. A mesa virtual
@@ -137,7 +138,18 @@ class _CampaignScreenState extends State<CampaignScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _checkPlayerSheet());
       client.closed.then((_) {
         if (!mounted || client.closedByUser) return;
-        // Queda, expulsão ou mestre encerrou: tela intermediária (sem sala fantasma).
+        if (client.endReason == 'lost') {
+          // Queda: tenta reconectar sozinho (o cache evita baixar tudo de novo).
+          Navigator.of(context).pushReplacement(fadeRoute(AssetLoadingScreen(
+            name: client.name,
+            code: client.code,
+            password: client.password,
+            address: client.joinAddress,
+            reconnect: true,
+          )));
+          return;
+        }
+        // Expulsão ou mestre encerrou: tela intermediária (sem sala fantasma).
         Navigator.of(context).pushReplacement(fadeRoute(ConnectionErrorScreen(
           reason: client.endReason,
           name: client.name,
@@ -373,6 +385,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
       'system': widget.system.original ?? widget.system.raw,
       'campaign': _campaign,
       'campaignName': widget.save.campaignName,
+      // Identifica a campanha para o cache do jogador.
+      'campaignId': widget.save.id,
     };
   }
 
@@ -397,6 +411,11 @@ class _CampaignScreenState extends State<CampaignScreen> {
         content: Text(s.t('player.noSheetText')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, 'wait'), child: Text(s.t('player.wait'))),
+          TextButton.icon(
+            onPressed: () => Navigator.pop(ctx, 'previous'),
+            icon: const Icon(Icons.history),
+            label: Text(s.t('player.previous')),
+          ),
           FilledButton.icon(
             onPressed: () => Navigator.pop(ctx, 'create'),
             icon: const Icon(Icons.person_add),
@@ -406,6 +425,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       ),
     );
     if (!mounted) return;
+    if (choice == 'previous') unawaited(_requestPreviousSheet());
     if (choice == 'create') {
       final created = await showDialog<Character>(
         context: context,
@@ -418,8 +438,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
           _selectedId = created.id;
           _sync();
         });
-        widget.client?.send({'newCharacter': created.toJson()});
-        _sendToHost(); // envia as imagens da ficha nova
+        widget.client?.send({'uploads': _uploadsFor([created]), 'newCharacter': _outgoing(created)});
+        _sendToHost();
         return;
       }
     }
@@ -577,12 +597,23 @@ class _CampaignScreenState extends State<CampaignScreen> {
     final uploads = (msg['uploads'] as Map?) ?? const {};
     for (final e in uploads.entries) {
       try {
-        final dest = await ImageStore.saveBytes(base64Decode('${e.value}'), 'players', p.extension('${e.key}'));
+        // Fica salvo nos arquivos da campanha do mestre (não some ao fechar).
+        final dest = await ImageStore.saveHashed(
+            base64Decode('${e.value}'), p.join('campaigns', widget.save.id, 'players'), p.extension('${e.key}'));
         _playerUploads['$player|${e.key}'] = dest;
       } catch (_) {}
     }
     if (!mounted) return;
-    String? mapImage(String? path) => path == null ? null : (_playerUploads['$player|$path'] ?? path);
+    // Caminho que o jogador mandou → arquivo aqui. Caminho desconhecido (do
+    // computador do jogador, sem arquivo enviado): fica a imagem que já havia.
+    String? mapImage(String? path, [String? current]) {
+      if (path == null) return current;
+      final up = _playerUploads['$player|$path'];
+      if (up != null) return up;
+      return File(path).existsSync() ? path : current;
+    }
+    final req = msg['requestSheet'];
+    if (req is Map) unawaited(_askSheetRequest(player, Map<String, dynamic>.from(req), mapImage));
     if (msg['waiting'] == true && !_characters.any((c) => c.owner == player)) {
       setState(() => _waitingPlayers.add(player));
     }
@@ -603,8 +634,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
       final i = _characters.indexWhere((c) => c.id == incoming.id);
       if (i < 0 || _characters[i].owner != player) continue;
       incoming.owner = player; // o jogador não pode passar a ficha para outro
-      incoming.tokenImage = mapImage(incoming.tokenImage);
-      incoming.portraitImage = mapImage(incoming.portraitImage);
+      incoming.tokenImage = mapImage(incoming.tokenImage, _characters[i].tokenImage);
+      incoming.portraitImage = mapImage(incoming.portraitImage, _characters[i].portraitImage);
       _applyEffectDecisions(incoming);
       final rev = _revealedAt[incoming.id];
       if (rev != null && DateTime.now().difference(rev).inSeconds < 10) incoming.tags.remove('hiding');
@@ -627,6 +658,20 @@ class _CampaignScreenState extends State<CampaignScreen> {
           ..y = y;
         touched = true;
       }
+    }
+    // Portas: só se abrir, não estiver trancada e houver token do jogador a 1 casa.
+    for (final raw in ((msg['doors'] as List?) ?? const []).whereType<Map>()) {
+      final map = _table.maps.where((m) => m.id == raw['mapId']).firstOrNull;
+      final door = map?.doors.where((d) => d.id == raw['id']).firstOrNull;
+      if (map == null || door == null || !door.openable) continue;
+      final open = raw['open'] == true;
+      if (open && door.locked) continue;
+      final near = map.tokens.any((t) =>
+          _characters.any((c) => c.id == t.characterId && c.owner == player) && map.nearDoor(door, t.x, t.y));
+      if (!near || door.open == open) continue;
+      door.open = open;
+      map.layersChanged();
+      touched = true;
     }
     if (((msg['combat'] as List?) ?? const []).any((a) => a is Map && a['float'] == null)) _snapshot();
     for (final a in ((msg['combat'] as List?) ?? const []).whereType<Map>()) {
@@ -675,26 +720,197 @@ class _CampaignScreenState extends State<CampaignScreen> {
     _broadcastTimer = Timer(const Duration(milliseconds: 120), () => host.broadcastState(_campaign));
   }
 
-  /// Jogador: manda ao mestre as próprias fichas, tokens e rolagens.
-  void _sendToHost() {
+  /// Jogador: imagens novas das fichas (escolhidas neste computador) vão
+  /// junto, uma vez; as que vieram do mestre não voltam.
+  Map<String, String> _uploadsFor(Iterable<Character> chars) {
     final client = widget.client;
-    if (client == null) return;
-    final mine = _characters.where((c) => c.owner == widget.playerName).toList();
-    final ids = mine.map((c) => c.id).toSet();
-    // Imagens novas das fichas do jogador vão junto (o mestre guarda uma cópia).
     final uploads = <String, String>{};
-    for (final c in mine) {
+    for (final c in chars) {
       for (final path in [c.tokenImage, c.portraitImage]) {
-        if (path == null || _uploaded.contains(path)) continue;
+        if (path == null || _uploaded.contains(path) || client?.remoteOf(path) != null) continue;
         final f = File(path);
         if (!f.existsSync() || f.lengthSync() > 8 * 1024 * 1024) continue;
         uploads[path] = base64Encode(f.readAsBytesSync());
         _uploaded.add(path);
       }
     }
+    return uploads;
+  }
+
+  /// Ficha para o mestre: imagens com o caminho dele. Imagem que ainda está
+  /// chegando (null aqui) não apaga a do mestre.
+  Map<String, dynamic> _outgoing(Character c) => _withRemoteImages(c.toJson(), c.id);
+
+  Map<String, dynamic> _withRemoteImages(Map<String, dynamic> j, String id) {
+    final client = widget.client;
+    if (client == null) return j;
+    for (final k in const ['tokenImage', 'portraitImage']) {
+      final v = j[k];
+      if (v is String) {
+        j[k] = client.remoteOf(v) ?? v;
+      } else if (v == null) {
+        j[k] = client.remoteImage(id, k);
+      }
+    }
+    return j;
+  }
+
+  Timer? _sheetsTimer;
+
+  /// Guarda as fichas do jogador no cache (para pedir de novo depois).
+  void _rememberSheetsSoon(List<Map<String, dynamic>> sheets) {
+    final client = widget.client;
+    if (client == null || sheets.isEmpty) return;
+    _sheetsTimer?.cancel();
+    _sheetsTimer = Timer(const Duration(seconds: 3), () {
+      ClientCache.rememberSheets(client.cacheKey, widget.save.campaignName, [
+        for (final c in _characters.where((c) => c.owner == widget.playerName)) c.toJson(),
+      ]);
+    });
+  }
+
+  /// Mestre: "X quer utilizar a ficha de Y, permitir?"
+  Future<void> _askSheetRequest(
+      String player, Map<String, dynamic> json, String? Function(String? path, [String? current]) mapImage) async {
+    if (!mounted) return;
+    final s = context.strings;
+    final name = '${json['name'] ?? '?'}';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.badge_outlined, color: HubColors.gold, size: 36),
+        title: Text(s.t('player.requestTitle')),
+        content: Text(s.t('player.requestText', {'player': player, 'name': name})),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('player.deny'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('player.allow'))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final existing = _characters.where((c) => c.id == json['id']).firstOrNull;
+    if (existing != null) {
+      // A ficha já está na campanha: só passa para o jogador.
+      existing.owner = player;
+    } else {
+      final c = Character.fromJson(json)
+        ..owner = player;
+      c.tokenImage = mapImage(c.tokenImage);
+      c.portraitImage = mapImage(c.portraitImage);
+      _characters.add(c);
+    }
+    _waitingPlayers.remove(player);
+    _changed();
+  }
+
+  /// Jogador esperando: escolhe uma ficha que já usou e pede ao mestre.
+  Future<void> _requestPreviousSheet() async {
+    final s = context.strings;
+    final list = await ClientCache.sheets();
+    if (!mounted) return;
+    final current = widget.client?.cacheKey;
+    list.sort((a, b) => (b['campaign'] == current ? 1 : 0).compareTo(a['campaign'] == current ? 1 : 0));
+    final pick = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(s.t('player.previousTitle')),
+        children: [
+          if (list.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(s.t('player.noPrevious'))),
+          for (final x in list)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, x),
+              child: ListTile(
+                dense: true,
+                leading: const Icon(Icons.badge_outlined, color: HubColors.gold),
+                title: Text('${x['name']}'),
+                subtitle: Text('${x['campaignName'] ?? ''}'),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (pick == null || !mounted) return;
+    final json = Map<String, dynamic>.from(pick['json'] as Map);
+    final ch = Character.fromJson(Map<String, dynamic>.from(json));
+    widget.client?.send({
+      'requestSheet': _withRemoteImages(json, '${json['id']}'),
+      'uploads': _uploadsFor([ch]),
+    });
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('player.requestSent'))));
+  }
+
+  /// Jogador: quem está na sala, com o ping.
+  Future<void> _showRoster() {
+    final client = widget.client!;
+    final s = context.strings;
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t('net.roster')),
+        content: SizedBox(
+          width: 380,
+          child: ValueListenableBuilder<List<Map<String, dynamic>>>(
+            valueListenable: client.roster,
+            builder: (context, roster, _) {
+              final me = roster.where((r) => r['name'] == client.name).firstOrNull;
+              return RosterList(entries: [
+                (name: s.t('net.dm'), ping: (me?['ping'] as num?)?.toInt(), dm: true),
+                for (final r in roster)
+                  (
+                    name: r['name'] == client.name ? s.t('net.you', {'name': '${r['name']}'}) : '${r['name']}',
+                    ping: (r['ping'] as num?)?.toInt(),
+                    dm: false,
+                  ),
+              ]);
+            },
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close')))],
+      ),
+    );
+  }
+
+  /// Mestre: entrega a ficha a um jogador conectado (ou devolve ao mestre).
+  Future<void> _giveSheet(Character c) async {
+    final s = context.strings;
+    final players = _host?.players.value ?? const <String>[];
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(s.t('sheet.giveToTitle', {'name': c.name})),
+        children: [
+          if (players.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(s.t('sheet.noPlayers'))),
+          for (final pl in players)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, pl),
+              child: ListTile(dense: true, leading: const Icon(Icons.person), title: Text(pl), selected: c.owner == pl),
+            ),
+          if (c.owner != 'DM')
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, 'DM'),
+              child: ListTile(dense: true, leading: const Icon(Icons.shield_moon_outlined), title: Text(s.t('sheet.keepDm'))),
+            ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return;
+    c.owner = choice;
+    _waitingPlayers.remove(choice);
+    _changed();
+  }
+
+  /// Jogador: manda ao mestre as próprias fichas, tokens e rolagens.
+  void _sendToHost() {
+    final client = widget.client;
+    if (client == null) return;
+    final mine = _characters.where((c) => c.owner == widget.playerName).toList();
+    final ids = mine.map((c) => c.id).toSet();
+    final uploads = _uploadsFor(mine);
+    final out = [for (final c in mine) _outgoing(c)];
+    _rememberSheetsSoon(out);
     client.send({
       if (uploads.isNotEmpty) 'uploads': uploads,
-      'characters': [for (final c in mine) c.toJson()],
+      'characters': out,
       'tokens': [
         for (final m in _table.maps)
           for (final t in m.tokens)
@@ -702,7 +918,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
       ],
       'log': List.of(_pendingLog),
       if (_pendingCombat.isNotEmpty) 'combat': List.of(_pendingCombat),
+      if (_table.doorRequests.isNotEmpty) 'doors': List.of(_table.doorRequests),
     });
+    _table.doorRequests.clear();
     _pendingLog.clear();
     _pendingCombat.clear();
   }
@@ -1438,9 +1656,21 @@ class _CampaignScreenState extends State<CampaignScreen> {
   Future<void> _newCharacter() async {
     final created = await showDialog<Character>(
       context: context,
-      builder: (_) => NewCharacterDialog(engine: _engine),
+      builder: (_) => NewCharacterDialog(engine: _engine, owner: _isDm ? 'DM' : widget.playerName),
     );
     if (created == null) return;
+    if (!_isDm) {
+      // Ficha feita pelo jogador já é dele.
+      created.owner = widget.playerName;
+      setState(() {
+        _characters.add(created);
+        _selectedId = created.id;
+        _sync();
+      });
+      widget.client?.send({'uploads': _uploadsFor([created]), 'newCharacter': _outgoing(created)});
+      _sendToHost();
+      return;
+    }
     _characters.add(created);
     _selectedId = created.id;
     _changed();
@@ -1574,7 +1804,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         'rules' => Icons.menu_book_outlined,
         'dice' => Icons.casino_outlined,
         'items' => Icons.auto_fix_high,
-        'map' => Icons.edit_location_alt_outlined,
+        'map' => Icons.palette_outlined,
         'settings' => Icons.tune,
         'maps' => Icons.collections_outlined,
         'world' => _starMap ? Icons.public : Icons.travel_explore,
@@ -1973,10 +2203,15 @@ class _CampaignScreenState extends State<CampaignScreen> {
               if (_isDm)
                 _ModeBar(mode: _mode, onChanged: _setMode)
               else
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Chip(label: Text('${s.t('mode.title')}: ${s.t('mode.${_mode.name}')}')),
-                ),
+                Row(children: [
+                  Chip(label: Text('${s.t('mode.title')}: ${s.t('mode.${_mode.name}')}')),
+                  if (widget.client != null)
+                    IconButton(
+                      tooltip: s.t('net.roster'),
+                      icon: const Icon(Icons.groups_outlined),
+                      onPressed: _showRoster,
+                    ),
+                ]),
               if (_isDm)
                 for (final player in _waitingPlayers)
                   Container(
@@ -2005,6 +2240,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
                     const Icon(Icons.hourglass_top, size: 18, color: HubColors.gold),
                     const SizedBox(width: 8),
                     Expanded(child: Text(s.t('player.waitingSelf'))),
+                    TextButton(onPressed: _requestPreviousSheet, child: Text(s.t('player.previous'))),
                     TextButton(
                       onPressed: () {
                         _askedSheet = false;
@@ -2063,6 +2299,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
               onOpen: () => _openSheet(ch),
               onExport: () => _exportCharacter(ch),
               onDelete: _isDm ? () => _deleteCharacter(ch) : null,
+              onGive: _isDm && _host != null ? () => _giveSheet(ch) : null,
             ),
           ),
         Padding(
@@ -2070,12 +2307,11 @@ class _CampaignScreenState extends State<CampaignScreen> {
           child: Text(s.t(_isDm ? 'sheet.listHintDm' : 'sheet.listHint'),
               style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
         ),
-        if (_isDm)
-          OutlinedButton.icon(
-            onPressed: _newCharacter,
-            icon: const Icon(Icons.person_add),
-            label: Text(s.t('sheet.new')),
-          ),
+        OutlinedButton.icon(
+          onPressed: _newCharacter,
+          icon: const Icon(Icons.person_add),
+          label: Text(s.t('sheet.new')),
+        ),
         const SizedBox(height: 6),
         OutlinedButton.icon(
           onPressed: _importCharacter,
@@ -2138,7 +2374,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
           _selectedId = ch.id;
           _sync();
         });
-        widget.client?.send({'newCharacter': ch.toJson()});
+        widget.client?.send({'uploads': _uploadsFor([ch]), 'newCharacter': _outgoing(ch)});
         _sendToHost();
       } else {
         setState(() {
@@ -2218,6 +2454,7 @@ class _SheetListTile extends StatelessWidget {
     required this.onOpen,
     required this.onExport,
     this.onDelete,
+    this.onGive,
   });
 
   final Character character;
@@ -2229,6 +2466,9 @@ class _SheetListTile extends StatelessWidget {
 
   /// Só o mestre apaga fichas.
   final VoidCallback? onDelete;
+
+  /// Mestre com sala aberta: entrega a ficha a um jogador.
+  final VoidCallback? onGive;
 
   @override
   Widget build(BuildContext context) {
@@ -2262,8 +2502,17 @@ class _SheetListTile extends StatelessWidget {
             ),
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert, size: 18),
-              onSelected: (v) => v == 'export' ? onExport() : onDelete?.call(),
+              onSelected: (v) => switch (v) {
+                'export' => onExport(),
+                'give' => onGive?.call(),
+                _ => onDelete?.call(),
+              },
               itemBuilder: (ctx) => [
+                if (onGive != null)
+                  PopupMenuItem(
+                    value: 'give',
+                    child: ListTile(dense: true, leading: const Icon(Icons.person_pin), title: Text(ctx.tr('sheet.giveTo'))),
+                  ),
                 PopupMenuItem(
                   value: 'export',
                   child: ListTile(dense: true, leading: const Icon(Icons.save_alt), title: Text(ctx.tr('sheet.export'))),
@@ -2459,10 +2708,12 @@ class _HostDialogState extends State<_HostDialog> {
   List<String> _ips = const [];
   List<String> _ipv6 = const [];
   bool _busy = false;
+  bool _showPassword = false;
 
   @override
   void initState() {
     super.initState();
+    _password.text = widget.session?.password ?? '';
     HostSession.localAddresses().then((v) {
       if (mounted) setState(() => _ips = v);
     });
@@ -2471,6 +2722,55 @@ class _HostDialogState extends State<_HostDialog> {
     });
   }
 
+  Widget _internet(AppStrings s) => ValueListenableBuilder<String>(
+        valueListenable: _session!.routerStatus,
+        builder: (context, status, _) => ValueListenableBuilder<String?>(
+          valueListenable: _session!.publicIp,
+          builder: (context, ip, _) {
+            final addr = ip == null ? null : '$ip:${_session!.port}';
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (addr != null && status == 'ok')
+                Row(children: [
+                  SelectableText(addr, style: const TextStyle(fontFamily: 'monospace', color: HubColors.gold)),
+                  IconButton(
+                    icon: const Icon(Icons.copy, size: 18),
+                    onPressed: () => Clipboard.setData(ClipboardData(text: addr)),
+                  ),
+                ]),
+              ValueListenableBuilder<String>(
+                valueListenable: _session!.p2pStatus,
+                builder: (context, p2p, _) => Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(children: [
+                    Icon(
+                      p2p == 'ready' ? Icons.check_circle : (p2p == 'starting' ? Icons.hourglass_top : Icons.error_outline),
+                      size: 16,
+                      color: p2p == 'ready' ? const Color(0xFF4CAF50) : (p2p == 'starting' ? HubColors.textMuted : HubColors.ember),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(s.t('net.p2p.$p2p'), style: const TextStyle(fontSize: 12))),
+                  ]),
+                ),
+              ),
+              if (_ipv6.isNotEmpty) ...[
+                Text(s.t('net.ipv6'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+                SelectableText(
+                  _ipv6.map((a) => '[$a]:${_session!.port}').join('\n'),
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                ),
+              ],
+              Text(
+                s.t('net.router.$status', {'port': '${_session!.port}'}),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: status == 'ok' ? const Color(0xFF4CAF50) : (status == 'trying' ? HubColors.textMuted : HubColors.ember),
+                ),
+              ),
+            ]);
+          },
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
@@ -2478,102 +2778,75 @@ class _HostDialogState extends State<_HostDialog> {
     return AlertDialog(
       title: Text(s.t('host.title')),
       content: SizedBox(
-        width: 460,
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(s.t('host.code'), style: const TextStyle(color: HubColors.textMuted)),
-          Row(children: [
-            SelectableText(widget.code,
-                style: const TextStyle(fontFamily: headingFont, fontSize: 34, letterSpacing: 6, color: HubColors.gold)),
-            IconButton(
-              icon: const Icon(Icons.copy),
-              onPressed: () => Clipboard.setData(ClipboardData(text: widget.code)),
-            ),
-          ]),
-          const SizedBox(height: 8),
-          if (!running)
+        width: 480,
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            // ---------- Quem está na sala: o mestre primeiro, depois os jogadores
+            if (running) ...[
+              Text(s.t('net.roster'), style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
+              const SizedBox(height: 4),
+              ValueListenableBuilder<List<String>>(
+                valueListenable: _session!.players,
+                builder: (context, players, _) => ValueListenableBuilder<Map<String, int>>(
+                  valueListenable: _session!.pings,
+                  builder: (context, pings, _) => RosterList(
+                    entries: [
+                      (name: s.t('net.dmYou'), ping: null, dm: true),
+                      for (final pl in players) (name: pl, ping: pings[pl], dm: false),
+                    ],
+                    onKick: (name) => _session!.kick(name),
+                  ),
+                ),
+              ),
+              const Divider(height: 24),
+            ],
+            // ---------- Configurações da sala
+            Text(s.t('net.settings'), style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
+            const SizedBox(height: 6),
+            Text(s.t('host.code'), style: const TextStyle(color: HubColors.textMuted)),
+            Row(children: [
+              SelectableText(widget.code,
+                  style: const TextStyle(fontFamily: headingFont, fontSize: 34, letterSpacing: 6, color: HubColors.gold)),
+              IconButton(
+                icon: const Icon(Icons.copy),
+                onPressed: () => Clipboard.setData(ClipboardData(text: widget.code)),
+              ),
+            ]),
+            const SizedBox(height: 8),
             TextField(
               controller: _password,
-              obscureText: true,
-              decoration: InputDecoration(labelText: s.t('host.password')),
-              onChanged: (_) => setState(() {}),
-            )
-          else ...[
-            Text(s.t('net.addresses'), style: const TextStyle(color: HubColors.textMuted)),
-            SelectableText(
-              [for (final ip in _ips) '$ip:${_session!.port}', '127.0.0.1:${_session!.port}'].join('\n'),
-              style: const TextStyle(fontFamily: 'monospace'),
-            ),
-            const SizedBox(height: 8),
-            Text(s.t('net.internet'), style: const TextStyle(color: HubColors.textMuted)),
-            ValueListenableBuilder<String>(
-              valueListenable: _session!.routerStatus,
-              builder: (context, status, _) => ValueListenableBuilder<String?>(
-                valueListenable: _session!.publicIp,
-                builder: (context, ip, _) {
-                  final addr = ip == null ? null : '$ip:${_session!.port}';
-                  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    if (addr != null && status == 'ok')
-                      Row(children: [
-                        SelectableText(addr, style: const TextStyle(fontFamily: 'monospace', color: HubColors.gold)),
-                        IconButton(
-                          icon: const Icon(Icons.copy, size: 18),
-                          onPressed: () => Clipboard.setData(ClipboardData(text: addr)),
-                        ),
-                      ]),
-                    ValueListenableBuilder<String>(
-                      valueListenable: _session!.p2pStatus,
-                      builder: (context, p2p, _) => Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Row(children: [
-                          Icon(
-                            p2p == 'ready' ? Icons.check_circle : (p2p == 'starting' ? Icons.hourglass_top : Icons.error_outline),
-                            size: 16,
-                            color: p2p == 'ready' ? const Color(0xFF4CAF50) : (p2p == 'starting' ? HubColors.textMuted : HubColors.ember),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(child: Text(s.t('net.p2p.$p2p'), style: const TextStyle(fontSize: 12))),
-                        ]),
-                      ),
-                    ),
-                    if (_ipv6.isNotEmpty) ...[
-                      Text(s.t('net.ipv6'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
-                      SelectableText(
-                        _ipv6.map((a) => '[$a]:${_session!.port}').join('\n'),
-                        style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-                      ),
-                    ],
-                    Text(
-                      s.t('net.router.$status', {'port': '${_session!.port}'}),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: status == 'ok' ? const Color(0xFF4CAF50) : (status == 'trying' ? HubColors.textMuted : HubColors.ember),
-                      ),
-                    ),
-                  ]);
-                },
+              obscureText: !_showPassword,
+              readOnly: running,
+              decoration: InputDecoration(
+                labelText: s.t('host.password'),
+                suffixIcon: IconButton(
+                  icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility),
+                  onPressed: () => setState(() => _showPassword = !_showPassword),
+                ),
               ),
+              onChanged: (_) => setState(() {}),
             ),
-            const SizedBox(height: 8),
-            Text(s.t('net.players'), style: const TextStyle(color: HubColors.textMuted)),
-            ValueListenableBuilder<List<String>>(
-              valueListenable: _session!.players,
-              builder: (context, players, _) => players.isEmpty
-                  ? Text(s.t('net.noPlayers'))
-                  : Wrap(spacing: 6, children: [
-                      for (final pl in players)
-                        Chip(
-                          avatar: const Icon(Icons.person, size: 16),
-                          label: Text(pl),
-                          deleteIcon: const Icon(Icons.person_remove, size: 16),
-                          deleteButtonTooltipMessage: s.t('net.kick'),
-                          onDeleted: () => _session!.kick(pl),
-                        ),
-                    ]),
-            ),
-          ],
-          const SizedBox(height: 12),
-          Text(s.t('net.hostNote'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
-        ]),
+            if (running) ...[
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: !_session!.locked,
+                title: Text(s.t(_session!.locked ? 'net.roomClosed' : 'net.roomOpen')),
+                subtitle: Text(s.t('net.roomHint'), style: const TextStyle(fontSize: 11)),
+                onChanged: (v) => setState(() => _session!.locked = !v),
+              ),
+              Text(s.t('net.addresses'), style: const TextStyle(color: HubColors.textMuted)),
+              SelectableText(
+                [for (final ip in _ips) '$ip:${_session!.port}', '127.0.0.1:${_session!.port}'].join('\n'),
+                style: const TextStyle(fontFamily: 'monospace'),
+              ),
+              const SizedBox(height: 8),
+              Text(s.t('net.internet'), style: const TextStyle(color: HubColors.textMuted)),
+              _internet(s),
+            ],
+            const SizedBox(height: 12),
+            Text(s.t('net.hostNote'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+          ]),
+        ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text(s.t('common.close'))),
@@ -2606,5 +2879,51 @@ class _HostDialogState extends State<_HostDialog> {
           ),
       ],
     );
+  }
+}
+
+/// Lista da sala: mestre primeiro, jogadores abaixo, com o ping de cada um.
+class RosterList extends StatelessWidget {
+  const RosterList({super.key, required this.entries, this.onKick});
+  final List<({String name, int? ping, bool dm})> entries;
+  final void Function(String name)? onKick;
+
+  static Color pingColor(int? ms) => ms == null
+      ? HubColors.textMuted
+      : ms < 80
+          ? const Color(0xFF4CAF50)
+          : ms < 200
+              ? const Color(0xFFFFC107)
+              : HubColors.ember;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    return Column(children: [
+      for (final e in entries)
+        ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(e.dm ? Icons.shield_moon : Icons.person, color: e.dm ? HubColors.gold : HubColors.text),
+          title: Text(e.name, style: TextStyle(fontWeight: e.dm ? FontWeight.w700 : FontWeight.w500)),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.network_cell, size: 16, color: pingColor(e.ping)),
+            const SizedBox(width: 4),
+            Text(e.ping == null ? (e.dm ? s.t('net.host') : '…') : s.t('net.ping', {'n': '${e.ping}'}),
+                style: TextStyle(fontSize: 12, color: pingColor(e.ping))),
+            if (!e.dm && onKick != null)
+              IconButton(
+                tooltip: s.t('net.kick'),
+                icon: const Icon(Icons.person_remove, size: 18),
+                onPressed: () => onKick!(e.name),
+              ),
+          ]),
+        ),
+      if (entries.length == 1)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text(s.t('net.noPlayers'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+        ),
+    ]);
   }
 }

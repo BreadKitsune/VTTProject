@@ -3,16 +3,17 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart' as p;
 
 import '../core/app_version.dart';
+import 'client_cache.dart';
 import 'dht.dart';
 import 'link.dart';
 import 'udp_link.dart';
 import 'upnp.dart';
-import 'package:path_provider/path_provider.dart';
 
 /// Multiplayer em topologia estrela: o computador do mestre é o servidor
 /// (WebSocket) e os jogadores se conectam a ele.
@@ -41,6 +42,12 @@ class _Player {
   /// O que este jogador já tem de cada parte da campanha (JSON por chave):
   /// só o que mudou é reenviado.
   final Map<String, String> sent = {};
+
+  /// Arquivos já oferecidos a este jogador ("caminho|sha256").
+  final Set<String> offered = {};
+
+  /// Ping (ida e volta, ms) medido pelo mestre.
+  int? ping;
 }
 
 /// Impressão digital (FNV-1a) de um texto: compara as regras do mestre com as
@@ -108,7 +115,17 @@ class HostSession {
 
   final ValueNotifier<List<String>> players = ValueNotifier(const []);
   final List<_Player> _clients = [];
-  final Set<String> _sentAssets = {};
+
+  /// Ping de cada jogador (ms), atualizado a cada 3 s.
+  final ValueNotifier<Map<String, int>> pings = ValueNotifier(const {});
+  Timer? _pingTimer;
+
+  /// Sala fechada: quem já está continua, ninguém novo entra.
+  bool locked = false;
+
+  /// SHA-256 dos arquivos da campanha (refeito só se o arquivo mudar).
+  final Map<String, ({int size, int modified, String hash})> _hashes = {};
+  final Map<String, String> _byHash = {};
   HttpServer? _server;
   RawDatagramSocket? _udp;
   Timer? _beacon;
@@ -138,6 +155,7 @@ class HostSession {
     } catch (_) {
       // Sem UDP: ainda dá para entrar digitando IP:porta.
     }
+    _pingTimer = Timer.periodic(const Duration(seconds: 3), (_) => _pingAll());
     if (openRouter) {
       unawaited(_openRouter());
     } else {
@@ -309,6 +327,7 @@ class HostSession {
         if (msg['password'] != password) error = 'password';
         if (name.isEmpty || name.toUpperCase() == 'DM') error = 'name';
         if (_clients.any((c) => c.name.toLowerCase() == name.toLowerCase())) error = 'nameTaken';
+        if (error == null && locked) error = 'locked';
         // Versões diferentes não entram: regras e formato da mesa podem mudar.
         if (error == null && '${msg['version'] ?? ''}' != appVersion) error = 'version';
         if (error != null) {
@@ -328,13 +347,46 @@ class HostSession {
           w['systemHash'] = fingerprint(jsonEncode(system));
         }
         final camp = Map<String, dynamic>.from((w['campaign'] as Map?) ?? const {});
+        // Cache do jogador: as partes da campanha que ele já tem iguais
+        // (itens, mapas, fichas...) não vão de novo, só a lista delas.
+        final known = ((msg['cache'] as Map?)?['${w['campaignId'] ?? ''}'] as Map?) ?? const {};
+        final slim = <String, dynamic>{};
+        final cached = <String>[];
         for (final e in camp.entries) {
-          me!.sent[e.key] = jsonEncode(e.value);
+          final enc = jsonEncode(e.value);
+          me!.sent[e.key] = enc;
+          if (known[e.key] == fingerprint(enc)) {
+            cached.add(e.key);
+          } else {
+            slim[e.key] = e.value;
+          }
         }
+        w['campaign'] = slim;
+        if (cached.isNotEmpty) w['cachedParts'] = cached;
         // Boas-vindas leves (sem arquivos): pela internet, mandar imagens e
-        // músicas junto estourava o tempo de espera do jogador.
+        // músicas junto estourava o tempo de espera do jogador. Os arquivos
+        // vão numa oferta (caminho + SHA-256): o jogador só pede o que não tem.
         socket.add(jsonEncode({'type': 'welcome', 'you': name, ...w}));
-        unawaited(_sendAssets(socket, _assetsFor(Map<String, dynamic>.from((w['campaign'] as Map?) ?? const {}), all: true)));
+        _offerAssets(me!, camp);
+        return;
+      }
+      if (msg['type'] == 'pong') {
+        final t = (msg['t'] as num?)?.toInt();
+        if (t != null) {
+          me!.ping = DateTime.now().millisecondsSinceEpoch - t;
+          pings.value = {for (final c in _clients) if (c.ping != null) c.name: c.ping!};
+        }
+        return;
+      }
+      if (msg['type'] == 'needAssets') {
+        unawaited(_sendAssets(socket, ((msg['hashes'] as List?) ?? const []).map((h) => '$h').toList()));
+        return;
+      }
+      if (msg['type'] == 'needParts') {
+        // Cache do jogador incompleto: manda as partes que faltaram.
+        final camp = (welcome()['campaign'] as Map?) ?? const {};
+        final keys = ((msg['keys'] as List?) ?? const []).map((k) => '$k').where(camp.containsKey);
+        socket.add(jsonEncode({'type': 'patch', 'set': {for (final k in keys) k: camp[k]}, 'remove': const []}));
         return;
       }
       if (msg['type'] == 'needSystem') {
@@ -347,13 +399,13 @@ class HostSession {
       if (me != null) {
         _clients.remove(me);
         players.value = _clients.map((c) => c.name).toList();
+        pings.value = {for (final c in _clients) if (c.ping != null) c.name: c.ping!};
       }
     }, onError: (_) {});
   }
 
-  /// Imagens de token que os jogadores ainda não receberam (base64).
-  Map<String, String> _assetsFor(Map<String, dynamic> campaign, {bool all = false}) {
-    final out = <String, String>{};
+  /// Arquivos da campanha que vão para os jogadores (imagens e músicas).
+  static List<String> assetPathsOf(Map<String, dynamic> campaign) {
     final paths = <String?>[
       for (final m in ((campaign['maps'] as List?) ?? const []).whereType<Map>())
         for (final t in ((m['tokens'] as List?) ?? const []).whereType<Map>()) t['image'] as String?,
@@ -363,29 +415,57 @@ class HostSession {
       ],
       ...((campaign['assetPaths'] as List?) ?? const []).map((e) => e as String?),
     ];
-    for (final path in paths) {
-      if (path == null || (!all && _sentAssets.contains(path))) continue;
-      final f = File(path);
-      // Imagens e músicas (mp3) até 25 MB cada.
-      if (!f.existsSync() || f.lengthSync() > 25 * 1024 * 1024) continue;
-      out[path] = base64Encode(f.readAsBytesSync());
-      _sentAssets.add(path);
-    }
-    return out;
+    return {for (final p in paths) if (p != null && p.isNotEmpty) p}.toList();
   }
 
-  /// Manda os arquivos um por mensagem, cedendo a vez entre eles.
-  Future<void> _sendAssets(Link socket, Map<String, String> assets) async {
-    for (final e in assets.entries) {
+  /// SHA-256 de um arquivo (imagens e músicas até 25 MB), com cache.
+  String? _hashOf(String path) {
+    try {
+      final f = File(path);
+      if (!f.existsSync()) return null;
+      final st = f.statSync();
+      if (st.size > 25 * 1024 * 1024) return null;
+      final modified = st.modified.millisecondsSinceEpoch;
+      final c = _hashes[path];
+      if (c != null && c.size == st.size && c.modified == modified) return c.hash;
+      final hash = sha256.convert(f.readAsBytesSync()).toString();
+      _hashes[path] = (size: st.size, modified: modified, hash: hash);
+      _byHash[hash] = path;
+      return hash;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Oferece ao jogador os arquivos que ele ainda não viu (caminho + hash).
+  void _offerAssets(_Player c, Map<String, dynamic> campaign) {
+    final offer = <String, String>{};
+    for (final path in assetPathsOf(campaign)) {
+      final hash = _hashOf(path);
+      if (hash == null || !c.offered.add('$path|$hash')) continue;
+      offer[path] = hash;
+    }
+    if (offer.isEmpty) return;
+    try {
+      c.socket.add(jsonEncode({'type': 'assetOffer', 'assets': offer}));
+    } catch (_) {}
+  }
+
+  /// Manda os arquivos pedidos, um por mensagem, cedendo a vez entre eles.
+  Future<void> _sendAssets(Link socket, List<String> hashes) async {
+    for (final hash in hashes) {
       if (socket.isClosed) return;
+      final path = _byHash[hash];
+      if (path == null) continue;
       // Túnel UDP: não empilha arquivos demais de uma vez.
       while (socket is UdpLink && socket.backlog > 4 * 1024 * 1024 && !socket.isClosed) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
       try {
-        socket.add(jsonEncode({'type': 'asset', 'path': e.key, 'data': e.value}));
+        final data = base64Encode(await File(path).readAsBytes());
+        socket.add(jsonEncode({'type': 'asset', 'path': path, 'hash': hash, 'data': data}));
       } catch (_) {
-        return;
+        if (socket.isClosed) return;
       }
       await Future<void>.delayed(Duration.zero);
     }
@@ -395,14 +475,28 @@ class HostSession {
   void broadcastState(Map<String, dynamic> campaign) {
     if (_clients.isEmpty) return;
     final encoded = {for (final e in campaign.entries) e.key: jsonEncode(e.value)};
-    final assets = _assetsFor(campaign);
     for (final c in List.of(_clients)) {
       try {
         final diff = campaignPatch(campaign, encoded, c.sent);
         if (diff.set.isNotEmpty || diff.remove.isNotEmpty) {
           c.socket.add(jsonEncode({'type': 'patch', 'set': diff.set, 'remove': diff.remove}));
         }
-        if (assets.isNotEmpty) unawaited(_sendAssets(c.socket, assets));
+        _offerAssets(c, campaign);
+      } catch (_) {}
+    }
+  }
+
+  /// Mede o ping de todos e conta a todos quem está na sala (com o ping).
+  void _pingAll() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final roster = jsonEncode({
+      'type': 'roster',
+      'players': [for (final c in _clients) {'name': c.name, 'ping': c.ping}],
+    });
+    for (final c in List.of(_clients)) {
+      try {
+        c.socket.add(jsonEncode({'type': 'ping', 't': now}));
+        c.socket.add(roster);
       } catch (_) {}
     }
   }
@@ -421,6 +515,7 @@ class HostSession {
 
   Future<void> stop() async {
     _beacon?.cancel();
+    _pingTimer?.cancel();
     _udp?.close();
     _dhtTimer?.cancel();
     if (_mapped) {
@@ -457,6 +552,13 @@ class ClientSession {
 
   /// Por que a conexão terminou: kicked, closing (mestre encerrou) ou lost.
   String endReason = 'lost';
+
+  /// Endereço digitado ao entrar (null: rede local / internet pelo código),
+  /// para reconectar sozinho se a conexão cair.
+  String? joinAddress;
+
+  /// Quem está na sala, com o ping de cada um: `[{name, ping}]`.
+  final ValueNotifier<List<Map<String, dynamic>>> roster = ValueNotifier(const []);
   bool _userClosed = false;
 
   /// Fechada pelo próprio jogador (saiu da partida), não por queda.
@@ -623,7 +725,16 @@ class ClientSession {
     required String code,
     required String password,
   }) async {
-    socket.add(jsonEncode({'type': 'hello', 'name': name, 'code': code, 'password': password, 'version': appVersion}));
+    // Cache: o que o jogador já tem das últimas campanhas (impressões digitais).
+    final cache = await ClientCache.knownParts();
+    socket.add(jsonEncode({
+      'type': 'hello',
+      'name': name,
+      'code': code,
+      'password': password,
+      'version': appVersion,
+      if (cache.isNotEmpty) 'cache': cache,
+    }));
     final first = Completer<Map<String, dynamic>>();
     final queue = <Map<String, dynamic>>[];
     late StreamSubscription sub;
@@ -681,24 +792,40 @@ class ClientSession {
         }
       }
     }
-    Directory tmp;
-    try {
-      tmp = await getTemporaryDirectory();
-    } catch (_) {
-      tmp = Directory.systemTemp; // testes / plataformas sem path_provider
+    // Pasta de cache desta campanha (arquivos por SHA-256 + partes da campanha).
+    final campaignKey = '${msg['campaignId'] ?? 'room-$code'}';
+    final dir = await ClientCache.campaignDir(campaignKey);
+    final campaignMap = Map<String, dynamic>.from((msg['campaign'] as Map?) ?? const {});
+    final missing = <String>[];
+    final cachedParts = ((msg['cachedParts'] as List?) ?? const []).map((k) => '$k').toList();
+    if (cachedParts.isNotEmpty) {
+      final stored = await ClientCache.loadParts(campaignKey);
+      for (final k in cachedParts) {
+        final enc = stored[k];
+        if (enc == null) {
+          missing.add(k);
+          continue;
+        }
+        try {
+          campaignMap[k] = jsonDecode(enc);
+        } catch (_) {
+          missing.add(k);
+        }
+      }
     }
-    final dir = Directory(p.join(tmp.path, 'HubAugusto', 'remote', code));
-    await dir.create(recursive: true);
+    msg['campaign'] = campaignMap;
     session = ClientSession._(socket, name, msg, dir)
       ..address = host
       ..code = code
-      ..password = password;
-    session._saveAssets((msg['assets'] as Map?) ?? const {});
+      ..password = password
+      .._campaignKey = campaignKey;
+    if (missing.isNotEmpty) socket.add(jsonEncode({'type': 'needParts', 'keys': missing}));
     session._parts.addAll({
       for (final e in (msg['campaign'] as Map<String, dynamic>).entries) e.key: jsonEncode(e.value),
     });
     session._lastRaw = jsonEncode(msg['campaign']);
     session._rewrite(msg['campaign'] as Map<String, dynamic>);
+    session._savePartsSoon();
     for (final q in queue) {
       session._handle(q);
     }
@@ -724,6 +851,40 @@ class ClientSession {
   /// Partes da campanha (JSON por chave), para aplicar os patches do mestre.
   final Map<String, String> _parts = {};
 
+  /// Pasta/identificador do cache desta campanha.
+  String _campaignKey = '';
+  String get cacheKey => _campaignKey;
+  Timer? _partsTimer;
+
+  /// Guarda as partes da campanha no cache (para a próxima conexão).
+  void _savePartsSoon() {
+    _partsTimer?.cancel();
+    _partsTimer = Timer(const Duration(seconds: 2), () => ClientCache.saveParts(_campaignKey, Map.of(_parts)));
+  }
+
+  /// Arquivo local → caminho no mestre (para mandar de volta sem reenviar).
+  final Map<String, String> _remoteOf = {};
+
+  /// Último caminho de imagem que o mestre mandou para cada ficha
+  /// ("id|tokenImage"), mesmo que o arquivo ainda não tenha chegado.
+  final Map<String, String> _lastRemote = {};
+
+  /// Arquivos oferecidos e ainda não recebidos: hash → caminhos no mestre.
+  final Map<String, Set<String>> _waiting = {};
+
+  /// Caminho no mestre de um arquivo local recebido dele (ou null).
+  String? remoteOf(String local) => _remoteOf[local];
+
+  /// Imagem da ficha no mestre (a última que ele mandou), ou null.
+  String? remoteImage(String characterId, String key) => _lastRemote['$characterId|$key'];
+
+  String _cacheFile(String hash, String remote) => p.join(_assetDir.path, '$hash${p.extension(remote).toLowerCase()}');
+
+  void _mapAsset(String remote, String local) {
+    _assetPaths[remote] = local;
+    _remoteOf[local] = remote;
+  }
+
   void _handle(Map<String, dynamic> msg) {
     if (msg['type'] == 'patch') {
       final set = Map<String, dynamic>.from((msg['set'] as Map?) ?? const {});
@@ -737,6 +898,42 @@ class ClientSession {
       _lastRaw = jsonEncode(campaign);
       _rewrite(campaign);
       _emit(campaign);
+      _savePartsSoon();
+      return;
+    }
+    if (msg['type'] == 'assetOffer') {
+      // O que já está no cache é usado na hora; o resto é pedido ao mestre.
+      final need = <String>{};
+      var mapped = false;
+      ((msg['assets'] as Map?) ?? const {}).forEach((remote, hash) {
+        final local = _cacheFile('$hash', '$remote');
+        if (File(local).existsSync()) {
+          _mapAsset('$remote', local);
+          mapped = true;
+        } else {
+          (_waiting['$hash'] ??= {}).add('$remote');
+          need.add('$hash');
+        }
+      });
+      if (need.isNotEmpty) {
+        try {
+          _socket.add(jsonEncode({'type': 'needAssets', 'hashes': need.toList()}));
+        } catch (_) {}
+      }
+      if (mapped) {
+        _assetTimer?.cancel();
+        _assetTimer = Timer(const Duration(milliseconds: 300), _reemit);
+      }
+      return;
+    }
+    if (msg['type'] == 'ping') {
+      try {
+        _socket.add(jsonEncode({'type': 'pong', 't': msg['t']}));
+      } catch (_) {}
+      return;
+    }
+    if (msg['type'] == 'roster') {
+      roster.value = ((msg['players'] as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
       return;
     }
     if (msg['type'] == 'kicked' || msg['type'] == 'closing') {
@@ -744,14 +941,13 @@ class ClientSession {
       return;
     }
     if (msg['type'] == 'asset') {
-      _saveAssets({msg['path']: msg['data']});
+      _saveAsset('${msg['path']}', msg['hash'] as String?, '${msg['data']}');
       // Vários arquivos seguidos: reaplica o estado uma vez só, no fim.
       _assetTimer?.cancel();
       _assetTimer = Timer(const Duration(milliseconds: 300), _reemit);
       return;
     }
     if (msg['type'] == 'state') {
-      _saveAssets((msg['assets'] as Map?) ?? const {});
       final campaign = msg['campaign'] as Map<String, dynamic>;
       _parts
         ..clear()
@@ -779,14 +975,19 @@ class ClientSession {
     _emit(campaign);
   }
 
-  void _saveAssets(Map assets) {
-    assets.forEach((remote, data) {
-      final local = p.join(_assetDir.path, '${remote.hashCode.abs()}${p.extension('$remote')}');
-      try {
-        File(local).writeAsBytesSync(base64Decode('$data'));
-        _assetPaths['$remote'] = local;
-      } catch (_) {}
-    });
+  /// Grava no cache um arquivo recebido (nome = SHA-256 do conteúdo).
+  void _saveAsset(String remote, String? hash, String data) {
+    try {
+      final bytes = base64Decode(data);
+      final h = hash ?? sha256.convert(bytes).toString();
+      if (hash != null && sha256.convert(bytes).toString() != hash) return; // chegou corrompido
+      final local = _cacheFile(h, remote);
+      File(local).writeAsBytesSync(bytes);
+      _mapAsset(remote, local);
+      for (final other in _waiting.remove(h) ?? const <String>{}) {
+        _mapAsset(other, local);
+      }
+    } catch (_) {}
   }
 
   /// Troca os caminhos de imagem do mestre pelos arquivos locais.
@@ -800,7 +1001,12 @@ class ClientSession {
     for (final c in ((campaign['characters'] as List?) ?? const []).whereType<Map>()) {
       for (final k in const ['tokenImage', 'portraitImage']) {
         final img = c[k];
-        if (img != null) c[k] = _assetPaths[img] ?? (File('$img').existsSync() ? img : null);
+        if (img == null) {
+          _lastRemote.remove('${c['id']}|$k');
+          continue;
+        }
+        _lastRemote['${c['id']}|$k'] = '$img';
+        c[k] = _assetPaths[img] ?? (File('$img').existsSync() ? img : null);
       }
     }
     rewriteExtra?.call(campaign, (path) => _assetPaths[path]);
@@ -821,6 +1027,10 @@ class ClientSession {
 
   void _finish() {
     _assetTimer?.cancel();
+    if (_partsTimer?.isActive ?? false) {
+      _partsTimer!.cancel();
+      unawaited(ClientCache.saveParts(_campaignKey, Map.of(_parts)));
+    }
     if (!_closed.isCompleted) _closed.complete();
     _states.close();
   }

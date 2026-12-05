@@ -1,7 +1,11 @@
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
-import 'dart:ui' show Offset, Size;
+import 'dart:ui' show Offset, Rect, Size;
+
+import 'map_layers.dart';
+
+export 'map_layers.dart';
 
 /// Tags de tile. Cada tile tem uma ou mais:
 /// - `common`: solo comum, anda-se normalmente;
@@ -259,7 +263,13 @@ class TableMap {
     this.mood,
     this.grid = 'square',
     List<TileType>? customTiles,
+    List<FloorShape>? floors,
+    List<WallLine>? walls,
+    List<DoorObj>? doors,
   })  : customTiles = customTiles ?? [],
+        floors = floors ?? [],
+        walls = walls ?? [],
+        doors = doors ?? [],
         tiles = tiles ?? {},
         tokens = tokens ?? [],
         lights = lights ?? [],
@@ -272,6 +282,55 @@ class TableMap {
   final Map<int, String> tiles;
   final List<MapToken> tokens;
   final List<LightSource> lights;
+
+  /// Camadas desenhadas livremente (não casa a casa): chão, muros e portas.
+  final List<FloorShape> floors;
+  final List<WallLine> walls;
+  final List<DoorObj> doors;
+
+  WallGeometry? _geo;
+
+  /// Muros/portas em segmentos, casas sólidas (40%) e linha de visão precisa.
+  WallGeometry get geo => _geo ??= WallGeometry(
+        cols: hex ? width + 1 : width,
+        rows: height,
+        cell: cell,
+        walls: walls,
+        doors: doors,
+        cellCenters: [for (var y = 0; y < height; y++) for (var x = 0; x < width; x++) center(x, y)],
+      );
+
+  /// Chamar depois de mudar muros ou portas (refaz a geometria).
+  void layersChanged() => _geo = null;
+
+  Rect get pixelRect => Offset.zero & pixelSize;
+
+  /// O token em (x,y) está a até [reach] casas da porta (de qualquer lado)?
+  bool nearDoor(DoorObj d, int x, int y, {int reach = 1}) {
+    final n = d.swingDir * (cell * 0.5);
+    for (final f in const [0.15, 0.5, 0.85]) {
+      final p = Offset.lerp(d.a, d.b, f)!;
+      for (final q in [p + n, p - n]) {
+        final c = cellAt(q);
+        if (distance(x, y, c.x, c.y) <= reach) return true;
+      }
+    }
+    return false;
+  }
+
+  /// Porta mais perto de [p] (até [tol] pixels da linha da porta).
+  DoorObj? doorAt(Offset p, {double tol = 14}) {
+    DoorObj? best;
+    var bd = tol;
+    for (final d in doors) {
+      final dist = distToSegment(p, d.a, d.b);
+      if (dist <= bd) {
+        bd = dist;
+        best = d;
+      }
+    }
+    return best;
+  }
 
   /// Quadrados já vistos pelos jogadores (ficam escurecidos, sem tokens).
   final Set<int> explored;
@@ -403,16 +462,28 @@ class TableMap {
   bool canEnter(int x, int y, {bool translucent = false}) {
     if (!inside(x, y)) return false;
     final t = tileAt(x, y);
-    if (t == null) return true;
-    if (t.impassable) return false;
-    return translucent || !(t.solid || t.opaque);
+    if (t != null && t.impassable) return false;
+    if (translucent) return true;
+    if (walls.isNotEmpty || doors.isNotEmpty) {
+      if (geo.solid[key(x, y)] == 1) return false;
+    }
+    return t == null || !(t.solid || t.opaque);
+  }
+
+  /// Passar da casa (x0,y0) para (x1,y1) atravessa um muro ou porta fechada?
+  bool stepBlocked(int x0, int y0, int x1, int y1, {bool translucent = false}) {
+    if (translucent || (walls.isEmpty && doors.isEmpty)) return false;
+    return geo.crosses(center(x0, y0), center(x1, y1), sight: false);
   }
 
   /// O caminho em linha reta de (x0,y0) até (x1,y1) passa só por quadrados
   /// permitidos (não atravessa paredes, a não ser translúcido).
   bool pathClear(int x0, int y0, int x1, int y1, {bool translucent = false}) {
-    for (final p in line(x0, y0, x1, y1).skip(1)) {
+    final cells = line(x0, y0, x1, y1);
+    for (var i = 1; i < cells.length; i++) {
+      final p = cells[i];
       if (!canEnter(p.x, p.y, translucent: translucent)) return false;
+      if (stepBlocked(cells[i - 1].x, cells[i - 1].y, p.x, p.y, translucent: translucent)) return false;
     }
     return true;
   }
@@ -434,6 +505,7 @@ class TableMap {
       if (inside(x, y)) tiles[key(x, y)] = v;
     });
     explored.clear();
+    layersChanged();
     for (final t in tokens) {
       t.x = t.x.clamp(0, w - 1);
       t.y = t.y.clamp(0, h - 1);
@@ -454,6 +526,9 @@ class TableMap {
         'mood': mood,
         'grid': grid,
         'customTiles': customTiles.map((t) => t.toJson()).toList(),
+        if (floors.isNotEmpty) 'floors': floors.map((f) => f.toJson()).toList(),
+        if (walls.isNotEmpty) 'walls': walls.map((w) => w.toJson()).toList(),
+        if (doors.isNotEmpty) 'doors': doors.map((d) => d.toJson()).toList(),
       };
 
   factory TableMap.fromJson(Map<String, dynamic> j) => TableMap(
@@ -481,6 +556,18 @@ class TableMap {
             .whereType<Map>()
             .map((m) => TileType.fromJson(Map<String, dynamic>.from(m)))
             .toList(),
+        floors: ((j['floors'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((m) => FloorShape.fromJson(Map<String, dynamic>.from(m)))
+            .toList(),
+        walls: ((j['walls'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((m) => WallLine.fromJson(Map<String, dynamic>.from(m)))
+            .toList(),
+        doors: ((j['doors'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((m) => DoorObj.fromJson(Map<String, dynamic>.from(m)))
+            .toList(),
       );
 }
 
@@ -505,7 +592,27 @@ bool hasLineOfSight(TableMap map, int x0, int y0, int x1, int y1) {
   for (var i = 1; i < path.length - 1; i++) {
     if (map.blocksSight(path[i].x, path[i].y)) return false;
   }
-  return true;
+  if (map.walls.isEmpty && map.doors.isEmpty) return true;
+  return !map.geo.crosses(map.center(x0, y0), map.center(x1, y1), sight: true);
+}
+
+/// A casa (x1,y1) é vista de (x0,y0)? Com muros desenhados, basta enxergar o
+/// centro ou um dos quatro pontos perto dos cantos (muros finos não escondem
+/// a casa inteira).
+bool cellSeen(TableMap map, int x0, int y0, int x1, int y1) {
+  final path = map.line(x0, y0, x1, y1);
+  for (var i = 1; i < path.length - 1; i++) {
+    if (map.blocksSight(path[i].x, path[i].y)) return false;
+  }
+  if (map.walls.isEmpty && map.doors.isEmpty) return true;
+  final g = map.geo;
+  final from = map.center(x0, y0), to = map.center(x1, y1);
+  if (!g.crosses(from, to, sight: true)) return true;
+  const d = TableMap.cell * 0.35;
+  for (final o in const [Offset(-d, -d), Offset(d, -d), Offset(d, d), Offset(-d, d)]) {
+    if (!g.crosses(from, to + o, sight: true)) return true;
+  }
+  return false;
 }
 
 /// Nível de luz por casa (0 a 15), como no Minecraft: cada fonte começa no
@@ -544,6 +651,7 @@ Uint8List lightLevels(TableMap map) {
     final lv = tileById(e.value, map.customTiles)?.light ?? 0;
     if (lv > 0) seed(e.key % map.width, e.key ~/ map.width, lv);
   }
+  final walled = map.walls.isNotEmpty || map.doors.isNotEmpty;
   for (var v = 15; v > 1; v--) {
     final list = buckets[v];
     for (var i = 0; i < list.length; i++) {
@@ -554,6 +662,7 @@ Uint8List lightLevels(TableMap map) {
       for (final (dx, dy) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
         final nx = x + dx, ny = y + dy;
         if (!map.inside(nx, ny)) continue;
+        if (walled && map.geo.crosses(map.center(x, y), map.center(nx, ny), sight: true)) continue;
         final nk = map.key(nx, ny);
         if (level[nk] < v - 1) {
           level[nk] = v - 1;
@@ -607,7 +716,7 @@ Set<int> visibleCells(TableMap map, Iterable<MapToken> viewers, {int maxRange = 
             (v.darkvision > 0 && near(v.darkvision)) ||
             near(1); // sempre se enxerga a casa ao lado
         if (!seenByLight) continue;
-        if (hasLineOfSight(map, v.x, v.y, x, y)) visible.add(k);
+        if (cellSeen(map, v.x, v.y, x, y)) visible.add(k);
       }
     }
   }

@@ -1,0 +1,81 @@
+# Notas do projeto
+
+Hub bizarro de Tabuleiros Virtuais de Augusto: um VTT em Flutter para RPGs (D&D 5e, Pathfinder 2e, Starfinder 2e) e, depois, wargames. Este arquivo resume o que já está pronto, as decisões de design do José e o que está pendente. Ele é atualizado a cada mudança relevante.
+
+Versão atual: **1.6.2.0**. A última release publicada no GitHub é a 1.5.1.0.
+
+## Funcionalidades prontas
+
+### Base
+- Intro, música, menu, configurações dentro do jogo (som, visual dos dados), créditos, PT e EN.
+- Sistemas carregados de JSON (`games/`): o `system.json` original em inglês, mais `_actions.json` e `translations/<idioma>.json`.
+- Saves com autosave a cada 5 min.
+- O app confere a versão no GitHub e só atualiza com o consentimento do usuário.
+- Builds para Windows, Android e Linux.
+
+### Fichas e regras
+- Fichas automatizadas para 5e, PF2e e SF2e, com classe, subclasse, multiclasse, habilidades de classe e magias.
+- Criação 5e por compra de pontos, 4d6 ou valores manuais. Na 5e a CA vem da armadura; no PF2e e no SF2e, da proficiência.
+- Proficiências da classe na criação e na ficha. Loja e kit inicial filtram pelo que a classe sabe usar.
+- Loja da criação com os filtros "Valor" e "Só essenciais".
+- Inventário em grade com espaços (cabeça, capa, mãos, pés...) e tags.
+- O mestre cria itens customizados (runas, +X, efeitos ao acertar) e itens de leitura (notas, cartas, livros).
+- Pop-up "Você recebeu X" quando o mestre dá um item.
+
+### Mesa (VTT)
+- Grade quadrada ou hexagonal. Tokens com tamanhos de 1x1 a 4x4, caminhos e retratos.
+- Luz por níveis (15 a 0), névoa de guerra cortada exatamente pelos muros e portas, e visão no escuro.
+- **Editor de mapas por camadas:**
+  - **Chão:** pincel com bordas suaves, linha reta, retângulo, círculo e polígono.
+  - **Muros:** reto, retângulo, polígono, círculo e curva.
+  - **Objetos:** portas.
+  - Desfazer os últimos 5 passos. Nada pode ser desenhado fora da grade.
+- O tile **Vazio** mostra o espaço com estrelas em parallax, e ninguém entra numa casa de Vazio.
+- Mapas novos começam cobertos de grama.
+- Terreno especial casa a casa (água, lava, abismo e tiles próprios), desenhado por cima do chão.
+- Gerador aleatório de mapas: Cidade, Masmorra, Caverna e Laboratório.
+- Mapa-mundi e mapa estelar com pontos celestes, rotas e buracos de minhoca.
+- Playlists com arquivos e links diretos de áudio, tocando para todos.
+
+### Turnos e combate
+- Modos de exploração, turnos e combate. A ordem de turnos tem a entrada "Mundo" para as criaturas.
+- Ataque com alvo e chance de acerto, linha de visão, magias com área, flanqueio, MAP automático, esconder-se, ataque surpresa e desfazer.
+- Hotbar estilo BG3 com ícones.
+- Relógio de turno sempre rodando: uma volta a cada 6 s na exploração, e um anel por participante em turnos e combate. O mestre também vê o relógio no canto da mesa.
+
+### Multiplayer
+- O mestre é o servidor. Funciona em rede local e pela internet com código e senha (túnel UDP e DHT pública).
+- Cache dos arquivos da campanha no jogador. Na reconexão, o mestre manda só o que é novo.
+- Reconexão automática.
+- A sala mostra o ping de cada um.
+- Fichas: a ficha é de quem a criou. O mestre pode entregá-la, e o jogador pode pedir uma ficha que já usou.
+- Versões diferentes do app não conectam entre si.
+
+## Decisões de design do José
+- **Versionamento X.Y.W.Z:** X é uma adição extrema (sistema ou jogo novo), Y uma adição grande, W uma adição notável e Z correção ou mudança pequena.
+- O changelog lista sempre as principais adições primeiro.
+- Todo texto novo existe em PT e no original EN.
+- **Publicação:** o repositório no GitHub é público. Push e release são feitos pelo José.
+- **Conteúdo dos sistemas:** só estrutura e textos próprios (SRD 5.1 CC-BY e ORC da Paizo). Nada é copiado dos PDFs. A 5e só tem conteúdo do SRD.
+- Só o mestre importa imagens para tokens. Imagens que um jogador importa para a própria ficha vão para a campanha do mestre e aparecem para os dois.
+- **Muros e portas:** uma casa coberta em 40% ou mais por muro fica sólida. Vidro bloqueia a passagem, mas deixa ver.
+- **Quem passa por uma porta** depende da área dela em relação a uma casa:
+  - 5%: criaturas minúsculas.
+  - 10%: pequenas.
+  - 20%: médias.
+  - Grandes precisam de uma porta de 2 casas. Criaturas maiores não usam portas.
+- Jogadores a 1 casa abrem e fecham portas, inclusive clicando na imagem da porta aberta.
+- **Gerador de cidade:** não mura a borda, porque a muralha da vila fica além do mapa. O piso das casas é sempre de pedra ou de madeira.
+- A grade continua sendo a estrutura do movimento dos tokens. As camadas desenhadas são livres, mas ficam dentro dela.
+- Música por streaming (YouTube, Spotify) foi removida, porque exige navegador. Ficam arquivos e links diretos.
+- Monstros do compêndio entram hostis, e os NPCs entram neutros.
+- O desempenho é prioridade: evitar lag na mesa.
+- As janelas de teste só são abertas quando o lote inteiro estiver pronto.
+
+## Pendências
+- **Abismo organizado por altura:** o José vai pedir depois.
+- **PDFs em `Assets/PDFs`:** esperando o José dizer o que aproveitar deles (o TXT de magias do SF2e ainda não foi usado).
+- **Tradução PT:** faltam nomes e descrições de itens, criaturas e talentos do PF2e e do 5e, e magias e habilidades do PF2e e do 5e.
+- **Multiplayer pela internet:** ainda não foi testado entre duas casas diferentes.
+- **Limites conhecidos do combate:** vantagem e desvantagem fora do ataque com alvo; magias em círculo maior usam o dano base.
+- **Linux com NVIDIA em Wayland:** o quadro sai deslocado. O contorno é abrir o app pela Steam, como jogo não Steam (está no README).

@@ -14,7 +14,7 @@ enum EditLayer { floor, wall, object }
 
 /// Ferramentas de cada camada.
 const layerTools = {
-  EditLayer.floor: ['brush', 'rect', 'circle', 'poly', 'erase'],
+  EditLayer.floor: ['brush', 'line', 'rect', 'circle', 'poly', 'erase'],
   EditLayer.wall: ['line', 'rect', 'circle', 'poly', 'curve', 'erase'],
   EditLayer.object: ['door', 'select', 'erase'],
 };
@@ -54,6 +54,9 @@ class TableController extends ChangeNotifier {
 
   /// Raio do pincel em pixels do mapa (24 = meia casa).
   double brush = 24;
+
+  /// Pincel e linha do chão com borda suave (transição de terreno).
+  bool softBrush = true;
 
   /// Escala da espessura dos muros (1 = 1/4 de casa).
   double wallThickness = 1;

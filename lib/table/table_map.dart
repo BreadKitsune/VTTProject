@@ -291,6 +291,33 @@ class TableMap {
   WallGeometry? _geo;
   String? _geoSig;
   String? _sig;
+  Set<int>? _space;
+  String? _spaceSig;
+
+  /// Há chão "Vazio" (espaço) no mapa?
+  bool get hasSpace => floors.any((f) => f.tile == spaceTile);
+
+  /// Casas cujo centro mostra o espaço (a última forma de chão por cima é
+  /// o Vazio). Ninguém entra nelas.
+  Set<int> get spaceCells {
+    final sig = layerSig;
+    if (_space != null && _spaceSig == sig) return _space!;
+    final out = <int>{};
+    if (hasSpace) {
+      for (var y = 0; y < height; y++) {
+        for (var x = 0; x < width; x++) {
+          final c = center(x, y);
+          for (final f in floors.reversed) {
+            if (!f.bounds.contains(c) || !f.contains(c)) continue;
+            if (f.tile == spaceTile) out.add(key(x, y));
+            break;
+          }
+        }
+      }
+    }
+    _spaceSig = sig;
+    return _space = out;
+  }
 
   /// Assinatura de tudo que é desenhado fixo no mapa (tiles, chão, muros,
   /// portas, grade, tamanho). Mapas iguais (ex.: recarregados a cada
@@ -359,7 +386,13 @@ class TableMap {
     DoorObj? best;
     var bd = tol;
     for (final d in doors) {
-      final dist = distToSegment(p, d.a, d.b);
+      // O vão da porta e, se aberta, a própria imagem da porta girada.
+      var dist = distToSegment(p, d.a, d.b);
+      if (d.open) {
+        for (final (f, t) in d.leaves) {
+          dist = min(dist, distToSegment(p, f, t));
+        }
+      }
       if (dist <= bd) {
         bd = dist;
         best = d;
@@ -499,6 +532,7 @@ class TableMap {
     if (!inside(x, y)) return false;
     final t = tileAt(x, y);
     if (t != null && t.impassable) return false;
+    if (floors.isNotEmpty && spaceCells.contains(key(x, y))) return false;
     if (translucent) return true;
     if (walls.isNotEmpty || doors.isNotEmpty) {
       if (!geo.passable(key(x, y), size)) return false;

@@ -43,6 +43,9 @@ class TileDef {
   String name(bool pt) => pt ? this.pt : en;
 }
 
+/// Tile "Vazio": buraco para o espaço, sem textura.
+const spaceTile = 'floor/space';
+
 const tileCatalog = <TileDef>[
   // ---------- Chão: fantasia
   TileDef('floor/green_grass', 'Grama verde', 'Green grass', 0xFF4C7A35, gen: {'cidade'}, roles: {'outdoor'}),
@@ -64,6 +67,8 @@ const tileCatalog = <TileDef>[
   TileDef('floor/power_tube_steel', 'Aço com tubos', 'Power tube steel floor', 0xFF5C6670, gen: {'laboratorio'}, roles: {'indoor'}),
   TileDef('floor/rusted_plate', 'Placas enferrujadas', 'Rusted plate floor', 0xFF7A5A44, gen: {'laboratorio'}, roles: {'indoor', 'road'}),
   TileDef('floor/warning_stripes', 'Faixas de alerta', 'Warning stripes', 0xFFB8A030, gen: {'laboratorio'}, roles: {'accent'}),
+  // Vazio: o chão some e aparece o espaço (estrelas em parallax). Intransitável.
+  TileDef(spaceTile, 'Vazio (espaço)', 'Void (space)', 0xFF070814),
   // ---------- Muros
   TileDef('wall/stone_brick', 'Tijolo de pedra', 'Stone brick wall', 0xFF6F6A63, gen: {'masmorra', 'cidade'}),
   TileDef('wall/dark_dungeon', 'Masmorra sombria', 'Dark dungeon wall', 0xFF3A3540, gen: {'masmorra'}),
@@ -102,7 +107,7 @@ List<Offset> _unflat(Object? raw) {
 
 /// Forma pintada na camada do chão. `tile` vazio = borracha (apaga o chão).
 class FloorShape {
-  FloorShape({required this.id, required this.tile, required this.kind, required this.pts, this.r = 0});
+  FloorShape({required this.id, required this.tile, required this.kind, required this.pts, this.r = 0, this.soft = false});
 
   final String id;
   final String tile;
@@ -113,13 +118,18 @@ class FloorShape {
   final List<Offset> pts;
   final double r;
 
-  Map<String, dynamic> toJson() => {'id': id, 'tile': tile, 'kind': kind, 'pts': _flat(pts), if (r > 0) 'r': _r1(r)};
+  /// Pincelada com borda suave (transição de terreno).
+  final bool soft;
+
+  Map<String, dynamic> toJson() =>
+      {'id': id, 'tile': tile, 'kind': kind, 'pts': _flat(pts), if (r > 0) 'r': _r1(r), if (soft) 'soft': true};
   factory FloorShape.fromJson(Map<String, dynamic> j) => FloorShape(
         id: '${j['id']}',
         tile: '${j['tile'] ?? ''}',
         kind: '${j['kind'] ?? 'poly'}',
         pts: _unflat(j['pts']),
         r: (j['r'] as num?)?.toDouble() ?? 0,
+        soft: j['soft'] == true,
       );
 
   Rect get bounds {
@@ -253,6 +263,18 @@ class DoorObj {
   }
 
   Offset get mid => (a + b) / 2;
+
+  /// Folhas da porta como aparecem desenhadas (aberta: giradas para o lado
+  /// de abertura). Servem para clicar na imagem da porta.
+  List<(Offset, Offset)> get leaves {
+    final dir = b - a;
+    final len = dir.distance;
+    final ang = atan2(dir.dy, dir.dx);
+    final sw = open ? side * -pi / 2 : 0.0;
+    Offset tip(Offset from, double l, double an) => from + Offset(cos(an), sin(an)) * l;
+    if (!isDouble) return [(a, tip(a, len, ang + sw))];
+    return [(a, tip(a, len / 2, ang + sw)), (b, tip(b, len / 2, ang + pi - sw))];
+  }
   double get length => (b - a).distance;
 
   /// Direção (unitária) para onde a porta abre.

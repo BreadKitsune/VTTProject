@@ -158,6 +158,22 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
               ),
             ),
           ]),
+        if (layer == EditLayer.floor && (ctl.shapeTool == 'brush' || ctl.shapeTool == 'line'))
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Tooltip(
+              message: s.t('editor.softHint'),
+              child: FilterChip(
+                avatar: const Icon(Icons.blur_on, size: 18),
+                label: Text(s.t('editor.soft')),
+                selected: ctl.softBrush,
+                onSelected: (v) {
+                  ctl.softBrush = v;
+                  ctl.touch();
+                },
+              ),
+            ),
+          ),
         if (layer != EditLayer.floor)
           Row(children: [
             Text(s.t('editor.thickness')),

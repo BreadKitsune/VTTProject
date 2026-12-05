@@ -168,4 +168,34 @@ void main() {
     expect(m.doors.single.fits('large', c), isTrue);
     expect(m.doors.single.fits('gargantuan', c), isFalse);
   });
+
+  test('porta aberta: clicar na imagem girada também acha a porta', () {
+    final m = blank();
+    const c = TableMap.cell;
+    final d = DoorObj(id: 'd', tile: 'door/wooden', a: const Offset(2 * c, 2 * c), b: const Offset(3 * c, 2 * c), side: 1);
+    m.doors.add(d);
+    final leafTip = d.leaves.first.$2; // fechada: na linha do vão
+    expect((leafTip - d.b).distance, lessThan(0.01));
+    d.open = true;
+    final (f, t) = d.leaves.first;
+    expect((f - d.a).distance, lessThan(0.01));
+    final onLeaf = (f + t) / 2;
+    expect((onLeaf - d.mid).distance, greaterThan(20)); // longe do vão
+    expect(m.doorAt(onLeaf, tol: 16), d);
+    expect(m.doorAt(d.mid, tol: 16), d); // o vão continua valendo
+  });
+
+  test('Vazio (espaço): casas ficam intransitáveis e o pincel suave é salvo', () {
+    final m = blank();
+    m.floors.add(FloorShape(id: 'g', tile: 'floor/green_grass', kind: 'rect', pts: [Offset.zero, const Offset(480, 480)]));
+    m.floors.add(FloorShape(id: 's', tile: spaceTile, kind: 'rect', pts: [Offset.zero, const Offset(96, 96)]));
+    m.floors.add(FloorShape(id: 'p', tile: 'floor/wooden_floor', kind: 'stroke', pts: [const Offset(24, 24)], r: 20, soft: true));
+    m.layersChanged();
+    expect(m.hasSpace, isTrue);
+    expect(m.canEnter(0, 0), isTrue); // tábua pintada por cima do vazio
+    expect(m.canEnter(1, 1), isFalse);
+    expect(m.canEnter(3, 3), isTrue);
+    final back = FloorShape.fromJson(m.floors.last.toJson());
+    expect(back.soft, isTrue);
+  });
 }

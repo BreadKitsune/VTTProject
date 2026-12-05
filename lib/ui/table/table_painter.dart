@@ -74,8 +74,8 @@ class TablePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bg = Paint()..color = const Color(0xFF14111A);
-    canvas.drawRect(Offset.zero & size, bg);
+    // Com Vazio no mapa, o fundo é o espaço (desenhado por baixo da mesa).
+    if (!map.hasSpace) canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF14111A));
     final full = map.pixelSize;
     final (img, scale) = _staticImage(
         '${map.layerSig}|${TileTextures.instance.loaded}|$dm', full, (c) => _paintStatic(c));

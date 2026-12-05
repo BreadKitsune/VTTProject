@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.2.0
+
+### Principais adições
+- **Tile "Vazio" (espaço):** na camada do chão, o Vazio abre um buraco no mapa e mostra o espaço, com três camadas de estrelas que flutuam e cintilam e se movem em parallax quando a mesa é arrastada ou ampliada. Ninguém entra numa casa de Vazio.
+- **Bordas suaves no pincel:** o pincel e as linhas do chão esmaecem nas beiradas, para transições como grama, terra, areia e água. Dá para desligar em "Bordas suaves".
+- **Linhas retas no chão:** a ferramenta "Reto" agora também existe na camada do chão. Ela pinta uma faixa da largura do pincel, de vértice em vértice.
+- **Encerrar muros e linhas:** o botão direito do mouse encerra na hora, e dois cliques no último ponto também.
+- **Portas abertas:** clicar na própria imagem da porta aberta também a fecha (o clique no vão continua valendo).
+
 ## 1.6.1.0
 
 ### Principais adições

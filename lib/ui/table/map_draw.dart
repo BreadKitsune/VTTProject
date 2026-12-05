@@ -26,7 +26,16 @@ Path _polyPath(List<Offset> pts, {bool close = true}) {
 
 void paintFloorShape(Canvas canvas, FloorShape f, {Paint? override}) {
   final paint = override ??
-      (f.tile.isEmpty ? (Paint()..color = _bg) : TileTextures.instance.paint(f.tile, world: 96));
+      (f.tile.isEmpty
+          ? (Paint()..color = _bg)
+          // Vazio: abre um buraco no chão (o espaço aparece por baixo).
+          : f.tile == spaceTile
+              ? (Paint()..blendMode = BlendMode.clear)
+              : TileTextures.instance.paint(f.tile, world: 96));
+  // Borda suave: a pincelada esmaece nas beiradas.
+  final sigma = f.soft && f.kind == 'stroke' ? f.r * 0.4 : 0.0;
+  if (sigma > 0) paint.maskFilter = MaskFilter.blur(BlurStyle.normal, sigma);
+  final rr = sigma > 0 ? max(2.0, f.r - sigma * 0.6) : f.r;
   switch (f.kind) {
     case 'rect':
       if (f.pts.length >= 2) canvas.drawRect(Rect.fromPoints(f.pts[0], f.pts[1]), paint);
@@ -34,15 +43,17 @@ void paintFloorShape(Canvas canvas, FloorShape f, {Paint? override}) {
       if (f.pts.isNotEmpty) canvas.drawCircle(f.pts.first, f.r, paint);
     case 'stroke':
       if (f.pts.length == 1) {
-        canvas.drawCircle(f.pts.first, f.r, paint);
+        canvas.drawCircle(f.pts.first, rr, paint);
       } else {
         canvas.drawPath(
           _polyPath(f.pts, close: false),
           Paint()
             ..shader = paint.shader
             ..color = paint.color
+            ..blendMode = paint.blendMode
+            ..maskFilter = paint.maskFilter
             ..style = PaintingStyle.stroke
-            ..strokeWidth = f.r * 2
+            ..strokeWidth = rr * 2
             ..strokeCap = StrokeCap.round
             ..strokeJoin = StrokeJoin.round,
         );
@@ -328,6 +339,7 @@ class MapDrawSession extends ChangeNotifier {
         kind: 'stroke',
         pts: List.of(stroke),
         r: ctl.brush,
+        soft: tool != 'erase' && ctl.softBrush,
       ));
       stroke.clear();
     } else if (dragA != null && dragB != null) {
@@ -347,7 +359,12 @@ class MapDrawSession extends ChangeNotifier {
       case 'erase':
         if (layer == EditLayer.floor) {
           _commitFloor(FloorShape(
-              id: TableMap.newId(), tile: tool == 'erase' ? '' : ctl.floorTile, kind: 'stroke', pts: [raw], r: ctl.brush));
+              id: TableMap.newId(),
+              tile: tool == 'erase' ? '' : ctl.floorTile,
+              kind: 'stroke',
+              pts: [raw],
+              r: ctl.brush,
+              soft: tool != 'erase' && ctl.softBrush));
         } else {
           _eraseAt(raw);
         }
@@ -369,7 +386,8 @@ class MapDrawSession extends ChangeNotifier {
           finish(close: true);
           return;
         }
-        if (pts.isNotEmpty && (p - pts.last).distance < 2) {
+        // Dois cliques no mesmo ponto final encerram.
+        if (pts.isNotEmpty && (p - pts.last).distance < 8) {
           finish();
           return;
         }
@@ -398,6 +416,15 @@ class MapDrawSession extends ChangeNotifier {
       } else {
         _commitWall(WallLine(id: TableMap.newId(), tile: ctl.wallTile, pts: List.of(pts), closed: true, thickness: ctl.wallThickness));
       }
+    } else if (tool == 'line' && pts.length >= 2 && layer == EditLayer.floor) {
+      // Chão em linhas retas: uma pincelada que segue os vértices.
+      _commitFloor(FloorShape(
+          id: TableMap.newId(),
+          tile: ctl.floorTile,
+          kind: 'stroke',
+          pts: [...pts, if (close) pts.first],
+          r: ctl.brush,
+          soft: ctl.softBrush));
     } else if (tool == 'line' && pts.length >= 2) {
       _commitWall(WallLine(
           id: TableMap.newId(), tile: ctl.wallTile, pts: List.of(pts), closed: close && pts.length >= 3, thickness: ctl.wallThickness));
@@ -621,7 +648,14 @@ class MapDrawOverlay extends CustomPainter {
       if (s.stroke.isNotEmpty) {
         paintFloorShape(
             canvas,
-            FloorShape(id: '', tile: s.tool == 'erase' ? '' : ctl.floorTile, kind: 'stroke', pts: s.stroke, r: ctl.brush));
+            FloorShape(
+                id: '',
+                tile: s.tool == 'erase' ? '' : ctl.floorTile,
+                kind: 'stroke',
+                pts: s.stroke,
+                r: ctl.brush,
+                soft: s.tool != 'erase' && ctl.softBrush),
+            override: _previewPaint(s.tool == 'erase' ? '' : ctl.floorTile));
       }
       if (h != null) canvas.drawCircle(h, ctl.brush, gold);
     }
@@ -649,6 +683,11 @@ class MapDrawOverlay extends CustomPainter {
       final pts = [...s.pts, ?next];
       if (s.tool == 'poly' && ctl.layer == EditLayer.floor && pts.length >= 3) {
         canvas.drawPath(_polyPath(pts), fill);
+      }
+      if (s.tool == 'line' && ctl.layer == EditLayer.floor && pts.length >= 2) {
+        paintFloorShape(
+            canvas, FloorShape(id: '', tile: ctl.floorTile, kind: 'stroke', pts: pts, r: ctl.brush, soft: ctl.softBrush),
+            override: _previewPaint(ctl.floorTile));
       }
       final line = Paint()
         ..color = HubColors.gold
@@ -697,6 +736,10 @@ class MapDrawOverlay extends CustomPainter {
       canvas.drawCircle(p, 4, gold..strokeWidth = 1.5);
     }
   }
+
+  /// Pré-visualização: o Vazio aparece azul-escuro (não abre buraco na tela).
+  Paint? _previewPaint(String tile) =>
+      tile == spaceTile ? (Paint()..color = const Color(0xFF070814).withValues(alpha: 0.85)) : null;
 
   void _arrow(Canvas canvas, Offset from, Offset to) {
     final p = Paint()

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -18,6 +19,7 @@ import '../../table/table_map.dart';
 import '../bestiary_panel.dart';
 import '../theme.dart';
 import 'map_draw.dart';
+import 'space_backdrop.dart';
 import 'table_controller.dart';
 import 'table_painter.dart';
 import 'tile_textures.dart';
@@ -1462,6 +1464,8 @@ class _TableViewState extends State<TableView> {
                           builder: (context, cand, _) => Stack(
                             clipBehavior: Clip.none,
                             children: [
+                              // Tile "Vazio": o espaço com estrelas aparece pelos buracos do chão.
+                              if (m.hasSpace) Positioned.fill(child: SpaceBackdrop(transform: _transform)),
                               Positioned.fill(
                                 child: GestureDetector(
                                   behavior: HitTestBehavior.opaque,
@@ -1517,14 +1521,24 @@ class _TableViewState extends State<TableView> {
                               // Editor por camadas: por cima de tudo (tokens não pegam o toque).
                               if (drawing)
                                 Positioned.fill(
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTapUp: (d) => _draw.tap(d.localPosition),
-                                    onSecondaryTapUp: (_) => _draw.busy ? _draw.finish() : null,
-                                    onPanStart: (d) => _draw.panStart(d.localPosition),
-                                    onPanUpdate: (d) => _draw.panUpdate(d.localPosition),
-                                    onPanEnd: (_) => _draw.panEnd(),
-                                    child: CustomPaint(painter: MapDrawOverlay(_draw)),
+                                  // Botão direito encerra (muro reto, polígono...) já ao apertar,
+                                  // sem disputar o gesto com o arrasto da mesa.
+                                  child: Listener(
+                                    onPointerDown: (e) {
+                                      if (e.kind == PointerDeviceKind.mouse &&
+                                          (e.buttons & kSecondaryMouseButton) != 0 &&
+                                          _draw.busy) {
+                                        _draw.finish();
+                                      }
+                                    },
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTapUp: (d) => _draw.tap(d.localPosition),
+                                      onPanStart: (d) => _draw.panStart(d.localPosition),
+                                      onPanUpdate: (d) => _draw.panUpdate(d.localPosition),
+                                      onPanEnd: (_) => _draw.panEnd(),
+                                      child: CustomPaint(painter: MapDrawOverlay(_draw)),
+                                    ),
                                   ),
                                 ),
                               if (cand.isNotEmpty)

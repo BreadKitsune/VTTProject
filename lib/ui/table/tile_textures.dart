@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -20,6 +21,7 @@ class TileTextures extends ChangeNotifier {
   ui.Image? image(String id) {
     final img = _images[id];
     if (img != null) return img;
+    if (id == spaceTile) return null;
     if (_loading.add(id)) _load(id);
     return null;
   }
@@ -65,6 +67,12 @@ class TileSwatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final def = tileDef(id);
+    if (id == spaceTile) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: SizedBox(width: size, height: size, child: CustomPaint(painter: _StarsSwatch())),
+      );
+    }
     return ClipRRect(
       borderRadius: BorderRadius.circular(6),
       child: SizedBox(
@@ -77,4 +85,19 @@ class TileSwatch extends StatelessWidget {
       ),
     );
   }
+}
+
+class _StarsSwatch extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF070814));
+    final rnd = Random(7);
+    for (var i = 0; i < 14; i++) {
+      canvas.drawCircle(Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height),
+          0.5 + rnd.nextDouble() * 1.1, Paint()..color = Colors.white.withValues(alpha: 0.4 + rnd.nextDouble() * 0.6));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter old) => false;
 }

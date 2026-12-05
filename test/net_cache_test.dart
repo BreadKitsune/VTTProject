@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -85,5 +86,53 @@ void main() {
       ClientSession.connect(address: '127.0.0.1:${host.port}', name: 'Bia', code: 'ABCD2345', password: 'segredo'),
       throwsA(isA<JoinRejected>().having((e) => e.reason, 'reason', 'locked')),
     );
+  });
+  test('imagem que o jogador importa vai ao mestre e volta para o jogador', () async {
+    final campaign = <String, dynamic>{
+      'characters': [
+        {'id': 'c1', 'name': 'Tora', 'owner': 'Ana'},
+      ],
+      'maps': [],
+    };
+    late HostSession host;
+    host = HostSession(
+      openRouter: false,
+      p2p: false,
+      code: 'ABCD2345',
+      password: 'segredo',
+      welcome: () => {'system': {'id': 'dnd5e'}, 'campaign': campaign, 'campaignName': 'Teste', 'campaignId': 'camp2'},
+      onAction: (player, msg) {
+        // Igual à mesa do mestre: grava o envio e põe o caminho dele na ficha.
+        final up = (msg['uploads'] as Map?) ?? const {};
+        for (final e in up.entries) {
+          final dest = File(p.join(root.path, 'dm_${e.key.hashCode}.png'))..writeAsBytesSync(base64Decode('${e.value}'));
+          ((campaign['characters'] as List).first as Map)['tokenImage'] = dest.path;
+        }
+        host.broadcastState(campaign);
+      },
+    );
+    await host.start();
+    addTearDown(host.stop);
+    final a = await ClientSession.connect(address: '127.0.0.1:${host.port}', name: 'Ana', code: 'ABCD2345', password: 'segredo');
+    addTearDown(a.close);
+    final bytes = List.generate(9000, (i) => (i * 7) % 256);
+    a.send({
+      'uploads': {'C:/meu/retrato.png': base64Encode(bytes)},
+    });
+    String? dmPath;
+    for (var i = 0; i < 40 && dmPath == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      dmPath = ((campaign['characters'] as List).first as Map)['tokenImage'] as String?;
+    }
+    expect(dmPath, isNotNull);
+    expect(File(dmPath!).readAsBytesSync(), bytes);
+    String? local;
+    for (var i = 0; i < 40 && local == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      local = a.localAsset(dmPath);
+    }
+    expect(local, isNotNull);
+    expect(File(local!).readAsBytesSync(), bytes);
+    expect(a.remoteOf(local), dmPath); // ao mandar a ficha de novo, vai o caminho do mestre
   });
 }

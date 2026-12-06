@@ -15,17 +15,29 @@ import 'dart:ui' show Offset, Rect;
 //   gerador aleatório só usa tiles com a tag do modo escolhido;
 // - papéis (`road`, `indoor`, `outdoor`, `accent`, `window`): onde o gerador
 //   usa o tile dentro do modo (estrada, piso de casa, terreno aberto...);
-// - `seeThrough`: muro que bloqueia o movimento mas deixa ver (vidro).
+// - `seeThrough`: muro que bloqueia o movimento mas deixa ver (vidro);
+// - `difficult`: terreno difícil (escombros, teias, líquidos);
+// - `light`: luz emitida (lava 10, ácido 5); a textura fica sempre clara;
+// - `opacity`: líquidos transparentes (água rasa);
+// - `natural`: paredes de relevo com borda ondulada (rocha, terra, areia);
+//   sem a tag, a borda é reta (aço, concreto).
 // Para adicionar um tile: ponha o PNG na pasta da camada e uma linha aqui.
 
-enum TileLayer { floor, wall, door }
+enum TileLayer { floor, wall, door, liquid, relief }
 
 /// Tags de geração (modos do gerador aleatório).
 const genModes = ['cidade', 'masmorra', 'caverna', 'laboratorio'];
 
 class TileDef {
   const TileDef(this.id, this.pt, this.en, this.color,
-      {this.gen = const {}, this.roles = const {}, this.seeThrough = false});
+      {this.gen = const {},
+      this.roles = const {},
+      this.seeThrough = false,
+      this.difficult = false,
+      this.light = 0,
+      this.opacity = 1,
+      this.natural = false,
+      this.flow = 1});
 
   /// `camada/nome` (também é o caminho da textura).
   final String id;
@@ -37,6 +49,13 @@ class TileDef {
   final Set<String> gen;
   final Set<String> roles;
   final bool seeThrough;
+  final bool difficult;
+  final int light;
+  final double opacity;
+  final bool natural;
+
+  /// Velocidade da correnteza/ondulação dos líquidos (lava é lenta).
+  final double flow;
 
   TileLayer get layer => TileLayer.values.byName(id.split('/').first);
   String get asset => 'assets/tiles/$id.png';
@@ -67,8 +86,36 @@ const tileCatalog = <TileDef>[
   TileDef('floor/power_tube_steel', 'Aço com tubos', 'Power tube steel floor', 0xFF5C6670, gen: {'laboratorio'}, roles: {'indoor'}),
   TileDef('floor/rusted_plate', 'Placas enferrujadas', 'Rusted plate floor', 0xFF7A5A44, gen: {'laboratorio'}, roles: {'indoor', 'road'}),
   TileDef('floor/warning_stripes', 'Faixas de alerta', 'Warning stripes', 0xFFB8A030, gen: {'laboratorio'}, roles: {'accent'}),
+  // ---------- Chão: sombrio, pântano e gelo
+  TileDef('floor/broken_wood', 'Madeira quebrada', 'Broken-down wooden floor', 0xFF5E4630,
+      gen: {'masmorra', 'cidade'}, roles: {'accent'}),
+  TileDef('floor/rubble', 'Escombros', 'Rubble', 0xFF6E665C, gen: {'masmorra', 'caverna'}, roles: {'accent'}, difficult: true),
+  TileDef('floor/scrap_rubble', 'Sucata', 'Scrap metal rubble', 0xFF6A5444, gen: {'laboratorio'}, roles: {'accent'}, difficult: true),
+  TileDef('floor/spiderweb', 'Teias', 'Spiderweb cocoons', 0xFF55524F, gen: {'caverna', 'masmorra'}, difficult: true),
+  TileDef('floor/flesh_bones', 'Carne e ossos', 'Flesh and bones', 0xFF7A2C2A),
+  TileDef('floor/hell_rocks', 'Rocha ígnea infernal', 'Igneous hell rocks', 0xFF3A2A26, gen: {'caverna'}),
+  TileDef('floor/volcanic_ash', 'Rocha de cinzas vulcânicas', 'Volcanic ash rock', 0xFF3B3533, gen: {'caverna'}),
+  TileDef('floor/death_grass', 'Grama amaldiçoada', 'Shadowcursed death grasslands', 0xFF3E3348),
+  TileDef('floor/swamp_grass', 'Grama de pântano', 'Swampy grass', 0xFF4A5A33),
+  TileDef('floor/icy_grass', 'Grama congelada', 'Icy grasslands', 0xFFB8C8C0),
+  TileDef('floor/snow', 'Neve fofa', 'Soft snow', 0xFFDCE4F0),
   // Vazio: o chão some e aparece o espaço (estrelas em parallax). Intransitável.
   TileDef(spaceTile, 'Vazio (espaço)', 'Void (space)', 0xFF070814),
+  // ---------- Líquidos (sempre acima do chão, animados)
+  TileDef('liquid/shallow_water', 'Água rasa', 'Shallow river water', 0xFF4F9AA8, difficult: true, opacity: 0.62),
+  TileDef('liquid/deep_water', 'Água funda', 'Deep water', 0xFF1F5E7A, difficult: true),
+  TileDef('liquid/ocean', 'Oceano', 'Ocean', 0xFF183E6A, difficult: true),
+  TileDef('liquid/bog', 'Água de pântano', 'Bog swamp water', 0xFF4A5A2E, difficult: true, opacity: 0.85, flow: 0.4),
+  TileDef('liquid/lava', 'Lava', 'Lava', 0xFFE0581A, difficult: true, light: 10, flow: 0.35),
+  TileDef('liquid/acid', 'Ácido', 'Acid', 0xFF8CD62A, difficult: true, light: 5, opacity: 0.9, flow: 0.5),
+  // ---------- Paredes de relevo (borda ondulada = natural)
+  TileDef('relief/rock', 'Rocha', 'Rock wall', 0xFF6E6D6A, natural: true),
+  TileDef('relief/dirt', 'Terra', 'Dirt wall', 0xFF7A5434, natural: true),
+  TileDef('relief/sand', 'Areia', 'Sand wall', 0xFFC09A62, natural: true),
+  TileDef('relief/evil_rock', 'Rocha maligna', 'Evil rock', 0xFF4A3658, natural: true),
+  TileDef('relief/concrete', 'Fundação de concreto', 'Concrete foundation', 0xFF8C8A84),
+  TileDef('relief/steel', 'Aço', 'Steel wall', 0xFF5C626A),
+  TileDef('relief/rusted_steel', 'Aço enferrujado', 'Rust bucket steel', 0xFF7A5238),
   // ---------- Muros
   TileDef('wall/stone_brick', 'Tijolo de pedra', 'Stone brick wall', 0xFF6F6A63, gen: {'masmorra', 'cidade'}),
   TileDef('wall/dark_dungeon', 'Masmorra sombria', 'Dark dungeon wall', 0xFF3A3540, gen: {'masmorra'}),
@@ -112,14 +159,17 @@ class FloorShape {
   final String id;
   final String tile;
 
-  /// `rect` (2 cantos), `circle` (centro + raio), `poly` (vértices) ou
-  /// `stroke` (pincel: pontos + raio).
+  /// `rect` (2 cantos), `circle` (centro + raio), `poly` (vértices),
+  /// `stroke` (pincel: pontos + raio) ou `river` (rio: pontos em ordem, a
+  /// correnteza segue do primeiro ao último, + meia largura).
   final String kind;
   final List<Offset> pts;
   final double r;
 
   /// Pincelada com borda suave (transição de terreno).
   final bool soft;
+
+  bool get isStroke => kind == 'stroke' || kind == 'river';
 
   Map<String, dynamic> toJson() =>
       {'id': id, 'tile': tile, 'kind': kind, 'pts': _flat(pts), if (r > 0) 'r': _r1(r), if (soft) 'soft': true};
@@ -139,7 +189,7 @@ class FloorShape {
     for (final p in pts) {
       b = b.expandToInclude(Rect.fromPoints(p, p));
     }
-    return kind == 'stroke' ? b.inflate(r) : b;
+    return isStroke ? b.inflate(r) : b;
   }
 
   /// O ponto está dentro da forma?
@@ -149,7 +199,7 @@ class FloorShape {
         return pts.length >= 2 && Rect.fromPoints(pts[0], pts[1]).contains(p);
       case 'circle':
         return pts.isNotEmpty && (p - pts.first).distance <= r;
-      case 'stroke':
+      case 'stroke' || 'river':
         if (pts.length == 1) return (p - pts.first).distance <= r;
         for (var i = 0; i + 1 < pts.length; i++) {
           if (distToSegment(p, pts[i], pts[i + 1]) <= r) return true;
@@ -158,6 +208,87 @@ class FloorShape {
       default:
         return pointInPolygon(p, pts);
     }
+  }
+}
+
+/// Líquido (água, lava, ácido...): várias partes da mesma textura unidas num
+/// único objeto. Partes com `tile` vazio recortam (borracha). Desenhos que se
+/// tocam viram um só corpo (um rio com afluentes, um lago com o rio...).
+class LiquidBody {
+  LiquidBody({required this.id, required this.tile, List<FloorShape>? parts}) : parts = parts ?? [];
+
+  final String id;
+  String tile;
+  final List<FloorShape> parts;
+
+  TileDef? get def => tileDef(tile);
+
+  Rect get bounds {
+    Rect? b;
+    for (final p in parts.where((p) => p.tile.isNotEmpty)) {
+      b = b == null ? p.bounds : b.expandToInclude(p.bounds);
+    }
+    return b ?? Rect.zero;
+  }
+
+  /// O ponto está no líquido (as partes de borracha que vêm depois recortam)?
+  bool contains(Offset p) {
+    var inside = false;
+    for (final part in parts) {
+      if (!part.bounds.contains(p) || !part.contains(p)) continue;
+      inside = part.tile.isNotEmpty;
+    }
+    return inside;
+  }
+
+  Map<String, dynamic> toJson() => {'id': id, 'tile': tile, 'parts': parts.map((p) => p.toJson()).toList()};
+  factory LiquidBody.fromJson(Map<String, dynamic> j) => LiquidBody(
+        id: '${j['id']}',
+        tile: '${j['tile'] ?? 'liquid/shallow_water'}',
+        parts: ((j['parts'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((m) => FloorShape.fromJson(Map<String, dynamic>.from(m)))
+            .toList(),
+      );
+}
+
+/// Rampa de relevo: do centro de uma casa ao centro de outra. As casas no
+/// caminho perdem as paredes de relevo e deixam subir e descer.
+class Ramp {
+  const Ramp(this.ax, this.ay, this.bx, this.by);
+  final int ax, ay, bx, by;
+
+  /// Casas da rampa, sempre ligadas pelos lados (sem pular na diagonal).
+  List<(int, int)> get cells {
+    final out = <(int, int)>[];
+    var x = ax, y = ay;
+    final dx = (bx - ax).abs(), dy = -(by - ay).abs();
+    final sx = ax < bx ? 1 : -1, sy = ay < by ? 1 : -1;
+    var err = dx + dy;
+    out.add((x, y));
+    while (x != bx || y != by) {
+      final e2 = 2 * err;
+      final stepX = e2 >= dy, stepY = e2 <= dx;
+      if (stepX) {
+        err += dy;
+        x += sx;
+      }
+      if (stepY) {
+        err += dx;
+        // Passo diagonal vira dois passos pelos lados.
+        if (stepX) out.add((x, y));
+        y += sy;
+      }
+      out.add((x, y));
+    }
+    return out;
+  }
+
+  List<int> toJson() => [ax, ay, bx, by];
+  static Ramp? fromJson(Object? j) {
+    if (j is! List || j.length != 4) return null;
+    final v = [for (final e in j) (e as num).toInt()];
+    return Ramp(v[0], v[1], v[2], v[3]);
   }
 }
 

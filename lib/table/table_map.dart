@@ -11,10 +11,11 @@ export 'map_layers.dart';
 /// - `common`: solo comum, anda-se normalmente;
 /// - `difficult`: terreno difícil (custa o dobro de movimento);
 /// - `solid`: sólido, bloqueia visão e passagem (fantasmas/translúcidos atravessam);
-/// - `impassable`: impossível de travessia para qualquer token (abismo, vazio);
+/// - `impassable`: intransitável em terra (só quem voa passa: abismo, vazio);
+/// - `deadly`: morte: quem é empurrado para cá vai a 0 PV (e o jogador morre);
 /// - `opaque`: opaco (vidro): tokens não passam, mas a visão e a luz atravessam;
 /// - `light:X`: o tile emite luz de valor X (0 a 15), como a lava.
-const tileTags = ['common', 'difficult', 'solid', 'impassable', 'opaque'];
+const tileTags = ['common', 'difficult', 'solid', 'impassable', 'opaque', 'deadly'];
 
 /// Tipo de tile do criador de mapas. As cores e padrões são desenhados pelo
 /// app, então não dependem de imagens externas.
@@ -40,6 +41,9 @@ class TileType {
   bool get blocksSight => solid;
   bool get blocksMove => solid || impassable || opaque;
   bool get difficult => tags.contains('difficult');
+
+  /// Morte: quem é empurrado para cá vai a 0 PV (jogador morre), a não ser que voe.
+  bool get deadly => tags.contains('deadly');
 
   /// Luz emitida pela tag `luz:X` / `light:X` (0 = não emite).
   int get light {
@@ -81,8 +85,8 @@ const tileTypes = <TileType>[
   TileType('metal_floor', 'Piso de metal', 'Metal floor', 0xFF6E7883, pattern: 'metal'),
   TileType('steel_wall', 'Parede de aço', 'Steel wall', 0xFF39424C, tags: {'solid'}, pattern: 'steel'),
   TileType('glass', 'Vidro', 'Glass', 0xFF7FB8D8, tags: {'opaque'}, pattern: 'glass'),
-  TileType('lava', 'Lava', 'Lava', 0xFFD9480F, tags: {'difficult', 'light:8'}, pattern: 'lava'),
-  TileType('chasm', 'Abismo', 'Chasm', 0xFF0B0A10, tags: {'impassable'}, pattern: 'void'),
+  TileType('lava', 'Lava', 'Lava', 0xFFD9480F, tags: {'difficult', 'light:10'}, pattern: 'lava'),
+  TileType('chasm', 'Abismo', 'Chasm', 0xFF0B0A10, tags: {'impassable', 'deadly'}, pattern: 'void'),
   TileType('void', 'Vazio', 'Void', 0xFF000000, tags: {'impassable'}, pattern: 'void'),
 ];
 
@@ -118,7 +122,15 @@ class MapToken {
     this.pathIndex = 0,
     this.size,
     this.forceCombat = false,
+    this.elev,
+    this.fly = false,
   }) : path = path ?? [];
+
+  /// Nível de relevo em que o token está (importa nas pontes). Null = o da casa.
+  int? elev;
+
+  /// Voa: passa por cima do relevo, de abismos e do que é intransitável em terra.
+  bool fly;
 
   final String id;
   String name;
@@ -202,6 +214,8 @@ class MapToken {
         if (path.isNotEmpty) 'pathIndex': pathIndex,
         'size': ?size,
         if (forceCombat) 'forceCombat': true,
+        'elev': ?elev,
+        if (fly) 'fly': true,
       };
 
   factory MapToken.fromJson(Map<String, dynamic> j) => MapToken(
@@ -225,6 +239,8 @@ class MapToken {
         pathIndex: (j['pathIndex'] as num?)?.toInt() ?? 0,
         size: j['size'] as String?,
         forceCombat: j['forceCombat'] == true,
+        elev: (j['elev'] as num?)?.toInt(),
+        fly: j['fly'] == true,
       );
 }
 
@@ -266,7 +282,18 @@ class TableMap {
     List<FloorShape>? floors,
     List<WallLine>? walls,
     List<DoorObj>? doors,
+    List<LiquidBody>? liquids,
+    this.elev,
+    Map<int, String>? cliffTiles,
+    Set<int>? bridges,
+    List<Ramp>? ramps,
+    Map<String, int>? tints,
   })  : customTiles = customTiles ?? [],
+        liquids = liquids ?? [],
+        cliffTiles = cliffTiles ?? {},
+        bridges = bridges ?? {},
+        ramps = ramps ?? [],
+        tints = tints ?? {},
         floors = floors ?? [],
         walls = walls ?? [],
         doors = doors ?? [],
@@ -288,10 +315,26 @@ class TableMap {
   final List<WallLine> walls;
   final List<DoorObj> doors;
 
+  /// Líquidos (sempre acima do chão, animados).
+  final List<LiquidBody> liquids;
+
+  /// Relevo por casa: -3 a +3, e -4 = abismo. Null = tudo no nível 0.
+  Int8List? elev;
+
+  /// Textura da parede de relevo de cada casa elevada/rebaixada.
+  final Map<int, String> cliffTiles;
+
+  /// Pontes: casas negativas pintadas com +3 (passagem no nível do chão).
+  final Set<int> bridges;
+  final List<Ramp> ramps;
+
+  /// Tonalidade escolhida pelo mestre para cada textura (ARGB; o alfa é a força).
+  final Map<String, int> tints;
+
   WallGeometry? _geo;
   String? _geoSig;
   String? _sig;
-  Set<int>? _space;
+  CellInfo? _cells;
   String? _spaceSig;
 
   /// Há chão "Vazio" (espaço) no mapa?
@@ -299,25 +342,161 @@ class TableMap {
 
   /// Casas cujo centro mostra o espaço (a última forma de chão por cima é
   /// o Vazio). Ninguém entra nelas.
-  Set<int> get spaceCells {
+  Set<int> get spaceCells => cells.space;
+
+  /// Informações por casa tiradas das camadas desenhadas (em cache).
+  CellInfo get cells {
     final sig = layerSig;
-    if (_space != null && _spaceSig == sig) return _space!;
-    final out = <int>{};
-    if (hasSpace) {
-      for (var y = 0; y < height; y++) {
-        for (var x = 0; x < width; x++) {
-          final c = center(x, y);
-          for (final f in floors.reversed) {
-            if (!f.bounds.contains(c) || !f.contains(c)) continue;
-            if (f.tile == spaceTile) out.add(key(x, y));
-            break;
-          }
+    final c = _cells;
+    if (c != null && _spaceSig == sig) return c;
+    _spaceSig = sig;
+    return _cells = CellInfo.build(this);
+  }
+
+  // ---------- Relevo ----------
+
+  int elevAt(int x, int y) {
+    final e = elev;
+    if (e == null || !inside(x, y)) return 0;
+    return e[key(x, y)];
+  }
+
+  void setElev(int k, int v) {
+    final e = elev ??= Int8List(width * height);
+    if (k >= 0 && k < e.length) e[k] = v.clamp(-4, 3);
+  }
+
+  bool get hasRelief => ramps.isNotEmpty || (elev?.any((v) => v != 0) ?? false);
+
+  /// Nível de cima de uma ponte: o maior nível dos vizinhos que não são ponte.
+  int bridgeTop(int x, int y) {
+    var top = 0;
+    var found = false;
+    for (final (dx, dy) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+      final nx = x + dx, ny = y + dy;
+      if (!inside(nx, ny) || bridges.contains(key(nx, ny))) continue;
+      final e = elevAt(nx, ny);
+      if (!found || e > top) top = e;
+      found = true;
+    }
+    return max(0, top);
+  }
+
+  bool isBridge(int x, int y) => inside(x, y) && bridges.contains(key(x, y));
+
+  /// Níveis em que se pode estar nesta casa (a ponte tem dois: embaixo e em cima).
+  List<int> levelsAt(int x, int y) {
+    final e = elevAt(x, y);
+    return isBridge(x, y) ? [e, bridgeTop(x, y)] : [e];
+  }
+
+  /// Nível "de cima" da casa (onde um token cai ao ser posto ali).
+  int topLevel(int x, int y) => isBridge(x, y) ? bridgeTop(x, y) : elevAt(x, y);
+
+  /// Nível atual do token (pontes: o nível guardado no token, se valer ali).
+  int tokenLevel(MapToken t) {
+    final ls = levelsAt(t.x, t.y);
+    final e = t.elev;
+    if (e != null && ls.contains(e)) return e;
+    return topLevel(t.x, t.y);
+  }
+
+  /// As duas casas estão na mesma rampa, uma logo após a outra?
+  bool rampStep(int x0, int y0, int x1, int y1) {
+    final idx = cells.rampIndex;
+    final a = idx[key(x0, y0)], b = idx[key(x1, y1)];
+    if (a == null || b == null) return false;
+    for (final (ra, ia) in a) {
+      for (final (rb, ib) in b) {
+        if (ra == rb && (ia - ib).abs() <= 2 && ia != ib) return true;
+      }
+    }
+    return false;
+  }
+
+  /// Passo de (x0,y0) a (x1,y1) estando no nível [level]: o nível depois do
+  /// passo, ou null se o relevo bloqueia (só voando ou por rampa).
+  int? reliefStep(int x0, int y0, int x1, int y1, int level, {bool fly = false}) {
+    if (fly) return topLevel(x1, y1);
+    final ls = levelsAt(x1, y1);
+    if (ls.contains(level)) return level;
+    if (rampStep(x0, y0, x1, y1)) return topLevel(x1, y1);
+    return null;
+  }
+
+  /// Casa difícil para um token deste tamanho em (x,y)? Tile ou chão difícil
+  /// (escombros, teias) ou pelo menos 50% do token dentro de um líquido.
+  bool difficultFor(int x, int y, int footprint) {
+    final info = cells;
+    var cover = 0.0;
+    var n = 0;
+    for (var yy = y; yy < y + footprint; yy++) {
+      for (var xx = x; xx < x + footprint; xx++) {
+        if (!inside(xx, yy)) continue;
+        final k = key(xx, yy);
+        if ((tileAt(xx, yy)?.difficult ?? false) || info.difficultFloor.contains(k)) return true;
+        cover += info.liquidCover[k];
+        n++;
+      }
+    }
+    return n > 0 && cover / n >= 0.5;
+  }
+
+  /// Casas extras de movimento (terreno difícil custa o dobro) no caminho reto.
+  int difficultExtra(int x0, int y0, int x1, int y1, {int footprint = 1}) {
+    final path = line(x0, y0, x1, y1);
+    var extra = 0;
+    for (var i = 1; i < path.length; i++) {
+      if (difficultFor(path[i].x, path[i].y, footprint)) extra++;
+    }
+    return extra;
+  }
+
+  /// Pinta relevo nas casas cobertas pela forma (centro dentro dela ou um
+  /// ponto da pincelada na casa). +3 sobre casa negativa vira ponte. A
+  /// borracha volta as casas ao nível 0 e tira as rampas que passam ali.
+  void applyRelief(FloorShape f, {required int level, required String tile, bool erase = false}) {
+    final hit = <int>{};
+    final b = f.bounds;
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        final c = center(x, y);
+        if (b.contains(c) && f.contains(c)) hit.add(key(x, y));
+      }
+    }
+    if (f.isStroke) {
+      for (final p in f.pts) {
+        final c = cellAt(p);
+        if (inside(c.x, c.y)) hit.add(key(c.x, c.y));
+      }
+    }
+    for (final k in hit) {
+      if (erase) {
+        setElev(k, 0);
+        cliffTiles.remove(k);
+        bridges.remove(k);
+      } else if (level == 3 && (elev?[k] ?? 0) < 0) {
+        bridges.add(k);
+        cliffTiles[k] = tile;
+      } else {
+        setElev(k, level);
+        bridges.remove(k);
+        if (level != 0) {
+          cliffTiles[k] = tile;
+        } else {
+          cliffTiles.remove(k);
         }
       }
     }
-    _spaceSig = sig;
-    return _space = out;
+    if (erase) {
+      ramps.removeWhere((r) => r.cells.any((c) => inside(c.$1, c.$2) && hit.contains(key(c.$1, c.$2))));
+    }
+    if (elev != null && !elev!.any((v) => v != 0)) elev = null;
   }
+
+  /// Tile da casa com a propriedade "morte" (ou abismo): quem é empurrado
+  /// para cá cai e morre.
+  bool deadlyAt(int x, int y) => elevAt(x, y) <= -4 || (tileAt(x, y)?.deadly ?? false);
 
   /// Assinatura de tudo que é desenhado fixo no mapa (tiles, chão, muros,
   /// portas, grade, tamanho). Mapas iguais (ex.: recarregados a cada
@@ -334,6 +513,9 @@ class TableMap {
       walls.map((w) => w.toJson()).toList(),
       doors.map((d) => d.toJson()).toList(),
       customTiles.map((t) => t.toJson()).toList(),
+      liquids.map((l) => l.toJson()).toList(),
+      _reliefJson(),
+      tints,
     ]);
     return _sig = '${raw.length}:${raw.hashCode}';
   }
@@ -528,10 +710,11 @@ class TableMap {
 
   /// Um token pode ficar neste quadrado? Nunca em intransitável; em sólido só
   /// se for translúcido. Quadrado sem tile conta como solo comum.
-  bool canEnter(int x, int y, {bool translucent = false, String size = 'medium'}) {
+  bool canEnter(int x, int y, {bool translucent = false, String size = 'medium', bool fly = false}) {
     if (!inside(x, y)) return false;
     final t = tileAt(x, y);
-    if (t != null && t.impassable) return false;
+    // Intransitável em terra: só quem voa passa.
+    if (t != null && t.impassable && !fly) return false;
     if (floors.isNotEmpty && spaceCells.contains(key(x, y))) return false;
     if (translucent) return true;
     if (walls.isNotEmpty || doors.isNotEmpty) {
@@ -550,14 +733,27 @@ class TableMap {
 
   /// O caminho em linha reta de (x0,y0) até (x1,y1) passa só por quadrados
   /// permitidos (não atravessa paredes, a não ser translúcido).
-  bool pathClear(int x0, int y0, int x1, int y1, {bool translucent = false, String size = 'medium'}) {
-    final cells = line(x0, y0, x1, y1);
-    for (var i = 1; i < cells.length; i++) {
-      final p = cells[i];
-      if (!canEnter(p.x, p.y, translucent: translucent, size: size)) return false;
-      if (stepBlocked(cells[i - 1].x, cells[i - 1].y, p.x, p.y, translucent: translucent, size: size)) return false;
+  bool pathClear(int x0, int y0, int x1, int y1,
+          {bool translucent = false, String size = 'medium', int? level, bool fly = false}) =>
+      walkLevel(x0, y0, x1, y1, translucent: translucent, size: size, level: level, fly: fly) != null;
+
+  /// Anda em linha reta e devolve o nível de relevo no fim (null = bloqueado).
+  int? walkLevel(int x0, int y0, int x1, int y1,
+      {bool translucent = false, String size = 'medium', int? level, bool fly = false}) {
+    final path = line(x0, y0, x1, y1);
+    var lv = level ?? topLevel(x0, y0);
+    final relief = hasRelief && !translucent;
+    for (var i = 1; i < path.length; i++) {
+      final p = path[i], q = path[i - 1];
+      if (!canEnter(p.x, p.y, translucent: translucent, size: size, fly: fly)) return null;
+      if (stepBlocked(q.x, q.y, p.x, p.y, translucent: translucent, size: size)) return null;
+      if (relief) {
+        final next = reliefStep(q.x, q.y, p.x, p.y, lv, fly: fly);
+        if (next == null) return null;
+        lv = next;
+      }
     }
-    return true;
+    return relief ? lv : topLevel(x1, y1);
   }
 
   bool blocksSight(int x, int y) => tileAt(x, y)?.blocksSight ?? false;
@@ -577,13 +773,35 @@ class TableMap {
             f.bounds.right >= oldSize.width - 1 && f.bounds.bottom >= oldSize.height - 1)
           f,
     ];
+    final oldElev = elev;
+    final oldCliff = Map.of(cliffTiles);
+    final oldBridges = Set.of(bridges);
     tiles.clear();
+    cliffTiles.clear();
+    bridges.clear();
     width = w;
     height = h;
     old.forEach((k, v) {
       final x = k % oldW, y = k ~/ oldW;
       if (inside(x, y)) tiles[key(x, y)] = v;
     });
+    // Relevo, paredes, pontes e rampas que continuam dentro do mapa.
+    if (oldElev != null) {
+      elev = Int8List(w * h);
+      for (var k = 0; k < oldElev.length; k++) {
+        final x = k % oldW, y = k ~/ oldW;
+        if (inside(x, y)) elev![key(x, y)] = oldElev[k];
+      }
+    }
+    oldCliff.forEach((k, v) {
+      final x = k % oldW, y = k ~/ oldW;
+      if (inside(x, y)) cliffTiles[key(x, y)] = v;
+    });
+    for (final k in oldBridges) {
+      final x = k % oldW, y = k ~/ oldW;
+      if (inside(x, y)) bridges.add(key(x, y));
+    }
+    ramps.removeWhere((r) => !inside(r.ax, r.ay) || !inside(r.bx, r.by));
     explored.clear();
     final ns = pixelSize;
     for (final f in full) {
@@ -615,7 +833,27 @@ class TableMap {
         if (floors.isNotEmpty) 'floors': floors.map((f) => f.toJson()).toList(),
         if (walls.isNotEmpty) 'walls': walls.map((w) => w.toJson()).toList(),
         if (doors.isNotEmpty) 'doors': doors.map((d) => d.toJson()).toList(),
+        if (liquids.isNotEmpty) 'liquids': liquids.map((l) => l.toJson()).toList(),
+        if (hasRelief || cliffTiles.isNotEmpty || bridges.isNotEmpty) 'relief': _reliefJson(),
+        if (tints.isNotEmpty) 'tints': tints,
       };
+
+  Map<String, dynamic> _reliefJson() => {
+        // Um caractere por casa: '0' = -4 (abismo) ... '4' = 0 ... '7' = +3.
+        if (elev != null) 'e': String.fromCharCodes([for (final v in elev!) 0x30 + v + 4]),
+        if (cliffTiles.isNotEmpty) 'c': {for (final e in cliffTiles.entries) '${e.key}': e.value},
+        if (bridges.isNotEmpty) 'b': bridges.toList(),
+        if (ramps.isNotEmpty) 'r': [for (final r in ramps) r.toJson()],
+      };
+
+  static Int8List? _elevFrom(Object? raw, int n) {
+    if (raw is! String || raw.length != n) return null;
+    final out = Int8List(n);
+    for (var i = 0; i < n; i++) {
+      out[i] = (raw.codeUnitAt(i) - 0x30 - 4).clamp(-4, 3);
+    }
+    return out;
+  }
 
   factory TableMap.fromJson(Map<String, dynamic> j) => TableMap(
         id: j['id'] as String,
@@ -654,6 +892,20 @@ class TableMap {
             .whereType<Map>()
             .map((m) => DoorObj.fromJson(Map<String, dynamic>.from(m)))
             .toList(),
+        liquids: ((j['liquids'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((m) => LiquidBody.fromJson(Map<String, dynamic>.from(m)))
+            .toList(),
+        elev: _elevFrom((j['relief'] as Map?)?['e'],
+            ((j['width'] as num?)?.toInt() ?? 30) * ((j['height'] as num?)?.toInt() ?? 20)),
+        cliffTiles: {
+          for (final e in (((j['relief'] as Map?)?['c'] as Map?) ?? const {}).entries) int.parse('${e.key}'): '${e.value}',
+        },
+        bridges: {for (final b in (((j['relief'] as Map?)?['b'] as List?) ?? const [])) (b as num).toInt()},
+        ramps: [
+          for (final r in (((j['relief'] as Map?)?['r'] as List?) ?? const [])) ?Ramp.fromJson(r),
+        ],
+        tints: {for (final e in ((j['tints'] as Map?) ?? const {}).entries) '${e.key}': (e.value as num).toInt()},
       );
 }
 
@@ -737,6 +989,13 @@ Uint8List lightLevels(TableMap map) {
     final lv = tileById(e.value, map.customTiles)?.light ?? 0;
     if (lv > 0) seed(e.key % map.width, e.key ~/ map.width, lv);
   }
+  // Lava (10) e ácido (5): emitem luz e ficam sempre claros (fullbright).
+  final glow = map.liquids.isEmpty ? null : map.cells.glow;
+  if (glow != null) {
+    for (var k = 0; k < glow.length; k++) {
+      if (glow[k] > 0) seed(k % map.width, k ~/ map.width, glow[k]);
+    }
+  }
   final walled = map.walls.isNotEmpty || map.doors.isNotEmpty;
   for (var v = 15; v > 1; v--) {
     final list = buckets[v];
@@ -757,7 +1016,99 @@ Uint8List lightLevels(TableMap map) {
       }
     }
   }
+  if (glow != null) {
+    for (var k = 0; k < glow.length; k++) {
+      if (glow[k] > 0) level[k] = 15;
+    }
+  }
+  for (final e in map.tiles.entries) {
+    if ((tileById(e.value, map.customTiles)?.light ?? 0) > 0) level[e.key] = 15;
+  }
   return level;
+}
+
+/// Informações por casa tiradas das camadas desenhadas (em cache por versão
+/// do mapa): espaço, chão difícil, cobertura de líquido, brilho e rampas.
+class CellInfo {
+  CellInfo._(this.space, this.difficultFloor, this.liquidCover, this.liquidTile, this.glow, this.rampIndex);
+
+  final Set<int> space;
+  final Set<int> difficultFloor;
+
+  /// Fração da casa coberta por líquido (0 a 1).
+  final Float32List liquidCover;
+
+  /// Líquido que mais cobre a casa (null = nenhum).
+  final List<String?> liquidTile;
+
+  /// Luz emitida pelo líquido da casa (lava 10, ácido 5; 0 = nenhuma).
+  final Uint8List glow;
+
+  /// Casa → (rampa, posição na rampa).
+  final Map<int, List<(int, int)>> rampIndex;
+
+  static CellInfo build(TableMap m) {
+    final n = m.width * m.height;
+    final space = <int>{};
+    final hard = <int>{};
+    final cover = Float32List(n);
+    final liquidTile = List<String?>.filled(n, null);
+    final glow = Uint8List(n);
+    if (m.floors.isNotEmpty) {
+      for (var y = 0; y < m.height; y++) {
+        for (var x = 0; x < m.width; x++) {
+          final c = m.center(x, y);
+          for (final f in m.floors.reversed) {
+            if (!f.bounds.contains(c) || !f.contains(c)) continue;
+            if (f.tile == spaceTile) space.add(m.key(x, y));
+            if (tileDef(f.tile)?.difficult ?? false) hard.add(m.key(x, y));
+            break;
+          }
+        }
+      }
+    }
+    if (m.liquids.isNotEmpty) {
+      // 3×3 amostras por casa: quanto da casa está no líquido.
+      const s = TableMap.cell / 3;
+      final bodies = [for (final b in m.liquids) (b, b.bounds)];
+      for (var y = 0; y < m.height; y++) {
+        for (var x = 0; x < m.width; x++) {
+          final c = m.center(x, y);
+          final cellRect = Rect.fromCenter(center: c, width: TableMap.cell, height: TableMap.cell);
+          final hits = <String, int>{};
+          var total = 0;
+          for (var j = -1; j <= 1; j++) {
+            for (var i = -1; i <= 1; i++) {
+              final p = c + Offset(i * s, j * s);
+              for (final (b, r) in bodies.reversed) {
+                if (!r.overlaps(cellRect) || !b.contains(p)) continue;
+                hits[b.tile] = (hits[b.tile] ?? 0) + 1;
+                total++;
+                break;
+              }
+            }
+          }
+          if (total == 0) continue;
+          final k = m.key(x, y);
+          cover[k] = total / 9;
+          final top = hits.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+          liquidTile[k] = top;
+          final lv = tileDef(top)?.light ?? 0;
+          if (lv > 0 && total >= 3) glow[k] = lv;
+        }
+      }
+    }
+    final rampIndex = <int, List<(int, int)>>{};
+    for (var r = 0; r < m.ramps.length; r++) {
+      final cells = m.ramps[r].cells;
+      for (var i = 0; i < cells.length; i++) {
+        final (x, y) = cells[i];
+        if (!m.inside(x, y)) continue;
+        (rampIndex[m.key(x, y)] ??= []).add((r, i));
+      }
+    }
+    return CellInfo._(space, hard, cover, liquidTile, glow, rampIndex);
+  }
 }
 
 /// Faixa de luz de uma casa: "bright" (8–15), "dim" (1–7) ou "dark" (0).
@@ -790,8 +1141,12 @@ Set<int> litCells(TableMap map) {
 Set<int> visibleCells(TableMap map, Iterable<MapToken> viewers, {int maxRange = 60, Uint8List? light}) {
   final levels = map.ambient == Ambient.bright ? null : (light ?? lightLevels(map));
   final visible = <int>{};
+  final relief = map.hasRelief;
   for (final v in viewers) {
     final r = maxRange;
+    final lv = relief ? map.tokenLevel(v) : 0;
+    // Relevo só esconde algo de quem está perto do pé de um desnível.
+    final nearCliff = relief && _nearHigher(map, v.x, v.y, lv);
     for (var y = max(0, v.y - r); y <= min(map.height - 1, v.y + r); y++) {
       for (var x = max(0, v.x - r); x <= min(map.width - 1, v.x + r); x++) {
         final k = map.key(x, y);
@@ -802,9 +1157,40 @@ Set<int> visibleCells(TableMap map, Iterable<MapToken> viewers, {int maxRange = 
             (v.darkvision > 0 && near(v.darkvision)) ||
             near(1); // sempre se enxerga a casa ao lado
         if (!seenByLight) continue;
+        if (nearCliff && _cliffHides(map, v.x, v.y, lv, x, y)) continue;
         if (cellSeen(map, v.x, v.y, x, y)) visible.add(k);
       }
     }
   }
   return visible;
+}
+
+/// Há uma casa mais alta (até 7 casas: maior desnível possível) perto do token?
+bool _nearHigher(TableMap map, int x0, int y0, int level) {
+  for (var y = y0 - 7; y <= y0 + 7; y++) {
+    for (var x = x0 - 7; x <= x0 + 7; x++) {
+      if (!map.inside(x, y)) continue;
+      final e = map.topLevel(x, y);
+      if (e > level && max((x - x0).abs(), (y - y0).abs()) <= e - level) return true;
+    }
+  }
+  return false;
+}
+
+/// O relevo esconde (x,y) de quem está em (x0,y0) no nível [level]? A parede
+/// de relevo só tapa a visão de quem está perto dela, vendo de baixo para
+/// cima: um desnível de +1 tapa só da casa ao lado; +3, de até 3 casas.
+bool _cliffHides(TableMap map, int x0, int y0, int level, int x, int y) {
+  if (map.topLevel(x, y) <= level) return false;
+  final path = map.line(x0, y0, x, y);
+  for (var i = 1; i < path.length; i++) {
+    final p = path[i];
+    final e = map.topLevel(p.x, p.y);
+    if (e <= level) continue;
+    // Primeira casa mais alta no caminho: a beira do desnível.
+    final dist = max((p.x - x0).abs(), (p.y - y0).abs());
+    if (map.rampStep(path[i - 1].x, path[i - 1].y, p.x, p.y)) return false;
+    return dist <= e - level && map.topLevel(x, y) >= e;
+  }
+  return false;
 }

@@ -8,6 +8,7 @@ import '../widgets/hub_widgets.dart';
 import 'table_controller.dart';
 import 'table_view.dart' show ambientIcon;
 import 'tile_textures.dart';
+import '../widgets/color_wheel.dart';
 
 /// Editor de mapas do mestre (ícone de paleta): camadas de chão, muros e
 /// objetos com texturas, gerador aleatório, terreno especial em casas,
@@ -64,6 +65,16 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
     'curve': Icons.gesture,
     'door': Icons.door_front_door_outlined,
     'select': Icons.ads_click,
+    'river': Icons.water,
+    'ramp': Icons.stairs_outlined,
+  };
+
+  static const _layerIcons = {
+    EditLayer.floor: Icons.layers_outlined,
+    EditLayer.liquid: Icons.water_drop_outlined,
+    EditLayer.relief: Icons.terrain,
+    EditLayer.wall: Icons.fence,
+    EditLayer.object: Icons.door_front_door_outlined,
   };
 
   Widget _build(BuildContext context) {
@@ -86,15 +97,21 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
     final layer = ctl.layer;
     final tileLayer = switch (layer) {
       EditLayer.floor => TileLayer.floor,
+      EditLayer.liquid => TileLayer.liquid,
+      EditLayer.relief => TileLayer.relief,
       EditLayer.wall => TileLayer.wall,
       EditLayer.object => TileLayer.door,
     };
     final selectedTile = switch (layer) {
       EditLayer.floor => ctl.floorTile,
+      EditLayer.liquid => ctl.liquidTile,
+      EditLayer.relief => ctl.reliefTile,
       EditLayer.wall => ctl.wallTile,
       EditLayer.object => ctl.doorTile,
     };
-    final textures = tilesOf(tileLayer, gen: _genFilter).toList();
+    final genLayer = tileLayer == TileLayer.floor || tileLayer == TileLayer.wall || tileLayer == TileLayer.door;
+    final textures = tilesOf(tileLayer, gen: genLayer ? _genFilter : null).toList();
+    final areaLayer = layer == EditLayer.floor || layer == EditLayer.liquid || layer == EditLayer.relief;
 
     return ListView(
       padding: const EdgeInsets.all(12),
@@ -111,16 +128,15 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
         Text(s.t('editor.browserHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
         const SizedBox(height: 10),
         // ---------- Camadas
-        SegmentedButton<EditLayer>(
-          segments: [
-            ButtonSegment(value: EditLayer.floor, icon: const Icon(Icons.layers_outlined, size: 18), label: Text(s.t('editor.layer.floor'))),
-            ButtonSegment(value: EditLayer.wall, icon: const Icon(Icons.fence, size: 18), label: Text(s.t('editor.layer.wall'))),
-            ButtonSegment(value: EditLayer.object, icon: const Icon(Icons.door_front_door_outlined, size: 18), label: Text(s.t('editor.layer.object'))),
-          ],
-          selected: {layer},
-          emptySelectionAllowed: false,
-          onSelectionChanged: (v) => ctl.setLayer(v.first),
-        ),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final l in EditLayer.values)
+            ChoiceChip(
+              avatar: Icon(_layerIcons[l], size: 18),
+              label: Text(s.t('editor.layer.${l.name}')),
+              selected: layer == l,
+              onSelected: (_) => ctl.setLayer(l),
+            ),
+        ]),
         const SizedBox(height: 8),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final t in layerTools[layer]!)
@@ -141,7 +157,25 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
         ]),
         const SizedBox(height: 6),
         // ---------- Opções da ferramenta
-        if (layer == EditLayer.floor)
+        if (layer == EditLayer.relief) ...[
+          Text(s.t('editor.reliefLevel'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Wrap(spacing: 4, runSpacing: 4, children: [
+            for (final lv in const [-4, -3, -2, -1, 0, 1, 2, 3])
+              ChoiceChip(
+                label: Text(lv == -4 ? s.t('editor.relief.abyss') : (lv > 0 ? '+$lv' : '$lv')),
+                selected: ctl.reliefLevel == lv,
+                onSelected: (_) {
+                  ctl.reliefLevel = lv;
+                  if (!['brush', 'rect', 'circle', 'poly'].contains(ctl.shapeTool)) ctl.shapeTool = 'brush';
+                  ctl.setTool(TableTool.draw);
+                },
+              ),
+          ]),
+          Text(s.t('editor.reliefHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+          const SizedBox(height: 6),
+        ],
+        if (areaLayer)
           Row(children: [
             Text(s.t('editor.brush')),
             Expanded(
@@ -174,7 +208,7 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
               ),
             ),
           ),
-        if (layer != EditLayer.floor)
+        if (layer == EditLayer.wall || layer == EditLayer.object)
           Row(children: [
             Text(s.t('editor.thickness')),
             Expanded(
@@ -225,8 +259,8 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
           ),
         ],
         // ---------- Texturas
-        SectionTitle(s.t('editor.textures')),
-        Wrap(spacing: 4, runSpacing: 4, children: [
+        SectionTitle(s.t(layer == EditLayer.relief ? 'editor.cliffTextures' : 'editor.textures')),
+        if (genLayer) Wrap(spacing: 4, runSpacing: 4, children: [
           ChoiceChip(
             label: Text(s.t('editor.gen.all')),
             selected: _genFilter == null,
@@ -243,14 +277,23 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final t in textures)
             Tooltip(
-              message: '${t.name(pt)}${t.seeThrough ? ' · ${s.t('tile.tag.opaque')}' : ''}',
+              message: '${t.name(pt)}${t.seeThrough ? ' · ${s.t('tile.tag.opaque')}' : ''}'
+                  '${t.layer == TileLayer.relief ? ' · ${s.t(t.natural ? 'editor.cliffNatural' : 'editor.cliffStraight')}' : ''}'
+                  '${t.difficult ? ' · ${s.t('tile.tag.difficult')}' : ''}'
+                  '${t.light > 0 ? ' · ${s.t('editor.glow', {'n': '${t.light}'})}' : ''}',
               child: InkWell(
                 borderRadius: BorderRadius.circular(8),
                 onTap: () {
                   switch (layer) {
                     case EditLayer.floor:
                       ctl.floorTile = t.id;
-                      if (!['brush', 'rect', 'circle', 'poly'].contains(ctl.shapeTool)) ctl.shapeTool = 'brush';
+                      if (!['brush', 'line', 'rect', 'circle', 'poly'].contains(ctl.shapeTool)) ctl.shapeTool = 'brush';
+                    case EditLayer.liquid:
+                      ctl.liquidTile = t.id;
+                      if (ctl.shapeTool == 'erase') ctl.shapeTool = 'brush';
+                    case EditLayer.relief:
+                      ctl.reliefTile = t.id;
+                      if (ctl.shapeTool == 'erase') ctl.shapeTool = 'brush';
                     case EditLayer.wall:
                       ctl.wallTile = t.id;
                       if (ctl.shapeTool == 'erase') ctl.shapeTool = 'line';
@@ -268,7 +311,22 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
                         color: selectedTile == t.id ? HubColors.gold : Colors.transparent, width: 2),
                   ),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    TileSwatch(t.id, size: 52),
+                    Stack(children: [
+                      TileSwatch(t.id, size: 52, tint: m.tints[t.id]),
+                      if (t.layer == TileLayer.relief)
+                        Positioned(
+                          right: 2,
+                          bottom: 2,
+                          child: Icon(t.natural ? Icons.waves : Icons.horizontal_rule,
+                              size: 14, color: Colors.white, shadows: const [Shadow(blurRadius: 3)]),
+                        ),
+                      if (t.light > 0)
+                        const Positioned(
+                          left: 2,
+                          top: 2,
+                          child: Icon(Icons.wb_sunny, size: 13, color: Color(0xFFFFD27A), shadows: [Shadow(blurRadius: 3)]),
+                        ),
+                    ]),
                     SizedBox(
                       width: 56,
                       child: Text(t.name(pt),
@@ -282,6 +340,29 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
               ),
             ),
         ]),
+        // Tonalidade da textura escolhida (vale para o mapa todo).
+        if (selectedTile.isNotEmpty && selectedTile != spaceTile)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Wrap(spacing: 6, runSpacing: 6, children: [
+              OutlinedButton.icon(
+                icon: Icon(Icons.palette, color: m.tints[selectedTile] == null ? null : Color(m.tints[selectedTile]!).withValues(alpha: 1)),
+                label: Text(s.t('editor.tint')),
+                onPressed: () => _pickTint(context, selectedTile),
+              ),
+              if (m.tints.containsKey(selectedTile))
+                TextButton.icon(
+                  icon: const Icon(Icons.restart_alt),
+                  label: Text(s.t('editor.tintReset')),
+                  onPressed: () {
+                    ctl.pushUndo();
+                    m.tints.remove(selectedTile);
+                    m.layersChanged();
+                    ctl.save();
+                  },
+                ),
+            ]),
+          ),
         const SizedBox(height: 10),
         Row(children: [
           Expanded(
@@ -451,6 +532,47 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
     );
   }
 
+  /// Tonalidade da textura: roda de cores + força. Vale para o mapa todo.
+  Future<void> _pickTint(BuildContext context, String tileId) async {
+    final s = context.strings;
+    final ctl = controller;
+    final m = ctl.map;
+    final cur = m.tints[tileId];
+    var color = cur == null ? Color(tileDef(tileId)?.color ?? 0xFF888888) : Color(cur).withValues(alpha: 1);
+    var strength = cur == null ? 0.6 : Color(cur).a;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text('${s.t('editor.tint')} · ${tileDef(tileId)?.name(s.language == AppLanguage.pt) ?? tileId}'),
+          content: SizedBox(
+            width: 260,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              ColorWheel(color: color, onChanged: (c) => setLocal(() => color = c)),
+              Row(children: [
+                Text(s.t('editor.tintStrength')),
+                Expanded(child: Slider(value: strength, min: 0.1, max: 1, onChanged: (v) => setLocal(() => strength = v))),
+              ]),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: TileSwatch(tileId, size: 96, tint: color.withValues(alpha: strength).toARGB32()),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('common.cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('common.confirm'))),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    ctl.pushUndo();
+    m.tints[tileId] = color.withValues(alpha: strength).toARGB32();
+    m.layersChanged();
+    ctl.save();
+  }
+
   Future<void> _clearLayer(BuildContext context) async {
     final s = context.strings;
     final ctl = controller;
@@ -471,6 +593,13 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
     switch (ctl.layer) {
       case EditLayer.floor:
         m.floors.clear();
+      case EditLayer.liquid:
+        m.liquids.clear();
+      case EditLayer.relief:
+        m.elev = null;
+        m.cliffTiles.clear();
+        m.bridges.clear();
+        m.ramps.clear();
       case EditLayer.wall:
         m.walls.clear();
       case EditLayer.object:
@@ -519,98 +648,179 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
   Future<void> _editTile(BuildContext context, TileType? tile) async {
     final s = context.strings;
     final m = controller.map;
-    final name = TextEditingController(text: tile?.pt ?? '');
+    final namePt = TextEditingController(text: tile?.pt ?? '');
+    final nameEn = TextEditingController(text: tile?.en ?? '');
+    final tagField = TextEditingController();
     var color = tile?.color ?? 0xFF6B6B7A;
     var pattern = tile?.pattern ?? 'plain';
     final tags = {...?tile?.tags};
-    if (tags.isEmpty) tags.add('common');
-    const colors = [0xFF6B6B7A, 0xFF8C6239, 0xFF3E6B35, 0xFF2B5C8A, 0xFFC2A66B, 0xFF7A2E2E, 0xFF4B2E6B, 0xFF1A1A1A, 0xFFB7B7B7];
     const patterns = ['plain', 'bricks', 'planks', 'grass', 'water', 'dots', 'metal', 'steel', 'glass', 'lava', 'void'];
     // Luz emitida (tag luz:X).
     var light = tags.map((t) => RegExp(r'^(?:light|luz):(\d+)$').firstMatch(t)).whereType<RegExpMatch>().map((m) => int.parse(m[1]!)).firstOrNull ?? 0;
-    tags.removeWhere((t) => t.startsWith('light:') || t.startsWith('luz:'));
+    tags.removeWhere((t) => t.startsWith('light:') || t.startsWith('luz:') || t == 'common');
+    // Propriedades com regra no motor; o resto são tags e subtags livres (tag:subtag).
+    const props = ['difficult', 'solid', 'impassable', 'opaque', 'deadly'];
+    const propIcons = {
+      'difficult': Icons.hiking,
+      'solid': Icons.square,
+      'impassable': Icons.block,
+      'opaque': Icons.window,
+      'deadly': Icons.dangerous_outlined,
+    };
 
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setLocal) {
-        return AlertDialog(
-          title: Text(s.t(tile == null ? 'editor.newTile' : 'editor.editTile')),
-          content: SizedBox(
-            width: 380,
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              TextField(
-                controller: name,
-                decoration: InputDecoration(labelText: s.t('editor.tileName')),
-                onChanged: (_) => setLocal(() {}),
-              ),
-              const SizedBox(height: 12),
-              Wrap(spacing: 6, children: [
-                for (final c in colors)
-                  InkWell(
-                    onTap: () => setLocal(() => color = c),
-                    child: Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: Color(c),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: color == c ? HubColors.gold : Colors.white24, width: 2),
-                      ),
+        final free = tags.where((t) => !props.contains(t)).toList()..sort();
+        void addTag() {
+          final raw = tagField.text.trim().toLowerCase().replaceAll(' ', '_');
+          if (raw.isEmpty) return;
+          setLocal(() {
+            tags.add(raw);
+            tagField.clear();
+          });
+        }
+
+        return Dialog(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560, maxHeight: 720),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
+                color: HubColors.panelLight,
+                child: Row(children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: Color(color),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: HubColors.gold),
                     ),
+                    child: Icon(propIcons[props.where(tags.contains).firstOrNull] ?? Icons.grid_on, size: 18, color: Colors.white70),
                   ),
-              ]),
-              const SizedBox(height: 12),
-              DropdownButton<String>(
-                value: pattern,
-                isExpanded: true,
-                items: [for (final p in patterns) DropdownMenuItem(value: p, child: Text(s.t('editor.pattern.$p')))],
-                onChanged: (v) => setLocal(() => pattern = v!),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(s.t(tile == null ? 'editor.newTile' : 'editor.editTile'),
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  ),
+                  IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
+                ]),
               ),
-              const SizedBox(height: 8),
-              Text(s.t('editor.tags'), style: const TextStyle(color: HubColors.textMuted)),
-              Wrap(spacing: 6, children: [
-                for (final tag in tileTags)
-                  FilterChip(
-                    label: Text(s.t('tile.tag.$tag')),
-                    selected: tags.contains(tag),
-                    onSelected: (on) => setLocal(() {
-                      on ? tags.add(tag) : tags.remove(tag);
-                      // "Solo comum" exclui as outras; as outras excluem "comum".
-                      if (on && tag == 'common') tags.removeWhere((t) => t != 'common');
-                      if (on && tag != 'common') tags.remove('common');
-                      if (tags.isEmpty) tags.add('common');
-                    }),
-                  ),
-              ]),
-              const SizedBox(height: 8),
-              Row(children: [
-                const Icon(Icons.light_mode_outlined, size: 18, color: HubColors.gold),
-                const SizedBox(width: 6),
-                Text(s.t('editor.tileLight', {'n': '$light'})),
-                Expanded(
-                  child: Slider(
-                    value: light.toDouble(),
-                    max: 15,
-                    divisions: 15,
-                    label: '$light',
-                    onChanged: (v) => setLocal(() => light = v.round()),
-                  ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [
+                      Expanded(
+                        child: TextField(
+                          controller: namePt,
+                          decoration: InputDecoration(labelText: '${s.t('editor.tileName')} (PT)'),
+                          onChanged: (_) => setLocal(() {}),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: nameEn,
+                          decoration: InputDecoration(labelText: '${s.t('editor.tileName')} (EN)'),
+                        ),
+                      ),
+                    ]),
+                    const SizedBox(height: 14),
+                    SectionTitle(s.t('editor.tileLook')),
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      SizedBox(
+                        width: 170,
+                        child: ColorWheel(
+                          size: 150,
+                          color: Color(color),
+                          onChanged: (c) => setLocal(() => color = c.toARGB32()),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(s.t('editor.tilePattern'), style: const TextStyle(color: HubColors.textMuted)),
+                          DropdownButton<String>(
+                            value: pattern,
+                            isExpanded: true,
+                            items: [for (final p in patterns) DropdownMenuItem(value: p, child: Text(s.t('editor.pattern.$p')))],
+                            onChanged: (v) => setLocal(() => pattern = v!),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(children: [
+                            const Icon(Icons.light_mode_outlined, size: 18, color: HubColors.gold),
+                            const SizedBox(width: 6),
+                            Expanded(child: Text(s.t('editor.tileLight', {'n': '$light'}))),
+                          ]),
+                          Slider(
+                            value: light.toDouble(),
+                            max: 15,
+                            divisions: 15,
+                            label: '$light',
+                            onChanged: (v) => setLocal(() => light = v.round()),
+                          ),
+                          if (light > 0)
+                            Text(s.t('editor.tileLightHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+                        ]),
+                      ),
+                    ]),
+                    const SizedBox(height: 12),
+                    SectionTitle(s.t('editor.tileProps')),
+                    for (final prop in props)
+                      SwitchListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        secondary: Icon(propIcons[prop], color: prop == 'deadly' ? HubColors.ember : HubColors.gold),
+                        title: Text(s.t('tile.tag.$prop')),
+                        subtitle: Text(s.t('tile.hint.$prop'), style: const TextStyle(fontSize: 11)),
+                        value: tags.contains(prop),
+                        onChanged: (on) => setLocal(() => on ? tags.add(prop) : tags.remove(prop)),
+                      ),
+                    const SizedBox(height: 8),
+                    SectionTitle(s.t('editor.tileTags')),
+                    Text(s.t('editor.tileTagsHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+                    const SizedBox(height: 6),
+                    Wrap(spacing: 6, runSpacing: 6, children: [
+                      for (final t in free)
+                        InputChip(
+                          label: Text(t.contains(':') ? '${t.split(':').first} › ${t.split(':').skip(1).join(':')}' : t),
+                          onDeleted: () => setLocal(() => tags.remove(t)),
+                        ),
+                    ]),
+                    Row(children: [
+                      Expanded(
+                        child: TextField(
+                          controller: tagField,
+                          decoration: InputDecoration(hintText: s.t('editor.tileTagAdd')),
+                          onSubmitted: (_) => addTag(),
+                        ),
+                      ),
+                      IconButton(onPressed: addTag, icon: const Icon(Icons.add_circle_outline, color: HubColors.gold)),
+                    ]),
+                  ]),
                 ),
-              ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: Row(children: [
+                  if (tile != null)
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx, 'delete'),
+                      child: Text(s.t('saves.delete'), style: const TextStyle(color: HubColors.ember)),
+                    ),
+                  const Spacer(),
+                  TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.cancel'))),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: namePt.text.trim().isEmpty ? null : () => Navigator.pop(ctx, 'save'),
+                    child: Text(s.t('common.save')),
+                  ),
+                ]),
+              ),
             ]),
           ),
-          actions: [
-            if (tile != null)
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, 'delete'),
-                child: Text(s.t('saves.delete'), style: const TextStyle(color: HubColors.ember)),
-              ),
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.cancel'))),
-            FilledButton(
-              onPressed: name.text.trim().isEmpty ? null : () => Navigator.pop(ctx, 'save'),
-              child: Text(s.t('common.save')),
-            ),
-          ],
         );
       }),
     );
@@ -619,8 +829,10 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
     if (result == 'delete') {
       m.tiles.removeWhere((_, v) => v == tile!.id);
     } else {
-      final t = TileType(tile?.id ?? 'custom_${TableMap.newId()}', name.text.trim(), name.text.trim(), color,
-          tags: {...tags, if (light > 0) 'luz:$light'}, pattern: pattern, custom: true);
+      final pt = namePt.text.trim();
+      final en = nameEn.text.trim().isEmpty ? pt : nameEn.text.trim();
+      final t = TileType(tile?.id ?? 'custom_${TableMap.newId()}', pt, en, color,
+          tags: {if (tags.isEmpty) 'common', ...tags, if (light > 0) 'luz:$light'}, pattern: pattern, custom: true);
       m.customTiles.add(t);
       controller.paint = t.id;
       controller.tool = TableTool.paint;

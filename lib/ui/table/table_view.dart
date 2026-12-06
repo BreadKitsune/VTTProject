@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryMouseButton;
+import 'package:flutter/gestures.dart' show PointerDeviceKind, kPrimaryMouseButton, kSecondaryMouseButton, kMiddleMouseButton;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -18,11 +18,13 @@ import '../../games/bestiary.dart';
 import '../../table/table_map.dart';
 import '../bestiary_panel.dart';
 import '../theme.dart';
+import 'liquid_layer.dart';
 import 'map_draw.dart';
 import 'space_backdrop.dart';
 import 'table_controller.dart';
 import 'table_painter.dart';
 import 'tile_textures.dart';
+import 'ping_layer.dart';
 import 'turn_banner.dart';
 import '../widgets/turn_clock.dart';
 
@@ -74,6 +76,14 @@ class _TableViewState extends State<TableView> {
   String? _notifiedToken;
   final _transform = TransformationController();
   final _roller = DiceRoller();
+
+  // Régua (botão da barra ou Alt) e seleção múltipla do mestre.
+  bool _altDown = false;
+  Point<int>? _rulerFrom, _rulerTo;
+  final Set<String> _multi = {};
+  Offset? _boxA, _boxB;
+  bool get _rulerOn => ctl.ruler || _altDown;
+  bool get _toolActive => widget.isDm && ctl.tool != TableTool.move;
 
   // Arrasto de token.
   String? _dragToken;
@@ -147,7 +157,7 @@ class _TableViewState extends State<TableView> {
       _pathTimer = Timer(Duration(milliseconds: wait), () {
         if (!mounted) return;
         void step() {
-          if (mounted && widget.mode == TableMode.exploration && _dragToken == null) _stepPaths();
+          if (mounted && widget.mode == TableMode.exploration && _dragToken == null && !TurnClock.paused) _stepPaths();
         }
 
         step();
@@ -160,6 +170,7 @@ class _TableViewState extends State<TableView> {
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
     _pathTimer?.cancel();
+    _pingTimer?.cancel();
     ctl.removeListener(_onController);
     _draw.dispose();
     super.dispose();
@@ -168,6 +179,23 @@ class _TableViewState extends State<TableView> {
   /// Ctrl+C copia o token selecionado; Ctrl+V cola na casa mais próxima do
   /// mouse. Só o mestre, e nunca enquanto digita num campo de texto.
   bool _onKey(KeyEvent event) {
+    // Alt segurado: régua de distância (todos).
+    if (mounted &&
+        (event.logicalKey == LogicalKeyboardKey.altLeft || event.logicalKey == LogicalKeyboardKey.altRight)) {
+      final down = event is! KeyUpEvent;
+      if (down != _altDown) {
+        setState(() {
+          _altDown = down;
+          if (down) {
+            _rulerFrom = _hover == null ? null : _cellAt(_hover!);
+            _rulerTo = _rulerFrom;
+          } else if (!ctl.ruler) {
+            _rulerFrom = _rulerTo = null;
+          }
+        });
+      }
+      return false;
+    }
     if (!widget.isDm || event is! KeyDownEvent || !mounted) return false;
     final kb = HardwareKeyboard.instance;
     if (!kb.isControlPressed && !kb.isMetaPressed) return false;
@@ -367,7 +395,7 @@ class _TableViewState extends State<TableView> {
 
   Point<int> _cellAt(Offset local) => map.cellAt(local);
 
-  bool get _editing => widget.isDm && ctl.tool != TableTool.move;
+  bool get _editing => widget.isDm && (ctl.tool != TableTool.move || ctl.editMode);
 
   void _applyTool(Offset local) {
     final c = _cellAt(local);
@@ -378,7 +406,10 @@ class _TableViewState extends State<TableView> {
     if (!_editing) {
       final door = map.doorAt(local, tol: 16);
       if (door != null && _useDoor(door)) return;
-      setState(() => _selectedToken = null);
+      setState(() {
+        _selectedToken = null;
+        _multi.clear();
+      });
       return;
     }
     if (!map.inside(c.x, c.y)) return;
@@ -603,10 +634,115 @@ class _TableViewState extends State<TableView> {
     final f = t.footprint;
     for (var dy = 0; dy < f; dy++) {
       for (var dx = 0; dx < f; dx++) {
-        if (!map.canEnter(x + dx, y + dy, translucent: _translucent(t), size: t.sizeCategory)) return false;
+        if (!map.canEnter(x + dx, y + dy, translucent: _translucent(t), size: t.sizeCategory, fly: t.fly)) return false;
       }
     }
     return true;
+  }
+
+  /// Metade ou mais das casas do token em (x,y) são abismo ou tile de morte?
+  bool _deadlyUnder(MapToken t, int x, int y) {
+    final f = t.footprint;
+    var n = 0;
+    for (var dy = 0; dy < f; dy++) {
+      for (var dx = 0; dx < f; dx++) {
+        if (map.inside(x + dx, y + dy) && map.deadlyAt(x + dx, y + dy)) n++;
+      }
+    }
+    return n * 2 >= f * f;
+  }
+
+  /// Empurrado (pelo mestre) para abismo ou tile de morte sem voar: cai. A
+  /// criatura vai a 0 PV; o personagem de jogador morre na hora.
+  void _fallCheck(MapToken t) {
+    if (t.fly || !_deadlyUnder(t, t.x, t.y)) return;
+    final c = _characterOf(t);
+    final e = widget.engine;
+    if (c != null) {
+      final before = c.hp;
+      c.tempHp = 0;
+      c.hp = 0;
+      e.onHpChanged(c, before);
+      if (_isPlayerToken(t)) {
+        if (e.usesDying) {
+          e.setConditionValue(c, 'dying', e.dyingLimit(c));
+        } else {
+          c.deathFailures = 3;
+        }
+      }
+    } else if (t.creature != null) {
+      t.creature!['hpNow'] = 0;
+    } else {
+      return;
+    }
+    widget.onLog({'label': t.name, 'expr': context.tr('table.fell'), 'total': '☠', 'detail': ''});
+  }
+
+  /// Custo do movimento em casas: distância + terreno difícil (quem voa não
+  /// paga o terreno).
+  int _moveCost(MapToken t, Point<int> cell) =>
+      _squares(Point(t.x, t.y), cell) + (t.fly ? 0 : map.difficultExtra(t.x, t.y, cell.x, cell.y, footprint: t.footprint));
+
+  /// Tenta mover o token para [cell] seguindo as regras (muros, relevo,
+  /// movimento do turno). Com as trapaças do mestre, vai para qualquer casa
+  /// do mapa sem gastar nada. Devolve se o token andou.
+  bool _tryMove(MapToken t, Point<int> cell, {bool quiet = false}) {
+    if (cell == Point(t.x, t.y)) return false;
+    final f = t.footprint;
+    void say(String key, [Map<String, String>? args]) {
+      if (quiet) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr(key, args ?? const {})), duration: const Duration(seconds: 2)),
+      );
+    }
+
+    if (widget.isDm && ctl.cheats) {
+      if (!map.inside(cell.x, cell.y) || !map.inside(cell.x + f - 1, cell.y + f - 1)) return false;
+      t.x = cell.x;
+      t.y = cell.y;
+      t.elev = null;
+      _fallCheck(t);
+      return true;
+    }
+    final ghost = _translucent(t);
+    final level = _fits(t, cell.x, cell.y)
+        ? map.walkLevel(t.x, t.y, cell.x, cell.y,
+            translucent: ghost, size: t.sizeCategory, level: map.tokenLevel(t), fly: t.fly)
+        : null;
+    var ok = level != null;
+    // Jogador não pula no abismo sozinho.
+    if (ok && !widget.isDm && !t.fly && _deadlyUnder(t, cell.x, cell.y)) ok = false;
+    // Turnos/combate: a ficha gasta o movimento do turno.
+    final mover = _characterOf(t);
+    final creatureMove = widget.mode != TableMode.exploration && _isCreature(t) && _inTurnOrder(t);
+    final budgeted = widget.mode != TableMode.exploration &&
+        ((mover != null && _isPlayerToken(t) && !_outsideCombat(t)) || creatureMove);
+    final walked = _moveCost(t, cell);
+    final left = mover != null && !creatureMove
+        ? (mover.actionsUsed['moveLeft'] ?? 0)
+        : ((_creatureUsed(t)['moveLeft'] as num?)?.toInt() ?? 0);
+    if (ok && creatureMove && !_turnActive(t)) {
+      ok = false;
+      say('turn.notYours');
+    } else if (ok && budgeted && walked > left) {
+      ok = false;
+      say('turn.noMovement', {'n': '$left'});
+    } else if (ok && budgeted) {
+      if (mover != null && !creatureMove) {
+        mover.actionsUsed['moveLeft'] = left - walked;
+      } else {
+        _creatureUsed(t)['moveLeft'] = left - walked;
+      }
+    }
+    if (ok) {
+      t.x = cell.x;
+      t.y = cell.y;
+      t.elev = level;
+      if (widget.isDm) _fallCheck(t);
+    } else if (!budgeted) {
+      say('table.blocked');
+    }
+    return ok;
   }
 
   /// Ficha arrastada da barra lateral: cria (ou move) o token do personagem.
@@ -664,6 +800,8 @@ class _TableViewState extends State<TableView> {
   }
 
   void _selectToken(MapToken t) {
+    // Clicar num token fora do grupo desfaz a seleção múltipla.
+    if (!_multi.contains(t.id)) _multi.clear();
     setState(() => _selectedToken = t.id);
     if (t.characterId != null) widget.onSelectCharacter(t.characterId);
   }
@@ -1295,6 +1433,145 @@ class _TableViewState extends State<TableView> {
     setState(() => _targetPick = t.id);
   }
 
+  // ---------------------------------------------------------- Régua e alerta
+
+  bool get _mobile => Platform.isAndroid || Platform.isIOS;
+
+  /// Régua livre: distância em casas (pela regra de diagonal do sistema).
+  Widget _measure(TableMap m) {
+    final a = _rulerFrom!, b = _rulerTo!;
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: CustomPaint(
+          painter: RulerPainter(
+            from: m.center(a.x, a.y),
+            to: m.center(b.x, b.y),
+            label: _distanceLabel(_squares(a, b)),
+            overLimit: false,
+            below: m.center(b.x, b.y).dy - 60 < _transform.toScene(Offset.zero).dy,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Marca a casa para todos (círculos e um pino por ~3 s).
+  void _ping(Point<int> c) {
+    if (!map.inside(c.x, c.y)) return;
+    final settings = AppSettingsScope.of(context);
+    ctl.onPing?.call({
+      'id': TableMap.newId(),
+      'mapId': map.id,
+      'x': c.x,
+      'y': c.y,
+      'color': settings.pingColor,
+      'by': widget.playerName,
+      'at': DateTime.now().millisecondsSinceEpoch,
+    });
+  }
+
+  /// Primeira vez (no relógio local) que cada alerta apareceu aqui.
+  final Map<String, DateTime> _pingSeen = {};
+  Timer? _pingTimer;
+
+  List<PingInfo> _activePings(TableMap m) {
+    final now = DateTime.now();
+    final out = <PingInfo>[];
+    for (final p in ((widget.campaign['pings'] as List?) ?? const []).whereType<Map>()) {
+      if (p['mapId'] != m.id) continue;
+      final id = '${p['id']}';
+      final at = DateTime.fromMillisecondsSinceEpoch((p['at'] as num?)?.toInt() ?? 0);
+      final seen = _pingSeen.putIfAbsent(id, () {
+        // Alerta novo: um redesenho depois que ele acaba tira as setas.
+        _pingTimer?.cancel();
+        _pingTimer = Timer(PingInfo.duration + const Duration(milliseconds: 100), () {
+          if (mounted) setState(() {});
+        });
+        return now.difference(at).inSeconds.abs() > 10 ? DateTime(2000) : now;
+      });
+      if (now.difference(seen) > PingInfo.duration) continue;
+      out.add(PingInfo(id, Point((p['x'] as num).toInt(), (p['y'] as num).toInt()),
+          Color((p['color'] as num?)?.toInt() ?? 0xFFFFD54F), seen));
+    }
+    if (_pingSeen.length > 100) _pingSeen.removeWhere((_, v) => now.difference(v) > const Duration(minutes: 1));
+    return out;
+  }
+
+  List<Widget> _pingMarkers(TableMap m) => [
+        for (final p in _activePings(m))
+          Positioned(
+            key: ValueKey('ping-${p.id}'),
+            left: m.center(p.cell.x, p.cell.y).dx - 60,
+            top: m.center(p.cell.x, p.cell.y).dy - 60,
+            width: 120,
+            height: 120,
+            child: IgnorePointer(child: PingMarker(color: p.color, start: p.seen)),
+          ),
+      ];
+
+  // ---------------------------------------------------------- Seleção múltipla
+
+  /// Mestre, mouse: arrastar com o botão esquerdo no vazio desenha uma caixa
+  /// (como num RTS) e seleciona os tokens que não são de jogador. Botão
+  /// direito ou do meio arrasta a vista.
+  void _boxDown(PointerDownEvent e) {
+    if (e.kind != PointerDeviceKind.mouse) return;
+    if ((e.buttons & (kSecondaryMouseButton | kMiddleMouseButton)) != 0) return;
+    if (!widget.isDm || _editing || _rulerOn || ctl.targeting != null || e.buttons != kPrimaryMouseButton) return;
+    final c = _cellAt(e.localPosition);
+    final onToken = map.tokens.any((t) =>
+        c.x >= t.x && c.y >= t.y && c.x < t.x + t.footprint && c.y < t.y + t.footprint && _tokenShown(t, _visCache));
+    if (onToken) return;
+    setState(() {
+      _boxA = e.localPosition;
+      _boxB = null;
+    });
+  }
+
+  void _boxMove(PointerMoveEvent e) {
+    if (e.kind == PointerDeviceKind.mouse && (e.buttons & (kSecondaryMouseButton | kMiddleMouseButton)) != 0) {
+      // Arrastar a vista com o botão direito/meio.
+      _transform.value = _transform.value.clone()..translateByDouble(e.localDelta.dx, e.localDelta.dy, 0, 1);
+      return;
+    }
+    if (_boxA == null) return;
+    if (_boxB == null && (e.localPosition - _boxA!).distance < 6) return;
+    setState(() => _boxB = e.localPosition);
+  }
+
+  void _boxUp() {
+    final a = _boxA, b = _boxB;
+    if (a == null) return;
+    setState(() {
+      _boxA = _boxB = null;
+      if (b == null) return;
+      final r = Rect.fromPoints(a, b);
+      _multi
+        ..clear()
+        ..addAll(map.tokens.where((t) {
+          if (_isPlayerToken(t) || !_tokenShown(t, _visCache)) return false;
+          final f = t.footprint;
+          final mid = (map.center(t.x, t.y) + map.center(t.x + f - 1, t.y + f - 1)) / 2;
+          return r.contains(mid);
+        }).map((t) => t.id));
+      // Grupo não usa a hotbar: nada fica selecionado sozinho.
+      _selectedToken = null;
+    });
+  }
+
+  /// Arrastou um token do grupo: os outros vão junto, na mesma formação.
+  void _moveGroup(MapToken leader, int dx, int dy) {
+    if (dx == 0 && dy == 0) return;
+    final others = map.tokens.where((t) => t.id != leader.id && _multi.contains(t.id)).toList()
+      // Quem está na frente anda primeiro (não tropeça no grupo).
+      ..sort((a, b) => ((b.x - a.x) * dx + (b.y - a.y) * dy).compareTo(0));
+    for (final t in others) {
+      final target = Point(t.x + dx, t.y + dy);
+      final busy = map.tokens.any((o) => o.id != t.id && o.x == target.x && o.y == target.y);
+      if (!busy) _tryMove(t, target, quiet: true);
+    }
+  }
+
   /// Algum sólido entre quem age e a casa [to]? (as pontas não contam)
   bool _sightBlocked(Point<int> to) {
     final a = _actorToken;
@@ -1396,7 +1673,7 @@ class _TableViewState extends State<TableView> {
     }
     final order = ((_combat['order'] as List?) ?? const []).whereType<Map>().toList();
     final drawing = widget.isDm && ctl.tool == TableTool.draw;
-    final painting = _editing && ctl.tool != TableTool.light && !drawing;
+    final painting = _toolActive && ctl.tool != TableTool.light && !drawing;
     if (widget.isDm && widget.mode != TableMode.exploration && order.isNotEmpty && !_fallenQueued) {
       _fallenQueued = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1443,15 +1720,24 @@ class _TableViewState extends State<TableView> {
                     minScale: 0.25,
                     maxScale: 3,
                     boundaryMargin: const EdgeInsets.all(400),
-                    panEnabled: !_editing && _dragToken == null,
+                    panEnabled: !_toolActive && _dragToken == null && !_rulerOn && _boxA == null,
                     child: SizedBox(
                       key: _mapKey,
                       width: m.pixelSize.width,
                       height: m.pixelSize.height,
-                      child: MouseRegion(
+                      child: Listener(
+                        onPointerDown: _boxDown,
+                        onPointerMove: _boxMove,
+                        onPointerUp: (_) => _boxUp(),
+                        onPointerCancel: (_) => setState(() => _boxA = _boxB = null),
+                        child: MouseRegion(
                         onHover: (e) {
                           _hover = e.localPosition;
                           if (drawing) _draw.hoverAt(e.localPosition);
+                          if (_altDown) {
+                            final c = _cellAt(e.localPosition);
+                            if (c != _rulerTo) setState(() => _rulerTo = c);
+                          }
                         },
                         child: DragTarget<Object>(
                           onWillAcceptWithDetails: (d) =>
@@ -1474,20 +1760,31 @@ class _TableViewState extends State<TableView> {
                                   onPanUpdate: painting ? (d) => _applyTool(d.localPosition) : null,
                                   onPanEnd: painting ? (_) => ctl.save() : null,
                                   // Camada própria: arrastar tokens não redesenha o mapa.
-                                  child: RepaintBoundary(
-                                    child: CustomPaint(
-                                      painter: TablePainter(
-                                        version: ctl.version,
-                                        map: m,
-                                        visible: visible,
-                                        playerView: _playerView,
-                                        showLights: !_playerView,
-                                        light: light,
-                                        sightPolys: visible == null ? null : _visPolys,
-                                        dm: widget.isDm && !_playerView,
-                                      ),
-                                    ),
-                                  ),
+                                  // Com líquidos: chão embaixo, líquidos animados no meio
+                                  // (camada própria) e relevo/muros/névoa por cima.
+                                  child: Stack(fit: StackFit.expand, children: [
+                                    for (final part in m.liquids.isEmpty
+                                        ? const [TablePart.all]
+                                        : const [TablePart.base, null, TablePart.top])
+                                      if (part == null)
+                                        LiquidLayer(map: m, version: ctl.version)
+                                      else
+                                        RepaintBoundary(
+                                          child: CustomPaint(
+                                            painter: TablePainter(
+                                              version: ctl.version,
+                                              map: m,
+                                              visible: part == TablePart.base ? null : visible,
+                                              playerView: _playerView,
+                                              showLights: !_playerView,
+                                              light: part == TablePart.base ? null : light,
+                                              sightPolys: visible == null || part == TablePart.base ? null : _visPolys,
+                                              dm: widget.isDm && !_playerView,
+                                              part: part,
+                                            ),
+                                          ),
+                                        ),
+                                  ]),
                                 ),
                               ),
                               if (widget.isDm && !ctl.playerView && selected != null && selected.path.isNotEmpty)
@@ -1518,6 +1815,38 @@ class _TableViewState extends State<TableView> {
                                 for (final t in m.tokens.where((t) => t.id == _targetPick)) _chanceLabel(t),
                               ..._floats(m),
                               if (_dragToken != null && _dragStart != null && _dragPos != null) _ruler(m),
+                              ..._pingMarkers(m),
+                              if (_rulerFrom != null && _rulerTo != null && _rulerOn) _measure(m),
+                              if (_boxA != null && _boxB != null)
+                                Positioned.fromRect(
+                                  rect: Rect.fromPoints(_boxA!, _boxB!),
+                                  child: IgnorePointer(
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: HubColors.gold.withValues(alpha: 0.08),
+                                        border: Border.all(color: HubColors.gold, width: 1.5),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              // Régua: arrastar mede; clique (toque duplo no celular) marca o ponto para todos.
+                              if (_rulerOn && !drawing)
+                                Positioned.fill(
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTapUp: _mobile ? null : (d) => _ping(_cellAt(d.localPosition)),
+                                    onDoubleTapDown: _mobile ? (d) => _ping(_cellAt(d.localPosition)) : null,
+                                    onDoubleTap: _mobile ? () {} : null,
+                                    onPanStart: (d) => setState(() {
+                                      _rulerFrom = _cellAt(d.localPosition);
+                                      _rulerTo = _rulerFrom;
+                                    }),
+                                    onPanUpdate: (d) {
+                                      final c = _cellAt(d.localPosition);
+                                      if (c != _rulerTo) setState(() => _rulerTo = c);
+                                    },
+                                  ),
+                                ),
                               // Editor por camadas: por cima de tudo (tokens não pegam o toque).
                               if (drawing)
                                 Positioned.fill(
@@ -1553,9 +1882,19 @@ class _TableViewState extends State<TableView> {
                           ),
                         ),
                       ),
+                      ),
                     ),
                   ),
                 ),
+                if (_activePings(m).isNotEmpty)
+                  Positioned.fill(
+                    child: PingArrows(
+                      pings: _activePings(m),
+                      map: m,
+                      transform: _transform,
+                      hidden: (c) => visible != null && !visible.contains(m.key(c.x, c.y)),
+                    ),
+                  ),
                 if (widget.mode != TableMode.exploration && order.isNotEmpty)
                   Positioned(left: 8, top: 8, child: _initiativePanel(s, order)),
                 // Relógio de turnos sempre à vista: o mestre em todos os modos;
@@ -1725,7 +2064,7 @@ class _TableViewState extends State<TableView> {
 
   Widget _token(MapToken t) {
     final c = _characterOf(t);
-    final selected = t.id == _selectedToken;
+    final selected = t.id == _selectedToken || _multi.contains(t.id);
     final dragging = t.id == _dragToken;
     final cr = t.creature;
     final hp = c != null
@@ -1798,6 +2137,8 @@ class _TableViewState extends State<TableView> {
       // Camada própria por token: arrastar um token (ou mudar outro) não
       // redesenha os outros, que reaproveitam a imagem já pronta.
       child: RepaintBoundary(
+        child: IgnorePointer(
+        ignoring: ctl.editMode,
         child: Opacity(
         opacity: t.hidden || _translucent(t) ? 0.5 : 1,
         child: Tooltip(
@@ -1821,44 +2162,9 @@ class _TableViewState extends State<TableView> {
                 ? (_) {
                     // Casa de referência (canto superior esquerdo) para tokens grandes.
                     final cell = _cellAt(_dragPos! - Offset((f - 1) * cellSize / 2, (f - 1) * cellSize / 2));
-                    final ghost = _translucent(t);
-                    var ok = _fits(t, cell.x, cell.y) && map.pathClear(t.x, t.y, cell.x, cell.y, translucent: ghost, size: t.sizeCategory);
-                    // Turnos/combate: a ficha gasta o movimento do turno.
-                    final mover = _characterOf(t);
-                    final creatureMove = widget.mode != TableMode.exploration && _isCreature(t) && _inTurnOrder(t);
-                    final budgeted = widget.mode != TableMode.exploration &&
-                        ((mover != null && _isPlayerToken(t) && !_outsideCombat(t)) || creatureMove);
-                    final walked = map.distance(t.x, t.y, cell.x, cell.y);
-                    final left = mover != null && !creatureMove
-                        ? (mover.actionsUsed['moveLeft'] ?? 0)
-                        : ((_creatureUsed(t)['moveLeft'] as num?)?.toInt() ?? 0);
-                    if (ok && creatureMove && !_turnActive(t)) {
-                      ok = false;
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                        content: Text(context.tr('turn.notYours')),
-                        duration: const Duration(seconds: 2),
-                      ));
-                    } else if (ok && budgeted && walked > left) {
-                      ok = false;
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                        content: Text(context.tr('turn.noMovement', {'n': '$left'})),
-                        duration: const Duration(seconds: 2),
-                      ));
-                    } else if (ok && budgeted) {
-                      if (mover != null && !creatureMove) {
-                        mover.actionsUsed['moveLeft'] = left - walked;
-                      } else {
-                        _creatureUsed(t)['moveLeft'] = left - walked;
-                      }
-                    }
-                    if (ok) {
-                      t.x = cell.x;
-                      t.y = cell.y;
-                    } else if (cell != Point(t.x, t.y) && !budgeted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(context.tr('table.blocked')), duration: const Duration(seconds: 2)),
-                      );
-                    }
+                    final from = Point(t.x, t.y);
+                    final ok = _tryMove(t, cell);
+                    if (ok && _multi.contains(t.id)) _moveGroup(t, t.x - from.x, t.y - from.y);
                     setState(() {
                       _dragToken = null;
                       _dragStart = null;
@@ -1973,19 +2279,24 @@ class _TableViewState extends State<TableView> {
         ),
       ),
       ),
+      ),
     );
   }
 
   Widget _ruler(TableMap m) {
     final start = _dragStart!;
     final cell = _cellAt(_dragPos!);
-    final squares = _squares(start, cell);
     final t = m.tokens.firstWhere((t) => t.id == _dragToken);
     final ghost = _translucent(t);
-    final blocked =
-        !m.canEnter(cell.x, cell.y, translucent: ghost, size: t.sizeCategory) ||
-        !m.pathClear(start.x, start.y, cell.x, cell.y, translucent: ghost, size: t.sizeCategory);
-    final limit = widget.mode == TableMode.exploration ? null : _speedSquares(t);
+    final cheat = widget.isDm && ctl.cheats;
+    final blocked = !cheat &&
+        (!_fits(t, cell.x, cell.y) ||
+            m.walkLevel(start.x, start.y, cell.x, cell.y,
+                    translucent: ghost, size: t.sizeCategory, level: m.tokenLevel(t), fly: t.fly) ==
+                null);
+    // Terreno difícil conta em dobro (rótulo mostra o custo real).
+    final squares = cheat ? _squares(start, cell) : _moveCost(t, cell);
+    final limit = widget.mode == TableMode.exploration || cheat ? null : _speedSquares(t);
     final over = blocked || (limit != null && squares > limit);
     final label = blocked
         ? '✕ ${_distanceLabel(squares)}'
@@ -2347,6 +2658,22 @@ class _TableViewState extends State<TableView> {
                   t.translucent = true;
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('table.blocked'))));
                   return;
+                }
+                ctl.save();
+              },
+            ),
+            SwitchListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(s.t('table.fly'), style: const TextStyle(fontSize: 12)),
+              subtitle: Text(s.t('table.flyHint'), style: const TextStyle(fontSize: 10)),
+              value: t.fly,
+              onChanged: (v) {
+                t.fly = v;
+                // Ao pousar: no nível de cima da casa; sobre o abismo, cai.
+                if (!v) {
+                  t.elev = null;
+                  _fallCheck(t);
                 }
                 ctl.save();
               },

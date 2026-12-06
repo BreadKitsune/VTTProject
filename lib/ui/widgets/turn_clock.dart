@@ -48,9 +48,22 @@ class TurnClock extends StatelessWidget {
   /// Duração de uma volta (um turno de exploração).
   static const period = Duration(seconds: 6);
 
+  static bool _paused = false;
+  static double _frozen = 0;
+
+  /// Tempo parado (mestre no modo de edição): o relógio congela, as
+  /// patrulhas e a volta das ações da exploração esperam.
+  static bool get paused => _paused;
+  static set paused(bool v) {
+    if (v == _paused) return;
+    if (v) _frozen = phase();
+    _paused = v;
+  }
+
   /// Fração da volta atual pelo relógio do sistema (0 a 1).
-  static double phase() =>
-      (DateTime.now().millisecondsSinceEpoch % period.inMilliseconds) / period.inMilliseconds;
+  static double phase() => _paused
+      ? _frozen
+      : (DateTime.now().millisecondsSinceEpoch % period.inMilliseconds) / period.inMilliseconds;
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +76,9 @@ class TurnClock extends StatelessWidget {
     final mine = current != null && characterName != null && '${current['name']}' == characterName;
     final small = size < 80;
     return Tooltip(
-      message: explore
+      message: _paused
+          ? s.t('clock.paused')
+          : explore
           ? s.t('clock.exploreHint')
           : s.t('clock.combatHint', {'round': '$round', 'name': '${current?['name'] ?? '—'}'}),
       child: RepaintBoundary(
@@ -79,7 +94,7 @@ class TurnClock extends StatelessWidget {
             ),
             child: Center(
               child: explore
-                  ? Icon(Icons.explore, color: HubColors.gold, size: size * 0.3)
+                  ? Icon(_paused ? Icons.pause : Icons.explore, color: HubColors.gold, size: size * 0.3)
                   : Padding(
                       padding: EdgeInsets.all(size * 0.2),
                       child: Column(mainAxisSize: MainAxisSize.min, children: [

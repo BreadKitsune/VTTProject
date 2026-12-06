@@ -28,14 +28,14 @@ void main() {
     expect(m.blocksSight(3, 0), isFalse); // mas não a visão
   });
 
-  test('lava emite luz 8; penumbra no mínimo 7; claro é 15', () {
+  test('lava emite luz 10 (sempre clara no centro); penumbra no mínimo 7; claro é 15', () {
     final m = TableMap(id: 'm', name: 'm', width: 12, height: 1)..ambient = Ambient.dark;
     m.tiles[m.key(0, 0)] = 'lava';
-    expect(tileById('lava')!.light, 8);
+    expect(tileById('lava')!.light, 10);
     expect(tileById('lava')!.difficult, isTrue);
     final l = lightLevels(m);
-    expect(l[m.key(0, 0)], 8);
-    expect(l[m.key(3, 0)], 5);
+    expect(l[m.key(0, 0)], 15);
+    expect(l[m.key(3, 0)], 7);
     m.ambient = Ambient.dim;
     expect(lightLevels(m)[m.key(11, 0)], 7);
     m.ambient = Ambient.bright;

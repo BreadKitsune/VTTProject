@@ -10,11 +10,13 @@ import '../../table/table_map.dart';
 enum TableTool { move, paint, erase, light, draw }
 
 /// Camada do editor de mapas (paleta).
-enum EditLayer { floor, wall, object }
+enum EditLayer { floor, liquid, relief, wall, object }
 
 /// Ferramentas de cada camada.
 const layerTools = {
   EditLayer.floor: ['brush', 'line', 'rect', 'circle', 'poly', 'erase'],
+  EditLayer.liquid: ['brush', 'river', 'rect', 'circle', 'poly', 'erase'],
+  EditLayer.relief: ['brush', 'rect', 'circle', 'poly', 'ramp', 'erase'],
   EditLayer.wall: ['line', 'rect', 'circle', 'poly', 'curve', 'erase'],
   EditLayer.object: ['door', 'select', 'erase'],
 };
@@ -51,6 +53,26 @@ class TableController extends ChangeNotifier {
   String floorTile = 'floor/green_grass';
   String wallTile = 'wall/stone_brick';
   String doorTile = 'door/wooden';
+  String liquidTile = 'liquid/shallow_water';
+  String reliefTile = 'relief/rock';
+
+  /// Relevo pintado agora (-3 a +3; -4 = abismo).
+  int reliefLevel = 0;
+
+  /// Trapaças do mestre: mover tokens para qualquer lugar sem gastar
+  /// movimento nem turno (empurrões, magias). Empurrado para abismo ou
+  /// tile de morte, o token cai.
+  bool cheats = false;
+
+  /// Modo de edição (editor de mapas aberto): o mestre não mexe nos tokens
+  /// e o tempo da mesa fica parado.
+  bool editMode = false;
+
+  /// Régua de distância ligada pelo botão da barra lateral (ou Alt segurado).
+  bool ruler = false;
+
+  /// Alerta num ponto do mapa (régua): a tela da campanha manda para todos.
+  void Function(Map<String, dynamic> ping)? onPing;
 
   /// Raio do pincel em pixels do mapa (24 = meia casa).
   double brush = 24;
@@ -73,11 +95,7 @@ class TableController extends ChangeNotifier {
   /// Guarda o estado das camadas antes de uma mudança.
   void pushUndo() {
     final m = map;
-    _undo.add((m.id, jsonEncode({
-      'floors': m.floors.map((f) => f.toJson()).toList(),
-      'walls': m.walls.map((w) => w.toJson()).toList(),
-      'doors': m.doors.map((d) => d.toJson()).toList(),
-    })));
+    _undo.add((m.id, jsonEncode({...m.toJson(), 'tokens': const [], 'explored': const []})));
     while (_undo.length > 5) {
       _undo.removeAt(0);
     }
@@ -86,17 +104,34 @@ class TableController extends ChangeNotifier {
   void undo() {
     final i = _undo.lastIndexWhere((u) => u.$1 == activeId);
     if (i < 0) return;
-    final j = jsonDecode(_undo.removeAt(i).$2) as Map<String, dynamic>;
+    final old = TableMap.fromJson(jsonDecode(_undo.removeAt(i).$2) as Map<String, dynamic>);
     final m = map;
+    if (old.width != m.width || old.height != m.height) return;
     m.floors
       ..clear()
-      ..addAll((j['floors'] as List).map((e) => FloorShape.fromJson(Map<String, dynamic>.from(e as Map))));
+      ..addAll(old.floors);
     m.walls
       ..clear()
-      ..addAll((j['walls'] as List).map((e) => WallLine.fromJson(Map<String, dynamic>.from(e as Map))));
+      ..addAll(old.walls);
     m.doors
       ..clear()
-      ..addAll((j['doors'] as List).map((e) => DoorObj.fromJson(Map<String, dynamic>.from(e as Map))));
+      ..addAll(old.doors);
+    m.liquids
+      ..clear()
+      ..addAll(old.liquids);
+    m.elev = old.elev;
+    m.cliffTiles
+      ..clear()
+      ..addAll(old.cliffTiles);
+    m.bridges
+      ..clear()
+      ..addAll(old.bridges);
+    m.ramps
+      ..clear()
+      ..addAll(old.ramps);
+    m.tints
+      ..clear()
+      ..addAll(old.tints);
     m.layersChanged();
     save();
   }

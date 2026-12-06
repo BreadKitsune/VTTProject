@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../table/table_map.dart';
 import '../theme.dart';
 import 'table_controller.dart';
+import 'liquid_layer.dart';
 import 'tile_textures.dart';
 
 const _bg = Color(0xFF14111A);
@@ -41,7 +42,7 @@ void paintFloorShape(Canvas canvas, FloorShape f, {Paint? override}) {
       if (f.pts.length >= 2) canvas.drawRect(Rect.fromPoints(f.pts[0], f.pts[1]), paint);
     case 'circle':
       if (f.pts.isNotEmpty) canvas.drawCircle(f.pts.first, f.r, paint);
-    case 'stroke':
+    case 'stroke' || 'river':
       if (f.pts.length == 1) {
         canvas.drawCircle(f.pts.first, rr, paint);
       } else {
@@ -206,6 +207,27 @@ class MapDrawSession extends ChangeNotifier {
   Offset? _pendingTap;
   String get tool => ctl.shapeTool;
 
+  /// Camadas pintadas por área (chão, líquidos, relevo).
+  bool get area => ctl.layer == EditLayer.floor || ctl.layer == EditLayer.liquid || ctl.layer == EditLayer.relief;
+
+  /// Textura da camada atual ('' = borracha).
+  String get areaTile => tool == 'erase'
+      ? ''
+      : switch (ctl.layer) {
+          EditLayer.liquid => ctl.liquidTile,
+          EditLayer.relief => ctl.reliefTile,
+          _ => ctl.floorTile,
+        };
+
+  /// Borda suave só no pincel/linha do chão.
+  bool get _soft => ctl.layer == EditLayer.floor && tool != 'erase' && ctl.softBrush;
+
+  /// Centro da casa sob o ponto (rampas vão de centro a centro).
+  Offset cellCenter(Offset p) {
+    final c = map.cellAt(p);
+    return map.center(c.x.clamp(0, map.width - 1), c.y.clamp(0, map.height - 1));
+  }
+
   void cancel() {
     pts.clear();
     stroke.clear();
@@ -247,7 +269,7 @@ class MapDrawSession extends ChangeNotifier {
 
   /// Ponto de encaixe: vértice existente > grade (meia casa) > livre.
   Offset snap(Offset p, {bool grid = true, double? step}) {
-    final v = ctl.layer == EditLayer.floor ? null : _vertexNear(p);
+    final v = area ? null : _vertexNear(p);
     if (v != null) return v;
     if (grid && ctl.snap) return _gridSnap(p, step: step ?? TableMap.cell / 2);
     return p;
@@ -296,7 +318,7 @@ class MapDrawSession extends ChangeNotifier {
     switch (tool) {
       case 'brush':
       case 'erase':
-        if (ctl.layer == EditLayer.floor) {
+        if (area) {
           stroke
             ..clear()
             ..add(p);
@@ -310,7 +332,7 @@ class MapDrawSession extends ChangeNotifier {
       default:
         _pendingTap = p;
     }
-    if ((tool == 'brush' || tool == 'erase') && ctl.layer != EditLayer.floor) _pendingTap = p;
+    if ((tool == 'brush' || tool == 'erase') && !area) _pendingTap = p;
     notifyListeners();
   }
 
@@ -335,11 +357,11 @@ class MapDrawSession extends ChangeNotifier {
     if (stroke.isNotEmpty) {
       _commitFloor(FloorShape(
         id: TableMap.newId(),
-        tile: tool == 'erase' ? '' : ctl.floorTile,
+        tile: areaTile,
         kind: 'stroke',
         pts: List.of(stroke),
         r: ctl.brush,
-        soft: tool != 'erase' && ctl.softBrush,
+        soft: _soft,
       ));
       stroke.clear();
     } else if (dragA != null && dragB != null) {
@@ -353,18 +375,17 @@ class MapDrawSession extends ChangeNotifier {
   void tap(Offset raw) {
     raw = _in(raw);
     hover = raw;
-    final layer = ctl.layer;
     switch (tool) {
       case 'brush':
       case 'erase':
-        if (layer == EditLayer.floor) {
+        if (area) {
           _commitFloor(FloorShape(
               id: TableMap.newId(),
-              tile: tool == 'erase' ? '' : ctl.floorTile,
+              tile: areaTile,
               kind: 'stroke',
               pts: [raw],
               r: ctl.brush,
-              soft: tool != 'erase' && ctl.softBrush));
+              soft: _soft));
         } else {
           _eraseAt(raw);
         }
@@ -379,9 +400,23 @@ class MapDrawSession extends ChangeNotifier {
           pts.clear();
           if ((a - p).distance > 4) _commitShape(a, p);
         }
+      case 'ramp':
+        final c = cellCenter(raw);
+        if (pts.isEmpty) {
+          pts.add(c);
+        } else {
+          final a = map.cellAt(pts.first), b = map.cellAt(c);
+          pts.clear();
+          if (a != b) {
+            ctl.pushUndo();
+            map.ramps.add(Ramp(a.x, a.y, b.x, b.y));
+            _changed();
+          }
+        }
       case 'poly':
       case 'line':
-        final p = snap(raw);
+      case 'river':
+        final p = tool == 'river' ? raw : snap(raw);
         if (pts.isNotEmpty && (p - pts.first).distance < _snapDist && pts.length >= 3) {
           finish(close: true);
           return;
@@ -409,22 +444,24 @@ class MapDrawSession extends ChangeNotifier {
 
   /// Concluir (botão, clique direito, tocar no último vértice de novo).
   void finish({bool close = false}) {
-    final layer = ctl.layer;
-    if (tool == 'poly' && pts.length >= 3) {
-      if (layer == EditLayer.floor) {
-        _commitFloor(FloorShape(id: TableMap.newId(), tile: ctl.floorTile, kind: 'poly', pts: List.of(pts)));
+    if (tool == 'river' && pts.length >= 2) {
+      // Rio: estica do primeiro ponto ao último; a correnteza segue essa ordem.
+      _commitFloor(FloorShape(id: TableMap.newId(), tile: areaTile, kind: 'river', pts: List.of(pts), r: ctl.brush));
+    } else if (tool == 'poly' && pts.length >= 3) {
+      if (area) {
+        _commitFloor(FloorShape(id: TableMap.newId(), tile: areaTile, kind: 'poly', pts: List.of(pts)));
       } else {
         _commitWall(WallLine(id: TableMap.newId(), tile: ctl.wallTile, pts: List.of(pts), closed: true, thickness: ctl.wallThickness));
       }
-    } else if (tool == 'line' && pts.length >= 2 && layer == EditLayer.floor) {
+    } else if (tool == 'line' && pts.length >= 2 && area) {
       // Chão em linhas retas: uma pincelada que segue os vértices.
       _commitFloor(FloorShape(
           id: TableMap.newId(),
-          tile: ctl.floorTile,
+          tile: areaTile,
           kind: 'stroke',
           pts: [...pts, if (close) pts.first],
           r: ctl.brush,
-          soft: ctl.softBrush));
+          soft: _soft));
     } else if (tool == 'line' && pts.length >= 2) {
       _commitWall(WallLine(
           id: TableMap.newId(), tile: ctl.wallTile, pts: List.of(pts), closed: close && pts.length >= 3, thickness: ctl.wallThickness));
@@ -433,10 +470,10 @@ class MapDrawSession extends ChangeNotifier {
   }
 
   void _commitShape(Offset a, Offset b) {
-    if (ctl.layer == EditLayer.floor) {
+    if (area) {
       _commitFloor(tool == 'rect'
-          ? FloorShape(id: TableMap.newId(), tile: ctl.floorTile, kind: 'rect', pts: [a, b])
-          : FloorShape(id: TableMap.newId(), tile: ctl.floorTile, kind: 'circle', pts: [a], r: (b - a).distance));
+          ? FloorShape(id: TableMap.newId(), tile: areaTile, kind: 'rect', pts: [a, b])
+          : FloorShape(id: TableMap.newId(), tile: areaTile, kind: 'circle', pts: [a], r: (b - a).distance));
       return;
     }
     if (tool == 'rect') {
@@ -588,9 +625,18 @@ class MapDrawSession extends ChangeNotifier {
 
   // ---------------------------------------------------------------- Gravar
 
+  /// Grava uma forma da camada atual: chão, líquido (junta com os corpos
+  /// que ela toca) ou relevo (casas cobertas mudam de nível).
   void _commitFloor(FloorShape f) {
     ctl.pushUndo();
-    map.floors.add(f);
+    switch (ctl.layer) {
+      case EditLayer.liquid:
+        addLiquidPart(map, f, ctl.liquidTile, TableMap.newId());
+      case EditLayer.relief:
+        map.applyRelief(f, level: ctl.reliefLevel, tile: ctl.reliefTile, erase: f.tile.isEmpty);
+      default:
+        map.floors.add(f);
+    }
     _changed();
   }
 
@@ -626,7 +672,7 @@ class MapDrawOverlay extends CustomPainter {
     final h = s.hover;
 
     // Casas que viraram sólidas pela regra dos 40% (só ao editar muros/objetos).
-    if (ctl.layer != EditLayer.floor && (map.walls.isNotEmpty || map.doors.isNotEmpty)) {
+    if (!s.area && (map.walls.isNotEmpty || map.doors.isNotEmpty)) {
       final solid = map.geo.solid;
       final mark = Paint()..color = HubColors.ember.withValues(alpha: 0.16);
       for (var y = 0; y < map.height; y++) {
@@ -643,19 +689,18 @@ class MapDrawOverlay extends CustomPainter {
       }
     }
 
+    // Relevo: o nível de cada casa (e as casas da rampa em andamento).
+    if (ctl.layer == EditLayer.relief) _reliefMarks(canvas, map, s, h);
+
     // Pincel.
-    if (ctl.layer == EditLayer.floor && (s.tool == 'brush' || s.tool == 'erase')) {
+    if (s.area && (s.tool == 'brush' || s.tool == 'erase')) {
       if (s.stroke.isNotEmpty) {
-        paintFloorShape(
-            canvas,
-            FloorShape(
-                id: '',
-                tile: s.tool == 'erase' ? '' : ctl.floorTile,
-                kind: 'stroke',
-                pts: s.stroke,
-                r: ctl.brush,
-                soft: s.tool != 'erase' && ctl.softBrush),
-            override: _previewPaint(s.tool == 'erase' ? '' : ctl.floorTile));
+        final shape = FloorShape(id: '', tile: s.areaTile, kind: 'stroke', pts: s.stroke, r: ctl.brush, soft: s._soft);
+        if (ctl.layer == EditLayer.floor) {
+          paintFloorShape(canvas, shape, override: _previewPaint(s.areaTile));
+        } else {
+          paintFloorShape(canvas, shape, override: Paint()..color = _areaPreview(ctl, s.tool));
+        }
       }
       if (h != null) canvas.drawCircle(h, ctl.brush, gold);
     }
@@ -667,22 +712,26 @@ class MapDrawOverlay extends CustomPainter {
       final bb = s.tool == 'rect' && s.dragB == null ? s.snap(b, step: TableMap.cell) : b;
       if (s.tool == 'rect') {
         final r = Rect.fromPoints(a, bb);
-        if (ctl.layer == EditLayer.floor) canvas.drawRect(r, fill);
+        if (s.area) canvas.drawRect(r, fill);
         canvas.drawRect(r, gold);
       } else {
         final rad = (bb - a).distance;
-        if (ctl.layer == EditLayer.floor) canvas.drawCircle(a, rad, fill);
+        if (s.area) canvas.drawCircle(a, rad, fill);
         canvas.drawCircle(a, rad, gold);
         canvas.drawCircle(a, 3, gold);
       }
     }
 
     // Polígono / muro em linha.
-    if ((s.tool == 'poly' || s.tool == 'line') && s.pts.isNotEmpty) {
-      final next = h == null ? null : s.snap(h);
+    if ((s.tool == 'poly' || s.tool == 'line' || s.tool == 'river') && s.pts.isNotEmpty) {
+      final next = h == null ? null : (s.tool == 'river' ? h : s.snap(h));
       final pts = [...s.pts, ?next];
-      if (s.tool == 'poly' && ctl.layer == EditLayer.floor && pts.length >= 3) {
+      if (s.tool == 'poly' && s.area && pts.length >= 3) {
         canvas.drawPath(_polyPath(pts), fill);
+      }
+      if (s.tool == 'river' && pts.length >= 2) {
+        paintFloorShape(canvas, FloorShape(id: '', tile: ctl.liquidTile, kind: 'river', pts: pts, r: ctl.brush),
+            override: Paint()..color = _areaPreview(ctl, 'river'));
       }
       if (s.tool == 'line' && ctl.layer == EditLayer.floor && pts.length >= 2) {
         paintFloorShape(
@@ -734,6 +783,48 @@ class MapDrawOverlay extends CustomPainter {
     if (h != null && s.tool != 'brush' && s.tool != 'erase' && s.tool != 'select') {
       final p = s.tool == 'door' ? h : s.snap(h, step: s.tool == 'rect' ? TableMap.cell : null);
       canvas.drawCircle(p, 4, gold..strokeWidth = 1.5);
+    }
+  }
+
+  /// Cor do rascunho nas camadas de líquido e relevo.
+  Color _areaPreview(TableController ctl, String tool) {
+    if (tool == 'erase') return Colors.black.withValues(alpha: 0.45);
+    if (ctl.layer == EditLayer.liquid) return Color(tileDef(ctl.liquidTile)?.color ?? 0xFF2B5C8A).withValues(alpha: 0.6);
+    final lv = ctl.reliefLevel;
+    return (lv >= 0 ? Colors.white : Colors.black).withValues(alpha: 0.12 + 0.08 * lv.abs());
+  }
+
+  /// Números de nível nas casas e o rascunho da rampa.
+  void _reliefMarks(Canvas canvas, TableMap map, MapDrawSession s, Offset? h) {
+    final tp = TextPainter(textDirection: TextDirection.ltr);
+    for (var y = 0; y < map.height; y++) {
+      for (var x = 0; x < map.width; x++) {
+        final e = map.elevAt(x, y);
+        final bridge = map.isBridge(x, y);
+        if (e == 0 && !bridge) continue;
+        final label = bridge ? '⌒' : (e <= -4 ? '∞' : (e > 0 ? '+$e' : '$e'));
+        tp.text = TextSpan(
+            text: label,
+            style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: e > 0 ? const Color(0xFFFFE9B0) : const Color(0xFF9FC4FF),
+                shadows: const [Shadow(blurRadius: 3)]));
+        tp.layout();
+        tp.paint(canvas, map.center(x, y) - Offset(tp.width / 2, tp.height / 2));
+      }
+    }
+    if (s.tool == 'ramp' && s.pts.isNotEmpty && h != null) {
+      final a = map.cellAt(s.pts.first), b = map.cellAt(h);
+      final mark = Paint()..color = HubColors.gold.withValues(alpha: 0.25);
+      for (final (x, y) in Ramp(a.x, a.y, b.x, b.y).cells) {
+        if (map.inside(x, y)) canvas.drawRect(Rect.fromLTWH(x * TableMap.cell, y * TableMap.cell, TableMap.cell, TableMap.cell), mark);
+      }
+      canvas.drawLine(s.pts.first, s.cellCenter(h),
+          Paint()
+            ..color = HubColors.gold
+            ..strokeWidth = 3
+            ..strokeCap = StrokeCap.round);
     }
   }
 

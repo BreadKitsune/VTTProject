@@ -7,9 +7,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../table/table_map.dart';
 import '../theme.dart';
 import 'map_draw.dart';
+import 'relief_draw.dart';
 import 'tile_textures.dart';
 
 const double cellSize = TableMap.cell;
+
+enum TablePart { all, base, top }
 
 /// Desenha os tiles, a grade, as luzes e a névoa de guerra.
 class TablePainter extends CustomPainter {
@@ -23,7 +26,13 @@ class TablePainter extends CustomPainter {
     this.light,
     this.sightPolys,
     this.dm = false,
+    this.part = TablePart.all,
   }) : super(repaint: TileTextures.instance);
+
+  /// Parte desenhada: com líquidos, a mesa vira duas camadas (chão embaixo;
+  /// relevo, grade, muros, luz e névoa em cima) e os líquidos animados ficam
+  /// no meio.
+  final TablePart part;
 
   /// Polígonos do que cada token vê (muros desenhados): névoa precisa.
   final List<List<Offset>>? sightPolys;
@@ -65,7 +74,7 @@ class TablePainter extends CustomPainter {
     pic.dispose();
     final entry = (img, scale);
     _staticCache[key] = entry;
-    while (_staticCache.length > 4) {
+    while (_staticCache.length > 6) {
       final old = _staticCache.remove(_staticCache.keys.first);
       old?.$1.dispose();
     }
@@ -75,20 +84,26 @@ class TablePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     // Com Vazio no mapa, o fundo é o espaço (desenhado por baixo da mesa).
-    if (!map.hasSpace) canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF14111A));
+    if (part != TablePart.top && !map.hasSpace) {
+      canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF14111A));
+    }
     final full = map.pixelSize;
-    final (img, scale) = _staticImage(
-        '${map.layerSig}|${TileTextures.instance.loaded}|$dm', full, (c) => _paintStatic(c));
+    TileTextures.tints = map.tints;
+    final (img, scale) = _staticImage('${map.layerSig}|${TileTextures.instance.loaded}|$dm|${part.name}', full, (c) {
+      TileTextures.tints = map.tints;
+      if (part != TablePart.top) _paintBase(c);
+      if (part != TablePart.base) _paintTop(c);
+    });
     canvas.drawImageRect(
       img,
       Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
       Rect.fromLTWH(0, 0, img.width / scale, img.height / scale),
       Paint()..filterQuality = scale < 1 ? FilterQuality.medium : FilterQuality.none,
     );
-    _paintDynamic(canvas);
+    if (part != TablePart.base) _paintDynamic(canvas);
   }
 
-  void _paintStatic(Canvas canvas) {
+  void _paintBase(Canvas canvas) {
 
     for (var y = 0; y < map.height; y++) {
       for (var x = 0; x < map.width; x++) {
@@ -104,6 +119,10 @@ class TablePainter extends CustomPainter {
         if (t != null && _special(t)) _drawTile(canvas, e.key % map.width, e.key ~/ map.width, t);
       }
     }
+  }
+
+  void _paintTop(Canvas canvas) {
+    paintRelief(canvas, map);
 
     // Grade (quadrados ou hexágonos).
     final grid = Paint()
@@ -317,6 +336,7 @@ class TablePainter extends CustomPainter {
       old.showLights != showLights ||
       old.hoverCell != hoverCell ||
       old.dm != dm ||
+      old.part != part ||
       !identical(old.sightPolys, sightPolys) ||
       !identical(old.light, light);
 }

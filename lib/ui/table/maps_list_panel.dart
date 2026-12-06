@@ -115,13 +115,24 @@ class MapThumbnailPainter extends CustomPainter {
       }
     }
     // Chão e muros desenhados (cores médias, sem texturas).
-    if (map.floors.isNotEmpty || map.walls.isNotEmpty) {
+    if (map.floors.isNotEmpty || map.walls.isNotEmpty || map.liquids.isNotEmpty) {
       canvas.save();
       canvas.translate(off.dx, off.dy);
       canvas.scale(cell / TableMap.cell);
       for (final f in map.floors) {
         paintFloorShape(canvas, f,
             override: Paint()..color = f.tile.isEmpty ? const Color(0xFF14111A) : Color(tileDef(f.tile)?.color ?? 0xFF777777));
+      }
+      // Líquidos: cor média de cada corpo (borracha recorta).
+      for (final b in map.liquids) {
+        canvas.saveLayer(b.bounds.inflate(4), Paint());
+        for (final part in b.parts) {
+          paintFloorShape(canvas, part,
+              override: part.tile.isEmpty
+                  ? (Paint()..blendMode = BlendMode.clear)
+                  : (Paint()..color = Color(tileDef(b.tile)?.color ?? 0xFF2B5C8A).withValues(alpha: tileDef(b.tile)?.opacity ?? 1)));
+        }
+        canvas.restore();
       }
       final wp = Paint()
         ..style = PaintingStyle.stroke
@@ -134,6 +145,19 @@ class MapThumbnailPainter extends CustomPainter {
         }
       }
       canvas.restore();
+    }
+    // Relevo: mais claro em cima, mais escuro embaixo, abismo preto.
+    if (map.hasRelief) {
+      for (var y = 0; y < map.height; y++) {
+        for (var x = 0; x < map.width; x++) {
+          final e = map.topLevel(x, y);
+          if (e == 0) continue;
+          paint.color = e <= -4
+              ? const Color(0xFF040305)
+              : (e > 0 ? Colors.white.withValues(alpha: 0.07 * e) : Colors.black.withValues(alpha: 0.15 * -e));
+          canvas.drawRect(Rect.fromLTWH(off.dx + x * cell, off.dy + y * cell, cell + 0.5, cell + 0.5), paint);
+        }
+      }
     }
     for (final t in map.tokens) {
       canvas.drawCircle(off + Offset((t.x + 0.5) * cell, (t.y + 0.5) * cell), (cell * 0.4).clamp(1.5, 8),

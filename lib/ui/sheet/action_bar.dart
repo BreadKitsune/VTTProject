@@ -138,7 +138,7 @@ class _ActionBarState extends State<ActionBar> {
     _cycle = Timer(Duration(milliseconds: wait), () {
       if (!mounted) return;
       final used = widget.character.actionsUsed;
-      if (widget.mode == TableMode.exploration && used.keys.any((k) => k != 'moveLeft' && (used[k] ?? 0) > 0)) {
+      if (widget.mode == TableMode.exploration && !TurnClock.paused && used.keys.any((k) => k != 'moveLeft' && (used[k] ?? 0) > 0)) {
         used.removeWhere((k, _) => k != 'moveLeft');
         _history.clear();
         widget.onChanged();

@@ -11,7 +11,7 @@ import 'package:path/path.dart' as p;
 /// Também é usada no multiplayer: só entra na sala quem tem a mesma versão.
 /// Tem que bater com o `version:` do pubspec.yaml (o teste version_test
 /// confere), senão o app atualiza e continua achando que é a versão velha.
-const appVersion = '1.6.2.0';
+const appVersion = '1.7.0.0';
 
 /// Repositório das releases no GitHub.
 const releaseRepo = 'BreadKitsune/VTTProject';

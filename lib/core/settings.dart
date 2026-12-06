@@ -38,6 +38,7 @@ class AppSettings extends ChangeNotifier {
   late int _diceEdge;
   late double _diceEdgeWidth;
   late String _distanceUnit;
+  late int _pingColor;
   late double _musicVolume;
   late double _sfxVolume;
   String? _sfxDice;
@@ -69,6 +70,7 @@ class AppSettings extends ChangeNotifier {
     s._diceEdge = prefs.getInt('diceEdge') ?? 0xFFE8C26A;
     s._diceEdgeWidth = prefs.getDouble('diceEdgeWidth') ?? 2;
     s._distanceUnit = prefs.getString('distanceUnit') ?? 'm';
+    s._pingColor = prefs.getInt('pingColor') ?? 0xFFFFD54F;
     s._musicVolume = prefs.getDouble('musicVolume') ?? 0.8;
     s._sfxVolume = prefs.getDouble('sfxVolume') ?? 0.8;
     s._sfxDice = prefs.getString('sfxDice');
@@ -145,6 +147,9 @@ class AppSettings extends ChangeNotifier {
   /// Unidade da régua da mesa: "m" ou "ft".
   String get distanceUnit => _distanceUnit;
 
+  /// Cor do alerta (ping) da régua deste usuário.
+  int get pingColor => _pingColor;
+
   set dice3d(bool v) {
     _dice3d = v;
     _prefs.setBool('dice3d', v);
@@ -166,6 +171,12 @@ class AppSettings extends ChangeNotifier {
   set diceEdgeWidth(double v) {
     _diceEdgeWidth = v;
     _prefs.setDouble('diceEdgeWidth', v);
+    notifyListeners();
+  }
+
+  set pingColor(int v) {
+    _pingColor = v;
+    _prefs.setInt('pingColor', v);
     notifyListeners();
   }
 

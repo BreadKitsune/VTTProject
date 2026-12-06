@@ -47,7 +47,10 @@ import 'game_settings_panel.dart';
 import 'rules_panel.dart';
 import 'table/map_editor_panel.dart';
 import 'table/table_view.dart';
+import 'widgets/color_wheel.dart';
 import 'widgets/floating_window.dart';
+import 'widgets/rgb_border.dart';
+import 'widgets/turn_clock.dart' show TurnClock;
 import 'theme.dart';
 import 'widgets/hub_widgets.dart';
 import '../net/client_cache.dart';
@@ -103,7 +106,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
   late TableMode _mode;
   DateTime? _lastSaved;
   late final TableController _table = TableController(_campaign, onSaved: _changed, isClient: !widget.isDm)
-    ..beforeTurn = () => _snapshot(turn: true);
+    ..beforeTurn = (() => _snapshot(turn: true))
+    ..onPing = _sendPing;
 
   Map<String, dynamic> get _campaign => widget.save.campaign;
 
@@ -652,10 +656,13 @@ class _CampaignScreenState extends State<CampaignScreen> {
       if (map == null || token == null || owner != player) continue;
       final x = (raw['x'] as num).toInt(), y = (raw['y'] as num).toInt();
       final ghost = token.translucent || _characters.any((c) => c.id == token.characterId && c.tags.contains('translucent'));
-      if (map.canEnter(x, y, translucent: ghost, size: token.sizeCategory)) {
+      if (token.x == x && token.y == y) continue;
+      if (map.canEnter(x, y, translucent: ghost, size: token.sizeCategory, fly: token.fly)) {
+        final e = (raw['elev'] as num?)?.toInt();
         token
           ..x = x
-          ..y = y;
+          ..y = y
+          ..elev = e != null && map.levelsAt(x, y).contains(e) ? e : null;
         touched = true;
       }
     }
@@ -673,7 +680,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       map.layersChanged();
       touched = true;
     }
-    if (((msg['combat'] as List?) ?? const []).any((a) => a is Map && a['float'] == null)) _snapshot();
+    if (((msg['combat'] as List?) ?? const []).any((a) => a is Map && a['float'] == null && a['ping'] == null)) _snapshot();
     for (final a in ((msg['combat'] as List?) ?? const []).whereType<Map>()) {
       if (a['endTurn'] == true) {
         final order = (_combatState?['order'] as List?) ?? const [];
@@ -687,6 +694,10 @@ class _CampaignScreenState extends State<CampaignScreen> {
       if (a['float'] is Map) {
         _pushFloat(Map<String, dynamic>.from(a['float'] as Map));
         touched = true;
+        continue;
+      }
+      if (a['ping'] is Map) {
+        _pushPing(Map<String, dynamic>.from(a['ping'] as Map)..['by'] = player);
         continue;
       }
       if (a['attacked'] is Map) {
@@ -914,7 +925,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       'tokens': [
         for (final m in _table.maps)
           for (final t in m.tokens)
-            if (ids.contains(t.characterId)) {'mapId': m.id, 'id': t.id, 'x': t.x, 'y': t.y},
+            if (ids.contains(t.characterId)) {'mapId': m.id, 'id': t.id, 'x': t.x, 'y': t.y, 'elev': ?t.elev},
       ],
       'log': List.of(_pendingLog),
       if (_pendingCombat.isNotEmpty) 'combat': List.of(_pendingCombat),
@@ -1374,6 +1385,48 @@ class _CampaignScreenState extends State<CampaignScreen> {
     };
     _pushFloat(f);
     if (!_isDm) _pendingCombat.add({'float': f});
+  }
+
+  /// Toque duplo no botão da régua: escolhe a cor do alerta deste usuário.
+  Future<void> _pickPingColor() async {
+    final settings = AppSettingsScope.of(context);
+    var color = Color(settings.pingColor);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('side.pingColor')),
+        content: SizedBox(width: 240, child: ColorWheel(color: color, size: 200, onChanged: (c) => color = c)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('common.cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.tr('common.save'))),
+        ],
+      ),
+    );
+    if (ok == true) {
+      settings.pingColor = color.toARGB32();
+      if (mounted) setState(() {});
+    }
+  }
+
+  /// Alerta da régua: aparece aqui na hora e vai para todos.
+  void _sendPing(Map<String, dynamic> p) {
+    _pushPing(p);
+    if (!_isDm) {
+      _pendingCombat.add({'ping': p});
+      _sendToHost();
+    }
+  }
+
+  void _pushPing(Map<String, dynamic> p) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final list = ((_campaign['pings'] as List?) ?? const [])
+        .whereType<Map>()
+        .where((x) => now - ((x['at'] as num?) ?? 0) < 8000)
+        .toList()
+      ..add(p);
+    _campaign['pings'] = list.length > 12 ? list.sublist(list.length - 12) : list;
+    _table.floatsChanged();
+    if (_isDm) _broadcastSoon();
   }
 
   void _pushFloat(Map<String, dynamic> f) {
@@ -2056,10 +2109,22 @@ class _CampaignScreenState extends State<CampaignScreen> {
           )
         : _tableView(c);
 
+    // Modo de edição: editor de mapas aberto. Tokens não respondem ao mestre
+    // e o tempo da mesa para (para todos).
+    final editMode = _isDm && (desktop ? _openWindows.contains('map') : _mobilePanel == 'map');
+    if (_table.editMode != editMode) {
+      _table.editMode = editMode;
+      _campaign['paused'] = editMode;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _broadcastSoon();
+      });
+    }
+    TurnClock.paused = _campaign['paused'] == true;
+
     final sidebar = Container(
       width: 60,
       margin: const EdgeInsets.only(right: 8),
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: EdgeInsets.only(top: editMode ? 36 : 8, bottom: 8),
       decoration: BoxDecoration(
         color: HubColors.panel.withValues(alpha: 0.9),
         borderRadius: BorderRadius.circular(14),
@@ -2088,6 +2153,62 @@ class _CampaignScreenState extends State<CampaignScreen> {
               ),
             ),
             const SizedBox(height: 4),
+          ],
+          const Divider(indent: 12, endIndent: 12),
+          // Régua e alerta (todos). Toque duplo escolhe a cor do alerta.
+          Tooltip(
+            message: s.t('side.ruler'),
+            child: GestureDetector(
+              key: const ValueKey('side-ruler'),
+              onTap: () => setState(() => _table.ruler = !_table.ruler),
+              onDoubleTap: _pickPingColor,
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _table.ruler ? HubColors.gold.withValues(alpha: 0.22) : null,
+                ),
+                child: Stack(alignment: Alignment.center, children: [
+                  const Icon(Icons.straighten, color: HubColors.gold),
+                  Positioned(
+                    right: 6,
+                    bottom: 6,
+                    child: Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: Color(AppSettingsScope.of(context).pingColor),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.black, width: 1),
+                      ),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+          if (_isDm) ...[
+            const SizedBox(height: 4),
+            Tooltip(
+              message: s.t('side.cheats'),
+              child: IconButton(
+                key: const ValueKey('side-cheats'),
+                isSelected: _table.cheats,
+                style: IconButton.styleFrom(
+                  backgroundColor: _table.cheats ? HubColors.ember.withValues(alpha: 0.3) : null,
+                ),
+                icon: Icon(Icons.auto_fix_high, color: _table.cheats ? HubColors.ember : const Color(0xFFE8A0FF)),
+                onPressed: () {
+                  setState(() => _table.cheats = !_table.cheats);
+                  _table.touch();
+                  if (_table.cheats) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(s.t('side.cheatsOn')), duration: const Duration(seconds: 2)));
+                  }
+                },
+              ),
+            ),
           ],
         ]),
       ),
@@ -2194,7 +2315,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
           ),
         const SizedBox(width: 8),
       ],
-      child: Padding(
+      child: Stack(children: [
+        Padding(
         padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           sidebar,
@@ -2277,6 +2399,29 @@ class _CampaignScreenState extends State<CampaignScreen> {
           ],
         ]),
       ),
+        if (editMode) const Positioned.fill(child: RgbBorder(dividers: [72])),
+        if (editMode)
+          Positioned(
+            left: 18,
+            top: 4,
+            child: Tooltip(
+              message: s.t('editor.exitEdit'),
+              child: Material(
+                color: HubColors.ember,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => setState(() {
+                    _openWindows.remove('map');
+                    if (_mobilePanel == 'map') _mobilePanel = null;
+                    _table.setTool(TableTool.move);
+                  }),
+                  child: const Padding(padding: EdgeInsets.all(5), child: Icon(Icons.close, size: 20, color: Colors.white)),
+                ),
+              ),
+            ),
+          ),
+      ]),
     );
   }
 

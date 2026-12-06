@@ -18,6 +18,9 @@ class TileTextures extends ChangeNotifier {
   /// Quantas texturas já carregaram (muda a imagem em cache da mesa).
   int get loaded => _images.length;
 
+  /// Tonalidades do mapa sendo desenhado (textura → ARGB; alfa = força).
+  static Map<String, int> tints = const {};
+
   ui.Image? image(String id) {
     final img = _images[id];
     if (img != null) return img;
@@ -54,15 +57,37 @@ class TileTextures extends ChangeNotifier {
     p.shader = ImageShader(img, TileMode.repeated, TileMode.repeated,
         Matrix4.diagonal3Values(s, s, 1).storage, filterQuality: FilterQuality.medium);
     if (opacity < 1) p.color = Colors.white.withValues(alpha: opacity);
+    final tint = tints[id];
+    if (tint != null) p.colorFilter = tintFilter(tint);
+    return p;
+  }
+
+  /// Filtro de tonalidade: troca o matiz/saturação pela cor escolhida,
+  /// mantendo a luz e a sombra da textura (o alfa da cor é a força).
+  static ColorFilter tintFilter(int argb) => ColorFilter.mode(Color(argb), BlendMode.color);
+
+  /// Pincel com a textura repetida, girada e deslocada (líquidos animados).
+  Paint? movingPaint(String id, {required Matrix4 matrix, double opacity = 1, BlendMode blend = BlendMode.srcATop}) {
+    final img = image(id);
+    if (img == null) return null;
+    final p = Paint()
+      ..shader = ImageShader(img, TileMode.repeated, TileMode.repeated, matrix.storage, filterQuality: FilterQuality.low)
+      ..blendMode = blend
+      ..color = Colors.white.withValues(alpha: opacity);
+    final tint = tints[id];
+    if (tint != null) p.colorFilter = tintFilter(tint);
     return p;
   }
 }
 
 /// Miniatura de um tile (lista do editor).
 class TileSwatch extends StatelessWidget {
-  const TileSwatch(this.id, {super.key, this.size = 34});
+  const TileSwatch(this.id, {super.key, this.size = 34, this.tint});
   final String id;
   final double size;
+
+  /// Tonalidade do mapa para esta textura (ARGB), se houver.
+  final int? tint;
 
   @override
   Widget build(BuildContext context) {
@@ -80,8 +105,14 @@ class TileSwatch extends StatelessWidget {
         height: size,
         child: def == null
             ? const ColoredBox(color: Color(0xFF14111A))
-            : Image.asset(def.asset, fit: BoxFit.cover, filterQuality: FilterQuality.medium,
-                errorBuilder: (_, _, _) => ColoredBox(color: Color(def.color))),
+            : tint == null
+                ? Image.asset(def.asset, fit: BoxFit.cover, filterQuality: FilterQuality.medium,
+                    errorBuilder: (_, _, _) => ColoredBox(color: Color(def.color)))
+                : ColorFiltered(
+                    colorFilter: TileTextures.tintFilter(tint!),
+                    child: Image.asset(def.asset, fit: BoxFit.cover, filterQuality: FilterQuality.medium,
+                        errorBuilder: (_, _, _) => ColoredBox(color: Color(def.color))),
+                  ),
       ),
     );
   }

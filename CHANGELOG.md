@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.7.0.0
+
+### Principais adições
+- **Líquidos (camada nova no editor):** água rasa (levemente transparente), água funda, oceano, pântano, lava e ácido, sempre por cima do chão e com as mesmas ferramentas dele, mais o **Rio**.
+  - O rio vai do primeiro ponto por quantos pontos o mestre quiser. A textura e os riscos de correnteza descem do começo ao fim.
+  - Os líquidos são animados numa camada própria (só ela é redesenhada a cada quadro).
+  - Desenhos da mesma textura que se tocam viram um corpo só, sem emendas.
+  - Um token com metade ou mais do corpo dentro de um líquido está em terreno difícil.
+- **Lava e ácido brilham:** ficam sempre claros quando visíveis. O centro é luz total e a luz cai até 0 (lava 10, ácido 5).
+- **Relevo (camada nova):** níveis de -3 a +3 em "Relevo atual" (padrão 0), no estilo dos editores de RTS.
+  - As paredes de relevo se montam sozinhas, com a textura escolhida. As naturais (rocha, terra, areia, rocha maligna) têm borda ondulada e as de concreto e aço, reta.
+  - Paredes de relevo bloqueiam quem anda, mas quem voa passa.
+  - O relevo não bloqueia a visão, a não ser que o token esteja logo ao lado de um penhasco mais alto. O alcance escondido cresce com a altura (+3 esconde até 3 casas).
+  - +3 pintado sobre relevo negativo vira uma ponte, sem paredes.
+  - **Rampas:** uma linha de centro de casa a centro de casa tira as paredes por onde passa, e os tokens sobem e descem de nível por ela.
+  - **Abismo (-4):** paredes descendo até um fundo de fumaça preta. Token empurrado pelo mestre para o abismo cai e morre.
+- **Tiles novos dos Assets:** madeira quebrada, escombros e escombros de sucata (terreno difícil), teias (terreno difícil), carne e ossos, rochas infernais, cinza vulcânica, grama da morte, grama de pântano, grama congelada e neve.
+- **Novo pop-up de tiles próprios:** nome em PT e EN, roda de cores, padrão, luz emitida, propriedades e tags e subtags livres (tag:subtag).
+  - "Intransitável" agora é **intransitável em terra** (quem voa passa).
+  - Nova propriedade **Morte:** a criatura empurrada para o tile vai a 0 PV, e o jogador morre, a não ser que voe ou levite.
+- **Tonalidade:** botão com roda de cores RGB para mudar o tom de uma textura no mapa, e "Restaurar tonalidade".
+- **Régua e alerta (botão novo para todos):**
+  - Arraste para medir a distância na grade. No computador, segurar Alt também mede, do ponto onde o mouse estava até onde ele está.
+  - Clicar num ponto (toque duplo no celular) com a régua ou com Alt marca o ponto para todos: círculos que se expandem e um pino flutuando, por até 3 s.
+  - Quem não enxerga a casa, ou está com ela fora da tela, vê setas apontando para o alerta.
+  - Toque duplo no botão escolhe a cor do seu alerta.
+- **Trapaças do mestre (barra lateral):** mover tokens para qualquer lugar do mapa sem gastar turno nem movimento.
+- **Seleção múltipla do mestre:** arraste com o botão esquerdo no vazio para desenhar uma caixa, como num RTS. Ela seleciona os tokens que não são de jogador, sem hotbar, e arrastar um deles move o grupo em formação. O botão direito ou do meio arrasta a vista.
+- **Modo de edição:** com o editor de mapas aberto, uma linha RGB contorna a área do VTT, inclusive a divisa entre a barra lateral e a mesa. Um X no canto superior esquerdo sai da edição. Enquanto isso, o mestre não mexe nos tokens e o tempo da mesa fica parado para todos.
+
+### Outras mudanças
+- Opção "Voando / levitando" no token: passa por paredes de relevo, por terreno intransitável em terra e sobre abismos, sem pagar terreno difícil.
+- O movimento na mesa conta o terreno difícil em dobro, e a régua do arrasto mostra o custo real.
+- As miniaturas da lista de mapas mostram líquidos e relevo.
+- Desfazer no editor agora vale para todas as camadas.
+
 ## 1.6.2.0
 
 ### Principais adições

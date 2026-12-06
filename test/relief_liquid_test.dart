@@ -109,4 +109,37 @@ void main() {
     expect(m.canEnter(3, 3), isFalse);
     expect(m.canEnter(3, 3, fly: true), isTrue);
   });
+
+  test('tiro do alto: precisa ir até a beira para pegar quem se encosta na parede', () {
+    final m = blank(14, 6);
+    m.applyRelief(rect('', 0, 0, 6, 6), level: 2, tile: 'relief/rock');
+    m.layersChanged();
+    // Alvo embaixo, encostado na parede (x=6). Atirador longe da beira: tapado.
+    expect(hasLineOfSight(m, 1, 3, 6, 3), isFalse);
+    // Na beira (x=5): vê.
+    expect(hasLineOfSight(m, 5, 3, 6, 3), isTrue);
+    // Alvo longe da parede: o atirador de trás já vê.
+    expect(hasLineOfSight(m, 3, 3, 13, 3), isTrue);
+    // Terreno plano não muda nada.
+    expect(hasLineOfSight(blank(), 0, 0, 9, 9), isTrue);
+  });
+
+  test('cobertura: criatura no meio é completa, na diagonal é parcial', () {
+    final m = blank();
+    final a = MapToken(id: 'a', name: 'A', x: 0, y: 5);
+    final t = MapToken(id: 't', name: 'T', x: 8, y: 5);
+    m.tokens.addAll([a, t]);
+    expect(coverBetween(m, a, t), Cover.none);
+    expect(creatureInTheWay(m, a, t), isFalse);
+    final side = MapToken(id: 's', name: 'S', x: 4, y: 6);
+    m.tokens.add(side);
+    expect(coverBetween(m, a, t), Cover.partial);
+    // Criatura menor que quem atira, na diagonal: não conta.
+    side.size = 'tiny';
+    expect(coverBetween(m, a, t), Cover.none);
+    final mid = MapToken(id: 'm', name: 'M', x: 4, y: 5);
+    m.tokens.add(mid);
+    expect(coverBetween(m, a, t), Cover.full);
+    expect(creatureInTheWay(m, a, t), isTrue);
+  });
 }

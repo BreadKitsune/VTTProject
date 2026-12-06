@@ -72,7 +72,7 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
   static const _layerIcons = {
     EditLayer.floor: Icons.layers_outlined,
     EditLayer.liquid: Icons.water_drop_outlined,
-    EditLayer.relief: Icons.terrain,
+    EditLayer.relief: Icons.stairs_outlined,
     EditLayer.wall: Icons.fence,
     EditLayer.object: Icons.door_front_door_outlined,
   };
@@ -111,7 +111,7 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
     };
     final genLayer = tileLayer == TileLayer.floor || tileLayer == TileLayer.wall || tileLayer == TileLayer.door;
     final textures = tilesOf(tileLayer, gen: genLayer ? _genFilter : null).toList();
-    final areaLayer = layer == EditLayer.floor || layer == EditLayer.liquid || layer == EditLayer.relief;
+    final areaLayer = layer == EditLayer.floor || layer == EditLayer.liquid || (layer == EditLayer.relief && ctl.shapeTool == 'erase');
 
     return ListView(
       padding: const EdgeInsets.all(12),
@@ -157,24 +157,57 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
         ]),
         const SizedBox(height: 6),
         // ---------- Opções da ferramenta
-        if (layer == EditLayer.relief) ...[
+        if (layer == EditLayer.floor) ...[
           Text(s.t('editor.reliefLevel'), style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           Wrap(spacing: 4, runSpacing: 4, children: [
-            for (final lv in const [-4, -3, -2, -1, 0, 1, 2, 3])
+            for (final lv in const <int?>[null, -4, -3, -2, -1, 0, 1, 2, 3])
               ChoiceChip(
-                label: Text(lv == -4 ? s.t('editor.relief.abyss') : (lv > 0 ? '+$lv' : '$lv')),
+                label: Text(lv == null
+                    ? s.t('editor.reliefKeep')
+                    : lv == -4
+                        ? s.t('editor.relief.abyss')
+                        : (lv > 0 ? '+$lv' : '$lv')),
                 selected: ctl.reliefLevel == lv,
                 onSelected: (_) {
                   ctl.reliefLevel = lv;
-                  if (!['brush', 'rect', 'circle', 'poly'].contains(ctl.shapeTool)) ctl.shapeTool = 'brush';
+                  if (ctl.shapeTool == 'erase') ctl.shapeTool = 'brush';
                   ctl.setTool(TableTool.draw);
                 },
               ),
           ]),
           Text(s.t('editor.reliefHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
           const SizedBox(height: 6),
+          // Textura da parede de relevo que o chão vai montar.
+          Text(s.t('editor.cliffTextures'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Wrap(spacing: 4, runSpacing: 4, children: [
+            for (final t in tilesOf(TileLayer.relief))
+              Tooltip(
+                message: '${t.name(pt)} · ${s.t(t.natural ? 'editor.cliffNatural' : 'editor.cliffStraight')}',
+                child: InkWell(
+                  onTap: () {
+                    ctl.reliefTile = t.id;
+                    ctl.touch();
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: ctl.reliefTile == t.id ? HubColors.gold : Colors.transparent, width: 2),
+                    ),
+                    child: TileSwatch(t.id, size: 30, tint: m.tints[t.id]),
+                  ),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 6),
         ],
+        if (layer == EditLayer.relief)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(s.t('editor.rampHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+          ),
         if (areaLayer)
           Row(children: [
             Text(s.t('editor.brush')),
@@ -259,7 +292,7 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
           ),
         ],
         // ---------- Texturas
-        SectionTitle(s.t(layer == EditLayer.relief ? 'editor.cliffTextures' : 'editor.textures')),
+        if (layer != EditLayer.relief) SectionTitle(s.t('editor.textures')),
         if (genLayer) Wrap(spacing: 4, runSpacing: 4, children: [
           ChoiceChip(
             label: Text(s.t('editor.gen.all')),
@@ -274,7 +307,7 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
             ),
         ]),
         const SizedBox(height: 8),
-        Wrap(spacing: 6, runSpacing: 6, children: [
+        if (layer != EditLayer.relief) Wrap(spacing: 6, runSpacing: 6, children: [
           for (final t in textures)
             Tooltip(
               message: '${t.name(pt)}${t.seeThrough ? ' · ${s.t('tile.tag.opaque')}' : ''}'
@@ -591,14 +624,14 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
     ctl.pushUndo();
     final m = ctl.map;
     switch (ctl.layer) {
-      case EditLayer.floor:
-        m.floors.clear();
       case EditLayer.liquid:
         m.liquids.clear();
-      case EditLayer.relief:
+      case EditLayer.floor:
+        m.floors.clear();
         m.elev = null;
         m.cliffTiles.clear();
         m.bridges.clear();
+      case EditLayer.relief:
         m.ramps.clear();
       case EditLayer.wall:
         m.walls.clear();

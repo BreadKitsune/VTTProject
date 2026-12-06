@@ -189,10 +189,11 @@ class CombatResolver {
   /// Ataque: d20 + [bonus] contra a CA do alvo; no acerto rola [damage]
   /// (dobrado no crítico) e aplica no alvo, com resistências e fraquezas.
   AttackResult attack(Combatant target,
-      {required int bonus, required String damage, String? damageType, bool apply = true, int rollMode = 0}) {
+      {required int bonus, required String damage, String? damageType, bool apply = true, int rollMode = 0, int acBonus = 0}) {
     final d = rollMode > 0 ? '2d20kh1' : (rollMode < 0 ? '2d20kl1' : '1d20');
     final r = roller.roll(_d20(bonus).replaceFirst('1d20', d));
-    final degree = degreeOf(r.total, target.ac, _natural(r));
+    // acBonus: cobertura do alvo.
+    final degree = degreeOf(r.total, target.ac + acBonus, _natural(r));
     if (degree.index < Degree.success.index) return AttackResult(roll: r, total: r.total, degree: degree);
     final dmg = roller.roll(damage);
     var amount = degree == Degree.criticalSuccess ? dmg.total * 2 : dmg.total;

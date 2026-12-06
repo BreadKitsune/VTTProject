@@ -16,7 +16,8 @@ enum EditLayer { floor, liquid, relief, wall, object }
 const layerTools = {
   EditLayer.floor: ['brush', 'line', 'rect', 'circle', 'poly', 'erase'],
   EditLayer.liquid: ['brush', 'river', 'rect', 'circle', 'poly', 'erase'],
-  EditLayer.relief: ['brush', 'rect', 'circle', 'poly', 'ramp', 'erase'],
+  // "Relevo" agora é só das rampas; o nível vem junto com o chão.
+  EditLayer.relief: ['ramp', 'erase'],
   EditLayer.wall: ['line', 'rect', 'circle', 'poly', 'curve', 'erase'],
   EditLayer.object: ['door', 'select', 'erase'],
 };
@@ -57,7 +58,7 @@ class TableController extends ChangeNotifier {
   String reliefTile = 'relief/rock';
 
   /// Relevo pintado agora (-3 a +3; -4 = abismo).
-  int reliefLevel = 0;
+  int? reliefLevel = 0; // null = manter o relevo ao pintar o chão
 
   /// Trapaças do mestre: mover tokens para qualquer lugar sem gastar
   /// movimento nem turno (empurrões, magias). Empurrado para abismo ou

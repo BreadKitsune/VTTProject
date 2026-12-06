@@ -42,7 +42,12 @@ class ActionBar extends StatefulWidget {
     this.isDm = false,
     this.onBeforeAction,
     this.currentEntry = false,
+    this.canTakeCover,
   });
+
+  /// Pegar cobertura (PF2e/SF2e): há cobertura possível contra algum
+  /// atirador? Se todos têm linha reta livre, a ação não pode ser usada.
+  final bool Function()? canTakeCover;
 
   /// A vez atual na iniciativa é deste personagem (mesmo para o mestre).
   final bool currentEntry;
@@ -328,9 +333,16 @@ class _ActionBarState extends State<ActionBar> {
             cost: a['cost'],
             runeModel: e.runeModel,
             onTap: () {
+              if (a['id'] == 'take_cover' && !(widget.canTakeCover?.call() ?? true)) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(s.t('cover.none')), duration: const Duration(seconds: 3)));
+                return;
+              }
               if (!_spend(a['cost'])) return;
               // Esconder-se: fica "escondendo" até ser visto ou sair.
               if (a['id'] == 'hide') c.tags.add('hiding');
+              // Pegar cobertura: vale até se mover ou atacar.
+              if (a['id'] == 'take_cover') c.tags.add('taking_cover');
               // Passada (andar é uma ação): dá o deslocamento para usar no turno.
               if (e.runeModel && a['id'] == 'stride') {
                 c.actionsUsed['moveLeft'] = (c.actionsUsed['moveLeft'] ?? 0) + _speedSquares;
@@ -553,7 +565,7 @@ class _ActionBarState extends State<ActionBar> {
           ),
           const SizedBox(width: 6),
           Column(mainAxisSize: MainAxisSize.min, children: [
-            if (c.activeEffects.isNotEmpty || c.tags.contains('hiding')) _effectsChips(context),
+            if (c.activeEffects.isNotEmpty || c.tags.contains('hiding') || c.tags.contains('taking_cover')) _effectsChips(context),
             Row(mainAxisSize: MainAxisSize.min, children: [
               _resources(context),
               if (_history.isNotEmpty)
@@ -770,6 +782,19 @@ class _ActionBarState extends State<ActionBar> {
               label: Text(s.t('hide.hiding'), style: const TextStyle(fontSize: 11)),
               onDeleted: () {
                 c.tags.remove('hiding');
+                widget.onChanged();
+              },
+            ),
+          ),
+        if (c.tags.contains('taking_cover'))
+          Tooltip(
+            message: s.t('cover.tip'),
+            child: InputChip(
+              visualDensity: VisualDensity.compact,
+              avatar: const Icon(Icons.shield_moon, size: 14),
+              label: Text(s.t('cover.taking'), style: const TextStyle(fontSize: 11)),
+              onDeleted: () {
+                c.tags.remove('taking_cover');
                 widget.onChanged();
               },
             ),
@@ -994,6 +1019,7 @@ IconData hotbarIcon(String name) => switch (name) {
       'psychology' => Icons.psychology,
       'schedule' => Icons.schedule,
       'back_hand' => Icons.back_hand,
+      'shield_moon' => Icons.shield_moon,
       _ => Icons.bolt,
     };
 

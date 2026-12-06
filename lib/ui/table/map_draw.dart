@@ -46,13 +46,10 @@ void paintFloorShape(Canvas canvas, FloorShape f, {Paint? override}) {
       if (f.pts.length == 1) {
         canvas.drawCircle(f.pts.first, rr, paint);
       } else {
+        // Mesmo pincel (com a tonalidade) em forma de traço.
         canvas.drawPath(
           _polyPath(f.pts, close: false),
-          Paint()
-            ..shader = paint.shader
-            ..color = paint.color
-            ..blendMode = paint.blendMode
-            ..maskFilter = paint.maskFilter
+          paint
             ..style = PaintingStyle.stroke
             ..strokeWidth = rr * 2
             ..strokeCap = StrokeCap.round
@@ -446,7 +443,7 @@ class MapDrawSession extends ChangeNotifier {
   void finish({bool close = false}) {
     if (tool == 'river' && pts.length >= 2) {
       // Rio: estica do primeiro ponto ao último; a correnteza segue essa ordem.
-      _commitFloor(FloorShape(id: TableMap.newId(), tile: areaTile, kind: 'river', pts: List.of(pts), r: ctl.brush));
+      _commitFloor(FloorShape(id: TableMap.newId(), tile: areaTile, kind: 'river', pts: smoothPolyline(pts), r: ctl.brush));
     } else if (tool == 'poly' && pts.length >= 3) {
       if (area) {
         _commitFloor(FloorShape(id: TableMap.newId(), tile: areaTile, kind: 'poly', pts: List.of(pts)));
@@ -633,9 +630,13 @@ class MapDrawSession extends ChangeNotifier {
       case EditLayer.liquid:
         addLiquidPart(map, f, ctl.liquidTile, TableMap.newId());
       case EditLayer.relief:
-        map.applyRelief(f, level: ctl.reliefLevel, tile: ctl.reliefTile, erase: f.tile.isEmpty);
+        // Camada de rampas: a borracha só tira as rampas.
+        map.removeRampsIn(f);
       default:
         map.floors.add(f);
+        // O chão leva o relevo atual (a borracha do chão não mexe no relevo).
+        final lv = ctl.reliefLevel;
+        if (lv != null && f.tile.isNotEmpty) map.applyRelief(f, level: lv, tile: ctl.reliefTile);
     }
     _changed();
   }
@@ -690,7 +691,10 @@ class MapDrawOverlay extends CustomPainter {
     }
 
     // Relevo: o nível de cada casa (e as casas da rampa em andamento).
-    if (ctl.layer == EditLayer.relief) _reliefMarks(canvas, map, s, h);
+    if (ctl.layer == EditLayer.relief || (ctl.layer == EditLayer.floor && ctl.reliefLevel != null && ctl.reliefLevel != 0) ||
+        map.hasRelief) {
+      _reliefMarks(canvas, map, s, h);
+    }
 
     // Pincel.
     if (s.area && (s.tool == 'brush' || s.tool == 'erase')) {
@@ -730,7 +734,7 @@ class MapDrawOverlay extends CustomPainter {
         canvas.drawPath(_polyPath(pts), fill);
       }
       if (s.tool == 'river' && pts.length >= 2) {
-        paintFloorShape(canvas, FloorShape(id: '', tile: ctl.liquidTile, kind: 'river', pts: pts, r: ctl.brush),
+        paintFloorShape(canvas, FloorShape(id: '', tile: ctl.liquidTile, kind: 'river', pts: smoothPolyline(pts), r: ctl.brush),
             override: Paint()..color = _areaPreview(ctl, 'river'));
       }
       if (s.tool == 'line' && ctl.layer == EditLayer.floor && pts.length >= 2) {
@@ -790,7 +794,7 @@ class MapDrawOverlay extends CustomPainter {
   Color _areaPreview(TableController ctl, String tool) {
     if (tool == 'erase') return Colors.black.withValues(alpha: 0.45);
     if (ctl.layer == EditLayer.liquid) return Color(tileDef(ctl.liquidTile)?.color ?? 0xFF2B5C8A).withValues(alpha: 0.6);
-    final lv = ctl.reliefLevel;
+    final lv = ctl.reliefLevel ?? 0;
     return (lv >= 0 ? Colors.white : Colors.black).withValues(alpha: 0.12 + 0.08 * lv.abs());
   }
 

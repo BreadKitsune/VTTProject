@@ -1,12 +1,15 @@
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui' show Offset;
 
 import 'dungeon.dart';
 import 'table_map.dart';
 
 /// Gerador aleatório de mapas por camadas (chão, muros e portas).
-/// Modos: `cidade`, `masmorra`, `caverna`, `laboratorio`. A borda do mapa
-/// sempre fica murada. Usa só tiles com a tag de geração do modo.
+/// Modos: `cidade`, `masmorra`, `caverna`, `laboratorio`, `gruta`, `tundra`
+/// e `deserto`. Lugares fechados ganham borda murada. Usa só tiles com a tag
+/// de geração do modo. Gruta, tundra, deserto e caverna usam relevo com
+/// rampas (tudo continua alcançável) e podem vir com rios.
 class MapGenResult {
   MapGenResult(this.floorCells, this.rooms);
 
@@ -25,17 +28,23 @@ MapGenResult generateMap(TableMap map, String mode, {int? seed}) {
   map.doors.clear();
   map.tiles.clear();
   map.explored.clear();
+  map.liquids.clear();
+  map.elev = null;
+  map.cliffTiles.clear();
+  map.bridges.clear();
+  map.ramps.clear();
   final r = switch (mode) {
     'cidade' => _city(map, rnd),
     'caverna' => _cave(map, rnd),
     'laboratorio' => _lab(map, rnd),
+    'gruta' || 'tundra' || 'deserto' => _outdoor(map, rnd, mode),
     _ => _dungeon(map, rnd),
   };
   // Borda murada (menos na cidade: a muralha da vila fica além do mapa).
   final borderTile = _pick(rnd, TileLayer.wall, mode, avoid: (t) => t.seeThrough)!;
   const inset = 6.0;
   final size = map.pixelSize;
-  if (mode != 'cidade') {
+  if (!_openAir.contains(mode)) {
     map.walls.add(
       WallLine(
         id: TableMap.newId(),
@@ -56,8 +65,13 @@ MapGenResult generateMap(TableMap map, String mode, {int? seed}) {
     placeTokens(map, r.rooms.isNotEmpty ? r.rooms.first : DungeonRect(0, 0, 1, 1), r.floorCells);
   }
   map.mood = mode == 'cidade' ? 'city' : 'exploration';
+  if (map.elev != null && !map.elev!.any((v) => v != 0)) map.elev = null;
+  map.layersChanged();
   return r;
 }
+
+/// Modos ao ar livre: sem muro na borda.
+const _openAir = {'cidade', 'gruta', 'tundra', 'deserto'};
 
 String? _pick(Random rnd, TileLayer layer, String mode, {String? role, bool Function(TileDef)? avoid}) {
   var list = tilesOf(layer, gen: mode, role: role).where((t) => avoid == null || !avoid(t)).toList();
@@ -328,6 +342,16 @@ MapGenResult _dungeon(TableMap map, Random rnd) {
       }
     }
   }
+  // Salas secretas: onde sobrar espaço, uma sala fechada (sem porta). O
+  // mestre leva os tokens para lá se os jogadores acharem a passagem.
+  final secret = _secretRooms(map, rnd, floor, layout.rooms.length >= 4 ? 2 : 1);
+  for (final r in secret) {
+    for (var y = r.y; y < r.y + r.h; y++) {
+      for (var x = r.x; x < r.x + r.w; x++) {
+        floor.add(y * w + x);
+      }
+    }
+  }
   final wallTile = _pick(rnd, TileLayer.wall, 'masmorra', avoid: (t) => t.seeThrough)!;
   final floorTile = _pick(rnd, TileLayer.floor, 'masmorra', role: 'indoor')!;
   _buildFromMask(
@@ -354,7 +378,58 @@ MapGenResult _dungeon(TableMap map, Random rnd) {
     );
   }
   _corridorDoors(map, rnd, layout.corridors, floor, _pick(rnd, TileLayer.door, 'masmorra')!, 0.6, lockedChance: true);
-  return MapGenResult(floor, layout.rooms);
+  // Partes inacessíveis: em uma ou duas salas grandes, um fosso de abismo
+  // em volta de uma ilha no meio (só voando, ou levado pelo mestre).
+  final walk = {...floor};
+  var islands = 0;
+  for (final r in layout.rooms.skip(1)) {
+    if (islands >= 2 || r.w < 6 || r.h < 6 || rnd.nextDouble() > 0.5) continue;
+    if (round.any((k) => r.contains(k % w, k ~/ w))) continue;
+    islands++;
+    for (var y = r.y + 1; y < r.y + r.h - 1; y++) {
+      for (var x = r.x + 1; x < r.x + r.w - 1; x++) {
+        final island = x >= r.x + 2 && x < r.x + r.w - 2 && y >= r.y + 2 && y < r.y + r.h - 2;
+        if (island) {
+          walk.remove(y * w + x); // só voando ou levado pelo mestre
+          continue;
+        }
+        map.setElev(y * w + x, -4);
+        map.cliffTiles[y * w + x] = 'relief/rock';
+        walk.remove(y * w + x);
+      }
+    }
+  }
+  // Salas secretas também ficam fora do caminho a pé.
+  for (final r in secret) {
+    for (var y = r.y; y < r.y + r.h; y++) {
+      for (var x = r.x; x < r.x + r.w; x++) {
+        walk.remove(y * w + x);
+      }
+    }
+  }
+  return MapGenResult(walk, [...layout.rooms, ...secret]);
+}
+
+/// Retângulos livres (3x3 a 5x4) longe do piso, com 1 casa de folga.
+List<DungeonRect> _secretRooms(TableMap map, Random rnd, Set<int> floor, int count) {
+  final w = map.width, h = map.height;
+  final out = <DungeonRect>[];
+  bool free(DungeonRect r) {
+    if (r.x < 2 || r.y < 2 || r.x + r.w > w - 2 || r.y + r.h > h - 2) return false;
+    for (var y = r.y - 1; y <= r.y + r.h; y++) {
+      for (var x = r.x - 1; x <= r.x + r.w; x++) {
+        if (floor.contains(y * w + x)) return false;
+        if (out.any((o) => DungeonRect(o.x - 1, o.y - 1, o.w + 2, o.h + 2).contains(x, y))) return false;
+      }
+    }
+    return true;
+  }
+
+  for (var i = 0; i < 300 && out.length < count; i++) {
+    final r = DungeonRect(rnd.nextInt(max(1, w)), rnd.nextInt(max(1, h)), 3 + rnd.nextInt(3), 3 + rnd.nextInt(2));
+    if (free(r)) out.add(r);
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- Caverna
@@ -436,6 +511,28 @@ MapGenResult _cave(TableMap map, Random rnd) {
     }
     return true;
   }).toList();
+  final cliff = rnd.nextDouble() < 0.25 ? 'relief/evil_rock' : 'relief/rock';
+  // Relevo dentro da caverna (-1 a +2), com rampas ligando os níveis.
+  final levels = _levels(w, h, rnd, const [-1, 0, 0, 1, 2], inside: floor);
+  for (final k in floor) {
+    if (levels[k] != 0) {
+      map.setElev(k, levels[k]);
+      map.cliffTiles[k] = cliff;
+    }
+  }
+  // Rio de água, ácido ou lava atravessando a caverna.
+  if (floor.length > 60 && rnd.nextDouble() < 0.7) {
+    const rivers = ['liquid/shallow_water', 'liquid/deep_water', 'liquid/acid', 'liquid/lava'];
+    final path = _longestPath(floor, w, rnd);
+    if (path.length >= 6) {
+      final pts = [
+        for (var i = 0; i < path.length; i += 3) Offset((path[i] % w + 0.5) * _c, (path[i] ~/ w + 0.5) * _c),
+        Offset((path.last % w + 0.5) * _c, (path.last ~/ w + 0.5) * _c),
+      ];
+      _addRiver(map, rivers[rnd.nextInt(rivers.length)], pts, _c * (0.45 + rnd.nextDouble() * 0.3), level: 0, only: floor);
+    }
+  }
+  // Abismos (perigo): poços de abismo (-4) no meio do piso, longe das bordas.
   final chasms = min(3, inner.length ~/ 40);
   final walk = {...floor};
   for (var i = 0; i < chasms; i++) {
@@ -443,15 +540,20 @@ MapGenResult _cave(TableMap map, Random rnd) {
     final size = 2 + rnd.nextInt(4);
     var k = c;
     for (var s = 0; s < size; s++) {
-      if (!inner.contains(k)) break;
-      map.tiles[k] = 'chasm';
+      if (!inner.contains(k) || map.cells.liquidCover[k] > 0) break;
+      map.setElev(k, -4);
+      map.cliffTiles[k] = cliff;
       walk.remove(k);
       final (dx, dy) = const [(1, 0), (-1, 0), (0, 1), (0, -1)][rnd.nextInt(4)];
       k = (k ~/ w + dy) * w + (k % w + dx);
     }
   }
-  // Ponto de partida: a casa de piso mais à esquerda/acima.
-  final start = walk.isEmpty ? 0 : walk.reduce((a, b) => (a % w + a ~/ w) <= (b % w + b ~/ w) ? a : b);
+  _connectLevels(map, rnd, walk);
+  // Ponto de partida: a casa de piso mais à esquerda/acima, longe da parede.
+  bool roomy(int k) => [k + 1, k - 1, k + w, k - w].every(walk.contains);
+  final starts = walk.where(roomy).toList();
+  final pool = starts.isEmpty ? walk.toList() : starts;
+  final start = pool.isEmpty ? 0 : pool.reduce((a, b) => (a % w + a ~/ w) <= (b % w + b ~/ w) ? a : b);
   return MapGenResult(walk, [DungeonRect(start % w, start ~/ w, 1, 1)]);
 }
 
@@ -617,7 +719,7 @@ MapGenResult _city(TableMap map, Random rnd) {
   const indoorFloors = ['floor/wooden_floor', 'floor/mossy_stone', 'floor/sandstone'];
   String indoorPick() => indoorFloors[rnd.nextInt(indoorFloors.length)];
   for (var attempt = 0; attempt < 220 && houses.length < (w * h) ~/ 60; attempt++) {
-    final hw = 4 + rnd.nextInt(4), hh = 4 + rnd.nextInt(3);
+    final hw = 5 + rnd.nextInt(5), hh = 4 + rnd.nextInt(4);
     final x = 1 + rnd.nextInt(max(1, w - hw - 2)), y = 1 + rnd.nextInt(max(1, h - hh - 2));
     var free = true;
     for (var yy = y - 1; yy <= y + hh && free; yy++) {
@@ -708,6 +810,8 @@ MapGenResult _city(TableMap map, Random rnd) {
         map.walls.add(WallLine(id: TableMap.newId(), tile: wt, pts: _simplifyOpen(r)));
       }
     }
+    // Quartos e salas por dentro.
+    _rooms(map, rnd, house, openings, doorTile, wt, indoorPick);
   }
   final floor = <int>{
     for (var y = 0; y < h; y++)
@@ -720,6 +824,76 @@ MapGenResult _city(TableMap map, Random rnd) {
     2,
   );
   return MapGenResult(floor, [start, ...houses]);
+}
+
+/// Divide a casa em sala e quartos: uma parede interna com porta (longe das
+/// portas e janelas de fora) e, se couber, outra parede num dos lados. Cada
+/// cômodo novo pode ter outro piso.
+void _rooms(TableMap map, Random rnd, DungeonRect r, List<(int, int, bool)> openings, String doorTile, String wallTile,
+    String Function() floorPick) {
+  // Deslocamentos (a partir do canto de cima/esquerda) tocados pelas aberturas.
+  Set<int> touched(bool vertical) {
+    final out = <int>{};
+    for (final (side, i, _) in openings) {
+      if (vertical && side == 0) out.addAll([i, i + 1]);
+      if (vertical && side == 2) out.addAll([r.w - i - 1, r.w - i]);
+      if (!vertical && side == 1) out.addAll([i, i + 1]);
+      if (!vertical && side == 3) out.addAll([r.h - i - 1, r.h - i]);
+    }
+    return out;
+  }
+
+  // Parede de (x0,y0) a (x1,y1) em casas, com porta numa casa do meio.
+  void wall(int x0, int y0, int x1, int y1) {
+    final vertical = x0 == x1;
+    final len = vertical ? y1 - y0 : x1 - x0;
+    if (len < 2) return;
+    final d = 1 + rnd.nextInt(max(1, len - 2));
+    Offset at(int s) => vertical ? Offset(x0 * _c, (y0 + s) * _c) : Offset((x0 + s) * _c, y0 * _c);
+    map.walls.add(WallLine(id: TableMap.newId(), tile: wallTile, pts: [at(0), at(d)]));
+    map.walls.add(WallLine(id: TableMap.newId(), tile: wallTile, pts: [at(d + 1), at(len)]));
+    map.doors.add(DoorObj(id: TableMap.newId(), tile: doorTile, a: at(d), b: at(d + 1), side: rnd.nextBool() ? 1 : -1));
+  }
+
+  void floorRect(int x0, int y0, int x1, int y1) {
+    if (rnd.nextDouble() < 0.4) return;
+    map.floors.add(FloorShape(
+        id: TableMap.newId(), tile: floorPick(), kind: 'rect', pts: [Offset(x0 * _c, y0 * _c), Offset(x1 * _c, y1 * _c)]));
+  }
+
+  final vertical = r.w >= r.h;
+  final span = vertical ? r.w : r.h;
+  if (span < 5) return;
+  final bad = touched(vertical);
+  final ks = [for (var k = 2; k <= span - 2; k++) if (!bad.contains(k)) k];
+  if (ks.isEmpty) return;
+  final k = ks[rnd.nextInt(ks.length)];
+  if (vertical) {
+    floorRect(r.x + k, r.y, r.x + r.w, r.y + r.h);
+    wall(r.x + k, r.y, r.x + k, r.y + r.h);
+  } else {
+    floorRect(r.x, r.y + k, r.x + r.w, r.y + r.h);
+    wall(r.x, r.y + k, r.x + r.w, r.y + k);
+  }
+  // Segundo quarto: divide o lado maior ao meio, se tiver espaço.
+  final rest = span - k;
+  final bigFar = rest >= k;
+  final part = bigFar ? rest : k;
+  final cross = vertical ? r.h : r.w;
+  if (part < 3 || cross < 5 || rnd.nextDouble() < 0.3) return;
+  final bad2 = touched(!vertical);
+  final js = [for (var j = 2; j <= cross - 2; j++) if (!bad2.contains(j)) j];
+  if (js.isEmpty) return;
+  final j = js[rnd.nextInt(js.length)];
+  if (vertical) {
+    final x0 = bigFar ? r.x + k : r.x, x1 = bigFar ? r.x + r.w : r.x + k;
+    floorRect(x0, r.y + j, x1, r.y + r.h);
+    wall(x0, r.y + j, x1, r.y + j);
+  } else {
+    final y0 = bigFar ? r.y + k : r.y, y1 = bigFar ? r.y + r.h : r.y + k;
+    floorRect(r.x + j, y0, r.x + r.w, y1);
+    wall(r.x + j, y0, r.x + j, y1);
+  }
 }
 
 /// Tira pontos do meio de retas numa linha aberta.
@@ -737,6 +911,377 @@ List<Offset> _simplifyOpen(List<Offset> pts) {
     final a = out.last, b = list[i], c = list[i + 1];
     final cross = (b.dx - a.dx) * (c.dy - b.dy) - (b.dy - a.dy) * (c.dx - b.dx);
     if (cross.abs() > 1e-3) out.add(b);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- Relevo e rios
+
+/// Mapa de alturas suave (manchas somadas) cortado nos [levels] dados, do
+/// mais baixo ao mais alto (repetir um nível o deixa mais comum). Casas fora
+/// de [inside] ficam em 0. Depois tira pontinhas soltas.
+List<int> _levels(int w, int h, Random rnd, List<int> levels, {Set<int>? inside, double scale = 1}) {
+  final v = List<double>.filled(w * h, 0);
+  final blobs = max(5, w * h ~/ 55);
+  for (var i = 0; i < blobs; i++) {
+    final cx = rnd.nextDouble() * w, cy = rnd.nextDouble() * h;
+    final r = (2.0 + rnd.nextDouble() * min(w, h) * 0.22) * scale;
+    final a = rnd.nextDouble() * 2 - 0.7;
+    final r2 = r * r;
+    final x0 = max(0, (cx - 2 * r).floor()), x1 = min(w - 1, (cx + 2 * r).ceil());
+    final y0 = max(0, (cy - 2 * r).floor()), y1 = min(h - 1, (cy + 2 * r).ceil());
+    for (var y = y0; y <= y1; y++) {
+      for (var x = x0; x <= x1; x++) {
+        final d2 = (x + 0.5 - cx) * (x + 0.5 - cx) + (y + 0.5 - cy) * (y + 0.5 - cy);
+        v[y * w + x] += a * exp(-d2 / r2);
+      }
+    }
+  }
+  // Pelos quantis: cada faixa de [levels] pega a mesma fatia do mapa.
+  final cells = [for (var k = 0; k < w * h; k++) if (inside == null || inside.contains(k)) k];
+  final out = List<int>.filled(w * h, 0);
+  if (cells.isEmpty) return out;
+  final sorted = [for (final k in cells) v[k]]..sort();
+  for (final k in cells) {
+    final rank = _lowerBound(sorted, v[k]) / sorted.length;
+    out[k] = levels[min(levels.length - 1, (rank * levels.length).floor())];
+  }
+  // Suaviza: casa que discorda de 5+ vizinhos iguais vira o nível deles.
+  for (var pass = 0; pass < 2; pass++) {
+    final copy = List.of(out);
+    for (final k in cells) {
+      final x = k % w, y = k ~/ w;
+      final count = <int, int>{};
+      for (var dy = -1; dy <= 1; dy++) {
+        for (var dx = -1; dx <= 1; dx++) {
+          if (dx == 0 && dy == 0) continue;
+          final nx = x + dx, ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+          final nk = ny * w + nx;
+          if (inside != null && !inside.contains(nk)) continue;
+          count[copy[nk]] = (count[copy[nk]] ?? 0) + 1;
+        }
+      }
+      final top = count.entries.fold<MapEntry<int, int>?>(null, (b, e) => b == null || e.value > b.value ? e : b);
+      if (top != null && top.key != copy[k] && top.value >= 5) out[k] = top.key;
+    }
+  }
+  return out;
+}
+
+int _lowerBound(List<double> sorted, double v) {
+  var lo = 0, hi = sorted.length;
+  while (lo < hi) {
+    final mid = (lo + hi) >> 1;
+    if (sorted[mid] < v) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  return lo;
+}
+
+/// Caminho mais comprido (aproximado) dentro de [cells]: de uma ponta à
+/// outra da região, pelos lados das casas.
+List<int> _longestPath(Set<int> cells, int w, Random rnd) {
+  if (cells.isEmpty) return const [];
+  (int, Map<int, int>) bfs(int from) {
+    final prev = <int, int>{from: -1};
+    final queue = [from];
+    var last = from;
+    for (var i = 0; i < queue.length; i++) {
+      final c = queue[i];
+      last = c;
+      final x = c % w;
+      for (final n in [c + 1, c - 1, c + w, c - w]) {
+        if ((n == c + 1 && x == w - 1) || (n == c - 1 && x == 0)) continue;
+        if (!cells.contains(n) || prev.containsKey(n)) continue;
+        prev[n] = c;
+        queue.add(n);
+      }
+    }
+    return (last, prev);
+  }
+
+  final start = cells.elementAt(rnd.nextInt(cells.length));
+  final (a, _) = bfs(start);
+  final (b, prev) = bfs(a);
+  final path = <int>[];
+  for (var c = b; c != -1; c = prev[c]!) {
+    path.add(c);
+  }
+  return path;
+}
+
+/// Rio suave pelos pontos dados. As casas por onde ele passa ficam no nível
+/// [level] (o rio corre no fundo do vale, sem cortar paredes de relevo).
+void _addRiver(TableMap map, String tile, List<Offset> pts, double r, {int level = 0, Set<int>? only}) {
+  if (pts.length < 2) return;
+  final smooth = smoothPolyline(pts);
+  map.liquids.add(LiquidBody(
+    id: TableMap.newId(),
+    tile: tile,
+    parts: [FloorShape(id: TableMap.newId(), tile: tile, kind: 'river', pts: smooth, r: r)],
+  ));
+  final reach = r + _c * 0.75;
+  for (var y = 0; y < map.height; y++) {
+    for (var x = 0; x < map.width; x++) {
+      final k = map.key(x, y);
+      if (only != null && !only.contains(k)) continue;
+      final c = map.center(x, y);
+      for (var i = 0; i + 1 < smooth.length; i++) {
+        if (_segDist(c, smooth[i], smooth[i + 1]) < reach) {
+          map.setElev(k, level);
+          if (level == 0) map.cliffTiles.remove(k);
+          break;
+        }
+      }
+    }
+  }
+  map.layersChanged();
+}
+
+double _segDist(Offset p, Offset a, Offset b) {
+  final ab = b - a;
+  final len2 = ab.dx * ab.dx + ab.dy * ab.dy;
+  final t = len2 == 0 ? 0.0 : (((p - a).dx * ab.dx + (p - a).dy * ab.dy) / len2).clamp(0.0, 1.0);
+  return (p - (a + ab * t)).distance;
+}
+
+/// Liga todos os níveis com rampas: cada pedaço de mesmo nível ganha pelo
+/// menos um caminho até os outros (e às vezes um a mais), para nada ficar
+/// fora de alcance. [walk] são as casas onde se anda (abismo fica de fora).
+void _connectLevels(TableMap map, Random rnd, Set<int> walk) {
+  final w = map.width;
+  if (map.elev == null) return;
+  final region = Int32List(map.width * map.height)..fillRange(0, map.width * map.height, -1);
+  var count = 0;
+  for (final k in walk) {
+    if (region[k] >= 0) continue;
+    final lv = map.elev![k];
+    final queue = [k];
+    region[k] = count;
+    for (var i = 0; i < queue.length; i++) {
+      final c = queue[i];
+      final x = c % w;
+      for (final n in [c + 1, c - 1, c + w, c - w]) {
+        if ((n == c + 1 && x == w - 1) || (n == c - 1 && x == 0)) continue;
+        if (n < 0 || n >= region.length || region[n] >= 0 || !walk.contains(n) || map.elev![n] != lv) continue;
+        region[n] = count;
+        queue.add(n);
+      }
+    }
+    count++;
+  }
+  if (count < 2) return;
+  // Pares de casas vizinhas em regiões diferentes (baixa, alta).
+  final pairs = <(int, int)>[];
+  for (final k in walk) {
+    final x = k % w;
+    for (final n in [if (x < w - 1) k + 1, k + w]) {
+      if (n >= region.length || !walk.contains(n) || region[n] == region[k]) continue;
+      pairs.add(map.elev![k] <= map.elev![n] ? (k, n) : (n, k));
+    }
+  }
+  pairs.shuffle(rnd);
+  final parent = List<int>.generate(count, (i) => i);
+  int find(int i) => parent[i] == i ? i : (parent[i] = find(parent[i]));
+  final used = <int>{};
+  bool placeRamp(int low, int high) {
+    final lx = low % w, ly = low ~/ w, hx = high % w, hy = high ~/ w;
+    final dx = hx - lx, dy = hy - ly;
+    // Uma casa antes, no lado de baixo, para a rampa ter três casas.
+    var sx = lx - dx, sy = ly - dy;
+    if (!map.inside(sx, sy) || !walk.contains(map.key(sx, sy)) || map.elev![map.key(sx, sy)] != map.elev![low]) {
+      sx = lx;
+      sy = ly;
+    }
+    final ramp = Ramp(sx, sy, hx, hy);
+    if (ramp.cells.any((c) => used.contains(map.key(c.$1, c.$2)))) return false;
+    map.ramps.add(ramp);
+    for (final c in ramp.cells) {
+      used.add(map.key(c.$1, c.$2));
+    }
+    return true;
+  }
+
+  final extra = <(int, int)>[];
+  for (final (low, high) in pairs) {
+    final a = find(region[low]), b = find(region[high]);
+    if (a == b) {
+      extra.add((low, high));
+      continue;
+    }
+    if (placeRamp(low, high)) parent[a] = b;
+  }
+  // Algumas rampas a mais, para haver mais de um caminho.
+  final more = min(extra.length, max(1, count ~/ 3));
+  for (var i = 0; i < more; i++) {
+    final (low, high) = extra[rnd.nextInt(extra.length)];
+    placeRamp(low, high);
+  }
+}
+
+// ---------------------------------------------------------------- Ao ar livre
+
+/// Pinta as casas onde [pick] devolve uma textura, juntando as casas
+/// seguidas de cada linha num retângulo só.
+void _paintRuns(TableMap map, String? Function(int k) pick) {
+  final w = map.width;
+  for (var y = 0; y < map.height; y++) {
+    var x = 0;
+    while (x < w) {
+      final t = pick(y * w + x);
+      if (t == null) {
+        x++;
+        continue;
+      }
+      var e = x + 1;
+      while (e < w && pick(y * w + e) == t) {
+        e++;
+      }
+      map.floors.add(FloorShape(
+          id: TableMap.newId(), tile: t, kind: 'rect', pts: [Offset(x * _c, y * _c), Offset(e * _c, (y + 1) * _c)]));
+      x = e;
+    }
+  }
+}
+
+/// Manchas de pincel com borda suave (variação do terreno).
+void _patches(TableMap map, Random rnd, List<String> tiles, int count) {
+  if (tiles.isEmpty) return;
+  final size = map.pixelSize;
+  for (var i = 0; i < count; i++) {
+    var p = Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height);
+    final pts = <Offset>[p];
+    final steps = 3 + rnd.nextInt(6);
+    for (var s = 0; s < steps; s++) {
+      p += Offset((rnd.nextDouble() * 2 - 1) * _c * 1.5, (rnd.nextDouble() * 2 - 1) * _c * 1.5);
+      pts.add(p);
+    }
+    map.floors.add(FloorShape(
+      id: TableMap.newId(),
+      tile: tiles[rnd.nextInt(tiles.length)],
+      kind: 'stroke',
+      pts: pts,
+      r: _c * (0.7 + rnd.nextDouble() * 1.2),
+      soft: true,
+    ));
+  }
+}
+
+/// Gruta (natureza), tundra (neve) e deserto (cânions de areia): relevo com
+/// montanhas, platôs e vales ligados por rampas, e rios.
+MapGenResult _outdoor(TableMap map, Random rnd, String mode) {
+  final w = map.width, h = map.height;
+  final all = {for (var k = 0; k < w * h; k++) k};
+  late final String base, cliff;
+  late final List<String> patches;
+  String? high;
+  List<int> levels;
+  switch (mode) {
+    case 'tundra':
+      base = 'floor/snow';
+      patches = ['floor/icy_grass'];
+      high = rnd.nextBool() ? 'floor/icy_grass' : null;
+      cliff = rnd.nextDouble() < 0.7 ? 'relief/rock' : 'relief/dirt';
+      levels = _levels(w, h, rnd, const [-1, 0, 0, 0, 1, 1, 2, 3]);
+    case 'deserto':
+      base = rnd.nextBool() ? 'floor/clear_sand' : 'floor/red_sand';
+      patches = [base == 'floor/clear_sand' ? 'floor/red_sand' : 'floor/clear_sand', 'floor/sandstone'];
+      high = 'floor/sandstone';
+      cliff = rnd.nextDouble() < 0.6 ? 'relief/sand' : 'relief/rock';
+      levels = _canyons(w, h, rnd);
+    default: // gruta
+      final grass = ['floor/green_grass', 'floor/green_grass', 'floor/dead_grass', 'floor/swamp_grass'];
+      base = grass[rnd.nextInt(grass.length)];
+      patches = [
+        for (final t in ['floor/green_grass', 'floor/dead_grass', 'floor/mystic_grass', 'floor/wasteland_dirt'])
+          if (t != base) t,
+      ];
+      high = rnd.nextBool() ? 'floor/cave_rocks' : 'floor/wasteland_dirt';
+      cliff = rnd.nextDouble() < 0.6 ? 'relief/rock' : 'relief/dirt';
+      levels = _levels(w, h, rnd, const [-1, 0, 0, 0, 1, 1, 2, 3]);
+  }
+  map.floors.add(FloorShape(id: TableMap.newId(), tile: base, kind: 'rect', pts: [Offset.zero, Offset(w * _c, h * _c)]));
+  _patches(map, rnd, patches, max(3, w * h ~/ 90));
+  for (var k = 0; k < w * h; k++) {
+    if (levels[k] != 0) {
+      map.setElev(k, levels[k]);
+      map.cliffTiles[k] = cliff;
+    }
+  }
+  // Rio de borda a borda, no fundo do vale (no deserto, só às vezes).
+  final riverChance = mode == 'deserto' ? 0.25 : 0.75;
+  if (rnd.nextDouble() < riverChance && w >= 8 && h >= 8) {
+    final horizontal = w >= h ? rnd.nextDouble() < 0.7 : rnd.nextDouble() < 0.3;
+    final n = 5 + rnd.nextInt(4);
+    final pts = <Offset>[];
+    var lateral = (horizontal ? h : w) * (0.25 + rnd.nextDouble() * 0.5);
+    for (var i = 0; i <= n; i++) {
+      final along = (horizontal ? w : h) * i / n;
+      lateral = (lateral + (rnd.nextDouble() * 2 - 1) * 2.5).clamp(2.0, (horizontal ? h : w) - 2.0);
+      pts.add(horizontal ? Offset(along * _c, lateral * _c) : Offset(lateral * _c, along * _c));
+    }
+    final water = mode == 'tundra'
+        ? 'liquid/deep_water'
+        : (rnd.nextDouble() < 0.6 ? 'liquid/shallow_water' : 'liquid/deep_water');
+    _addRiver(map, water, pts, _c * (0.55 + rnd.nextDouble() * 0.5));
+  }
+  // Lagoa (gruta): água de pântano num canto baixo.
+  if (mode == 'gruta' && rnd.nextDouble() < 0.35) {
+    final low = [for (var k = 0; k < w * h; k++) if (map.elevAt(k % w, k ~/ w) < 0) k];
+    if (low.isNotEmpty) {
+      final c = low[rnd.nextInt(low.length)];
+      map.liquids.add(LiquidBody(id: TableMap.newId(), tile: 'liquid/bog', parts: [
+        FloorShape(
+            id: TableMap.newId(),
+            tile: 'liquid/bog',
+            kind: 'circle',
+            pts: [map.center(c % w, c ~/ w)],
+            r: _c * (1 + rnd.nextDouble() * 1.5)),
+      ]));
+    }
+  }
+  // Topo das montanhas com outro chão.
+  if (high != null) {
+    final top = high;
+    _paintRuns(map, (k) => map.elevAt(k % w, k ~/ w) >= 2 ? top : null);
+  }
+  _connectLevels(map, rnd, all);
+  map.layersChanged();
+  // Começo: uma casa no nível 0 perto do canto de cima à esquerda.
+  final start = all.where((k) => map.elevAt(k % w, k ~/ w) == 0).fold<int?>(
+          null, (b, k) => b == null || (k % w + k ~/ w) < (b % w + b ~/ w) ? k : b) ??
+      0;
+  return MapGenResult(all, [DungeonRect(start % w, start ~/ w, 1, 1)]);
+}
+
+/// Deserto: platôs altos (+2, alguns +3) cortados por cânions no nível 0
+/// (às vezes com um fundo -1). As paredes dos cânions só se sobem por rampas.
+List<int> _canyons(int w, int h, Random rnd) {
+  final out = List<int>.filled(w * h, 2);
+  final mesa = _levels(w, h, rnd, const [2, 2, 2, 3]);
+  for (var k = 0; k < w * h; k++) {
+    out[k] = mesa[k];
+  }
+  final count = 2 + (w * h > 900 ? 1 : 0);
+  for (var i = 0; i < count; i++) {
+    final horizontal = i.isEven;
+    var lateral = (horizontal ? h : w) * (0.2 + rnd.nextDouble() * 0.6);
+    var width = 2 + rnd.nextInt(2);
+    final len = horizontal ? w : h;
+    for (var a = 0; a < len; a++) {
+      if (rnd.nextDouble() < 0.35) lateral += rnd.nextInt(3) - 1;
+      if (rnd.nextDouble() < 0.2) width = (width + rnd.nextInt(3) - 1).clamp(2, 4);
+      lateral = lateral.clamp(1.0, (horizontal ? h : w) - 2.0 - width);
+      for (var b = 0; b < width; b++) {
+        final x = horizontal ? a : lateral.round() + b, y = horizontal ? lateral.round() + b : a;
+        if (x < 0 || y < 0 || x >= w || y >= h) continue;
+        out[y * w + x] = (width >= 4 && b > 0 && b < width - 1 && rnd.nextDouble() < 0.6) ? -1 : 0;
+      }
+    }
   }
   return out;
 }

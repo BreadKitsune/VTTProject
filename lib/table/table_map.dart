@@ -494,6 +494,15 @@ class TableMap {
     if (elev != null && !elev!.any((v) => v != 0)) elev = null;
   }
 
+  /// Tira as rampas que passam pelas casas cobertas pela forma.
+  void removeRampsIn(FloorShape f) {
+    final b = f.bounds.inflate(cell / 2);
+    ramps.removeWhere((r) => r.cells.any((c) {
+          final p = center(c.$1, c.$2);
+          return b.contains(p) && (f.contains(p) || (f.isStroke && f.pts.any((q) => (q - p).distance < f.r + cell / 2)));
+        }));
+  }
+
   /// Tile da casa com a propriedade "morte" (ou abismo): quem é empurrado
   /// para cá cai e morre.
   bool deadlyAt(int x, int y) => elevAt(x, y) <= -4 || (tileAt(x, y)?.deadly ?? false);
@@ -925,13 +934,101 @@ int squaresBetween(int x1, int y1, int x2, int y2, {String diagonal = 'standard'
 
 /// Linha de visão entre o centro de dois quadrados (Bresenham). Paredes no
 /// caminho bloqueiam; a parede de destino em si é visível.
-bool hasLineOfSight(TableMap map, int x0, int y0, int x1, int y1) {
+bool hasLineOfSight(TableMap map, int x0, int y0, int x1, int y1, {int? fromLevel, int? toLevel}) {
   final path = map.line(x0, y0, x1, y1);
   for (var i = 1; i < path.length - 1; i++) {
     if (map.blocksSight(path[i].x, path[i].y)) return false;
   }
+  if (map.hasRelief && reliefBlocksShot(map, x0, y0, x1, y1, fromLevel: fromLevel, toLevel: toLevel)) return false;
   if (map.walls.isEmpty && map.doors.isEmpty) return true;
   return !map.geo.crosses(map.center(x0, y0), map.center(x1, y1), sight: true);
+}
+
+/// O relevo tapa a linha de tiro? A linha vai dos olhos de quem ataca (0,8
+/// acima do chão dele) até o alvo; uma casa no caminho mais alta que a linha
+/// tapa. Por isso quem está no alto precisa ir até a beira para acertar
+/// quem se encosta na parede de baixo (e vice-versa). Cada nível conta como
+/// uma casa de altura.
+bool reliefBlocksShot(TableMap map, int x0, int y0, int x1, int y1, {int? fromLevel, int? toLevel}) {
+  final za = (fromLevel ?? map.topLevel(x0, y0)) + 0.8;
+  final zt = (toLevel ?? map.topLevel(x1, y1)) + 0.8;
+  final path = map.line(x0, y0, x1, y1);
+  final n = path.length - 1;
+  if (n < 2) return false;
+  final total = sqrt(pow(x1 - x0, 2) + pow(y1 - y0, 2));
+  double z(double s) => za + (zt - za) * (s / total).clamp(0.0, 1.0);
+  for (var i = 1; i < n; i++) {
+    final p = path[i];
+    final g = map.topLevel(p.x, p.y);
+    if (g <= min(za, zt) - 0.8) continue; // mais baixo que os dois: não tapa
+    final s = sqrt(pow(p.x - x0, 2) + pow(p.y - y0, 2));
+    if (g > min(z(s - 0.5), z(s + 0.5))) return true;
+  }
+  return false;
+}
+
+/// Cobertura do alvo contra um tiro de [a] (Pathfinder/Starfinder):
+/// - nenhuma: linha livre;
+/// - parcial: muro, sólido ou criatura do tamanho de quem atira (ou maior)
+///   encostado na linha, na diagonal;
+/// - completa: criatura (ou objeto) bem no meio da linha.
+enum Cover { none, partial, full }
+
+const _sizeRank = {'tiny': 0, 'small': 1, 'medium': 2, 'large': 3, 'huge': 4, 'gargantuan': 5};
+
+/// Tokens (sem quem atira e o alvo) que ocupam a casa (x,y).
+Iterable<MapToken> _tokensAt(TableMap map, int x, int y, MapToken a, MapToken t) => map.tokens.where((o) =>
+    o.id != a.id && o.id != t.id && x >= o.x && y >= o.y && x < o.x + o.footprint && y < o.y + o.footprint);
+
+/// Casas do caminho do tiro, sem as casas de quem atira e do alvo.
+List<Point<int>> _shotCells(TableMap map, MapToken a, MapToken t) {
+  final path = map.line(a.x, a.y, t.x, t.y);
+  bool own(MapToken o, Point<int> p) => p.x >= o.x && p.y >= o.y && p.x < o.x + o.footprint && p.y < o.y + o.footprint;
+  return [for (final p in path) if (!own(a, p) && !own(t, p)) p];
+}
+
+/// D&D 5e: criatura do tamanho de quem atira (ou maior) no caminho, amiga
+/// ou não, fantasma ou não, dá cobertura parcial (+2 na CA).
+bool creatureInTheWay(TableMap map, MapToken a, MapToken t) {
+  final rank = _sizeRank[a.sizeCategory] ?? 2;
+  for (final p in _shotCells(map, a, t)) {
+    if (_tokensAt(map, p.x, p.y, a, t).any((o) => (_sizeRank[o.sizeCategory] ?? 2) >= rank)) return true;
+  }
+  return false;
+}
+
+Cover coverBetween(TableMap map, MapToken a, MapToken t) {
+  final cells = _shotCells(map, a, t);
+  // Bem no meio: criatura na linha.
+  for (final p in cells) {
+    if (_tokensAt(map, p.x, p.y, a, t).isNotEmpty) return Cover.full;
+  }
+  final rank = _sizeRank[a.sizeCategory] ?? 2;
+  final line = {for (final p in cells) map.key(p.x, p.y)};
+  bool own(MapToken o, int x, int y) => x >= o.x && y >= o.y && x < o.x + o.footprint && y < o.y + o.footprint;
+  // Na diagonal: casas vizinhas da linha.
+  for (final p in cells) {
+    for (var dy = -1; dy <= 1; dy++) {
+      for (var dx = -1; dx <= 1; dx++) {
+        final x = p.x + dx, y = p.y + dy;
+        if (!map.inside(x, y) || line.contains(map.key(x, y)) || own(a, x, y) || own(t, x, y)) continue;
+        final tile = map.tileAt(x, y);
+        if (tile != null && (tile.solid || tile.blocksSight)) return Cover.partial;
+        if (_tokensAt(map, x, y, a, t).any((o) => (_sizeRank[o.sizeCategory] ?? 2) >= rank)) return Cover.partial;
+      }
+    }
+  }
+  // Muros desenhados rente à linha (a linha passa, mas encosta neles).
+  if (map.walls.isNotEmpty || map.doors.isNotEmpty) {
+    final from = map.center(a.x, a.y), to = map.center(t.x, t.y);
+    final d = to - from;
+    if (d.distance > 0) {
+      final n = Offset(-d.dy, d.dx) / d.distance * (TableMap.cell * 0.45);
+      final g = map.geo;
+      if (g.crosses(from + n, to + n, sight: true) || g.crosses(from - n, to - n, sight: true)) return Cover.partial;
+    }
+  }
+  return Cover.none;
 }
 
 /// A casa (x1,y1) é vista de (x0,y0)? Com muros desenhados, basta enxergar o

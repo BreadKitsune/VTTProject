@@ -50,6 +50,20 @@ void paintRelief(Canvas canvas, TableMap map) {
         final tile = map.cliffTiles[map.key(nx, ny)] ?? map.cliffTiles[map.key(x, y)] ?? defaultCliffTile;
         _cliff(canvas, x, y, dx, dy, high - low, tile, abyss: low <= -4);
       }
+      // Diagonais: quina de fora do platô (vizinho na diagonal mais alto e
+      // os dois lados não). Sem isso sobrava um buraco no canto da parede.
+      for (final (dx, dy) in const [(1, -1), (-1, -1), (1, 1), (-1, 1)]) {
+        final nx = x + dx, ny = y + dy;
+        if (!map.inside(nx, ny)) continue;
+        final high = map.topLevel(nx, ny);
+        if (high <= low) continue;
+        final side1 = map.inside(nx, y) ? map.topLevel(nx, y) : low;
+        final side2 = map.inside(x, ny) ? map.topLevel(x, ny) : low;
+        if (side1 > low || side2 > low) continue;
+        if (map.rampStep(x, y, nx, y) || map.rampStep(x, y, x, ny)) continue;
+        final tile = map.cliffTiles[map.key(nx, ny)] ?? map.cliffTiles[map.key(x, y)] ?? defaultCliffTile;
+        _corner(canvas, x, y, dx, dy, high - low, tile, abyss: low <= -4);
+      }
     }
   }
 
@@ -197,6 +211,42 @@ void _cliff(Canvas canvas, int x, int y, int dx, int dy, int diff, String tile, 
     Paint()
       ..color = Colors.white.withValues(alpha: 0.22)
       ..strokeWidth = 1.5,
+  );
+  canvas.restore();
+}
+
+/// Quina da parede na diagonal: um quarto de elipse (natural) ou de
+/// retângulo (reto) no canto da casa de baixo, com as mesmas larguras das
+/// paredes vizinhas, para a parede contornar o platô sem falhas.
+void _corner(Canvas canvas, int x, int y, int dx, int dy, int diff, String tile, {bool abyss = false}) {
+  final def = tileDef(tile);
+  final natural = def?.natural ?? true;
+  final r = Rect.fromLTWH(x * _cell, y * _cell, _cell, _cell);
+  final d = min(diff, 4);
+  // Largura vertical (como a parede norte/sul) e horizontal (leste/oeste).
+  final hDepth = abyss ? 0.36 : 0.13 * d;
+  final vDepth = abyss ? (dy == -1 ? 0.62 : 0.22) : (dy == -1 ? 0.24 * d : 0.07 * d);
+  final w = min(0.92, hDepth) * _cell, h = min(0.92, vDepth) * _cell;
+  final corner = Offset(dx > 0 ? r.right : r.left, dy > 0 ? r.bottom : r.top);
+  final box = Rect.fromCenter(center: corner, width: w * 2, height: h * 2);
+  final path = natural ? (Path()..addOval(box)) : (Path()..addRect(box));
+  canvas.save();
+  canvas.clipRect(r.inflate(0.5));
+  canvas.drawPath(
+    path.shift(Offset(-dx * 2.0, -dy * 2.0 + 2)),
+    Paint()
+      ..color = Colors.black.withValues(alpha: 0.4)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+  );
+  canvas.drawPath(path, TileTextures.instance.paint(tile, world: 96));
+  canvas.drawPath(
+    path,
+    Paint()
+      ..shader = RadialGradient(
+        colors: abyss
+            ? [Colors.black.withValues(alpha: 0.05), Colors.black.withValues(alpha: 0.85)]
+            : [Colors.white.withValues(alpha: 0.10), Colors.black.withValues(alpha: 0.42)],
+      ).createShader(box),
   );
   canvas.restore();
 }

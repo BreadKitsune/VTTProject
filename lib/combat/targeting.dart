@@ -17,8 +17,17 @@ class TargetRequest {
     this.chanceLabel,
     this.needsSight = false,
     this.rollMode = 0,
+    this.rollModeFor,
+    this.blockReason,
     this.onCancel,
   });
+
+  /// Vantagem/desvantagem contra este alvo (relevo); null = [rollMode].
+  final int Function(MapToken target)? rollModeFor;
+
+  /// Motivo para não poder atacar este alvo (ex.: corpo a corpo entre
+  /// níveis de relevo diferentes); null = pode.
+  final String? Function(MapToken target)? blockReason;
 
   /// Cancelado sem confirmar: devolve o que a ação gastou (ação, espaço de
   /// magia, usos de item).

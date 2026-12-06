@@ -76,6 +76,8 @@ void main() {
   test('catálogo: toda textura existe e todo modo tem chão, muro e porta', () {
     for (final mode in genModes) {
       expect(tilesOf(TileLayer.floor, gen: mode), isNotEmpty, reason: mode);
+      // Ao ar livre (gruta, tundra, deserto) não há muros nem portas.
+      if (['gruta', 'tundra', 'deserto'].contains(mode)) continue;
       expect(tilesOf(TileLayer.wall, gen: mode), isNotEmpty, reason: mode);
       if (mode != 'caverna') expect(tilesOf(TileLayer.door, gen: mode), isNotEmpty, reason: mode);
     }
@@ -90,13 +92,14 @@ void main() {
         expect(r.floorCells, isNotEmpty);
         // Borda: um muro fechado com os 4 cantos perto dos cantos do mapa.
         final size = m.pixelSize;
+        final walled = !['cidade', 'gruta', 'tundra', 'deserto'].contains(mode);
         expect(
-            mode != 'cidade' && m.walls.any((w) =>
+            walled && m.walls.any((w) =>
                 w.closed &&
                 w.pts.length == 4 &&
                 w.pts.any((p) => p.dx < 10 && p.dy < 10) &&
                 w.pts.any((p) => p.dx > size.width - 10 && p.dy > size.height - 10)),
-            mode != 'cidade');
+            walled);
         if (mode == 'cidade') {
           // Casas com piso de pedra ou madeira.
           final indoor = m.floors.where((f) => f.kind == 'rect').skip(1).map((f) => f.tile).toSet()

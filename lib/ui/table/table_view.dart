@@ -186,12 +186,7 @@ class _TableViewState extends State<TableView> {
       if (down != _altDown) {
         setState(() {
           _altDown = down;
-          if (down) {
-            _rulerFrom = _hover == null ? null : _cellAt(_hover!);
-            _rulerTo = _rulerFrom;
-          } else if (!ctl.ruler) {
-            _rulerFrom = _rulerTo = null;
-          }
+          if (!down && !ctl.ruler) _rulerFrom = _rulerTo = null;
         });
       }
       return false;
@@ -738,6 +733,9 @@ class _TableViewState extends State<TableView> {
       t.x = cell.x;
       t.y = cell.y;
       t.elev = level;
+      // Sair do lugar desfaz a cobertura.
+      mover?.tags.remove('taking_cover');
+      t.creature?.remove('takingCover');
       if (widget.isDm) _fallCheck(t);
     } else if (!budgeted) {
       say('table.blocked');
@@ -1420,6 +1418,11 @@ class _TableViewState extends State<TableView> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('target.outOfRange')), duration: const Duration(seconds: 2)));
       return;
     }
+    final why = req.blockReason?.call(t);
+    if (why != null) {
+      _snack(why);
+      return;
+    }
     if (_targetPick == t.id) {
       if (req.needsSight && _sightBlocked(Point(t.x, t.y))) {
         _noSight();
@@ -1576,7 +1579,9 @@ class _TableViewState extends State<TableView> {
   bool _sightBlocked(Point<int> to) {
     final a = _actorToken;
     if (a == null) return false;
-    return !hasLineOfSight(map, a.x, a.y, to.x, to.y);
+    final target = map.tokens.where((t) => t.x == to.x && t.y == to.y).firstOrNull;
+    return !hasLineOfSight(map, a.x, a.y, to.x, to.y,
+        fromLevel: map.tokenLevel(a), toLevel: target == null ? null : map.tokenLevel(target));
   }
 
   void _noSight() => ScaffoldMessenger.of(context)
@@ -1625,7 +1630,9 @@ class _TableViewState extends State<TableView> {
     final p = req.chance?.call(t);
     final c = map.center(t.x, t.y);
     final pct = p == null ? null : (p * 100).round();
-    final blocked = req.needsSight && _sightBlocked(Point(t.x, t.y));
+    final why = req.blockReason?.call(t);
+    final blocked = why != null || (req.needsSight && _sightBlocked(Point(t.x, t.y)));
+    final mode = req.rollModeFor?.call(t) ?? req.rollMode;
     final color = blocked
         ? const Color(0xFFFF6B5E)
         : (pct == null ? Colors.white : (pct <= 30 ? const Color(0xFFFF6B5E) : (pct <= 70 ? Colors.white : const Color(0xFF6FE38A))));
@@ -1640,13 +1647,13 @@ class _TableViewState extends State<TableView> {
             decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8), border: Border.all(color: color)),
             child: blocked || pct == null
                 ? Text(
-                    blocked ? context.tr('target.noSight') : context.tr('target.confirm'),
+                    why ?? (blocked ? context.tr('target.noSight') : context.tr('target.confirm')),
                     style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12),
                   )
                 : Row(mainAxisSize: MainAxisSize.min, children: [
                     // Só a porcentagem; seta verde = vantagem, vermelha = desvantagem.
-                    if (req.rollMode > 0) const Icon(Icons.arrow_upward, size: 16, color: Color(0xFF6FE38A)),
-                    if (req.rollMode < 0) const Icon(Icons.arrow_downward, size: 16, color: Color(0xFFFF4B4B)),
+                    if (mode > 0) const Icon(Icons.arrow_upward, size: 16, color: Color(0xFF6FE38A)),
+                    if (mode < 0) const Icon(Icons.arrow_downward, size: 16, color: Color(0xFFFF4B4B)),
                     Text('$pct%', style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 15)),
                   ]),
           ),
@@ -1734,10 +1741,6 @@ class _TableViewState extends State<TableView> {
                         onHover: (e) {
                           _hover = e.localPosition;
                           if (drawing) _draw.hoverAt(e.localPosition);
-                          if (_altDown) {
-                            final c = _cellAt(e.localPosition);
-                            if (c != _rulerTo) setState(() => _rulerTo = c);
-                          }
                         },
                         child: DragTarget<Object>(
                           onWillAcceptWithDetails: (d) =>
@@ -1845,6 +1848,9 @@ class _TableViewState extends State<TableView> {
                                       final c = _cellAt(d.localPosition);
                                       if (c != _rulerTo) setState(() => _rulerTo = c);
                                     },
+                                    // Segurar para esticar: ao soltar, a medida some.
+                                    onPanEnd: (_) => setState(() => _rulerFrom = _rulerTo = null),
+                                    onPanCancel: () => setState(() => _rulerFrom = _rulerTo = null),
                                   ),
                                 ),
                               // Editor por camadas: por cima de tudo (tokens não pegam o toque).

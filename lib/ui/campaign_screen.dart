@@ -1293,6 +1293,55 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   MapToken? _tokenOf(Character c) => _table.map.tokens.where((t) => t.characterId == c.id).firstOrNull;
 
+  // ---------------------------------------------------------------- Relevo e cobertura
+
+  /// Corpo a corpo só no mesmo nível de relevo (quem voa alcança).
+  String? _meleeBlock(MapToken a, MapToken t) {
+    final m = _table.map;
+    if (a.fly || t.fly || !m.hasRelief) return null;
+    return m.tokenLevel(a) != m.tokenLevel(t) ? context.tr('combat.meleeLevels') : null;
+  }
+
+  /// À distância ou magia, do alto contra quem está embaixo: vantagem.
+  int _heightMode(MapToken a, MapToken t, int base) {
+    final m = _table.map;
+    if (!m.hasRelief || m.tokenLevel(a) <= m.tokenLevel(t)) return base;
+    return base < 0 ? 0 : 1;
+  }
+
+  bool _takingCover(MapToken t) {
+    final ch = _characters.where((c) => c.id == t.characterId).firstOrNull;
+    return ch?.tags.contains('taking_cover') ?? (t.creature?['takingCover'] == true);
+  }
+
+  /// CA a mais do alvo contra um tiro: na 5e, +2 com criatura do tamanho
+  /// de quem atira no caminho; no PF2e/SF2e, só pegando cobertura (+2
+  /// parcial, +4 completa).
+  int _coverAc(MapToken a, MapToken t) {
+    final m = _table.map;
+    if (!_engine.runeModel) return creatureInTheWay(m, a, t) ? 2 : 0;
+    if (!_takingCover(t)) return 0;
+    return switch (coverBetween(m, a, t)) { Cover.full => 4, Cover.partial => 2, Cover.none => 0 };
+  }
+
+  String _acText(AppStrings s, Combatant cb, int cover) =>
+      '${s.t('combat.ac')} ${cb.ac + cover}${cover > 0 ? ' (${s.t('cover.bonus', {'n': '$cover'})})' : ''}';
+
+  /// Há algum atirador contra quem a cobertura valeria?
+  bool _canTakeCover(Character c) {
+    final me = _tokenOf(c);
+    if (me == null) return true;
+    final m = _table.map;
+    final mine = c.owner != 'DM';
+    var shooters = m.tokens.where((t) => t.id != me.id && (mine ? t.attitude == 'hostile' : _isPlayerTok(t))).toList();
+    if (shooters.isEmpty) shooters = m.tokens.where((t) => t.id != me.id).toList();
+    if (shooters.isEmpty) return true;
+    return shooters.any((t) => coverBetween(m, t, me) != Cover.none);
+  }
+
+  bool _isPlayerTok(MapToken t) =>
+      t.isPlayer || _characters.any((c) => c.id == t.characterId && c.owner != 'DM');
+
   Combatant? _combatantOf(MapToken t) {
     final ch = _characters.where((c) => c.id == t.characterId).firstOrNull;
     if (ch != null) return CharacterCombatant(_engine, ch);
@@ -1484,9 +1533,13 @@ class _CampaignScreenState extends State<CampaignScreen> {
       actorTokenId: tok.id,
       label: label,
       rangeSquares: ranged ? 12 : tok.footprint,
+      rollModeFor: ranged ? (t) => _heightMode(tok, t, 0) : null,
+      blockReason: ranged ? null : (t) => _meleeBlock(tok, t),
       chance: (t) {
         final cb = _combatantOf(t);
-        return cb == null ? null : attackChance(bonus, cb.ac);
+        return cb == null
+            ? null
+            : withRollMode(attackChance(bonus, cb.ac + (ranged ? _coverAc(tok, t) : 0)), ranged ? _heightMode(tok, t, 0) : 0);
       },
       chanceLabel: s.t('target.hit'),
       needsSight: true,
@@ -1496,14 +1549,21 @@ class _CampaignScreenState extends State<CampaignScreen> {
         final t = targets.first;
         final cb = _combatantOf(t);
         if (cb == null) return;
-        final res = CombatResolver(paizo: _engine.runeModel, roller: _roller)
-            .attack(cb, bonus: bonus, damage: dice, damageType: type, apply: false);
+        final cover = ranged ? _coverAc(tok, t) : 0;
+        final res = CombatResolver(paizo: _engine.runeModel, roller: _roller).attack(cb,
+            bonus: bonus,
+            damage: dice,
+            damageType: type,
+            apply: false,
+            rollMode: ranged ? _heightMode(tok, t, 0) : 0,
+            acBonus: cover);
+        tok.creature?.remove('takingCover');
         if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage);
         _floatAttack(t, res.degree, res.damage, type);
         final nat = res.roll.groups.isNotEmpty && res.roll.groups.first.kept.isNotEmpty ? res.roll.groups.first.kept.first : 0;
         _log({
           'label': '$label → ${cb.name}',
-          'expr': '1d20${bonus >= 0 ? '+$bonus' : '$bonus'} vs ${s.t('combat.ac')} ${cb.ac} · ${_degreeText(res.degree)}',
+          'expr': '1d20${bonus >= 0 ? '+$bonus' : '$bonus'} vs ${_acText(s, cb, cover)} · ${_degreeText(res.degree)}',
           'total': res.total,
           'detail': res.roll.breakdown,
           'crit': nat == 20 ? 'nat20' : (nat == 1 ? 'nat1' : null),
@@ -1539,9 +1599,13 @@ class _CampaignScreenState extends State<CampaignScreen> {
       label: '${c.name} · $label',
       rangeSquares: range,
       rollMode: mode,
+      rollModeFor: ranged ? (t) => _heightMode(tok, t, mode) : null,
+      blockReason: ranged ? null : (t) => _meleeBlock(tok, t),
       chance: (t) {
         final cb = _combatantOf(t);
-        return cb == null ? null : withRollMode(attackChance(bonus, cb.ac), mode);
+        return cb == null
+            ? null
+            : withRollMode(attackChance(bonus, cb.ac + (ranged ? _coverAc(tok, t) : 0)), ranged ? _heightMode(tok, t, mode) : mode);
       },
       chanceLabel: s.t('target.hit'),
       needsSight: true,
@@ -1551,8 +1615,15 @@ class _CampaignScreenState extends State<CampaignScreen> {
         final t = targets.first;
         final cb = _combatantOf(t);
         if (cb == null) return;
-        final res = CombatResolver(paizo: _engine.runeModel, roller: _roller)
-            .attack(cb, bonus: bonus, damage: atk.damage, damageType: atk.damageType, apply: false, rollMode: mode);
+        final cover = ranged ? _coverAc(tok, t) : 0;
+        final res = CombatResolver(paizo: _engine.runeModel, roller: _roller).attack(cb,
+            bonus: bonus,
+            damage: atk.damage,
+            damageType: atk.damageType,
+            apply: false,
+            rollMode: ranged ? _heightMode(tok, t, mode) : mode,
+            acBonus: cover);
+        c.tags.remove('taking_cover');
         if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage);
         _floatAttack(t, res.degree, res.damage, atk.damageType);
         // Atacar revela quem estava escondido (entra no fim da iniciativa).
@@ -1567,7 +1638,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         final nat = res.roll.groups.isNotEmpty && res.roll.groups.first.kept.isNotEmpty ? res.roll.groups.first.kept.first : 0;
         _log({
           'label': '${c.name} · $label → ${cb.name}',
-          'expr': '${atk.line.rollExpression(_engine.checkDice)} vs ${s.t('combat.ac')} ${cb.ac} · ${_degreeText(res.degree)}',
+          'expr': '${atk.line.rollExpression(_engine.checkDice)} vs ${_acText(s, cb, cover)} · ${_degreeText(res.degree)}',
           'total': res.total,
           'detail': res.roll.breakdown,
           'crit': nat == 20 ? 'nat20' : (nat == 1 ? 'nat1' : null),
@@ -1597,16 +1668,25 @@ class _CampaignScreenState extends State<CampaignScreen> {
     final resolver = CombatResolver(paizo: _engine.runeModel, roller: _roller);
     final squares = (info.rangeFeet / 5).floor();
     final area = info.hasArea ? (info.areaFeet / 5).ceil().clamp(1, 60) : 0;
+    // Magia de toque (alcance de 1 casa) segue as regras do corpo a corpo.
+    final touch = squares <= 1 && !info.hasArea;
 
     void resolveOne(MapToken t, List<String> lines) {
       final cb = _combatantOf(t);
       if (cb == null) return;
       _lastDealt = 0;
       if (info.isAttack) {
-        final res = resolver.attack(cb, bonus: atkBonus, damage: info.damageDice ?? '0', damageType: info.damageType, apply: false);
+        final cover = touch ? 0 : _coverAc(tok, t);
+        final res = resolver.attack(cb,
+            bonus: atkBonus,
+            damage: info.damageDice ?? '0',
+            damageType: info.damageType,
+            apply: false,
+            rollMode: touch ? 0 : _heightMode(tok, t, 0),
+            acBonus: cover);
         if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage);
         _floatAttack(t, res.degree, res.damage, info.damageType);
-        lines.add('${cb.name}: ${res.total} vs ${s.t('combat.ac')} ${cb.ac} · ${_degreeText(res.degree)}'
+        lines.add('${cb.name}: ${res.total} vs ${_acText(s, cb, cover)} · ${_degreeText(res.degree)}'
             '${res.hit ? ' · ${res.damage} ${_damageName(info.damageType)}' : ''}');
       } else if (info.saveId != null) {
         final res = resolver.save(cb,
@@ -1637,7 +1717,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
     double? chance(MapToken t) {
       final cb = _combatantOf(t);
       if (cb == null) return null;
-      if (info.isAttack) return attackChance(atkBonus, cb.ac);
+      if (info.isAttack) {
+        return withRollMode(attackChance(atkBonus, cb.ac + (touch ? 0 : _coverAc(tok, t))), touch ? 0 : _heightMode(tok, t, 0));
+      }
       if (info.saveId != null) return saveFailChance(cb.saveBonus(info.saveId!), dc);
       return null;
     }
@@ -1650,6 +1732,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
       areaFromSelf: info.areaFromSelf,
       needsSight: _spellNeedsSight(sp),
       onCancel: refund,
+      rollModeFor: info.isAttack && !touch ? (t) => _heightMode(tok, t, 0) : null,
+      blockReason: info.isAttack && touch ? (t) => _meleeBlock(tok, t) : null,
       chance: chance,
       chanceLabel: s.t(info.isAttack ? 'target.hit' : 'target.fail'),
       onConfirm: (targets) {
@@ -1658,6 +1742,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         for (final t in targets) {
           resolveOne(t, lines);
         }
+        if (info.isAttack) c.tags.remove('taking_cover');
         _log({
           'label': '${c.name} · $name',
           'expr': slotLevel == null || slotLevel == 0
@@ -2085,6 +2170,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
             isDm: _isDm,
             onBeforeAction: _isDm ? _snapshot : null,
             currentEntry: _isCurrentEntry(barChar),
+            canTakeCover: () => _canTakeCover(barChar),
           );
 
     final showWorld = _isDm ? _dmWorldView : _world.shown;
@@ -2153,42 +2239,46 @@ class _CampaignScreenState extends State<CampaignScreen> {
               ),
             ),
             const SizedBox(height: 4),
-          ],
-          const Divider(indent: 12, endIndent: 12),
-          // Régua e alerta (todos). Toque duplo escolhe a cor do alerta.
-          Tooltip(
-            message: s.t('side.ruler'),
-            child: GestureDetector(
-              key: const ValueKey('side-ruler'),
-              onTap: () => setState(() => _table.ruler = !_table.ruler),
-              onDoubleTap: _pickPingColor,
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _table.ruler ? HubColors.gold.withValues(alpha: 0.22) : null,
-                ),
-                child: Stack(alignment: Alignment.center, children: [
-                  const Icon(Icons.straighten, color: HubColors.gold),
-                  Positioned(
-                    right: 6,
-                    bottom: 6,
-                    child: Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                        color: Color(AppSettingsScope.of(context).pingColor),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.black, width: 1),
+            // Régua junto dos ícones de todos (logo depois das configurações).
+            if (id == 'settings') ...[
+            // Régua e alerta (todos). Toque duplo escolhe a cor do alerta.
+            Tooltip(
+              message: s.t('side.ruler'),
+              child: GestureDetector(
+                key: const ValueKey('side-ruler'),
+                onTap: () => setState(() => _table.ruler = !_table.ruler),
+                onDoubleTap: _pickPingColor,
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: _table.ruler ? HubColors.gold.withValues(alpha: 0.22) : null,
+                  ),
+                  child: Stack(alignment: Alignment.center, children: [
+                    const Icon(Icons.straighten, color: HubColors.gold),
+                    Positioned(
+                      right: 6,
+                      bottom: 6,
+                      child: Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          color: Color(AppSettingsScope.of(context).pingColor),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.black, width: 1),
+                        ),
                       ),
                     ),
-                  ),
-                ]),
+                  ]),
+                ),
               ),
             ),
-          ),
+              const SizedBox(height: 4),
+            ],
+          ],
           if (_isDm) ...[
+            const Divider(indent: 12, endIndent: 12),
             const SizedBox(height: 4),
             Tooltip(
               message: s.t('side.cheats'),

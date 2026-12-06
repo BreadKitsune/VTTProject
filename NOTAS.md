@@ -34,7 +34,9 @@ Versão atual: **1.7.0.0** (ainda não publicada). A última release publicada n
 - Mapas novos começam cobertos de grama.
 - Terreno especial casa a casa (água, lava, abismo e tiles próprios), desenhado por cima do chão.
 - **Líquidos** (camada própria acima do chão, animada numa camada de desenho separada): água rasa, funda, oceano, pântano, lava e ácido, com a ferramenta **Rio** (correnteza do primeiro ao último ponto). Desenhos da mesma textura que se tocam viram um corpo só. Lava (luz 10) e ácido (luz 5) ficam sempre claros.
-- **Relevo** de -3 a +3 por casa, paredes de relevo automáticas (naturais onduladas, concreto e aço retas), pontes (+3 sobre negativo), **rampas** e **abismo** (-4, mortal).
+- **Relevo** de -3 a +3 por casa, pintado junto com o chão ("Relevo atual"), paredes de relevo automáticas com quinas diagonais (naturais onduladas, concreto e aço retas), pontes (+3 sobre negativo), **rampas** (camada própria) e **abismo** (-4, mortal).
+- Gerador "Gerar novo": Cidade (casas com sala e quartos), Masmorra (ilhas de abismo, salas secretas), Caverna (relevo, abismos, rios de água/ácido/lava), Laboratório, Gruta, Tundra e Deserto (cânions). Rampas ligam todos os níveis.
+- Combate com relevo (sem corpo a corpo entre níveis, vantagem do alto à distância, relevo tapa a linha de tiro) e cobertura (5e: +2 por criatura no caminho; PF2e/SF2e: ação Pegar cobertura, +2 parcial ou +4 completa).
 - Pop-up de tiles próprios com propriedades (difícil, sólido, intransitável em terra, opaco, morte), luz e tags/subtags. **Tonalidade** por textura com roda de cores.
 - **Régua e alerta** para todos (Alt ou botão; clique/toque duplo marca o ponto para todos, com setas para quem não vê).
 - Mestre: **Trapaças** (mover sem regras), **seleção múltipla** em caixa com movimento em formação, **modo de edição** (borda RGB, X para sair, tempo parado).
@@ -77,13 +79,17 @@ Versão atual: **1.7.0.0** (ainda não publicada). A última release publicada n
 - Monstros do compêndio entram hostis, e os NPCs entram neutros.
 - O desempenho é prioridade: evitar lag na mesa.
 - As janelas de teste só são abertas quando o lote inteiro estiver pronto.
-- **Relevo:** "Relevo atual" fica na camada Relevo (não ao pintar o chão). A parede de relevo fica na casa de baixo. O relevo só esconde a visão de quem está ao lado de um penhasco mais alto, e o alcance escondido é igual à diferença de altura. A ponte fica no nível das margens.
+- **Relevo:** "Relevo atual" é opção do chão (o José pediu); rampas ficam numa camada separada. A parede de relevo fica na casa de baixo. O relevo só esconde a visão de quem está ao lado de um penhasco mais alto, e o alcance escondido é igual à diferença de altura. A ponte fica no nível das margens.
 - **Mortes por queda:** só quando o mestre empurra. O jogador não entra sozinho no abismo nem em tile de morte. Criatura vai a 0 PV; personagem de jogador morre na hora.
 - Seleção múltipla só pega tokens que não são de jogador e não usa hotbar.
 - Modo de edição = editor de mapas aberto: o tempo para para todos.
+- Régua: no computador, segurar e arrastar mede; ao soltar some. Fica junto dos ícones de todos.
+- Cobertura no PF2e/SF2e só vale com a ação Pegar cobertura; sem linha livre do atirador não dá para pegar. Na 5e, criatura no caminho (do tamanho de quem atira ou maior) dá +2 automático.
 
 ## Pendências
 - **Relevo em grade hexagonal:** ainda não desenha (só grade quadrada).
+- **Pegar cobertura para criaturas do mestre:** por enquanto só na hotbar das fichas.
+- **Objetos (baús, mesas):** vão contar como cobertura completa quando existirem.
 - **Voo de verdade:** hoje é uma chave no token. Falta ligar a magias e a habilidades.
 - **PDFs em `Assets/PDFs`:** esperando o José dizer o que aproveitar deles (o TXT de magias do SF2e ainda não foi usado).
 - **Tradução PT:** faltam nomes e descrições de itens, criaturas e talentos do PF2e e do 5e, e magias e habilidades do PF2e e do 5e.

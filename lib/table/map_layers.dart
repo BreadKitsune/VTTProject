@@ -26,7 +26,7 @@ import 'dart:ui' show Offset, Rect;
 enum TileLayer { floor, wall, door, liquid, relief }
 
 /// Tags de geração (modos do gerador aleatório).
-const genModes = ['cidade', 'masmorra', 'caverna', 'laboratorio'];
+const genModes = ['cidade', 'masmorra', 'caverna', 'laboratorio', 'gruta', 'tundra', 'deserto'];
 
 class TileDef {
   const TileDef(this.id, this.pt, this.en, this.color,
@@ -67,16 +67,16 @@ const spaceTile = 'floor/space';
 
 const tileCatalog = <TileDef>[
   // ---------- Chão: fantasia
-  TileDef('floor/green_grass', 'Grama verde', 'Green grass', 0xFF4C7A35, gen: {'cidade'}, roles: {'outdoor'}),
-  TileDef('floor/dead_grass', 'Grama seca', 'Dead grass', 0xFF9A6B32, gen: {'cidade'}, roles: {'outdoor'}),
-  TileDef('floor/mystic_grass', 'Grama mística', 'Mystic grass', 0xFF3F6E66, gen: {'cidade', 'caverna'}, roles: {'outdoor', 'accent'}),
-  TileDef('floor/wasteland_dirt', 'Terra batida', 'Wasteland dirt', 0xFF7A5E43, gen: {'cidade', 'caverna'}, roles: {'road', 'outdoor'}),
-  TileDef('floor/clear_sand', 'Areia clara', 'Clear sand', 0xFFC9B07A, gen: {'cidade', 'caverna'}, roles: {'road', 'outdoor'}),
-  TileDef('floor/red_sand', 'Dunas vermelhas', 'Red sand dunes', 0xFFA4583A, gen: {'caverna'}, roles: {'outdoor'}),
-  TileDef('floor/cave_rocks', 'Rocha de caverna', 'Cave rocks', 0xFF5E5852, gen: {'caverna', 'masmorra'}, roles: {'outdoor', 'indoor'}),
+  TileDef('floor/green_grass', 'Grama verde', 'Green grass', 0xFF4C7A35, gen: {'cidade', 'gruta'}, roles: {'outdoor'}),
+  TileDef('floor/dead_grass', 'Grama seca', 'Dead grass', 0xFF9A6B32, gen: {'cidade', 'gruta'}, roles: {'outdoor'}),
+  TileDef('floor/mystic_grass', 'Grama mística', 'Mystic grass', 0xFF3F6E66, gen: {'cidade', 'caverna', 'gruta'}, roles: {'outdoor', 'accent'}),
+  TileDef('floor/wasteland_dirt', 'Terra batida', 'Wasteland dirt', 0xFF7A5E43, gen: {'cidade', 'caverna', 'gruta'}, roles: {'road', 'outdoor'}),
+  TileDef('floor/clear_sand', 'Areia clara', 'Clear sand', 0xFFC9B07A, gen: {'cidade', 'caverna', 'deserto'}, roles: {'road', 'outdoor'}),
+  TileDef('floor/red_sand', 'Dunas vermelhas', 'Red sand dunes', 0xFFA4583A, gen: {'caverna', 'deserto'}, roles: {'outdoor'}),
+  TileDef('floor/cave_rocks', 'Rocha de caverna', 'Cave rocks', 0xFF5E5852, gen: {'caverna', 'masmorra', 'gruta'}, roles: {'outdoor', 'indoor'}),
   TileDef('floor/mossy_stone', 'Pedra com musgo', 'Mossy stone tiles', 0xFF5C6650, gen: {'masmorra', 'cidade'}, roles: {'indoor', 'road'}),
   TileDef('floor/old_temple', 'Piso de templo', 'Old temple tiles', 0xFF8A7F6C, gen: {'masmorra'}, roles: {'indoor', 'accent'}),
-  TileDef('floor/sandstone', 'Arenito', 'Sandstone', 0xFFB8986A, gen: {'masmorra', 'cidade'}, roles: {'indoor', 'road'}),
+  TileDef('floor/sandstone', 'Arenito', 'Sandstone', 0xFFB8986A, gen: {'masmorra', 'cidade', 'deserto'}, roles: {'indoor', 'road'}),
   TileDef('floor/wooden_floor', 'Assoalho de madeira', 'Wooden floor', 0xFF7D5533, gen: {'cidade', 'masmorra'}, roles: {'indoor'}),
   // ---------- Chão: ficção científica
   TileDef('floor/concrete_tiles', 'Piso de concreto', 'Concrete tiled floor', 0xFF85878A, gen: {'laboratorio'}, roles: {'indoor', 'road'}),
@@ -96,9 +96,9 @@ const tileCatalog = <TileDef>[
   TileDef('floor/hell_rocks', 'Rocha ígnea infernal', 'Igneous hell rocks', 0xFF3A2A26, gen: {'caverna'}),
   TileDef('floor/volcanic_ash', 'Rocha de cinzas vulcânicas', 'Volcanic ash rock', 0xFF3B3533, gen: {'caverna'}),
   TileDef('floor/death_grass', 'Grama amaldiçoada', 'Shadowcursed death grasslands', 0xFF3E3348),
-  TileDef('floor/swamp_grass', 'Grama de pântano', 'Swampy grass', 0xFF4A5A33),
-  TileDef('floor/icy_grass', 'Grama congelada', 'Icy grasslands', 0xFFB8C8C0),
-  TileDef('floor/snow', 'Neve fofa', 'Soft snow', 0xFFDCE4F0),
+  TileDef('floor/swamp_grass', 'Grama de pântano', 'Swampy grass', 0xFF4A5A33, gen: {'gruta'}),
+  TileDef('floor/icy_grass', 'Grama congelada', 'Icy grasslands', 0xFFB8C8C0, gen: {'tundra'}),
+  TileDef('floor/snow', 'Neve fofa', 'Soft snow', 0xFFDCE4F0, gen: {'tundra'}),
   // Vazio: o chão some e aparece o espaço (estrelas em parallax). Intransitável.
   TileDef(spaceTile, 'Vazio (espaço)', 'Void (space)', 0xFF070814),
   // ---------- Líquidos (sempre acima do chão, animados)
@@ -153,6 +153,24 @@ List<Offset> _unflat(Object? raw) {
 }
 
 /// Forma pintada na camada do chão. `tile` vazio = borracha (apaga o chão).
+/// Suaviza uma linha (Chaikin): as quinas viram curvas, mantendo o primeiro
+/// e o último ponto (rios sem pedaços soltos nas curvas).
+List<Offset> smoothPolyline(List<Offset> pts, {int passes = 2}) {
+  var cur = List<Offset>.of(pts);
+  for (var k = 0; k < passes && cur.length >= 3; k++) {
+    final next = <Offset>[cur.first];
+    for (var i = 0; i + 1 < cur.length; i++) {
+      final a = cur[i], b = cur[i + 1];
+      next
+        ..add(Offset.lerp(a, b, 0.25)!)
+        ..add(Offset.lerp(a, b, 0.75)!);
+    }
+    next.add(cur.last);
+    cur = next;
+  }
+  return cur;
+}
+
 class FloorShape {
   FloorShape({required this.id, required this.tile, required this.kind, required this.pts, this.r = 0, this.soft = false});
 

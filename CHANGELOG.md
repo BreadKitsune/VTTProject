@@ -4,25 +4,40 @@
 
 ### Principais adições
 - **Líquidos (camada nova no editor):** água rasa (levemente transparente), água funda, oceano, pântano, lava e ácido, sempre por cima do chão e com as mesmas ferramentas dele, mais o **Rio**.
-  - O rio vai do primeiro ponto por quantos pontos o mestre quiser. A textura e os riscos de correnteza descem do começo ao fim.
+  - O rio vai do primeiro ponto por quantos pontos o mestre quiser. A textura e os riscos de correnteza descem do começo ao fim, e as curvas são suavizadas.
   - Os líquidos são animados numa camada própria (só ela é redesenhada a cada quadro).
   - Desenhos da mesma textura que se tocam viram um corpo só, sem emendas.
   - Um token com metade ou mais do corpo dentro de um líquido está em terreno difícil.
 - **Lava e ácido brilham:** ficam sempre claros quando visíveis. O centro é luz total e a luz cai até 0 (lava 10, ácido 5).
-- **Relevo (camada nova):** níveis de -3 a +3 em "Relevo atual" (padrão 0), no estilo dos editores de RTS.
+- **Relevo direto no chão:** ao pintar o chão, escolha o "Relevo atual" (-3 a +3, padrão 0, ou "Manter") e a textura da parede de relevo, no estilo dos editores de RTS. As quinas na diagonal fecham a parede em volta dos platôs.
   - As paredes de relevo se montam sozinhas, com a textura escolhida. As naturais (rocha, terra, areia, rocha maligna) têm borda ondulada e as de concreto e aço, reta.
   - Paredes de relevo bloqueiam quem anda, mas quem voa passa.
   - O relevo não bloqueia a visão, a não ser que o token esteja logo ao lado de um penhasco mais alto. O alcance escondido cresce com a altura (+3 esconde até 3 casas).
   - +3 pintado sobre relevo negativo vira uma ponte, sem paredes.
-  - **Rampas:** uma linha de centro de casa a centro de casa tira as paredes por onde passa, e os tokens sobem e descem de nível por ela.
+  - **Rampas (camada própria):** uma linha de centro de casa a centro de casa tira as paredes por onde passa, e os tokens sobem e descem de nível por ela. A borracha da camada apaga só as rampas.
   - **Abismo (-4):** paredes descendo até um fundo de fumaça preta. Token empurrado pelo mestre para o abismo cai e morre.
+- **Gerador de mapas ("Gerar novo"):**
+  - **Gruta:** natureza com montanhas, relevos, rampas, rios e às vezes uma lagoa.
+  - **Tundra:** a mesma ideia, com neve.
+  - **Deserto:** areias com cânions, cujas paredes só se sobem por rampas.
+  - **Caverna:** agora tem relevo, rampas, poços de abismo e rios de água, ácido ou lava.
+  - **Masmorra:** ilhas cercadas de abismo (inacessíveis a pé) e salas secretas sem entrada, para onde o mestre leva os tokens se os jogadores acharem a passagem.
+  - **Cidade:** as casas têm sala e quartos, com portas internas.
+  - Rampas ligam todos os níveis gerados, para nada ficar fora de alcance.
+- **Combate com relevo:**
+  - Não há ataque corpo a corpo entre níveis diferentes (quem voa alcança).
+  - Ataques à distância e de magia do alto contra quem está embaixo têm vantagem.
+  - O relevo tapa a linha de tiro. Quem está no alto precisa ir até a beira para acertar quem se encosta na parede de baixo.
+- **Cobertura:**
+  - **D&D 5e:** uma criatura do tamanho de quem atira (ou maior) no caminho do tiro, amiga ou não, fantasma ou não, dá +2 na CA do alvo.
+  - **Pathfinder 2e e Starfinder 2e:** nova ação básica **Pegar cobertura**. Com um muro, uma criatura do tamanho do atirador ou um objeto na diagonal da linha, a cobertura é parcial (+2). Com uma criatura bem no meio, é completa (+4). Se o atirador tem linha reta livre, não dá para pegar cobertura. Dura até se mover ou atacar.
 - **Tiles novos dos Assets:** madeira quebrada, escombros e escombros de sucata (terreno difícil), teias (terreno difícil), carne e ossos, rochas infernais, cinza vulcânica, grama da morte, grama de pântano, grama congelada e neve.
 - **Novo pop-up de tiles próprios:** nome em PT e EN, roda de cores, padrão, luz emitida, propriedades e tags e subtags livres (tag:subtag).
   - "Intransitável" agora é **intransitável em terra** (quem voa passa).
   - Nova propriedade **Morte:** a criatura empurrada para o tile vai a 0 PV, e o jogador morre, a não ser que voe ou levite.
 - **Tonalidade:** botão com roda de cores RGB para mudar o tom de uma textura no mapa, e "Restaurar tonalidade".
-- **Régua e alerta (botão novo para todos):**
-  - Arraste para medir a distância na grade. No computador, segurar Alt também mede, do ponto onde o mouse estava até onde ele está.
+- **Régua e alerta (botão novo junto dos ícones de todos):**
+  - Segure e arraste para medir a distância na grade. Ao soltar, a medida some. No computador, segurar Alt também liga a régua.
   - Clicar num ponto (toque duplo no celular) com a régua ou com Alt marca o ponto para todos: círculos que se expandem e um pino flutuando, por até 3 s.
   - Quem não enxerga a casa, ou está com ela fora da tela, vê setas apontando para o alerta.
   - Toque duplo no botão escolhe a cor do seu alerta.

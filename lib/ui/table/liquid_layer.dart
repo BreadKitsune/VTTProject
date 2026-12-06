@@ -124,24 +124,30 @@ void _river(Canvas canvas, FloorShape part, String tile, double t, double s) {
   final pts = part.pts;
   final r = part.r;
   final speed = 34.0;
+  var cum = 0.0; // comprimento já percorrido: a textura continua de um trecho ao outro
   for (var i = 0; i + 1 < pts.length; i++) {
     final a = pts[i], b = pts[i + 1];
     final d = b - a;
     final len = d.distance;
     if (len < 1) continue;
+    final at = cum;
+    cum += len;
     final dir = d / len;
-    final n = Offset(-dir.dy, dir.dx) * (r * 1.02);
+    final n = Offset(-dir.dy, dir.dx) * (r * 1.3);
+    // Trechos se sobrepõem um pouco: sem frestas nas curvas (o que passa
+    // da margem é cortado pela máscara do corpo).
+    final ext = min(r * 0.6, 14.0);
     final quad = Path()
-      ..addPolygon([a + n - dir * 1, b + n + dir * 1, b - n + dir * 1, a - n - dir * 1], true);
-    // A curva entre dois trechos usa a direção média.
+      ..addPolygon([a + n - dir * ext, b + n + dir * ext, b - n + dir * ext, a - n - dir * ext], true);
     canvas.save();
     canvas.clipPath(quad);
     final ang = atan2(dir.dy, dir.dx);
     final m = Matrix4.translationValues(a.dx, a.dy, 0)
       ..rotateZ(ang)
-      ..translateByDouble(-t * speed, 0, 0, 1)
+      // Correnteza do primeiro ponto para o último.
+      ..translateByDouble(t * speed - at, 0, 0, 1)
       ..scaleByDouble(s, s, 1, 1);
-    final p = TileTextures.instance.movingPaint(tile, matrix: m, opacity: 0.85);
+    final p = TileTextures.instance.movingPaint(tile, matrix: m);
     if (p != null) canvas.drawRect(quad.getBounds(), p);
     canvas.restore();
   }

@@ -90,13 +90,13 @@ Versão atual: **1.8.0.0** (ainda não publicada; a 1.7.0.0 também não foi pub
 - **Mortes por queda:** só quando o mestre empurra. O jogador não entra sozinho no abismo nem em tile de morte. Criatura vai a 0 PV; personagem de jogador morre na hora.
 - Seleção múltipla só pega tokens que não são de jogador e não usa hotbar.
 - Modo de edição = editor de mapas aberto: o tempo para para todos.
-- Régua: no computador, clicar e arrastar mede (ao soltar some) e um clique sem arrastar faz o ping; com Alt, o mesmo. No celular, toque A e toque B mede; dois toques no mesmo ponto fazem o ping. Alt segurado liga a régua. O mestre só vê seta de ping para fora da tela. PF2e/SF2e: sem movimento no seu turno, o botão da régua faz Caminhar (opção nas configurações).
+- Régua: no computador, clicar e arrastar mede (ao soltar some) e um clique sem arrastar faz o ping; com Alt, o mesmo. No celular, toque A e toque B mede; dois toques no mesmo ponto fazem o ping. Alt segurado liga a régua. O mestre só vê seta de ping para fora da tela. A régua só mede (José). PF2e/SF2e: Caminhar sai do clique no contador de movimento da hotbar.
 - **Fora da tela não desenha nem anima** (o José pediu): `view_cull.dart` (`TableViewport` = retângulo visível; `GatedTick` = batida que só corre com algo animado à vista). Líquidos e fundo de espaço usam isso; tokens fora da vista (com folga de 160 px) não são montados. O `ClockTick` para com a janela minimizada. A imagem do chão (TablePainter) continua inteira em cache, porque refazê-la a cada arrasto custaria mais.
 - **Ícones (1.8):** sem diferença entre principal e auxiliar; combinar dois quando um não basta (ex.: Ataque Furtivo = ataque + esconder-se). Magias coloridas pelo tipo de dano principal; ações coloridas pelo efeito (vermelho ataque, azul recuperação...).
 - **Movimentos especiais são ações que gastam movimento**, não ações do turno.
 - **Habilidades:** formato "Nome, Passiva/Ativa/Reação/Extra, Condição, Efeito". Passivas mostram pop-up do que ativou e do que fez. RP só precisa de nome e descrição; vantagem em teste específico = RP. Reações só por gatilho.
 - "Passada" do PF2e/SF2e se chama **Caminhar**.
-- Interpretações minhas (confirmar): Caminhar pela régua só quando não sobra movimento; 2º ataque automático da 5e só com arma corpo a corpo na secundária; o ataque de oportunidade é resolvido logo depois do passo (o token já saiu).
+- Interpretações minhas (confirmar): 2º ataque automático da 5e só com arma corpo a corpo na secundária; o ataque de oportunidade é resolvido logo depois do passo (o token já saiu).
 - Cobertura no PF2e/SF2e só vale com a ação Pegar cobertura; sem linha livre do atirador não dá para pegar. Na 5e, criatura no caminho (do tamanho de quem atira ou maior) dá +2 automático.
 
 ## Pendências

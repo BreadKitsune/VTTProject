@@ -1306,33 +1306,6 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   Map<String, dynamic>? get _combatState => _campaign['combat'] as Map<String, dynamic>?;
 
-  /// Botão da régua. No PF2e/SF2e (opção nas configurações), ligá-la na sua
-  /// vez sem movimento sobrando já faz a ação Caminhar.
-  void _rulerTapped() {
-    setState(() => _table.ruler = !_table.ruler);
-    if (!_table.ruler || !_engine.runeModel || _mode == TableMode.exploration) return;
-    if (!AppSettingsScope.of(context).rulerStride) return;
-    final c = _isDm ? _characters.where((x) => x.id == _table.map.tokens.where((t) => t.id == _dmTokenId).firstOrNull?.characterId).firstOrNull : _selected;
-    if (c == null || _tokenOf(c) == null || !_isMyTurn(c) || (c.actionsUsed['moveLeft'] ?? 0) > 0) return;
-    final stride = _engine.basicActions.where((a) => a['id'] == 'stride').firstOrNull;
-    if (stride == null) return;
-    final def = ((_engine.system.combat['actions'] as List?) ?? const [])
-        .whereType<Map>()
-        .where((d) => d['id'] == 'action' && d['perTurn'] != null)
-        .firstOrNull;
-    final used = c.actionsUsed['action'] ?? 0;
-    if (def != null && used + 1 > (def['perTurn'] as num)) return;
-    final speed = _engine.derived(c)['speed'] ?? 0;
-    final grid = (_engine.system.mapOf('movement')['gridSquare'] as num?) ?? 1.5;
-    final squares = (speed / grid).floor();
-    if (_isDm) _snapshot();
-    c.actionsUsed['action'] = used + 1;
-    c.actionsUsed['moveLeft'] = squares;
-    c.actionsUsed.remove('disengaged');
-    final s = context.strings;
-    _log({'label': '${c.name} · ${s.pick(stride['name'])}', 'expr': '', 'total': '⚡', 'detail': s.t('move.squares', {'n': '$squares'})});
-    _changed();
-  }
 
   /// Turnos/combate: equipar ou desequipar gasta uma ação (todos os sistemas).
   bool _spendEquip(Character c) {
@@ -2582,7 +2555,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
               message: s.t('side.ruler'),
               child: GestureDetector(
                 key: const ValueKey('side-ruler'),
-                onTap: _rulerTapped,
+                onTap: () => setState(() => _table.ruler = !_table.ruler),
                 onDoubleTap: _pickPingColor,
                 child: Container(
                   width: 40,

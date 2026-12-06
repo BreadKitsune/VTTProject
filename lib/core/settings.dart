@@ -39,7 +39,6 @@ class AppSettings extends ChangeNotifier {
   late double _diceEdgeWidth;
   late String _distanceUnit;
   late int _pingColor;
-  late bool _rulerStride;
   late double _musicVolume;
   late double _sfxVolume;
   String? _sfxDice;
@@ -72,7 +71,6 @@ class AppSettings extends ChangeNotifier {
     s._diceEdgeWidth = prefs.getDouble('diceEdgeWidth') ?? 2;
     s._distanceUnit = prefs.getString('distanceUnit') ?? 'm';
     s._pingColor = prefs.getInt('pingColor') ?? 0xFFFFD54F;
-    s._rulerStride = prefs.getBool('rulerStride') ?? true;
     s._musicVolume = prefs.getDouble('musicVolume') ?? 0.8;
     s._sfxVolume = prefs.getDouble('sfxVolume') ?? 0.8;
     s._sfxDice = prefs.getString('sfxDice');
@@ -151,14 +149,6 @@ class AppSettings extends ChangeNotifier {
 
   /// Cor do alerta (ping) da régua deste usuário.
   int get pingColor => _pingColor;
-
-  /// PF2e/SF2e: ligar a régua sem movimento sobrando faz a ação Caminhar.
-  bool get rulerStride => _rulerStride;
-  set rulerStride(bool v) {
-    _rulerStride = v;
-    _prefs.setBool('rulerStride', v);
-    notifyListeners();
-  }
 
   set dice3d(bool v) {
     _dice3d = v;

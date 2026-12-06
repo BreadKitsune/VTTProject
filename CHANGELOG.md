@@ -25,7 +25,7 @@
 - **Régua corrigida:**
   - **Computador:** clicar e arrastar mede; um clique sem arrastar faz o ping. Com Alt, o mesmo.
   - **Celular:** toque no ponto A e depois no ponto B para medir; tocar duas vezes no mesmo ponto faz o ping.
-- **PF2e/SF2e: "Passada" agora se chama "Caminhar".** Sem movimento sobrando no seu turno, clicar no botão da régua já usa Caminhar (opção "Régua faz Caminhar" nas configurações da mesa).
+- **PF2e/SF2e: "Passada" agora se chama "Caminhar".** Clicar no contador de movimento da hotbar faz Caminhar (1 ação). A régua só mede distância.
 - **Ícone de interação:** no computador, passar o mouse sobre algo que dá para usar agora (uma porta ao alcance) mostra o ícone de interação ao lado do cursor.
 - **Habilidades passivas com pop-up:** ao começar o combate, as passivas que disparam aí (auras, "ao rolar iniciativa") aparecem sobre o token, no registro e num cartão rápido para o mestre.
 - **Base do editor de ações e habilidades:** padrão de ação (alcance, forma da área, d20, ataque ou teste de resistência, atributo, partes de dano) e de habilidade ("Nome, Passiva/Ativa/Reação/Extra, Condição, Efeito"), com habilidades só de interpretação (RP) reconhecidas.

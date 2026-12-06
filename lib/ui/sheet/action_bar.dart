@@ -320,6 +320,18 @@ class _ActionBarState extends State<ActionBar> {
 
   VoidCallback? _lastPoint;
 
+  /// Caminhar pelo contador de movimento (mesma ação da hotbar).
+  void _strideFromCounter(BuildContext context) {
+    final a = widget.engine.basicActions.where((a) => a['id'] == 'stride').firstOrNull;
+    if (a == null || !_spend(a['cost'])) return;
+    final c = widget.character;
+    c.actionsUsed['moveLeft'] = (c.actionsUsed['moveLeft'] ?? 0) + _speedSquares;
+    c.actionsUsed.remove('disengaged');
+    final s = context.strings;
+    _logUse(s.pick(a['name']), a['cost'], s.t('move.squares', {'n': '${c.actionsUsed['moveLeft']}'}));
+    widget.onChanged();
+  }
+
   bool _spendRaw(Object? cost) {
     _lastPoint ??= _undoPoint();
     if (!widget.myTurn) {
@@ -718,6 +730,8 @@ class _ActionBarState extends State<ActionBar> {
             const SizedBox(height: 4),
             GestureDetector(
               onLongPress: () => _showMovementRules(context),
+              // PF2e/SF2e: clicar no contador de movimento faz Caminhar.
+              onTap: e.runeModel && widget.mode != TableMode.exploration ? () => _strideFromCounter(context) : null,
               child: widget.mode == TableMode.exploration
                   ? TurnClock(mode: widget.mode, combat: widget.combat, characterName: c.name)
                   : _MovementCounter(engine: e, character: c, grantByAction: e.runeModel),

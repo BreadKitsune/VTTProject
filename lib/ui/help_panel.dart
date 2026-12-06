@@ -14,7 +14,7 @@ class HelpPanel extends StatelessWidget {
         'Open "Sheets" in the sidebar. General has attributes, skills, saves and HP; Class shows features and feats; Spells, slots and spells; Inventory, the grid backpack and equipment slots. Tap a value to roll.',
         Icons.badge_outlined),
     ('Hotbar', 'Hotbar',
-        'A barra de baixo tem os atalhos do seu personagem: Testes (atributos, perícias, salvaguardas), ataques com a mão principal e a secundária, ações básicas (Passada, Esconder-se...), magias e ações que os itens dão. Em combate, cada atalho gasta as ações do turno; "Encerrar turno" devolve tudo. No celular ela abre pela seta.',
+        'A barra de baixo tem os atalhos do seu personagem: Testes (atributos, perícias, salvaguardas), ataques com a mão principal e a secundária, ações básicas (Caminhar, Esconder-se...), magias e ações que os itens dão. Em combate, cada atalho gasta as ações do turno; "Encerrar turno" devolve tudo. No celular ela abre pela seta.',
         'The bottom bar holds your shortcuts: Checks (attributes, skills, saves), main and off-hand attacks, basic actions (Stride, Hide...), spells and item actions. In combat each shortcut spends turn actions; "End turn" restores them. On phones it opens with the arrow.',
         Icons.view_week_outlined),
     ('Mover o token', 'Moving your token',

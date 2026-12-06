@@ -55,15 +55,15 @@ class SpellInfo {
 
 /// Cor de cada tipo de dano (para destacar nos textos e nos resultados).
 Color damageColor(String type) => switch (type.toLowerCase()) {
-      'fire' || 'fogo' || 'ígneo' => const Color(0xFFFF8A3D),
-      'cold' || 'frio' => const Color(0xFF7FD3FF),
-      'electricity' || 'lightning' || 'elétrico' || 'eletricidade' || 'relâmpago' => const Color(0xFFFFE45C),
-      'acid' || 'ácido' => const Color(0xFF9BE15D),
-      'poison' || 'veneno' => const Color(0xFF6CC24A),
+      'fire' || 'fogo' || 'ígneo' => const Color(0xFFFF8A2B), // laranja
+      'cold' || 'frio' => const Color(0xFF7FEFFF), // ciano
+      'electricity' || 'lightning' || 'elétrico' || 'eletricidade' || 'relâmpago' => const Color(0xFF4F9DFF), // azul
+      'acid' || 'ácido' => const Color(0xFFD8F23F), // amarelo-esverdeado
+      'poison' || 'veneno' => const Color(0xFF4FB548), // verde
       'sonic' || 'thunder' || 'sônico' || 'trovão' => const Color(0xFFB6A3FF),
-      'force' || 'força' => const Color(0xFFD7B8FF),
+      'force' || 'força' => const Color(0xFFFF4545), // vermelho
       'mental' || 'psychic' || 'psíquico' => const Color(0xFFFF7FD1),
-      'necrotic' || 'void' || 'negative' || 'necrótico' || 'vazio' => const Color(0xFF9E8FB2),
+      'necrotic' || 'void' || 'negative' || 'necrótico' || 'vazio' => const Color(0xFFA8FF5A), // verde ácido claro
       'radiant' || 'vitality' || 'positive' || 'radiante' || 'vital' => const Color(0xFFFFF1A8),
       'spirit' || 'espiritual' => const Color(0xFFA8E6E1),
       'bleed' || 'sangramento' => const Color(0xFFE0474C),

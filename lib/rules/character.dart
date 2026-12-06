@@ -118,6 +118,10 @@ class Character {
   /// Efeitos de habilidades em uso (Fúria etc.): `{id, name, effects,
   /// pending}`. `pending` = esperando o mestre aprovar (ainda não vale).
   final List<Map<String, dynamic>> activeEffects = [];
+
+  /// Aba "Custom" da hotbar: chaves dos atalhos que o jogador arrastou para
+  /// lá (ex.: `attack:main`, `spell:fireball`, `basic:stride`, `feat:Nome`).
+  final List<String> hotbar = [];
   int hp;
   int tempHp;
   final List<ActiveCondition> conditions;
@@ -174,6 +178,7 @@ class Character {
         'partialBoosts': partialBoosts.toList(),
         'slotsUsed': slotsUsed,
         'activeEffects': activeEffects,
+        if (hotbar.isNotEmpty) 'hotbar': hotbar,
         'hp': hp,
         'tempHp': tempHp,
         'conditions': conditions.map((c) => c.toJson()).toList(),
@@ -235,6 +240,7 @@ class Character {
     c.partialBoosts.addAll(((j['partialBoosts'] as List?) ?? const []).map((e) => '$e'));
     c.slotsUsed.addAll(ints(j['slotsUsed']));
     c.activeEffects.addAll(maps(j['activeEffects']));
+    c.hotbar.addAll(((j['hotbar'] as List?) ?? const []).map((e) => '$e'));
     ((j['equipped'] as Map?) ?? const {})
         .forEach((k, v) => c.equipped[k.toString()] = v.toString());
     return c;

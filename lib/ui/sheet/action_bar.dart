@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../combat/feature_effects.dart';
+import '../../combat/movement_modes.dart';
 import '../../core/l10n.dart';
 import '../../core/settings.dart';
 import '../../games/translations.dart';
@@ -19,7 +20,7 @@ import '../widgets/turn_clock.dart';
 import 'character_sheet.dart';
 
 /// Hotbar inferior central (estilo BG3) do personagem selecionado: retrato,
-/// testes (atributos, perícias, salvaguardas), ações básicas (Passada,
+/// testes (atributos, perícias, salvaguardas), ações básicas (Caminhar,
 /// Esconder-se...), ataques com a mão principal e a secundária, magias e as
 /// ações/magias que os itens equipados concedem. Fora da exploração, usar um
 /// atalho gasta as ações do turno. No celular começa recolhida (seta).
@@ -43,7 +44,12 @@ class ActionBar extends StatefulWidget {
     this.onBeforeAction,
     this.currentEntry = false,
     this.canTakeCover,
+    this.canChangeMove,
   });
+
+  /// Pode trocar para este modo de movimento agora? (ex.: não pousa sobre o
+  /// abismo). Null = andar.
+  final bool Function(String? mode)? canChangeMove;
 
   /// Pegar cobertura (PF2e/SF2e): há cobertura possível contra algum
   /// atirador? Se todos têm linha reta livre, a ação não pode ser usada.
@@ -80,7 +86,7 @@ class ActionBar extends StatefulWidget {
 
   /// Rola um ataque com arma (acerto + dano + efeitos).
   /// Ataque escolhido; [refund] devolve o gasto se o alvo for cancelado.
-  final void Function(Attack attack, String label, VoidCallback refund) onAttack;
+  final void Function(Attack attack, String label, VoidCallback refund, [VoidCallback? then]) onAttack;
 
   /// Registra no histórico da mesa (uso de ação, magia...).
   final void Function(Map<String, dynamic> entry)? onLog;
@@ -95,8 +101,77 @@ class ActionBar extends StatefulWidget {
 class _ActionBarState extends State<ActionBar> {
   late bool _open = !widget.collapsible;
 
-  /// Aba da hotbar: default, attacks, class, spells.
+  /// Aba da hotbar: default, attacks, class, spells, custom.
   String _tab = 'default';
+
+  /// Partes da ficha que podem ir para a aba Custom (chave → slot e nome).
+  final _keyed = <String, (Widget, String)>{};
+
+  static final _desktop = !(Platform.isAndroid || Platform.isIOS);
+
+  /// Registra o slot com uma chave; no computador ele pode ser arrastado
+  /// para a aba Custom.
+  Widget _hk(String key, String label, Widget slot) {
+    _keyed[key] = (slot, label);
+    if (!_desktop) return slot;
+    return Draggable<String>(
+      data: key,
+      feedback: Material(color: Colors.transparent, child: Opacity(opacity: 0.8, child: slot)),
+      childWhenDragging: Opacity(opacity: 0.4, child: slot),
+      child: slot,
+    );
+  }
+
+  void _addCustom(String key) {
+    final hb = widget.character.hotbar;
+    if (hb.contains(key)) return;
+    setState(() => hb.add(key));
+    widget.onChanged();
+  }
+
+  void _removeCustom(String key) {
+    setState(() => widget.character.hotbar.remove(key));
+    widget.onChanged();
+  }
+
+  /// Escolha das partes da ficha para a aba Custom (celular e computador).
+  Future<void> _pickCustom(BuildContext context) async {
+    final s = context.strings;
+    final hb = widget.character.hotbar;
+    final chosen = {...hb};
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: Text(s.t('bar.customPick')),
+          content: SizedBox(
+            width: 360,
+            child: ListView(shrinkWrap: true, children: [
+              for (final MapEntry(:key, :value) in _keyed.entries)
+                CheckboxListTile(
+                  dense: true,
+                  value: chosen.contains(key),
+                  title: Text(value.$2),
+                  onChanged: (v) => set(() => v == true ? chosen.add(key) : chosen.remove(key)),
+                ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('common.cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('common.confirm'))),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    setState(() {
+      hb.removeWhere((k) => !chosen.contains(k));
+      for (final k in _keyed.keys) {
+        if (chosen.contains(k) && !hb.contains(k)) hb.add(k);
+      }
+    });
+    widget.onChanged();
+  }
   final _scroll = ScrollController();
 
   Timer? _cycle;
@@ -296,14 +371,14 @@ class _ActionBarState extends State<ActionBar> {
     final c = widget.character;
 
     // Testes: atributos, iniciativa e salvaguardas num menu.
-    final checks = _Slot(
-      icon: Icons.casino,
-      spec: const ActionIconSpec('Dice'),
+    _keyed.clear();
+    final checks = _hk('checks', s.t('bar.checks'), _Slot(
+      spec: const ActionIconSpec('actions/fazer_um_teste_de_pericia'),
       kind: ActionKind.basic,
       label: s.t('bar.checks'),
       tooltip: s.t('bar.checksHint'),
       onTap: () => _showChecks(context),
-    );
+    ));
 
     // Ações básicas do sistema.
     final hidingNow = c.tags.contains('hiding');
@@ -312,8 +387,7 @@ class _ActionBarState extends State<ActionBar> {
         if (a['id'] == 'hide' && hidingNow)
           // Escondido: Esconder-se vira Revelar-se (sem custo).
           _Slot(
-            icon: Icons.visibility,
-            spec: const ActionIconSpec('Person', aux: 'LowFog'),
+            spec: const ActionIconSpec('actions/perceber_ou_observar', aux: 'actions/ocultar_se_ou_esconder_se'),
             kind: ActionKind.basic,
             label: s.t('hide.reveal'),
             tooltip: s.t('hide.revealTip'),
@@ -324,8 +398,7 @@ class _ActionBarState extends State<ActionBar> {
             },
           )
         else if (a['needsShield'] != true || e.hasShield(c))
-          _Slot(
-            icon: hotbarIcon('${a['icon']}'),
+          _hk('basic:${a['id']}', s.pick(a['name']), _Slot(
             spec: iconFor(Map<String, dynamic>.from(a), kind: ActionKind.basic),
             kind: ActionKind.basic,
             label: s.pick(a['name']),
@@ -343,9 +416,17 @@ class _ActionBarState extends State<ActionBar> {
               if (a['id'] == 'hide') c.tags.add('hiding');
               // Pegar cobertura: vale até se mover ou atacar.
               if (a['id'] == 'take_cover') c.tags.add('taking_cover');
-              // Passada (andar é uma ação): dá o deslocamento para usar no turno.
+              // Caminhar (andar é uma ação): dá o deslocamento para usar no turno.
               if (e.runeModel && a['id'] == 'stride') {
                 c.actionsUsed['moveLeft'] = (c.actionsUsed['moveLeft'] ?? 0) + _speedSquares;
+                c.actionsUsed.remove('disengaged');
+              }
+              // Desengajar (5e) / Passo (1 casa, PF2e/SF2e): sair do alcance
+              // de um inimigo não provoca ataque de oportunidade.
+              if (a['id'] == 'disengage') c.actionsUsed['disengaged'] = 1;
+              if (e.runeModel && a['id'] == 'step') {
+                c.actionsUsed['moveLeft'] = 1;
+                c.actionsUsed['disengaged'] = 1;
               }
               final line = _rollFor(a['roll'] as Map?);
               if (line != null) {
@@ -355,7 +436,16 @@ class _ActionBarState extends State<ActionBar> {
               }
               widget.onChanged();
             },
-          ),
+          )),
+    ];
+
+    // Movimentos (voar, nadar, escalar, cavar): trocam o deslocamento.
+    final walkSq = _speedSquares;
+    final extraMoves = characterMoveSquares(e, c, walkSq);
+    final moveNow = characterMoveMode(c);
+    final moveSlots = [
+      if (extraMoves.isNotEmpty) _hk('move:walk', s.t('move.mode.walk'), _moveSlot(context, 'walk', walkSq, moveNow, extraMoves)),
+      for (final m in extraMoves.keys) _hk('move:$m', s.t('move.mode.$m'), _moveSlot(context, m, extraMoves[m]!, moveNow, extraMoves)),
     ];
 
     // Ataques: mão principal e secundária (sem arma, ataque desarmado).
@@ -369,10 +459,17 @@ class _ActionBarState extends State<ActionBar> {
         (unarmed == null ? null : {'kind': 'weapon', 'baseId': unarmed['id'], 'name': s.pick(unarmed['name'])});
     final off = weaponIn('offHand');
     final attackCost = e.runeModel ? 1 : 'action';
+    final offMelee = off != null && off['id'] != main?['id'] && e.weaponBase(off['baseId'])?['ranged'] != true;
     final attacks = [
-      if (main != null) _attackSlot(context, main, s.t('bar.mainHand'), Icons.gavel, attackCost),
+      if (main != null)
+        _hk('attack:main', '${main['name']}', _attackSlot(context, main, s.t('bar.mainHand'), attackCost,
+            // 5e: com arma corpo a corpo na outra mão, o 2º ataque vem junto
+            // (gasta a ação bônus, se houver).
+            offHandFollow: !e.runeModel && offMelee ? off : null)),
+      // Arma na mão secundária sempre aparece (ex.: espada + arco). Na 5e,
+      // a corpo a corpo usa a ação bônus; a distância, uma ação.
       if (off != null && off['id'] != main?['id'])
-        _attackSlot(context, off, s.t('bar.offHand'), Icons.content_cut, e.runeModel ? 1 : 'bonus'),
+        _hk('attack:off', '${off['name']}', _attackSlot(context, off, s.t('bar.offHand'), e.runeModel ? 1 : (offMelee ? 'bonus' : 'action'), offHand: offMelee)),
     ];
 
 
@@ -381,12 +478,11 @@ class _ActionBarState extends State<ActionBar> {
       for (final (item, g) in e.itemGrants(c))
         if (g['kind'] == 'spell')
           if (e.spellById(g['spellId']) case final sp?)
-            _spellSlot(context, sp, fromItem: item, grant: g)
+            _hk('grant:${item['id']}:${g['spellId']}', s.pick(sp['name']), _spellSlot(context, sp, fromItem: item, grant: g))
           else
             const SizedBox.shrink()
         else
-          _Slot(
-            icon: Icons.bolt,
+          _hk('grant:${item['id']}:${g['name']}', '${g['name']}', _Slot(
             spec: iconFor(Map<String, dynamic>.from(g), kind: ActionKind.item),
             kind: ActionKind.item,
             label: '${g['name']}',
@@ -403,14 +499,14 @@ class _ActionBarState extends State<ActionBar> {
               _logUse('${g['name']}', g['cost'], '${g['description'] ?? ''} (${item['name']})');
               widget.onChanged();
             },
-          ),
+          )),
     ];
 
     // Desarmado sempre aparece nos ataques (mesmo com arma na mão).
     final unarmedSlot = unarmed == null || main?['baseId'] == unarmed['id']
         ? null
-        : _attackSlot(context, {'kind': 'weapon', 'baseId': unarmed['id'], 'name': s.pick(unarmed['name'])},
-            s.t('bar.unarmed'), Icons.back_hand, attackCost);
+        : _hk('attack:unarmed', s.t('bar.unarmed'), _attackSlot(context, {'kind': 'weapon', 'baseId': unarmed['id'], 'name': s.pick(unarmed['name'])},
+            s.t('bar.unarmed'), attackCost));
 
     // Habilidades de classe do personagem (as agressivas vão para Ataques).
     final aggressive = RegExp(r'rage|fúria|smite|sneak attack|strike|attack|damage|dano|ataque|golpe|flurry|surge',
@@ -422,14 +518,13 @@ class _ActionBarState extends State<ActionBar> {
         final name = s.pick(f['name']);
         final desc = s.pick(f['description']);
         final isAggressive = aggressive.hasMatch('${originalText(f['name'])} $name');
-        final slot = _Slot(
-          icon: Icons.star_outline,
+        final slot = _hk('feat:$name', name, _Slot(
           spec: iconFor(Map<String, dynamic>.from(f), kind: isAggressive ? ActionKind.attack : ActionKind.classAction),
           kind: isAggressive ? ActionKind.attack : ActionKind.classAction,
           label: name,
           tooltip: '$name\n$desc',
           onTap: () => _featurePopup(context, Map<String, dynamic>.from(f), name, desc),
-        );
+        ));
         if (isAggressive) {
           aggressiveFeats.add(slot);
         } else {
@@ -444,7 +539,8 @@ class _ActionBarState extends State<ActionBar> {
       final sp = k['custom'] == true ? k : e.spellById(k['id']);
       if (sp == null) continue;
       final key = sp['focus'] == true ? 99 : ((sp['level'] as num?) ?? 0).toInt();
-      byLevel.putIfAbsent(key, () => []).add(_spellSlot(context, Map<String, dynamic>.from(sp), prepared: k['prepared'] == true));
+      byLevel.putIfAbsent(key, () => []).add(_hk('spell:${sp['id']}', s.pick(sp['name']),
+          _spellSlot(context, Map<String, dynamic>.from(sp), prepared: k['prepared'] == true)));
     }
     final slots = e.spellSlots(c);
     final pact = e.pactSlots(c);
@@ -480,6 +576,7 @@ class _ActionBarState extends State<ActionBar> {
       if (_tab == 'default') ...[
         _TwoRows(children: [checks, ...attacks]),
         _TwoRows(children: basics),
+        if (moveSlots.isNotEmpty) titled(s.t('move.modes'), moveSlots),
         if (byLevel[0] != null) titled(s.t('spell.cantrips'), byLevel[0]!),
         if (granted.isNotEmpty) _TwoRows(children: granted),
       ],
@@ -496,13 +593,51 @@ class _ActionBarState extends State<ActionBar> {
         for (final l in byLevel.keys.toList()..sort()) titled(levelTitle(l), byLevel[l]!),
         if (byLevel.isEmpty) _empty(s.t('spell.none')),
       ],
+      if (_tab == 'custom')
+        DragTarget<String>(
+          onAcceptWithDetails: (d) => _addCustom(d.data),
+          builder: (context, cand, _) => Container(
+            decoration: cand.isEmpty
+                ? null
+                : BoxDecoration(border: Border.all(color: HubColors.gold), borderRadius: BorderRadius.circular(8)),
+            child: _TwoRows(children: [
+              for (final k in c.hotbar)
+                if (_keyed[k] case (final slot, _))
+                  GestureDetector(
+                    onSecondaryTap: () => _removeCustom(k),
+                    onLongPress: _desktop ? null : () => _removeCustom(k),
+                    child: slot,
+                  ),
+              Tooltip(
+                message: s.t(_desktop ? 'bar.customHint' : 'bar.customHintMobile'),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _pickCustom(context),
+                  child: Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: HubColors.gold.withValues(alpha: 0.5)),
+                    ),
+                    child: const Icon(Icons.add, color: HubColors.gold),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ),
     ];
 
     final tabs = Row(mainAxisSize: MainAxisSize.min, children: [
-      for (final t in const ['default', 'attacks', 'class', 'spells'])
+      for (final t in const ['default', 'attacks', 'class', 'spells', 'custom'])
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 3),
-          child: InkWell(
+          child: DragTarget<String>(
+            // Soltar um slot na aba Custom também o adiciona.
+            onWillAcceptWithDetails: (_) => t == 'custom',
+            onAcceptWithDetails: (d) => _addCustom(d.data),
+            builder: (context, _, _) => InkWell(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
             onTap: () => setState(() => _tab = t),
             child: Container(
@@ -515,6 +650,7 @@ class _ActionBarState extends State<ActionBar> {
               child: Text(s.t('bar.tab.$t'),
                   style: TextStyle(fontSize: 12, fontWeight: _tab == t ? FontWeight.w800 : null, color: _tab == t ? HubColors.gold : null)),
             ),
+          ),
           ),
         ),
     ]);
@@ -706,14 +842,7 @@ class _ActionBarState extends State<ActionBar> {
       widget.onChanged();
     }
 
-    Widget costIcon() {
-      if (cost is num) {
-        return Row(mainAxisSize: MainAxisSize.min, children: [
-          for (var i = 0; i < cost.toInt(); i++) const TurnResourceIcon(kind: 'action', available: true, size: 20),
-        ]);
-      }
-      return TurnResourceIcon(kind: cost == 'reaction' ? 'reaction' : (cost == 'bonus' ? 'bonus' : 'action'), available: true, size: 20);
-    }
+    Widget costIcon() => TurnResourceIcon(kind: TurnResourceIcon.kindFor(cost) ?? 'action', available: true, size: 20);
 
     await showDialog<void>(
       context: context,
@@ -835,27 +964,94 @@ class _ActionBarState extends State<ActionBar> {
     item['usesSpent'] = spent;
   }
 
-  Widget _attackSlot(BuildContext context, Map<String, dynamic> w, String hand, IconData icon, Object cost) {
+  /// Atalho de um modo de movimento. Não gasta ações: troca o deslocamento
+  /// que resta pelo do modo (ver movement_modes.dart).
+  Widget _moveSlot(BuildContext context, String mode, int squares, String? now, Map<String, int> extra) {
+    final s = context.strings;
     final e = widget.engine;
     final c = widget.character;
-    final first = e.attack(c, w);
+    final active = (now ?? 'walk') == mode;
+    final name = s.t('move.mode.$mode');
+    return _Slot(
+      spec: ActionIconSpec(moveModeIcons[mode]!),
+      kind: ActionKind.basic,
+      label: name,
+      value: active ? '✓' : '$squares',
+      hot: active,
+      tooltip: '$name · ${s.t('move.squares', {'n': '$squares'})}\n${s.t('move.modeTip')}',
+      onTap: () {
+        final target = active && mode != 'walk' ? 'walk' : mode;
+        if (target == (now ?? 'walk')) return;
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        if (!(widget.canChangeMove?.call(target == 'walk' ? null : target) ?? true)) {
+          messenger?.showSnackBar(SnackBar(content: Text(s.t('move.cantLand'))));
+          return;
+        }
+        if (widget.mode != TableMode.exploration) {
+          if (!widget.myTurn) {
+            messenger?.showSnackBar(SnackBar(content: Text(s.t('turn.notYours'))));
+            return;
+          }
+          final walk = _speedSquares;
+          final from = now == null ? walk : (extra[now] ?? walk);
+          final to = target == 'walk' ? walk : (extra[target] ?? walk);
+          final left = c.actionsUsed['moveLeft'] ?? 0;
+          final next = switchedMove(paizo: e.runeModel, left: left, fromSquares: from, toSquares: to);
+          if (next == null) {
+            // PF2e/SF2e sem movimento sobrando: o modo funciona como um Caminhar.
+            if (!_spend(1)) return;
+            c.actionsUsed['moveLeft'] = to;
+          } else {
+            c.actionsUsed['moveLeft'] = next;
+          }
+        }
+        setCharacterMoveMode(c, target);
+        _logUse(s.t('move.mode.$target'), null, s.t('move.modeTip'));
+        widget.onChanged();
+      },
+    );
+  }
+
+  /// Atalho de ataque com arma. [offHandFollow]: 5e, arma da mão secundária
+  /// que ataca logo depois (com a ação bônus). [offHand]: este é o ataque da
+  /// mão secundária da 5e (sem atributo positivo no dano).
+  Widget _attackSlot(BuildContext context, Map<String, dynamic> w, String hand, Object cost,
+      {Map<String, dynamic>? offHandFollow, bool offHand = false}) {
+    final s = context.strings;
+    final e = widget.engine;
+    final c = widget.character;
+    final first = e.attack(c, w, offHand: offHand);
     final name = '${w['name']}';
+    final twoHanded = e.twoHandDamage(c, w) != null;
     return Builder(builder: (context) {
       return _Slot(
-        icon: icon,
         spec: iconFor({...w, ...first.base, 'name': w['name']}, kind: ActionKind.attack, ranged: first.base['ranged'] == true),
         kind: ActionKind.attack,
         label: name,
         value: signed(first.line.total),
         hot: first.line.affectedByCondition,
-        tooltip: '$hand: $name\n${signed(first.line.total)} · ${first.damage}',
+        tooltip: [
+          '$hand: $name${twoHanded ? ' (${s.t('hands.twoHanded')})' : ''}',
+          '${signed(first.line.total)} · ${first.damage}',
+          if (offHandFollow != null) s.t('bar.offHandFollow', {'name': '${offHandFollow['name']}'}),
+        ].join('\n'),
         cost: cost,
         runeModel: e.runeModel,
         onTap: () async {
           final refund = _undoPoint();
           if (!e.runeModel) {
             if (!_spend(cost, undo: refund)) return;
-            widget.onAttack(first, name, refund);
+            VoidCallback? then;
+            if (offHandFollow != null) {
+              then = () {
+                if (!mounted) return;
+                // Sem ação bônus sobrando, o 2º ataque não acontece.
+                if (!_spend('bonus')) return;
+                widget.onAttack(e.attack(c, offHandFollow, offHand: true), '${offHandFollow['name']} (${s.t('bar.offHand')})', () {});
+                widget.onChanged();
+              };
+            }
+            widget.onAttack(first, name, refund, then);
             widget.onChanged();
             return;
           }
@@ -882,11 +1078,9 @@ class _ActionBarState extends State<ActionBar> {
     final dim = fromItem == null && level > 0 && prepares && !prepared ||
         (grant != null && grant['uses'] != null && _usesLeft(fromItem!, grant) <= 0);
     return _Slot(
-      icon: level == 0 ? Icons.auto_awesome : Icons.auto_fix_high,
       spec: iconFor(sp, kind: ActionKind.spell),
       kind: dim ? ActionKind.unavailable : ActionKind.spell,
       onLongPress: () => showSpellDetails(context, e, sp),
-      color: const Color(0xFF9B7BFF),
       label: s.pick(sp['name']),
       value: level == 0 ? null : '$level',
       badge: fromItem == null ? null : itemIcon(fromItem),
@@ -1005,24 +1199,6 @@ class _ActionBarState extends State<ActionBar> {
   }
 }
 
-/// Ícone da hotbar pelo nome no JSON (`basicActions[].icon`).
-IconData hotbarIcon(String name) => switch (name) {
-      'directions_run' => Icons.directions_run,
-      'transfer_within_a_station' => Icons.transfer_within_a_station,
-      'shield' => Icons.shield,
-      'pan_tool' => Icons.pan_tool,
-      'visibility' => Icons.visibility,
-      'visibility_off' => Icons.visibility_off,
-      'do_not_step' => Icons.do_not_step,
-      'volunteer_activism' => Icons.volunteer_activism,
-      'hourglass_top' => Icons.hourglass_top,
-      'psychology' => Icons.psychology,
-      'schedule' => Icons.schedule,
-      'back_hand' => Icons.back_hand,
-      'shield_moon' => Icons.shield_moon,
-      _ => Icons.bolt,
-    };
-
 /// Coloca os atalhos em duas fileiras (coluna por coluna), como a hotbar do BG3.
 class _TwoRows extends StatelessWidget {
   const _TwoRows({required this.children});
@@ -1044,7 +1220,6 @@ class _TwoRows extends StatelessWidget {
 /// Um quadrado da hotbar: ícone, nome curto, valor e o custo em ações.
 class _Slot extends StatelessWidget {
   const _Slot({
-    required this.icon,
     required this.label,
     required this.tooltip,
     required this.onTap,
@@ -1054,16 +1229,14 @@ class _Slot extends StatelessWidget {
     this.hot = false,
     this.dim = false,
     this.badge,
-    this.color = HubColors.gold,
-    this.spec,
+    required this.spec,
     this.kind = ActionKind.basic,
     this.onLongPress,
   });
 
-  final ActionIconSpec? spec;
+  final ActionIconSpec spec;
   final ActionKind kind;
   final VoidCallback? onLongPress;
-  final IconData icon;
   final String label;
   final String tooltip;
   final VoidCallback onTap;
@@ -1073,12 +1246,10 @@ class _Slot extends StatelessWidget {
   final bool hot;
   final bool dim;
   final IconData? badge;
-  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final short = label.length > 9 ? '${label.substring(0, 8)}…' : label;
-    final pips = cost is num ? (cost as num).toInt() : 0;
+    final costKind = TurnResourceIcon.kindFor(cost);
     return Padding(
       padding: const EdgeInsets.all(2),
       // Passar o mouse mostra só o nome; segurar mostra o resumo da ação.
@@ -1093,7 +1264,7 @@ class _Slot extends StatelessWidget {
                     context: context,
                     builder: (ctx) => AlertDialog(
                       title: Row(children: [
-                        if (spec != null) ActionIcon(spec: spec!, kind: kind, size: 40),
+                        ActionIcon(spec: spec, kind: kind, size: 40),
                         const SizedBox(width: 8),
                         Expanded(child: Text(label)),
                       ]),
@@ -1103,9 +1274,8 @@ class _Slot extends StatelessWidget {
                   ),
           child: Opacity(
             opacity: dim ? 0.4 : 1,
-            child: spec != null
-                ? Stack(children: [
-                    ActionIcon(spec: spec!, kind: dim ? ActionKind.unavailable : kind),
+            child: Stack(children: [
+                    ActionIcon(spec: spec, kind: dim ? ActionKind.unavailable : kind),
                     if (value != null)
                       Positioned(
                         left: 3,
@@ -1118,71 +1288,11 @@ class _Slot extends StatelessWidget {
                                 shadows: const [Shadow(blurRadius: 3)])),
                       ),
                     if (badge != null) Positioned(left: 3, top: 3, child: Icon(badge, size: 12, color: Colors.white70)),
-                    if (runeModel && (pips > 0 || cost == 'reaction'))
-                      Positioned(
-                        right: 3,
-                        top: 3,
-                        child: Row(children: [
-                          for (var i = 0; i < (cost == 'reaction' ? 1 : pips); i++)
-                            TurnResourceIcon(kind: cost == 'reaction' ? 'reaction' : 'action', available: true, size: 10),
-                        ]),
-                      ),
-                  ])
-                : Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: hot ? HubColors.ember : color.withValues(alpha: 0.45)),
-              ),
-              child: Stack(children: [
-                Positioned.fill(
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Icon(icon, size: 20, color: hot ? HubColors.ember : color),
-                      if (value != null) ...[
-                        const SizedBox(width: 2),
-                        Text(value!,
-                            style: TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.w800, color: hot ? HubColors.ember : HubColors.text)),
-                      ],
-                    ]),
-                    const SizedBox(height: 2),
-                    Text(short,
-                        maxLines: 1,
-                        overflow: TextOverflow.clip,
-                        style: const TextStyle(fontSize: 9, color: HubColors.textMuted)),
+                    // Custo no canto: 1/2/3 ações, reação, livre (Paizo) ou ação
+                    // bônus/reação (5e).
+                    if (costKind != null && (runeModel || cost == 'bonus' || cost == 'reaction'))
+                      Positioned(right: 2, top: 2, child: TurnResourceIcon(kind: costKind, available: true, size: 14)),
                   ]),
-                ),
-                // Custo: bolinhas (ações) ou quadrado (reação) no canto.
-                if (runeModel && (pips > 0 || cost == 'reaction'))
-                  Positioned(
-                    right: 3,
-                    top: 3,
-                    child: Row(children: [
-                      if (cost == 'reaction')
-                        Container(width: 6, height: 6, decoration: BoxDecoration(border: Border.all(color: color)))
-                      else
-                        for (var i = 0; i < pips; i++)
-                          Container(
-                            width: 5,
-                            height: 5,
-                            margin: const EdgeInsets.only(left: 1),
-                            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-                          ),
-                    ]),
-                  ),
-                if (!runeModel && cost == 'bonus')
-                  Positioned(
-                    right: 3,
-                    top: 2,
-                    child: Icon(Icons.change_history, size: 8, color: color),
-                  ),
-                if (badge != null)
-                  Positioned(left: 3, top: 3, child: Icon(badge, size: 10, color: HubColors.textMuted)),
-              ]),
-            ),
           ),
         ),
       ),
@@ -1462,7 +1572,7 @@ class _RankSelector extends StatelessWidget {
 
 
 /// Contador de movimento (turnos/combate), no lugar do relógio: casas e
-/// metros que ainda dá para andar. No PF2e/SF2e, vem da ação Passada.
+/// metros que ainda dá para andar. No PF2e/SF2e, vem da ação Caminhar.
 class _MovementCounter extends StatelessWidget {
   const _MovementCounter({required this.engine, required this.character, required this.grantByAction});
   final RulesEngine engine;

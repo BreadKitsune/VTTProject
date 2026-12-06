@@ -1043,7 +1043,9 @@ class RulesEngine {
 
   /// Ataque com um item de arma. [strike] é o nº do ataque no turno (0, 1, 2)
   /// para a penalidade de ataques múltiplos do PF2e.
-  Attack attack(Character c, Map<String, dynamic> item, {int strike = 0}) {
+  /// [offHand]: 2º ataque da 5e com a mão secundária (sem o atributo no
+  /// dano, a não ser que seja negativo).
+  Attack attack(Character c, Map<String, dynamic> item, {int strike = 0, bool offHand = false}) {
     final base = weaponBase(item['baseId'])!;
     final traits = weaponTraits(item);
     final ranged = base['ranged'] == true;
@@ -1071,14 +1073,17 @@ class RulesEngine {
     final line = _withConditions(c, parts, RollKind.attack, attr);
 
     // Dano: dados da arma (+ golpeadora no PF2e) + atributo + mágico (5e).
-    final m = RegExp(r'^(\d+)d(\d+)$').firstMatch('${base['damage']}');
+    // Versátil com a outra mão livre: dano de duas mãos.
+    final twoHand = twoHandDamage(c, item);
+    final m = RegExp(r'^(\d+)d(\d+)$').firstMatch(twoHand ?? '${base['damage']}');
     final striking = gradeModel
         ? ((gradeOf(item)?['dice'] as num?) ?? 0).toInt()
         : (runeModel ? ((item['striking'] as num?) ?? 0).toInt() : 0);
-    final dice = m == null ? '${base['damage']}' : '${int.parse(m[1]!) + striking}d${m[2]}';
+    final dice = m == null ? (twoHand ?? '${base['damage']}') : '${int.parse(m[1]!) + striking}d${m[2]}';
     num dmgMod;
     if (!runeModel) {
-      dmgMod = modifier(c, attr) + magic;
+      final mod = modifier(c, attr);
+      dmgMod = (offHand && mod > 0 ? 0 : mod) + magic;
     } else if (!ranged || traits.contains('thrown')) {
       dmgMod = str;
     } else if (traits.contains('propulsive')) {
@@ -1175,6 +1180,77 @@ class RulesEngine {
 
   int get maxInvested => (inventoryCfg['maxInvested'] as num?)?.toInt() ?? 0;
   int investedCount(Character c) => c.inventory.where((i) => i['invested'] == true).length;
+
+  // ---------- Mãos ----------
+
+  static const handSlots = ['mainHand', 'offHand'];
+
+  /// Mãos que a arma pede: `hands` no JSON ("2", "1+"), ou o traço de duas
+  /// mãos da 5e (two_handed).
+  int weaponHands(Map<String, dynamic>? base) {
+    if (base == null) return 1;
+    final h = int.tryParse(RegExp(r'\d').firstMatch('${base['hands'] ?? ''}')?[0] ?? '');
+    if (h != null) return h;
+    return ((base['traits'] as List?) ?? const []).contains('two_handed') ? 2 : 1;
+  }
+
+  /// Mãos que um item ocupa empunhado (arma pelo JSON; escudo e outros, 1).
+  int itemHands(Map<String, dynamic>? item) {
+    if (item == null) return 0;
+    if (item['kind'] == 'weapon') return weaponHands(weaponBase(item['baseId']));
+    return 1;
+  }
+
+  /// Braços da criatura: `arms` na ancestralidade/herança, ou "four arms" /
+  /// "quatro braços" no texto (ex.: kasatha). Padrão 2.
+  int armsOf(Character c) {
+    final anc = ancestryOf(c);
+    final n = anc?['arms'];
+    if (n is num) return n.toInt();
+    final text = '${anc?['description'] ?? ''} ${anc?['traits'] ?? ''}'.toLowerCase();
+    if (RegExp(r'four arms|quatro braços|4 arms').hasMatch(text)) return 4;
+    if (RegExp(r'six arms|seis braços').hasMatch(text)) return 6;
+    return 2;
+  }
+
+  /// Mãos ocupadas pelos itens empunhados (sem contar [except]).
+  int handsUsed(Character c, {String? except}) {
+    var n = 0;
+    for (final s in handSlots) {
+      final id = c.equipped[s];
+      if (id == null || id == except) continue;
+      n += itemHands(c.item(id));
+    }
+    if (c.shield && shieldItemOf(c) == null) n += 1;
+    return n;
+  }
+
+  /// Equipar [item] em [slotId] cabe nas mãos? Devolve a chave do texto do
+  /// problema (null = pode). Com 4 braços, cabem dois itens de duas mãos.
+  String? handsProblem(Character c, String slotId, Map<String, dynamic> item) {
+    if (!handSlots.contains(slotId)) return null;
+    final replaced = c.equipped[slotId];
+    var used = 0;
+    for (final s in handSlots) {
+      final id = c.equipped[s];
+      if (id == null || s == slotId || id == item['id'] || id == replaced) continue;
+      used += itemHands(c.item(id));
+    }
+    if (c.shield && shieldItemOf(c) == null) used += 1;
+    final need = itemHands(item);
+    if (used + need <= armsOf(c)) return null;
+    return item['kind'] == 'shield' ? 'hands.shieldBlocked' : 'hands.full';
+  }
+
+  /// Dano com as duas mãos de uma arma versátil (5e `versatile`, PF2e/SF2e
+  /// traço de duas mãos): só se há uma mão livre para segurar junto.
+  String? twoHandDamage(Character c, Map<String, dynamic> item) {
+    final base = weaponBase(item['baseId']);
+    final v = base?['versatile'] ?? base?['twoHand'];
+    if (v is! String || !handSlots.any((s) => c.equipped[s] == item['id'])) return null;
+    final free = armsOf(c) - handsUsed(c);
+    return free >= 1 ? v : null;
+  }
 
   /// Equipa [itemId] em [slotId] (tirando-o de outro espaço, se estava).
   void equip(Character c, String slotId, String? itemId) {

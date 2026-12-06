@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../combat/movement_modes.dart';
 import '../../core/l10n.dart';
 import '../../games/bestiary.dart';
 import '../../rules/rules_engine.dart';
@@ -7,7 +8,6 @@ import '../../table/table_map.dart';
 import '../bestiary_panel.dart';
 import '../theme.dart';
 import '../widgets/action_icon.dart';
-import 'action_bar.dart' show hotbarIcon;
 import 'character_sheet.dart' show signed;
 
 /// Hotbar do mestre para um token de criatura do compêndio: ataques (com a
@@ -27,7 +27,11 @@ class CreatureBar extends StatelessWidget {
     this.onStrike,
     this.speedSquares = 6,
     this.onBeforeAction,
+    this.canChangeMove,
   });
+
+  /// Pode trocar para este modo de movimento agora? (null = andar)
+  final bool Function(String? mode)? canChangeMove;
 
   /// Antes de gastar algo (ponto para o mestre desfazer a ação).
   final VoidCallback? onBeforeAction;
@@ -41,7 +45,7 @@ class CreatureBar extends StatelessWidget {
   /// Ataque com alvo na mesa (bônus já com a penalidade de ataques múltiplos).
   final void Function(Map strike, int bonus, String label, VoidCallback refund)? onStrike;
 
-  /// Deslocamento em casas (a Passada do PF2e/SF2e dá isso de movimento).
+  /// Deslocamento em casas (o Caminhar do PF2e/SF2e dá isso de movimento).
   final int speedSquares;
 
   final RulesEngine engine;
@@ -97,7 +101,8 @@ class CreatureBar extends StatelessWidget {
         .where((a) => a['perTurn'] != null && a['id'] != 'map')
         .toList();
 
-    Widget slot(IconData icon, String label, String tip, VoidCallback onTap, {String? value, Color color = HubColors.gold}) =>
+    Widget slot(ActionIconSpec spec, ActionKind kind, String label, String tip, VoidCallback onTap,
+            {String? value, bool hot = false}) =>
         Padding(
           padding: const EdgeInsets.all(2),
           child: Tooltip(
@@ -105,24 +110,20 @@ class CreatureBar extends StatelessWidget {
             child: InkWell(
               borderRadius: BorderRadius.circular(8),
               onTap: onTap,
-              child: Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: color.withValues(alpha: 0.45)),
-                ),
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Icon(icon, size: 20, color: color),
-                    if (value != null)
-                      Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                  ]),
-                  Text(label.length > 9 ? '${label.substring(0, 8)}…' : label,
-                      maxLines: 1, style: const TextStyle(fontSize: 9, color: HubColors.textMuted)),
-                ]),
-              ),
+              child: Stack(children: [
+                ActionIcon(spec: spec, kind: kind),
+                if (value != null)
+                  Positioned(
+                    left: 3,
+                    bottom: 2,
+                    child: Text(value,
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            color: hot ? HubColors.gold : Colors.white,
+                            shadows: const [Shadow(blurRadius: 3)])),
+                  ),
+              ]),
             ),
           ),
         );
@@ -144,7 +145,8 @@ class CreatureBar extends StatelessWidget {
           final bonus = (st['bonus'] as num?)?.toInt() ?? 0;
           final agile = '${st['traits'] ?? ''}'.toLowerCase().contains('agile');
           return slot(
-            st['kind'] == 'ranged' ? Icons.my_location : Icons.gavel,
+            iconFor(Map<String, dynamic>.from(st), kind: ActionKind.attack, ranged: st['kind'] == 'ranged'),
+            ActionKind.attack,
             '${st['name']}',
             '${st['name']} ${signed(bonus)} · ${st['damage']}',
             () {
@@ -180,23 +182,80 @@ class CreatureBar extends StatelessWidget {
 
     final abilitySlots = [
       for (final a in abilities)
-        slot(Icons.auto_awesome, '${a['name']}', '${a['name']}\n${creatureAbilityText(a, s)}', () {
+        slot(iconFor(Map<String, dynamic>.from(a), kind: ActionKind.classAction), ActionKind.classAction, '${a['name']}',
+            '${a['name']}\n${creatureAbilityText(a, s)}', () {
           onLog({
             'label': '$name · ${a['name']}',
             'expr': s.t('bestiary.abilities'),
             'total': '⚡',
             'detail': creatureAbilityText(a, s),
           });
-        }, color: const Color(0xFF9B7BFF)),
+        }),
     ];
 
     final basics = [
       for (final a in engine.basicActions.where((a) => a['needsShield'] != true && a['roll'] == null))
-        slot(hotbarIcon('${a['icon']}'), s.pick(a['name']), s.pick(a['description']), () {
+        slot(iconFor(Map<String, dynamic>.from(a), kind: ActionKind.basic), ActionKind.basic, s.pick(a['name']),
+            s.pick(a['description']), () {
           if (!_spend(context, a['cost'])) return;
-          if (paizo && a['id'] == 'stride') _used['moveLeft'] = ((_used['moveLeft'] as num?) ?? 0).toInt() + speedSquares;
+          if (paizo && a['id'] == 'stride') {
+            _used['moveLeft'] = ((_used['moveLeft'] as num?) ?? 0).toInt() + speedSquares;
+            _used.remove('disengaged');
+          }
+          // Desengajar (5e) / Passo (1 casa, PF2e/SF2e): sair do alcance não
+          // provoca ataque de oportunidade.
+          if (a['id'] == 'disengage') _used['disengaged'] = true;
+          if (paizo && a['id'] == 'step') {
+            _used['moveLeft'] = 1;
+            _used['disengaged'] = true;
+          }
           onLog({'label': '$name · ${s.pick(a['name'])}', 'expr': '', 'total': '⚡', 'detail': s.pick(a['description'])});
           onChanged();
+        }),
+    ];
+
+    // Movimentos da criatura (voar, nadar, escalar, cavar).
+    final extra = creatureMoveSquares(cr, speedSquares);
+    final now = cr['moveMode'] is String ? cr['moveMode'] as String : null;
+    final moveSlots = [
+      for (final m in [if (extra.isNotEmpty) 'walk', ...extra.keys])
+        Builder(builder: (context) {
+          final sq = m == 'walk' ? speedSquares : extra[m]!;
+          final active = (now ?? 'walk') == m;
+          final label = s.t('move.mode.$m');
+          return slot(ActionIconSpec(moveModeIcons[m]!), ActionKind.basic, label,
+              '$label · ${s.t('move.squares', {'n': '$sq'})}\n${s.t('move.modeTip')}', () {
+            final target = active && m != 'walk' ? 'walk' : m;
+            if (target == (now ?? 'walk')) return;
+            if (!(canChangeMove?.call(target == 'walk' ? null : target) ?? true)) {
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.t('move.cantLand'))));
+              return;
+            }
+            if (mode != TableMode.exploration) {
+              if (!myTurn) {
+                ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.t('turn.notYours'))));
+                return;
+              }
+              final from = now == null ? speedSquares : (extra[now] ?? speedSquares);
+              final to = target == 'walk' ? speedSquares : (extra[target] ?? speedSquares);
+              final left = ((_used['moveLeft'] as num?) ?? 0).toInt();
+              final next = switchedMove(paizo: paizo, left: left, fromSquares: from, toSquares: to);
+              if (next == null) {
+                if (!_spend(context, 1)) return;
+                _used['moveLeft'] = to;
+              } else {
+                onBeforeAction?.call();
+                _used['moveLeft'] = next;
+              }
+            }
+            if (target == 'walk') {
+              cr.remove('moveMode');
+            } else {
+              cr['moveMode'] = target;
+            }
+            onLog({'label': '$name · ${s.t('move.mode.$target')}', 'expr': '', 'total': '⚡', 'detail': s.t('move.modeTip')});
+            onChanged();
+          }, value: active ? '✓' : '$sq', hot: active);
         }),
     ];
 
@@ -286,6 +345,7 @@ class CreatureBar extends StatelessWidget {
       if (strikeSlots.isNotEmpty) ...[divider(), twoRows(strikeSlots)],
       if (abilitySlots.isNotEmpty) ...[divider(), twoRows(abilitySlots)],
       if (basics.isNotEmpty) ...[divider(), twoRows(basics)],
+      if (moveSlots.isNotEmpty) ...[divider(), twoRows(moveSlots)],
       if (mode != TableMode.exploration && actions.isNotEmpty) ...[
         divider(),
         Column(mainAxisSize: MainAxisSize.min, children: [

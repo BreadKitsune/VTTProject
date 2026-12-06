@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../combat/movement_modes.dart';
 import '../../core/dice.dart';
 import '../../core/l10n.dart';
 import '../../core/settings.dart';
@@ -47,6 +48,7 @@ class TableView extends StatefulWidget {
     required this.onSelectCharacter,
     required this.onLog,
     this.onSelectToken,
+    this.onApplyValue,
     this.isDm = true,
     this.playerName = 'DM',
   });
@@ -60,6 +62,10 @@ class TableView extends StatefulWidget {
   final String? selectedCharacterId;
   final ValueChanged<String?> onSelectCharacter;
   final void Function(Map<String, dynamic> entry) onLog;
+
+  /// Mestre: valor de dado arrastado da barra lateral para um token
+  /// (dano ou cura de efeitos que a engine não cuida, como armadilhas).
+  final void Function(MapToken token, int damage, int heal)? onApplyValue;
 
   /// Token selecionado mudou (a hotbar do mestre segue o token).
   final ValueChanged<String?>? onSelectToken;
@@ -120,6 +126,25 @@ class _TableViewState extends State<TableView> {
   // Ctrl+C / Ctrl+V do mestre: token copiado e casa sob o mouse.
   MapToken? _clipboard;
   Offset? _hover;
+
+  /// Computador: o mouse está sobre algo que dá para usar agora (porta ao
+  /// alcance): aparece o ícone de interação ao lado do cursor.
+  bool _canInteract = false;
+  final _interactPos = ValueNotifier<Offset?>(null);
+  static final _pointerDevice = Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+
+  void _hoverInteract(Offset local) {
+    var can = false;
+    if (_pointerDevice && !_editing && ctl.targeting == null && !_rulerOn) {
+      final door = map.doorAt(local, tol: 16);
+      if (door != null && door.openable && !(door.locked && !door.open)) {
+        can = widget.isDm ||
+            map.tokens.any((t) => _characterOf(t)?.owner == widget.playerName && map.nearDoor(door, t.x, t.y));
+      }
+    }
+    _interactPos.value = can ? local : null;
+    if (can != _canInteract) setState(() => _canInteract = can);
+  }
   final _mapKey = GlobalKey();
 
   // Luz (estilo Minecraft), recalculada só quando o mapa ou as tochas mudam.
@@ -178,6 +203,7 @@ class _TableViewState extends State<TableView> {
     _pingTimer?.cancel();
     ctl.removeListener(_onController);
     _draw.dispose();
+    _interactPos.dispose();
     super.dispose();
   }
 
@@ -290,6 +316,57 @@ class _TableViewState extends State<TableView> {
       }
     }
     return null;
+  }
+
+  /// Valor de dado solto num token de criatura/personagem: pergunta se é
+  /// dano ou cura. Botão direito ou o X (canto superior esquerdo) cancelam.
+  Future<void> _dropDiceValue(int value, Offset global) async {
+    final box = _mapKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || widget.onApplyValue == null) return;
+    final cell = _cellAt(box.globalToLocal(global));
+    final t = map.tokens.where((t) {
+      final f = t.footprint;
+      return cell.x >= t.x && cell.y >= t.y && cell.x < t.x + f && cell.y < t.y + f;
+    }).lastOrNull;
+    if (t == null || (t.creature == null && t.characterId == null)) return;
+    final heal = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Listener(
+        // Botão direito em qualquer lugar cancela.
+        onPointerDown: (e) {
+          if (e.kind == PointerDeviceKind.mouse && (e.buttons & kSecondaryMouseButton) != 0) Navigator.pop(ctx);
+        },
+        child: AlertDialog(
+          titlePadding: const EdgeInsets.fromLTRB(8, 8, 24, 0),
+          title: Row(children: [
+            IconButton(
+              tooltip: ctx.tr('common.cancel'),
+              icon: const Icon(Icons.close),
+              onPressed: () => Navigator.pop(ctx),
+            ),
+            const SizedBox(width: 4),
+            Expanded(child: Text('${t.name} · $value')),
+          ]),
+          content: Text(ctx.tr('dice.dropAsk', {'n': '$value', 'name': t.name})),
+          actions: [
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: HubColors.ember),
+              onPressed: () => Navigator.pop(ctx, false),
+              icon: const Icon(Icons.heart_broken),
+              label: Text(ctx.tr('dice.damage')),
+            ),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2E9E5B)),
+              onPressed: () => Navigator.pop(ctx, true),
+              icon: const Icon(Icons.healing),
+              label: Text(ctx.tr('dice.heal')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (heal == null || !mounted) return;
+    widget.onApplyValue!(t, heal ? 0 : value, heal ? value : 0);
   }
 
   /// Criatura solta do compêndio: vira token na casa sob o ponteiro.
@@ -670,12 +747,17 @@ class _TableViewState extends State<TableView> {
 
   // ---------------------------------------------------------------- Tokens
 
+  /// Modo de movimento atual (voar, nadar, escalar, cavar; null = andando).
+  String? _moveMode(MapToken t) => moveModeOf(t, _characterOf(t));
+  bool _flies(MapToken t) => fliesNow(t, _characterOf(t));
+  bool _climbs(MapToken t) => crossesRelief(t, _characterOf(t));
+
   /// O token cabe em (x, y)? Considera o tamanho (2x2, 3x3...) e paredes.
   bool _fits(MapToken t, int x, int y) {
     final f = t.footprint;
     for (var dy = 0; dy < f; dy++) {
       for (var dx = 0; dx < f; dx++) {
-        if (!map.canEnter(x + dx, y + dy, translucent: _translucent(t), size: t.sizeCategory, fly: t.fly)) return false;
+        if (!map.canEnter(x + dx, y + dy, translucent: _translucent(t), size: t.sizeCategory, fly: _flies(t))) return false;
       }
     }
     return true;
@@ -696,7 +778,7 @@ class _TableViewState extends State<TableView> {
   /// Empurrado (pelo mestre) para abismo ou tile de morte sem voar: cai. A
   /// criatura vai a 0 PV; o personagem de jogador morre na hora.
   void _fallCheck(MapToken t) {
-    if (t.fly || !_deadlyUnder(t, t.x, t.y)) return;
+    if (_flies(t) || !_deadlyUnder(t, t.x, t.y)) return;
     final c = _characterOf(t);
     final e = widget.engine;
     if (c != null) {
@@ -722,7 +804,7 @@ class _TableViewState extends State<TableView> {
   /// Custo do movimento em casas: distância + terreno difícil (quem voa não
   /// paga o terreno).
   int _moveCost(MapToken t, Point<int> cell) =>
-      _squares(Point(t.x, t.y), cell) + (t.fly ? 0 : map.difficultExtra(t.x, t.y, cell.x, cell.y, footprint: t.footprint));
+      _squares(Point(t.x, t.y), cell) + (_flies(t) ? 0 : map.difficultExtra(t.x, t.y, cell.x, cell.y, footprint: t.footprint, swim: _moveMode(t) == 'swim'));
 
   /// Tenta mover o token para [cell] seguindo as regras (muros, relevo,
   /// movimento do turno). Com as trapaças do mestre, vai para qualquer casa
@@ -748,11 +830,11 @@ class _TableViewState extends State<TableView> {
     final ghost = _translucent(t);
     final level = _fits(t, cell.x, cell.y)
         ? map.walkLevel(t.x, t.y, cell.x, cell.y,
-            translucent: ghost, size: t.sizeCategory, level: map.tokenLevel(t), fly: t.fly)
+            translucent: ghost, size: t.sizeCategory, level: map.tokenLevel(t), fly: _flies(t), climb: _climbs(t))
         : null;
     var ok = level != null;
     // Jogador não pula no abismo sozinho.
-    if (ok && !widget.isDm && !t.fly && _deadlyUnder(t, cell.x, cell.y)) ok = false;
+    if (ok && !widget.isDm && !_flies(t) && _deadlyUnder(t, cell.x, cell.y)) ok = false;
     // Turnos/combate: a ficha gasta o movimento do turno.
     final mover = _characterOf(t);
     final creatureMove = widget.mode != TableMode.exploration && _isCreature(t) && _inTurnOrder(t);
@@ -776,9 +858,13 @@ class _TableViewState extends State<TableView> {
       }
     }
     if (ok) {
+      // Quem ameaçava o token antes do passo (ataque de oportunidade).
+      final threats = widget.mode == TableMode.exploration || _disengaged(t) ? const <MapToken>[] : _threatsTo(t);
       t.x = cell.x;
       t.y = cell.y;
       t.elev = level;
+      final escaped = [for (final o in threats) if (!_inReach(o, t)) o];
+      if (escaped.isNotEmpty) ctl.onLeaveReach?.call(t, escaped);
       // Sair do lugar desfaz a cobertura.
       mover?.tags.remove('taking_cover');
       t.creature?.remove('takingCover');
@@ -982,6 +1068,10 @@ class _TableViewState extends State<TableView> {
       ..['current'] = 0
       ..['round'] = 1;
     _focusCurrent();
+    // Habilidades passivas de quem entrou no combate (ex.: auras).
+    ctl.onCombatStart?.call([
+      for (final e in order) ?map.tokens.where((t) => t.id == e['tokenId']).firstOrNull,
+    ]);
     ctl.save();
   }
 
@@ -1042,7 +1132,7 @@ class _TableViewState extends State<TableView> {
     if (c != null) {
       c.actionsUsed.clear(); // começa o turno com todas as ações
       // Movimento do turno: na 5e já vem o deslocamento inteiro; no PF2e/SF2e
-      // andar é uma ação (Passada), que dá o deslocamento ao ser usada.
+      // andar é uma ação (Caminhar), que dá o deslocamento ao ser usada.
       c.actionsUsed['moveLeft'] = widget.engine.runeModel ? 0 : (_speedSquares(t) ?? 0);
       widget.onSelectCharacter(c.id);
     }
@@ -1057,7 +1147,7 @@ class _TableViewState extends State<TableView> {
       (t.creature!['actionsUsed'] as Map<String, dynamic>?) ?? (t.creature!['actionsUsed'] = <String, dynamic>{});
 
   /// Começo do turno da criatura: todas as ações e o movimento (no PF2e/SF2e
-  /// o movimento vem da Passada).
+  /// o movimento vem do Caminhar).
   void _resetCreatures(Iterable<MapToken> tokens) {
     for (final t in tokens) {
       if (t.creature!['surprised'] == true) {
@@ -1330,13 +1420,56 @@ class _TableViewState extends State<TableView> {
   /// Centro do espaço do token, em casas (tokens grandes ocupam mais).
   Offset _cellCenter(MapToken t) => Offset(t.x + (t.footprint - 1) / 2, t.y + (t.footprint - 1) / 2);
 
-  /// [a] alcança [t] com ataque corpo a corpo? (casas vizinhas ao espaço)
-  bool _adjacent(MapToken a, MapToken t) {
+  /// Casas entre os espaços de [a] e [t] (1 = vizinhos).
+  int _gap(MapToken a, MapToken t) {
     final ax0 = a.x, ay0 = a.y, ax1 = a.x + a.footprint - 1, ay1 = a.y + a.footprint - 1;
     final tx0 = t.x, ty0 = t.y, tx1 = t.x + t.footprint - 1, ty1 = t.y + t.footprint - 1;
     final dx = ax0 > tx1 ? ax0 - tx1 : (tx0 > ax1 ? tx0 - ax1 : 0);
     final dy = ay0 > ty1 ? ay0 - ty1 : (ty0 > ay1 ? ty0 - ay1 : 0);
-    return max(dx, dy) == 1;
+    return max(dx, dy);
+  }
+
+  /// [a] alcança [t] com ataque corpo a corpo? (casas vizinhas ao espaço)
+  bool _adjacent(MapToken a, MapToken t) => _gap(a, t) == 1;
+
+  /// Alcance corpo a corpo em casas: arma com alcance (reach) na mão
+  /// principal = 2; criatura com "reach 10 ft." num golpe = 2.
+  int _reachOf(MapToken o) {
+    final c = _characterOf(o);
+    if (c != null) {
+      final w = c.item(c.equipped['mainHand']);
+      final base = w == null ? null : widget.engine.weaponBase(w['baseId']);
+      final traits = [...((base?['traits'] as List?) ?? const []), ...((base?['properties'] as List?) ?? const [])]
+          .map((e) => '$e'.toLowerCase());
+      return traits.any((e) => e.startsWith('reach')) ? 2 : 1;
+    }
+    var best = 1;
+    for (final st in ((o.creature?['strikes'] as List?) ?? const []).whereType<Map>()) {
+      if (st['kind'] == 'ranged') continue;
+      final m = RegExp(r'reach (\d+)', caseSensitive: false).firstMatch('$st');
+      if (m != null) best = max(best, int.parse(m[1]!) ~/ 5);
+    }
+    return best;
+  }
+
+  /// [o] alcança [t] corpo a corpo agora (mesmo nível do relevo, ou voando).
+  bool _inReach(MapToken o, MapToken t) {
+    final g = _gap(o, t);
+    if (g < 1 || g > _reachOf(o)) return false;
+    return !map.hasRelief || _flies(o) || _flies(t) || map.tokenLevel(o) == map.tokenLevel(t);
+  }
+
+  /// Inimigos de pé que alcançam [t] corpo a corpo.
+  List<MapToken> _threatsTo(MapToken t) => [
+        for (final o in map.tokens)
+          if (o.id != t.id && _friendlySide(o) != _friendlySide(t) && !_isDown(o) && _inReach(o, t)) o,
+      ];
+
+  /// Usou Desengajar (5e) ou Passo (PF2e/SF2e) neste turno.
+  bool _disengaged(MapToken t) {
+    final c = _characterOf(t);
+    if (c != null) return (c.actionsUsed['disengaged'] ?? 0) > 0;
+    return t.creature != null && _creatureUsed(t)['disengaged'] == true;
   }
 
   /// Dois inimigos no alcance corpo a corpo, em lados diretamente opostos.
@@ -1484,7 +1617,72 @@ class _TableViewState extends State<TableView> {
 
   // ---------------------------------------------------------- Régua e alerta
 
-  bool get _mobile => Platform.isAndroid || Platform.isIOS;
+
+  // ---------------------------------------------------------------- Régua
+
+  /// O arrasto passou da folga (mede em vez de fazer ping).
+  bool _rulerDragging = false;
+
+  /// A última régua foi feita por toque (A e B ficam até o próximo toque).
+  bool _rulerTouchMode = false;
+
+  static const double _rulerSlop = 6;
+
+  bool _isTouch(PointerEvent e) =>
+      e.kind == PointerDeviceKind.touch || e.kind == PointerDeviceKind.stylus || e.kind == PointerDeviceKind.invertedStylus;
+
+  void _rulerPointerDown(PointerDownEvent e) {
+    if (!_isTouch(e) && e.buttons != kPrimaryMouseButton) return;
+    _rulerDown = e.localPosition;
+    _rulerDragging = false;
+  }
+
+  void _rulerPointerMove(PointerMoveEvent e) {
+    final down = _rulerDown;
+    // No toque, arrastar não mede (o dedo pode estar ajustando a vista).
+    if (down == null || _isTouch(e)) return;
+    if (!_rulerDragging && (e.localPosition - down).distance < _rulerSlop) return;
+    final from = _cellAt(down), to = _cellAt(e.localPosition);
+    if (_rulerDragging && from == _rulerFrom && to == _rulerTo) return;
+    setState(() {
+      _rulerDragging = true;
+      _rulerTouchMode = false;
+      _rulerFrom = from;
+      _rulerTo = to;
+    });
+  }
+
+  void _rulerPointerUp(PointerUpEvent e) {
+    final down = _rulerDown;
+    _rulerDown = null;
+    if (down == null) return;
+    if (_isTouch(e)) {
+      if ((e.localPosition - down).distance > 18) return; // foi arrasto, não toque
+      final c = _cellAt(down);
+      setState(() {
+        if (!_rulerTouchMode || _rulerFrom == null || _rulerTo != _rulerFrom) {
+          // Primeiro toque: ponto A.
+          _rulerTouchMode = true;
+          _rulerFrom = _rulerTo = c;
+        } else if (c == _rulerFrom) {
+          // Segundo toque no mesmo ponto: ping.
+          _rulerFrom = _rulerTo = null;
+          _ping(c);
+        } else {
+          // Segundo toque em outro ponto: mede de A até B.
+          _rulerTo = c;
+        }
+      });
+      return;
+    }
+    // Mouse: soltou depois de arrastar = a medida some; sem arrastar = ping.
+    final dragged = _rulerDragging;
+    setState(() {
+      _rulerDragging = false;
+      _rulerFrom = _rulerTo = null;
+    });
+    if (!dragged) _ping(_cellAt(down));
+  }
 
   /// Régua livre: distância em casas (pela regra de diagonal do sistema).
   Widget _measure(TableMap m) {
@@ -1791,18 +1989,25 @@ class _TableViewState extends State<TableView> {
                         onPointerUp: (_) => _boxUp(),
                         onPointerCancel: (_) => setState(() => _boxA = _boxB = null),
                         child: MouseRegion(
+                        cursor: _canInteract ? SystemMouseCursors.click : MouseCursor.defer,
+                        onExit: (_) {
+                          _interactPos.value = null;
+                          if (_canInteract) setState(() => _canInteract = false);
+                        },
                         onHover: (e) {
                           _hover = e.localPosition;
+                          _hoverInteract(e.localPosition);
                           _syncAlt();
                           if (drawing) _draw.hoverAt(e.localPosition);
                         },
                         child: DragTarget<Object>(
                           onWillAcceptWithDetails: (d) =>
-                              widget.isDm && (d.data is CreatureDrag || d.data is CharacterDrag),
+                              widget.isDm && (d.data is CreatureDrag || d.data is CharacterDrag || d.data is DiceValueDrag),
                           onAcceptWithDetails: (d) {
                             final data = d.data;
                             if (data is CreatureDrag) _dropCreature(data.creature, d.offset);
                             if (data is CharacterDrag) _dropCharacter(data.characterId, d.offset);
+                            if (data is DiceValueDrag) _dropDiceValue(data.value, d.offset);
                           },
                           builder: (context, cand, _) => Stack(
                             clipBehavior: Clip.none,
@@ -1886,27 +2091,22 @@ class _TableViewState extends State<TableView> {
                                     ),
                                   ),
                                 ),
-                              // Régua: arrastar mede; clique (toque duplo no celular) marca o ponto para todos.
+                              // Régua (eventos crus do ponteiro, fora da disputa de gestos
+                              // com a mesa). Mouse: apertar e arrastar mede, um clique faz
+                              // ping. Toque: um toque em A e outro em B mede; dois toques no
+                              // mesmo ponto fazem ping.
                               if (_rulerOn && !drawing)
                                 Positioned.fill(
-                                  child: GestureDetector(
+                                  child: Listener(
                                     behavior: HitTestBehavior.opaque,
-                                    onTapUp: _mobile ? null : (d) => _ping(_cellAt(d.localPosition)),
-                                    onDoubleTapDown: _mobile ? (d) => _ping(_cellAt(d.localPosition)) : null,
-                                    onDoubleTap: _mobile ? () {} : null,
-                                    // Ponto A é onde o botão desceu (não onde o arrasto foi reconhecido).
-                                    onPanDown: (d) => _rulerDown = d.localPosition,
-                                    onPanStart: (d) => setState(() {
-                                      _rulerFrom = _cellAt(_rulerDown ?? d.localPosition);
-                                      _rulerTo = _cellAt(d.localPosition);
+                                    onPointerDown: _rulerPointerDown,
+                                    onPointerMove: _rulerPointerMove,
+                                    onPointerUp: _rulerPointerUp,
+                                    onPointerCancel: (_) => setState(() {
+                                      _rulerDown = null;
+                                      _rulerDragging = false;
+                                      if (!_rulerTouchMode) _rulerFrom = _rulerTo = null;
                                     }),
-                                    onPanUpdate: (d) {
-                                      final c = _cellAt(d.localPosition);
-                                      if (c != _rulerTo) setState(() => _rulerTo = c);
-                                    },
-                                    // Segurar para esticar: ao soltar, a medida some.
-                                    onPanEnd: (_) => setState(() => _rulerFrom = _rulerTo = null),
-                                    onPanCancel: () => setState(() => _rulerFrom = _rulerTo = null),
                                   ),
                                 ),
                               // Editor por camadas: por cima de tudo (tokens não pegam o toque).
@@ -1937,6 +2137,26 @@ class _TableViewState extends State<TableView> {
                                   child: IgnorePointer(
                                     child: Container(
                                       decoration: BoxDecoration(border: Border.all(color: HubColors.ember, width: 3)),
+                                    ),
+                                  ),
+                                ),
+                              if (_canInteract)
+                                Positioned.fill(
+                                  child: IgnorePointer(
+                                    child: ValueListenableBuilder<Offset?>(
+                                      valueListenable: _interactPos,
+                                      builder: (context, at, _) {
+                                        if (at == null) return const SizedBox.shrink();
+                                        // Mesmo tamanho na tela com qualquer zoom.
+                                        final k = 1 / _transform.value.getMaxScaleOnAxis();
+                                        return Stack(children: [
+                                          Positioned(
+                                            left: at.dx + 14 * k,
+                                            top: at.dy + 10 * k,
+                                            child: Image.asset('assets/icons/cost/interact.png', width: 26 * k, height: 26 * k),
+                                          ),
+                                        ]);
+                                      },
                                     ),
                                   ),
                                 ),
@@ -2355,7 +2575,7 @@ class _TableViewState extends State<TableView> {
     final blocked = !cheat &&
         (!_fits(t, cell.x, cell.y) ||
             m.walkLevel(start.x, start.y, cell.x, cell.y,
-                    translucent: ghost, size: t.sizeCategory, level: m.tokenLevel(t), fly: t.fly) ==
+                    translucent: ghost, size: t.sizeCategory, level: m.tokenLevel(t), fly: _flies(t), climb: _climbs(t)) ==
                 null);
     // Terreno difícil conta em dobro (rótulo mostra o custo real).
     final squares = cheat ? _squares(start, cell) : _moveCost(t, cell);
@@ -2770,6 +2990,12 @@ class _TableViewState extends State<TableView> {
 class CharacterDrag {
   const CharacterDrag(this.characterId);
   final String characterId;
+}
+
+/// Valor de um dado rolado, arrastado da barra lateral (só o mestre).
+class DiceValueDrag {
+  const DiceValueDrag(this.value);
+  final int value;
 }
 
 /// Cor da disposição: aliado verde, hostil vermelho, neutro amarelo.

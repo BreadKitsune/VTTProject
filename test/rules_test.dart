@@ -308,8 +308,13 @@ void main() {
     expect(e.equippedWeapons(c).single['id'], 'ls');
     final a = e.attack(c, c.item('ls')!);
     expect(a.line.total, 6); // FOR 3 + prof 2 + 1
-    expect(a.damage, '1d8+4+1d6');
+    // Versátil com a outra mão livre: dano de duas mãos (1d10).
+    expect(a.damage, '1d10+4+1d6');
     expect(a.onHit.single['condition'], 'burning');
+    // Com outra arma na mão secundária, volta ao dano de uma mão.
+    e.equip(c, 'offHand', 'rp');
+    expect(e.attack(c, c.item('ls')!).damage, '1d8+4+1d6');
+    e.equip(c, 'offHand', null);
     expect(e.attack(c, c.item('rp')!).line.total, 6); // DES 4 + prof 2 (acuidade)
     final wiz = e.createCharacter(name: 'W', classId: 'wizard');
     wiz.inventory.add({'id': 'ls', 'kind': 'weapon', 'baseId': 'longsword'});

@@ -32,6 +32,10 @@ class InventoryGrid extends StatefulWidget {
   final VoidCallback onChanged;
   final bool isDm;
 
+  /// Em turnos/combate, trocar o que está equipado gasta uma ação. A mesa
+  /// define esta função: devolve false se não dá (não é a vez, sem ações).
+  static bool Function(Character c)? spendEquip;
+
   @override
   State<InventoryGrid> createState() => _InventoryGridState();
 }
@@ -80,6 +84,14 @@ class _InventoryGridState extends State<InventoryGrid> {
 
   void _equip(Map<String, dynamic> slot, Map<String, dynamic> item) {
     final id = item['id'] as String;
+    if (c.equipped[slot['id']] == id) return;
+    // Mãos: arma de duas mãos não deixa usar escudo (a não ser com mais braços).
+    final problem = e.handsProblem(c, slot['id'] as String, item);
+    if (problem != null) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.strings.t(problem))));
+      return;
+    }
+    if (!(InventoryGrid.spendEquip?.call(c) ?? true)) return;
     if (slot['special'] == 'armor' && e.hasArmorRules) c.armorId = null;
     e.equip(c, slot['id'] as String, id);
     item.remove('cell');
@@ -89,6 +101,7 @@ class _InventoryGridState extends State<InventoryGrid> {
 
   void _toCell(Map<String, dynamic> item, int cellIndex, Map<int, Map<String, dynamic>> grid) {
     final id = item['id'] as String;
+    if (_isEquipped(id) && !(InventoryGrid.spendEquip?.call(c) ?? true)) return;
     c.equipped.removeWhere((_, v) => v == id);
     final other = grid[cellIndex];
     if (other != null && other['id'] != id) other['cell'] = item['cell'];
@@ -305,6 +318,7 @@ class _InventoryGridState extends State<InventoryGrid> {
       if (item != null) _equip(slot, item);
       return;
     }
+    if (c.equipped.containsKey(id) && !(InventoryGrid.spendEquip?.call(c) ?? true)) return;
     c.equipped.remove(id);
     if (isArmor) c.armorId = chosen.startsWith('base:') ? chosen.substring(5) : null;
     widget.onChanged();

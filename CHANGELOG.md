@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.8.0.0
+
+### Principais adições
+- **Ícones novos em todos os sistemas:** 142 ícones de atividades e 138 de magias, com molduras novas (quadrada para ações, redonda para magias, hexagonal para habilidades de classe e versões divinas douradas para conteúdo divino) e ícones de custo novos (1, 2 e 3 ações, reação, ação livre, ação bônus, especial, espera e interação).
+  - Não existe mais diferença entre ícone principal e auxiliar: o principal fica na frente e o auxiliar atrás. Quando um só não basta, os dois se combinam (ex.: Ataque Furtivo = ataque corpo a corpo + esconder-se).
+  - **Magias coloridas pelo tipo de dano principal:** fogo laranja, força vermelho, elétrico azul, gelo ciano, necrótico verde-ácido claro, e assim por diante. Magias de dano juntam a forma (onda, explosão, projétil, feixe) com o elemento.
+  - **Ações e habilidades coloridas pelo efeito:** vermelho para ataque, azul para recuperação, verde-água para defesa, verde para movimento, roxo para furtividade, amarelo para percepção, rosa para social, lilás para magia, âmbar para itens, dourado para bônus e laranja para reações.
+- **Voar, nadar, escalar e cavar como ações de movimento:** cada modo que a criatura ou a ficha tem vira um botão na hotbar (grupo "Movimento"). Eles não gastam ações, só trocam o deslocamento que resta pelo do modo (na 5e, o que já foi andado sai do novo deslocamento). No PF2e/SF2e, trocar com movimento sobrando é grátis; sem movimento, o modo funciona como um Caminhar (1 ação).
+  - Voar passa por cima do relevo e não paga terreno difícil, escalar e cavar atravessam desníveis, e nadar ignora o terreno difícil da água.
+  - Os deslocamentos vêm da ancestralidade, herança, habilidades, talentos e efeitos ativos das fichas, e do bestiário para as criaturas.
+- **Reações por gatilho (ataque de oportunidade):** em turnos e combate, quem sai do alcance corpo a corpo de um inimigo sem se desengajar provoca. O jogador que pode reagir recebe um pop-up para atacar ou deixar passar (gasta a reação, ataca com a arma da mão principal). Quando o jogador foge de uma criatura, o pop-up vai para o mestre.
+  - **Desengajar** (5e) e **Passo** (PF2e/SF2e, 1 casa) não provocam.
+  - No PF2e/SF2e, só reage quem tem Golpe Reativo / Ataque de Oportunidade.
+- **Armas e mãos:**
+  - Armas de duas mãos ocupam as duas mãos e impedem o escudo.
+  - Armas versáteis (5e) e de duas mãos (PF2e) mudam o dano quando usadas com as duas mãos.
+  - Ancestralidades com mais braços (ex.: kasatha no SF2e, 4 braços) seguram mais itens de duas mãos.
+  - Arma na mão secundária sempre aparece na hotbar (ex.: espada na principal e arco na secundária).
+  - **5e:** atacar com a mão principal tendo uma arma corpo a corpo na secundária já faz o 2º ataque com a ação bônus.
+  - Em turnos e combate, trocar o equipamento gasta 1 ação (todos os sistemas).
+- **Aba Custom na hotbar:** no computador, arraste armas, magias e ações das outras abas para ela (ou para o nome da aba). O botão + escolhe da lista (também no celular). Botão direito (ou segurar, no celular) tira o atalho. Os atalhos ficam salvos na ficha.
+- **Mestre arrasta valores dos dados para os tokens:** o total de uma rolagem (ou o dano) na barra de dados pode ser arrastado até um token, que abre "Danificar" ou "Curar". Cancele com o botão direito ou com o X no canto superior esquerdo.
+- **Régua corrigida:**
+  - **Computador:** clicar e arrastar mede; um clique sem arrastar faz o ping. Com Alt, o mesmo.
+  - **Celular:** toque no ponto A e depois no ponto B para medir; tocar duas vezes no mesmo ponto faz o ping.
+- **PF2e/SF2e: "Passada" agora se chama "Caminhar".** Sem movimento sobrando no seu turno, clicar no botão da régua já usa Caminhar (opção "Régua faz Caminhar" nas configurações da mesa).
+- **Ícone de interação:** no computador, passar o mouse sobre algo que dá para usar agora (uma porta ao alcance) mostra o ícone de interação ao lado do cursor.
+- **Habilidades passivas com pop-up:** ao começar o combate, as passivas que disparam aí (auras, "ao rolar iniciativa") aparecem sobre o token, no registro e num cartão rápido para o mestre.
+- **Base do editor de ações e habilidades:** padrão de ação (alcance, forma da área, d20, ataque ou teste de resistência, atributo, partes de dano) e de habilidade ("Nome, Passiva/Ativa/Reação/Extra, Condição, Efeito"), com habilidades só de interpretação (RP) reconhecidas.
+
 ## 1.7.0.0
 
 ### Principais adições

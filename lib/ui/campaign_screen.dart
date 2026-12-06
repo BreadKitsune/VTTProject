@@ -11,6 +11,7 @@ import 'package:file_picker/file_picker.dart';
 import '../rules/sheet_file.dart';
 import '../audio/sfx.dart';
 import '../combat/feature_effects.dart';
+import '../combat/movement_modes.dart';
 import '../combat/combat.dart';
 import '../combat/spell_info.dart';
 import '../combat/targeting.dart';
@@ -33,6 +34,7 @@ import 'join_game_screen.dart' show AssetLoadingScreen, ConnectionErrorScreen;
 import 'sheet/action_bar.dart';
 import 'sheet/character_sheet.dart';
 import 'sheet/creature_bar.dart';
+import 'sheet/inventory_grid.dart';
 import 'sheet/level_up_dialog.dart';
 import 'sheet/new_character_dialog.dart';
 import 'dice/dice3d.dart';
@@ -47,6 +49,9 @@ import 'game_settings_panel.dart';
 import 'rules_panel.dart';
 import 'table/map_editor_panel.dart';
 import 'table/table_view.dart';
+import 'widgets/action_icon.dart' show TurnResourceIcon;
+import '../combat/abilities.dart';
+import '../combat/feature_effects.dart' show describeEffects;
 import 'widgets/color_wheel.dart';
 import 'widgets/floating_window.dart';
 import 'widgets/rgb_border.dart';
@@ -107,7 +112,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
   DateTime? _lastSaved;
   late final TableController _table = TableController(_campaign, onSaved: _changed, isClient: !widget.isDm)
     ..beforeTurn = (() => _snapshot(turn: true))
-    ..onPing = _sendPing;
+    ..onPing = _sendPing
+    ..onLeaveReach = _onLeaveReach
+    ..onCombatStart = _passivesOnCombatStart;
 
   Map<String, dynamic> get _campaign => widget.save.campaign;
 
@@ -581,6 +588,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     });
     _table.reload(_campaign);
     _checkGifts();
+    _checkReactionPrompts();
     final nowId = '${(_music['now'] as Map?)?['trackId']}';
     if (_musicConsent == false && _waitUntilChange != null && _waitUntilChange != nowId) {
       _waitUntilChange = null; // a música mudou: agora toca
@@ -657,7 +665,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       final x = (raw['x'] as num).toInt(), y = (raw['y'] as num).toInt();
       final ghost = token.translucent || _characters.any((c) => c.id == token.characterId && c.tags.contains('translucent'));
       if (token.x == x && token.y == y) continue;
-      if (map.canEnter(x, y, translucent: ghost, size: token.sizeCategory, fly: token.fly)) {
+      if (map.canEnter(x, y, translucent: ghost, size: token.sizeCategory, fly: fliesNow(token, _characters.where((c) => c.id == token.characterId).firstOrNull))) {
         final e = (raw['elev'] as num?)?.toInt();
         token
           ..x = x
@@ -698,6 +706,13 @@ class _CampaignScreenState extends State<CampaignScreen> {
       }
       if (a['ping'] is Map) {
         _pushPing(Map<String, dynamic>.from(a['ping'] as Map)..['by'] = player);
+        continue;
+      }
+      if (a['provoke'] is Map) {
+        final pv = a['provoke'] as Map;
+        final mover = _table.map.tokens.where((t) => t.id == pv['mover']).firstOrNull;
+        final reactor = _table.map.tokens.where((t) => t.id == pv['reactor']).firstOrNull;
+        if (mover != null && reactor != null && _canReact(reactor)) unawaited(_askCreatureReaction(reactor, mover));
         continue;
       }
       if (a['attacked'] is Map) {
@@ -1291,6 +1306,75 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   Map<String, dynamic>? get _combatState => _campaign['combat'] as Map<String, dynamic>?;
 
+  /// Botão da régua. No PF2e/SF2e (opção nas configurações), ligá-la na sua
+  /// vez sem movimento sobrando já faz a ação Caminhar.
+  void _rulerTapped() {
+    setState(() => _table.ruler = !_table.ruler);
+    if (!_table.ruler || !_engine.runeModel || _mode == TableMode.exploration) return;
+    if (!AppSettingsScope.of(context).rulerStride) return;
+    final c = _isDm ? _characters.where((x) => x.id == _table.map.tokens.where((t) => t.id == _dmTokenId).firstOrNull?.characterId).firstOrNull : _selected;
+    if (c == null || _tokenOf(c) == null || !_isMyTurn(c) || (c.actionsUsed['moveLeft'] ?? 0) > 0) return;
+    final stride = _engine.basicActions.where((a) => a['id'] == 'stride').firstOrNull;
+    if (stride == null) return;
+    final def = ((_engine.system.combat['actions'] as List?) ?? const [])
+        .whereType<Map>()
+        .where((d) => d['id'] == 'action' && d['perTurn'] != null)
+        .firstOrNull;
+    final used = c.actionsUsed['action'] ?? 0;
+    if (def != null && used + 1 > (def['perTurn'] as num)) return;
+    final speed = _engine.derived(c)['speed'] ?? 0;
+    final grid = (_engine.system.mapOf('movement')['gridSquare'] as num?) ?? 1.5;
+    final squares = (speed / grid).floor();
+    if (_isDm) _snapshot();
+    c.actionsUsed['action'] = used + 1;
+    c.actionsUsed['moveLeft'] = squares;
+    c.actionsUsed.remove('disengaged');
+    final s = context.strings;
+    _log({'label': '${c.name} · ${s.pick(stride['name'])}', 'expr': '', 'total': '⚡', 'detail': s.t('move.squares', {'n': '$squares'})});
+    _changed();
+  }
+
+  /// Turnos/combate: equipar ou desequipar gasta uma ação (todos os sistemas).
+  bool _spendEquip(Character c) {
+    if (_mode == TableMode.exploration || _tokenOf(c) == null) return true;
+    final s = context.strings;
+    void say(String key) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.t(key))));
+    if (!_isMyTurn(c)) {
+      say('turn.notYours');
+      return false;
+    }
+    final def = ((_engine.system.combat['actions'] as List?) ?? const [])
+        .whereType<Map>()
+        .where((d) => d['id'] == 'action' && d['perTurn'] != null)
+        .firstOrNull;
+    if (def == null) return true;
+    final used = c.actionsUsed['action'] ?? 0;
+    if (used + 1 > (def['perTurn'] as num)) {
+      say('bar.noActions');
+      return false;
+    }
+    c.actionsUsed['action'] = used + 1;
+    say('hands.equipCost');
+    return true;
+  }
+
+  /// Sair do voo sobre abismo ou tile de morte: ninguém pousa ali pela
+  /// hotbar (o mestre empurra, se quiser a queda).
+  bool _canChangeMove(MapToken? t, Character? c, String? target) {
+    if (t == null || target == 'fly' || t.fly || !fliesNow(t, c)) return true;
+    final m = _table.map;
+    final f = t.footprint;
+    var deadly = 0;
+    for (var dy = 0; dy < f; dy++) {
+      for (var dx = 0; dx < f; dx++) {
+        if (m.inside(t.x + dx, t.y + dy) && m.deadlyAt(t.x + dx, t.y + dy)) deadly++;
+      }
+    }
+    return deadly * 2 < f * f;
+  }
+
+  Character? _charOfTok(MapToken t) => _characters.where((c) => c.id == t.characterId).firstOrNull;
+
   MapToken? _tokenOf(Character c) => _table.map.tokens.where((t) => t.characterId == c.id).firstOrNull;
 
   // ---------------------------------------------------------------- Relevo e cobertura
@@ -1298,7 +1382,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
   /// Corpo a corpo só no mesmo nível de relevo (quem voa alcança).
   String? _meleeBlock(MapToken a, MapToken t) {
     final m = _table.map;
-    if (a.fly || t.fly || !m.hasRelief) return null;
+    if (fliesNow(a, _charOfTok(a)) || fliesNow(t, _charOfTok(t)) || !m.hasRelief) return null;
     return m.tokenLevel(a) != m.tokenLevel(t) ? context.tr('combat.meleeLevels') : null;
   }
 
@@ -1392,6 +1476,23 @@ class _CampaignScreenState extends State<CampaignScreen> {
     } else {
       _pendingCombat.add({'tokenId': t.id, if (damage > 0) 'damage': damage, if (heal > 0) 'heal': heal});
     }
+  }
+
+  /// Mestre soltou um valor de dado num token: dano ou cura direto, com
+  /// texto flutuante e registro no histórico.
+  void _applyDroppedValue(MapToken t, int damage, int heal) {
+    final cb = _combatantOf(t);
+    if (cb == null) return;
+    _applyToTarget(t, cb, damage: damage, heal: heal);
+    final s = context.strings;
+    if (damage > 0) _float(t, '-$damage', HubColors.ember);
+    if (heal > 0) _float(t, '+$heal', const Color(0xFF6FE38A));
+    _log({
+      'label': t.name,
+      'expr': s.t(damage > 0 ? 'dice.damage' : 'dice.heal'),
+      'total': damage > 0 ? damage : heal,
+      'detail': s.t('dice.dropped'),
+    });
   }
 
   String _degreeText(Degree d, {bool save = false}) {
@@ -1520,14 +1621,219 @@ class _CampaignScreenState extends State<CampaignScreen> {
     return (feet ?? 30) ~/ 5;
   }
 
+  // ---------------------------------------------------------------- Passivas
+
+  /// Começo do combate: as habilidades passivas que disparam aí (auras,
+  /// "ao rolar iniciativa") aparecem num pop-up rápido sobre o token, no
+  /// registro e, para o mestre, num cartão que some sozinho.
+  void _passivesOnCombatStart(List<MapToken> fighters) {
+    final s = context.strings;
+    final pt = s.language == AppLanguage.pt;
+    final lines = <String>[];
+    for (final t in fighters) {
+      final c = _charOfTok(t);
+      if (c == null) continue;
+      final feats = [
+        for (final entry in _engine.classEntries(c)) ..._engine.featuresFor(c, entry),
+        ...c.feats,
+      ];
+      for (final f in feats) {
+        final name = s.pick(f['name']);
+        final ab = Ability.fromFeature(f, name, '${originalText(f['name'])}. ${originalText(f['description'])}',
+            paizo: _engine.runeModel);
+        if (ab.kind != AbilityKind.passive || ab.trigger != AbilityTrigger.combatStart) continue;
+        final fx = ab.effects == null ? const <String>[] : describeEffects(ab.effects!, pt: pt);
+        final what = fx.isNotEmpty ? fx.join(', ') : _firstSentence(s.pick(f['description']));
+        _float(t, name, HubColors.gold);
+        _log({'label': '${c.name} · $name', 'expr': s.t('ability.passive'), 'total': '✦', 'detail': what});
+        lines.add('${c.name} · $name: $what');
+      }
+    }
+    if (lines.isNotEmpty && _isDm) _passivePopup(lines);
+  }
+
+  String _firstSentence(String text) {
+    final m = RegExp(r'^.+?[.!?](\s|$)').firstMatch(text.trim());
+    final out = (m?[0] ?? text).trim();
+    return out.length > 140 ? '${out.substring(0, 137)}…' : out;
+  }
+
+  /// Cartão temporário no topo da tela com as passivas que ativaram.
+  void _passivePopup(List<String> lines) {
+    final overlay = Overlay.maybeOf(context);
+    if (overlay == null) return;
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (context) => Positioned(
+        top: 70,
+        left: 0,
+        right: 0,
+        child: Center(
+          child: Material(
+            color: Colors.transparent,
+            child: GestureDetector(
+              onTap: () => entry.remove(),
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 460),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: HubColors.panel.withValues(alpha: 0.95),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: HubColors.gold.withValues(alpha: 0.7)),
+                ),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(context.strings.t('ability.activated'),
+                      style: const TextStyle(fontWeight: FontWeight.w800, color: HubColors.gold)),
+                  for (final l in lines) Padding(padding: const EdgeInsets.only(top: 4), child: Text(l, style: const TextStyle(fontSize: 12))),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    overlay.insert(entry);
+    Future.delayed(const Duration(seconds: 6), () {
+      if (entry.mounted) entry.remove();
+    });
+  }
+
+  // ---------------------------------------------------------------- Reações
+
+  /// Pedidos de reação já mostrados neste aparelho.
+  final Set<String> _seenReactions = {};
+
+  /// PF2e/SF2e: só reage quem tem Golpe Reativo / Ataque de Oportunidade.
+  static final _reactiveWords =
+      RegExp(r'reactive strike|attack of opportunity|golpe reativo|ataque de oportunidade', caseSensitive: false);
+
+  int get _reactionsPerTurn {
+    final def = ((_engine.system.combat['actions'] as List?) ?? const [])
+        .whereType<Map>()
+        .where((d) => d['id'] == 'reaction')
+        .firstOrNull;
+    return ((def?['perTurn'] as num?) ?? 1).toInt();
+  }
+
+  Map? _meleeStrikeOf(MapToken t) =>
+      ((t.creature?['strikes'] as List?) ?? const []).whereType<Map>().where((st) => st['kind'] != 'ranged').firstOrNull;
+
+  /// [r] pode fazer um ataque de oportunidade agora (tem a reação do turno
+  /// e, no PF2e/SF2e, a habilidade que permite).
+  bool _canReact(MapToken r) {
+    final c = _charOfTok(r);
+    if (c != null) {
+      if ((c.actionsUsed['reaction'] ?? 0) >= _reactionsPerTurn) return false;
+      if (!_engine.runeModel) return true;
+      final text = StringBuffer();
+      for (final f in c.feats) {
+        text.write('${f['name']} ');
+      }
+      for (final entry in _engine.classEntries(c)) {
+        for (final f in _engine.featuresFor(c, entry)) {
+          text.write('${f['name']} ');
+        }
+      }
+      return _reactiveWords.hasMatch(text.toString());
+    }
+    final cr = r.creature;
+    if (cr == null || _meleeStrikeOf(r) == null) return false;
+    if ((((cr['actionsUsed'] as Map?)?['reaction'] as num?) ?? 0) >= _reactionsPerTurn) return false;
+    return !_engine.runeModel || _reactiveWords.hasMatch('${cr['abilities'] ?? ''}');
+  }
+
+  /// [mover] saiu do alcance de [reactors] sem se desengajar: quem pode
+  /// reagir escolhe entre o ataque de oportunidade e deixar passar.
+  void _onLeaveReach(MapToken mover, List<MapToken> reactors) {
+    var send = false;
+    for (final r in reactors.where(_canReact)) {
+      final c = _charOfTok(r);
+      if (c == null) {
+        if (_isDm) {
+          unawaited(_askCreatureReaction(r, mover));
+        } else {
+          _pendingCombat.add({'provoke': {'mover': mover.id, 'reactor': r.id}});
+          send = true;
+        }
+      } else if (c.owner == widget.playerName || (_isDm && !(_host?.players.value.contains(c.owner) ?? false))) {
+        unawaited(_askPlayerReaction(c, r, mover));
+      } else if (_isDm) {
+        // Jogador em outro aparelho: o pedido vai no estado da campanha.
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final list = ((_campaign['reactions'] as List?) ?? const [])
+            .whereType<Map>()
+            .where((x) => now - ((x['at'] as num?) ?? 0) < 15000)
+            .toList()
+          ..add({'id': TableMap.newId(), 'owner': c.owner, 'reactor': r.id, 'mover': mover.id, 'at': now});
+        _campaign['reactions'] = list;
+        _broadcastSoon();
+      }
+    }
+    if (send) Future.microtask(_sendToHost);
+  }
+
+  /// Jogador: pedidos de reação do mestre para as fichas deste aparelho.
+  void _checkReactionPrompts() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final x in ((_campaign['reactions'] as List?) ?? const []).whereType<Map>()) {
+      final id = '${x['id']}';
+      if (x['owner'] != widget.playerName || _seenReactions.contains(id)) continue;
+      _seenReactions.add(id);
+      if (now - ((x['at'] as num?) ?? 0) > 15000) continue;
+      final r = _table.map.tokens.where((t) => t.id == x['reactor']).firstOrNull;
+      final mover = _table.map.tokens.where((t) => t.id == x['mover']).firstOrNull;
+      final c = r == null ? null : _charOfTok(r);
+      if (r != null && mover != null && c != null && _canReact(r)) unawaited(_askPlayerReaction(c, r, mover));
+    }
+  }
+
+  Future<bool> _askReaction(String reactor, String mover) async {
+    final s = context.strings;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const TurnResourceIcon(kind: 'reaction', available: true, size: 36),
+        title: Text(s.t('react.title')),
+        content: Text(s.t('react.leaves', {'name': mover, 'me': reactor})),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('react.letPass'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('react.attack'))),
+        ],
+      ),
+    );
+    return ok == true && mounted;
+  }
+
+  /// Ataque de oportunidade de um personagem: arma da mão principal (ou
+  /// desarmado) contra quem saiu do alcance; gasta a reação.
+  Future<void> _askPlayerReaction(Character c, MapToken r, MapToken mover) async {
+    if (!await _askReaction(c.name, mover.name) || !mounted || !_canReact(r)) return;
+    final s = context.strings;
+    var w = c.item(c.equipped['mainHand']);
+    if (w == null || w['kind'] != 'weapon' || _engine.weaponBase(w['baseId']) == null) {
+      final unarmed = _engine.weaponBases.where((b) => b['category'] == 'unarmed').firstOrNull;
+      if (unarmed == null) return;
+      w = {'kind': 'weapon', 'baseId': unarmed['id'], 'name': s.pick(unarmed['name'])};
+    }
+    c.actionsUsed['reaction'] = (c.actionsUsed['reaction'] ?? 0) + 1;
+    _resolveAttack(c, r, _engine.attack(c, w), '${s.t('react.opportunity')} · ${w['name']}', mover);
+    _changed();
+  }
+
+  /// Mestre: a criatura [r] pode atacar [mover] que saiu do alcance dela.
+  Future<void> _askCreatureReaction(MapToken r, MapToken mover) async {
+    if (!await _askReaction(r.name, mover.name) || !mounted) return;
+    final st = _meleeStrikeOf(r);
+    if (st == null || !_canReact(r)) return;
+    final used = (r.creature!['actionsUsed'] as Map?) ?? (r.creature!['actionsUsed'] = <String, dynamic>{});
+    used['reaction'] = ((used['reaction'] as num?) ?? 0).toInt() + 1;
+    _resolveCreatureStrike(r, st, ((st['bonus'] as num?) ?? 0).toInt(), '${r.name} · ${context.strings.t('react.opportunity')}', mover);
+  }
+
   /// Golpe de criatura com alvo: corpo a corpo alcança as casas em volta
   /// (criaturas grandes alcançam mais); à distância, 12 casas.
   void _creatureStrike(MapToken tok, Map st, int bonus, String label, [VoidCallback? refund]) {
     final s = context.strings;
-    final raw = '${st['damage'] ?? ''}';
-    final m = RegExp(r'(\d+(?:d\d+)?(?:\s*[+-]\s*\d+)?)\s*([a-zA-Z]+)?').firstMatch(raw);
-    final dice = (m?[1] ?? '0').replaceAll(' ', '');
-    final type = m?[2]?.toLowerCase();
     final ranged = st['kind'] == 'ranged';
     _table.startTargeting(TargetRequest(
       actorTokenId: tok.id,
@@ -1546,7 +1852,19 @@ class _CampaignScreenState extends State<CampaignScreen> {
       onCancel: refund,
       onConfirm: (targets) {
         if (targets.isEmpty || !mounted) return;
-        final t = targets.first;
+        _resolveCreatureStrike(tok, st, bonus, label, targets.first);
+      },
+    ));
+  }
+
+  /// Rola o golpe da criatura [tok] contra [t] e aplica (alvo já escolhido).
+  void _resolveCreatureStrike(MapToken tok, Map st, int bonus, String label, MapToken t) {
+        final s = context.strings;
+        final raw = '${st['damage'] ?? ''}';
+        final m = RegExp(r'(\d+(?:d\d+)?(?:\s*[+-]\s*\d+)?)\s*([a-zA-Z]+)?').firstMatch(raw);
+        final dice = (m?[1] ?? '0').replaceAll(' ', '');
+        final type = m?[2]?.toLowerCase();
+        final ranged = st['kind'] == 'ranged';
         final cb = _combatantOf(t);
         if (cb == null) return;
         final cover = ranged ? _coverAc(tok, t) : 0;
@@ -1573,16 +1891,18 @@ class _CampaignScreenState extends State<CampaignScreen> {
         });
         _show3d(label, res.roll, extra: res.hit ? '  ·  ${s.t('atk.damage')} ${res.damage}' : '  ·  ${_degreeText(res.degree)}');
         _table.save();
-      },
-    ));
   }
 
   /// Ataque com arma: alcance em volta do token, 1º clique mostra a chance,
   /// 2º rola contra a CA e tira os PV do alvo. Sem token, rola como antes.
-  void _attackWithTarget(Character c, Attack atk, String label, [VoidCallback? refund]) {
+  void _attackWithTarget(Character c, Attack atk, String label, [VoidCallback? refund, VoidCallback? then]) {
     final s = context.strings;
     final tok = _tokenOf(c);
-    if (tok == null) return _rollAttack(c, atk, label);
+    if (tok == null) {
+      _rollAttack(c, atk, label);
+      then?.call();
+      return;
+    }
     final base = atk.base;
     final ranged = base['ranged'] == true;
     final traits = [...atk.traits, ...((base['traits'] as List?) ?? const []).map((e) => '$e')].map((e) => e.toLowerCase());
@@ -1612,7 +1932,20 @@ class _CampaignScreenState extends State<CampaignScreen> {
       onCancel: refund,
       onConfirm: (targets) {
         if (targets.isEmpty || !mounted) return;
-        final t = targets.first;
+        _resolveAttack(c, tok, atk, label, targets.first);
+        // O próximo ataque (mão secundária) começa depois que esta mira fecha.
+        if (then != null) Future.delayed(const Duration(milliseconds: 60), then);
+      },
+    ));
+  }
+
+  /// Rola o ataque de [c] contra [t] e aplica (alvo já escolhido).
+  void _resolveAttack(Character c, MapToken tok, Attack atk, String label, MapToken t) {
+        final s = context.strings;
+        final ranged = atk.base['ranged'] == true;
+        final bonus = atk.line.total;
+        var mode = switch (atk.line.mode) { RollMode.advantage => 1, RollMode.disadvantage => -1, RollMode.normal => 0 };
+        if (c.tags.contains('hiding')) mode = mode < 0 ? 0 : 1;
         final cb = _combatantOf(t);
         if (cb == null) return;
         final cover = ranged ? _coverAc(tok, t) : 0;
@@ -1650,8 +1983,6 @@ class _CampaignScreenState extends State<CampaignScreen> {
         _show3d('${c.name} · $label', res.roll,
             extra: res.hit ? '  ·  ${s.t('atk.damage')} ${res.damage}' : '  ·  ${_degreeText(res.degree)}');
         if (!_isDm) _sendToHost();
-      },
-    ));
   }
 
   /// Magia com alvo/área (dados de combate em SpellInfo). Devolve false
@@ -2059,6 +2390,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         onRoll: (e) => _roll(e),
         engine: _engine,
         onApplyEffect: _applyEffect,
+        isDm: _isDm,
       );
 
   /// Mestre: a ficha pode ser arrastada para o mapa e vira o token do personagem.
@@ -2111,6 +2443,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         onSelectToken: (id) {
           if (_dmTokenId != id) setState(() => _dmTokenId = id);
         },
+        onApplyValue: _applyDroppedValue,
         isDm: _isDm,
         playerName: widget.playerName,
       );
@@ -2126,6 +2459,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     final desktop = !isMobile && size.width > 1000;
     CampaignItems.library = _itemLibrary;
     CampaignItems.onChanged = _changed;
+    InventoryGrid.spendEquip = _spendEquip;
     final t = _lastSaved;
     final savedLabel = t == null ? '' : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
     final c = _selected;
@@ -2149,6 +2483,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
             onStrike: (st, bonus, label, refund) => _creatureStrike(dmToken, st, bonus, label, refund),
             speedSquares: _creatureSpeed(dmToken),
             onBeforeAction: _snapshot,
+            canChangeMove: (mode) => _canChangeMove(dmToken, null, mode),
           )
         : barChar == null
         ? const SizedBox.shrink()
@@ -2160,7 +2495,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
             onRoll: (label, line) => _rollLine(barChar, label, line),
             onChanged: _changed,
             collapsible: !desktop,
-            onAttack: (atk, label, refund) => _attackWithTarget(barChar, atk, label, refund),
+            onAttack: (atk, label, refund, [then]) => _attackWithTarget(barChar, atk, label, refund, then),
             onOpenSheet: () => _openSheet(barChar),
             onLog: _log,
             combat: _campaign['combat'] as Map<String, dynamic>?,
@@ -2171,6 +2506,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
             onBeforeAction: _isDm ? _snapshot : null,
             currentEntry: _isCurrentEntry(barChar),
             canTakeCover: () => _canTakeCover(barChar),
+            canChangeMove: (mode) => _canChangeMove(_tokenOf(barChar), barChar, mode),
           );
 
     final showWorld = _isDm ? _dmWorldView : _world.shown;
@@ -2246,7 +2582,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
               message: s.t('side.ruler'),
               child: GestureDetector(
                 key: const ValueKey('side-ruler'),
-                onTap: () => setState(() => _table.ruler = !_table.ruler),
+                onTap: _rulerTapped,
                 onDoubleTap: _pickPingColor,
                 child: Container(
                   width: 40,
@@ -2814,6 +3150,7 @@ class _DicePanel extends StatelessWidget {
     required this.onRoll,
     required this.engine,
     required this.onApplyEffect,
+    this.isDm = false,
   });
 
   final GameSystem system;
@@ -2822,6 +3159,30 @@ class _DicePanel extends StatelessWidget {
   final ValueChanged<String> onRoll;
   final RulesEngine engine;
   final ValueChanged<Map> onApplyEffect;
+
+  /// O mestre pode arrastar os valores rolados para os tokens (dano/cura).
+  final bool isDm;
+
+  Widget _dragValue(Object? raw, Widget child) {
+    final v = raw is num ? raw.toInt() : int.tryParse('$raw');
+    if (!isDm || v == null || v <= 0) return child;
+    return Draggable<DiceValueDrag>(
+      data: DiceValueDrag(v),
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      feedback: Material(
+        color: Colors.transparent,
+        child: Transform.translate(
+          offset: const Offset(-22, -22),
+          child: CircleAvatar(
+            radius: 22,
+            backgroundColor: HubColors.gold,
+            child: Text('$v', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900)),
+          ),
+        ),
+      ),
+      child: MouseRegion(cursor: SystemMouseCursors.grab, child: child),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2877,11 +3238,14 @@ class _DicePanel extends StatelessWidget {
                     opacity: max(0.4, 1 - i * 0.07),
                     child: ListTile(
                       dense: true,
-                      leading: SizedBox(
-                        width: 44,
-                        child: Text('${e['total']}',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: color)),
+                      leading: _dragValue(
+                        e['total'],
+                        SizedBox(
+                          width: 44,
+                          child: Text('${e['total']}',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: color)),
+                        ),
                       ),
                       title: Text(e['label'] as String? ?? '${e['expr']}'),
                       subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2890,9 +3254,12 @@ class _DicePanel extends StatelessWidget {
                           if ('${e['detail']}'.isNotEmpty) '${e['detail']}',
                         ].join('  ')),
                         if (e['damage'] != null)
-                          Text(
-                            '${s.t('atk.damage')}: ${e['damage']}${crit == 'nat20' ? ' (${s.t('atk.crit')})' : ''}  ·  ${e['damageDetail']}',
-                            style: const TextStyle(color: HubColors.ember, fontWeight: FontWeight.w600),
+                          _dragValue(
+                            e['damage'],
+                            Text(
+                              '${s.t('atk.damage')}: ${e['damage']}${crit == 'nat20' ? ' (${s.t('atk.crit')})' : ''}  ·  ${e['damageDetail']}',
+                              style: const TextStyle(color: HubColors.ember, fontWeight: FontWeight.w600),
+                            ),
                           ),
                         for (final h in ((e['onHit'] as List?) ?? const []).whereType<Map>())
                           Builder(builder: (context) {

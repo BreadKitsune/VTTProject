@@ -2,7 +2,7 @@
 
 Hub bizarro de Tabuleiros Virtuais de Augusto: um VTT em Flutter para RPGs (D&D 5e, Pathfinder 2e, Starfinder 2e) e, depois, wargames. Este arquivo resume o que já está pronto, as decisões de design do José e o que está pendente. Ele é atualizado a cada mudança relevante.
 
-Versão atual: **1.7.0.0** (ainda não publicada). A última release publicada no GitHub é a 1.6.2.0.
+Versão atual: **1.8.0.0** (ainda não publicada; a 1.7.0.0 também não foi publicada). A última release publicada no GitHub é a 1.6.2.0.
 
 ## Funcionalidades prontas
 
@@ -40,7 +40,8 @@ Versão atual: **1.7.0.0** (ainda não publicada). A última release publicada n
 - Pop-up de tiles próprios com propriedades (difícil, sólido, intransitável em terra, opaco, morte), luz e tags/subtags. **Tonalidade** por textura com roda de cores.
 - **Régua e alerta** para todos (Alt ou botão; clique/toque duplo marca o ponto para todos, com setas para quem não vê).
 - Mestre: **Trapaças** (mover sem regras), **seleção múltipla** em caixa com movimento em formação, **modo de edição** (borda RGB, X para sair, tempo parado).
-- Token "Voando / levitando".
+- Token "Voando / levitando" (chave manual) e ação Voar da hotbar.
+- Ícone de interação ao lado do mouse (PC) sobre porta ao alcance.
 - Gerador aleatório de mapas: Cidade, Masmorra, Caverna e Laboratório.
 - Mapa-mundi e mapa estelar com pontos celestes, rotas e buracos de minhoca.
 - Playlists com arquivos e links diretos de áudio, tocando para todos.
@@ -48,7 +49,13 @@ Versão atual: **1.7.0.0** (ainda não publicada). A última release publicada n
 ### Turnos e combate
 - Modos de exploração, turnos e combate. A ordem de turnos tem a entrada "Mundo" para as criaturas.
 - Ataque com alvo e chance de acerto, linha de visão, magias com área, flanqueio, MAP automático, esconder-se, ataque surpresa e desfazer.
-- Hotbar estilo BG3 com ícones.
+- Hotbar estilo BG3 com ícones (assets/icons: actions/ 142, spells/ 138, frames/, cost/). Ícone principal na frente e auxiliar atrás, combinados por palavras-chave em `action_icon.dart` (`icon`/`auxIcon` no JSON vencem). Moldura pelo tipo (quadrada ação, redonda magia, hexagonal classe, divina dourada). Cor do ícone: magias pelo dano (`damageColor`), ações pelo efeito (`effectColors`).
+- Abas da hotbar: Padrão, Ataques, Classe, Magias e **Custom** (atalhos salvos em `Character.hotbar`; arrastar no PC, + para escolher, botão direito/segurar remove).
+- Modos de movimento (`movement_modes.dart`): voar/nadar/escalar/cavar na hotbar, trocam o deslocamento sem gastar ações (Paizo sem movimento: custa 1 ação).
+- Ataque de oportunidade por gatilho (sair do alcance sem Desengajar/Passo). PF2e/SF2e: só com Golpe Reativo/Ataque de Oportunidade. Pedido para jogador remoto vai em `campaign['reactions']`; de jogador para o mestre, `provoke` nas ações de combate.
+- Mãos: duas mãos bloqueia escudo, versátil/duas mãos muda o dano, braços extras (`arms` na ancestralidade), 5e mão secundária encadeia ataque bônus, equipar em turnos/combate custa 1 ação.
+- Mestre arrasta valor da barra de dados para token (Danificar/Curar).
+- Passivas de início de combate com pop-up (`abilities.dart`); padrão de ação do futuro editor em `action_template.dart`.
 - Relógio de turno sempre rodando: uma volta a cada 6 s na exploração, e um anel por participante em turnos e combate. O mestre também vê o relógio no canto da mesa.
 
 ### Multiplayer
@@ -83,15 +90,22 @@ Versão atual: **1.7.0.0** (ainda não publicada). A última release publicada n
 - **Mortes por queda:** só quando o mestre empurra. O jogador não entra sozinho no abismo nem em tile de morte. Criatura vai a 0 PV; personagem de jogador morre na hora.
 - Seleção múltipla só pega tokens que não são de jogador e não usa hotbar.
 - Modo de edição = editor de mapas aberto: o tempo para para todos.
-- Régua: no computador, arrastar do ponto A ao B mede (ao soltar some) e um clique com a régua ou Alt faz o ping. Alt segurado liga a régua (também conferido pelo estado do teclado ao mexer o mouse). O mestre só vê seta de ping para fora da tela. Fica junto dos ícones de todos.
+- Régua: no computador, clicar e arrastar mede (ao soltar some) e um clique sem arrastar faz o ping; com Alt, o mesmo. No celular, toque A e toque B mede; dois toques no mesmo ponto fazem o ping. Alt segurado liga a régua. O mestre só vê seta de ping para fora da tela. PF2e/SF2e: sem movimento no seu turno, o botão da régua faz Caminhar (opção nas configurações).
 - **Fora da tela não desenha nem anima** (o José pediu): `view_cull.dart` (`TableViewport` = retângulo visível; `GatedTick` = batida que só corre com algo animado à vista). Líquidos e fundo de espaço usam isso; tokens fora da vista (com folga de 160 px) não são montados. O `ClockTick` para com a janela minimizada. A imagem do chão (TablePainter) continua inteira em cache, porque refazê-la a cada arrasto custaria mais.
+- **Ícones (1.8):** sem diferença entre principal e auxiliar; combinar dois quando um não basta (ex.: Ataque Furtivo = ataque + esconder-se). Magias coloridas pelo tipo de dano principal; ações coloridas pelo efeito (vermelho ataque, azul recuperação...).
+- **Movimentos especiais são ações que gastam movimento**, não ações do turno.
+- **Habilidades:** formato "Nome, Passiva/Ativa/Reação/Extra, Condição, Efeito". Passivas mostram pop-up do que ativou e do que fez. RP só precisa de nome e descrição; vantagem em teste específico = RP. Reações só por gatilho.
+- "Passada" do PF2e/SF2e se chama **Caminhar**.
+- Interpretações minhas (confirmar): Caminhar pela régua só quando não sobra movimento; 2º ataque automático da 5e só com arma corpo a corpo na secundária; o ataque de oportunidade é resolvido logo depois do passo (o token já saiu).
 - Cobertura no PF2e/SF2e só vale com a ação Pegar cobertura; sem linha livre do atirador não dá para pegar. Na 5e, criatura no caminho (do tamanho de quem atira ou maior) dá +2 automático.
 
 ## Pendências
 - **Relevo em grade hexagonal:** ainda não desenha (só grade quadrada).
 - **Pegar cobertura para criaturas do mestre:** por enquanto só na hotbar das fichas.
 - **Objetos (baús, mesas):** vão contar como cobertura completa quando existirem.
-- **Voo de verdade:** hoje é uma chave no token. Falta ligar a magias e a habilidades.
+- **Voo por magias:** os modos vêm dos textos da ficha e de `effects.speeds`; falta as magias (ex.: Voo) criarem esse efeito sozinhas.
+- **Editor de ações e habilidades:** a base (`action_template.dart`, `abilities.dart`) está pronta; falta a tela do editor e os gatilhos além do início de combate e da saída de alcance.
+- **Ataque de oportunidade de criaturas no PF2e:** depende do texto "Reactive Strike/Attack of Opportunity" nas habilidades do bestiário.
 - **PDFs em `Assets/PDFs`:** esperando o José dizer o que aproveitar deles (o TXT de magias do SF2e ainda não foi usado).
 - **Tradução PT:** faltam nomes e descrições de itens, criaturas e talentos do PF2e e do 5e, e magias e habilidades do PF2e e do 5e.
 - **Multiplayer pela internet:** ainda não foi testado entre duas casas diferentes.

@@ -140,6 +140,13 @@ class GameSettingsPanel extends StatelessWidget {
         selected: {st.distanceUnit},
         onSelectionChanged: (v) => st.distanceUnit = v.first,
       ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(s.t('gs.rulerStride')),
+        subtitle: Text(s.t('gs.rulerStrideHint'), style: const TextStyle(fontSize: 12)),
+        value: st.rulerStride,
+        onChanged: (v) => st.rulerStride = v,
+      ),
       SectionTitle(s.t('gs.interface')),
       LanguagePicker(settings: st),
       if (systemId != null) ...[

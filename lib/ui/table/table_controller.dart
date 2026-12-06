@@ -171,6 +171,13 @@ class TableController extends ChangeNotifier {
   /// jogador encerra o próprio turno).
   VoidCallback? requestNextTurn;
 
+  /// Em turnos/combate, [mover] saiu do alcance corpo a corpo de
+  /// [reactors] sem se desengajar (gatilho do ataque de oportunidade).
+  void Function(MapToken mover, List<MapToken> reactors)? onLeaveReach;
+
+  /// O combate começou com estes tokens (dispara as passivas de início).
+  void Function(List<MapToken> fighters)? onCombatStart;
+
   /// Mestre: chamado antes de passar a vez (ponto para desfazer o turno).
   VoidCallback? beforeTurn;
 

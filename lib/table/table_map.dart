@@ -415,9 +415,9 @@ class TableMap {
   }
 
   /// Passo de (x0,y0) a (x1,y1) estando no nível [level]: o nível depois do
-  /// passo, ou null se o relevo bloqueia (só voando ou por rampa).
-  int? reliefStep(int x0, int y0, int x1, int y1, int level, {bool fly = false}) {
-    if (fly) return topLevel(x1, y1);
+  /// passo, ou null se o relevo bloqueia (só voando, escalando/cavando ou por rampa).
+  int? reliefStep(int x0, int y0, int x1, int y1, int level, {bool fly = false, bool climb = false}) {
+    if (fly || climb) return topLevel(x1, y1);
     final ls = levelsAt(x1, y1);
     if (ls.contains(level)) return level;
     if (rampStep(x0, y0, x1, y1)) return topLevel(x1, y1);
@@ -426,7 +426,7 @@ class TableMap {
 
   /// Casa difícil para um token deste tamanho em (x,y)? Tile ou chão difícil
   /// (escombros, teias) ou pelo menos 50% do token dentro de um líquido.
-  bool difficultFor(int x, int y, int footprint) {
+  bool difficultFor(int x, int y, int footprint, {bool swim = false}) {
     final info = cells;
     var cover = 0.0;
     var n = 0;
@@ -439,15 +439,15 @@ class TableMap {
         n++;
       }
     }
-    return n > 0 && cover / n >= 0.5;
+    return !swim && n > 0 && cover / n >= 0.5;
   }
 
   /// Casas extras de movimento (terreno difícil custa o dobro) no caminho reto.
-  int difficultExtra(int x0, int y0, int x1, int y1, {int footprint = 1}) {
+  int difficultExtra(int x0, int y0, int x1, int y1, {int footprint = 1, bool swim = false}) {
     final path = line(x0, y0, x1, y1);
     var extra = 0;
     for (var i = 1; i < path.length; i++) {
-      if (difficultFor(path[i].x, path[i].y, footprint)) extra++;
+      if (difficultFor(path[i].x, path[i].y, footprint, swim: swim)) extra++;
     }
     return extra;
   }
@@ -743,12 +743,12 @@ class TableMap {
   /// O caminho em linha reta de (x0,y0) até (x1,y1) passa só por quadrados
   /// permitidos (não atravessa paredes, a não ser translúcido).
   bool pathClear(int x0, int y0, int x1, int y1,
-          {bool translucent = false, String size = 'medium', int? level, bool fly = false}) =>
-      walkLevel(x0, y0, x1, y1, translucent: translucent, size: size, level: level, fly: fly) != null;
+          {bool translucent = false, String size = 'medium', int? level, bool fly = false, bool climb = false}) =>
+      walkLevel(x0, y0, x1, y1, translucent: translucent, size: size, level: level, fly: fly, climb: climb) != null;
 
   /// Anda em linha reta e devolve o nível de relevo no fim (null = bloqueado).
   int? walkLevel(int x0, int y0, int x1, int y1,
-      {bool translucent = false, String size = 'medium', int? level, bool fly = false}) {
+      {bool translucent = false, String size = 'medium', int? level, bool fly = false, bool climb = false}) {
     final path = line(x0, y0, x1, y1);
     var lv = level ?? topLevel(x0, y0);
     final relief = hasRelief && !translucent;
@@ -757,7 +757,7 @@ class TableMap {
       if (!canEnter(p.x, p.y, translucent: translucent, size: size, fly: fly)) return null;
       if (stepBlocked(q.x, q.y, p.x, p.y, translucent: translucent, size: size)) return null;
       if (relief) {
-        final next = reliefStep(q.x, q.y, p.x, p.y, lv, fly: fly);
+        final next = reliefStep(q.x, q.y, p.x, p.y, lv, fly: fly, climb: climb);
         if (next == null) return null;
         lv = next;
       }

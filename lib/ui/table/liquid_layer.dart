@@ -6,35 +6,93 @@ import 'package:material_ui/material_ui.dart';
 import '../../table/table_map.dart';
 import '../widgets/turn_clock.dart' show ClockTick;
 import 'tile_textures.dart';
+import 'view_cull.dart';
 
 /// Camada animada dos líquidos, entre o chão e os muros. Fica numa camada de
-/// desenho própria (RepaintBoundary): só ela é redesenhada a cada quadro.
-class LiquidLayer extends StatelessWidget {
-  const LiquidLayer({super.key, required this.map, required this.version});
+/// desenho própria (RepaintBoundary): só ela é redesenhada a cada quadro, e
+/// só enquanto algum líquido está na tela (o que está fora nem é desenhado).
+class LiquidLayer extends StatefulWidget {
+  const LiquidLayer({super.key, required this.map, required this.version, this.viewport});
   final TableMap map;
   final int version;
+  final TableViewport? viewport;
+
+  @override
+  State<LiquidLayer> createState() => _LiquidLayerState();
+}
+
+class _LiquidLayerState extends State<LiquidLayer> {
+  GatedTick? _tick;
+
+  bool _anyOnScreen() {
+    final v = widget.viewport?.scene();
+    if (v == null) return widget.map.liquids.isNotEmpty;
+    return widget.map.liquids.any((b) => b.bounds.overlaps(v));
+  }
+
+  void _setup() {
+    _tick?.dispose();
+    final vp = widget.viewport;
+    _tick = vp == null ? null : GatedTick(vp.transform, _anyOnScreen);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _setup();
+  }
+
+  @override
+  void didUpdateWidget(covariant LiquidLayer old) {
+    super.didUpdateWidget(old);
+    if (old.viewport != widget.viewport) {
+      _setup();
+    } else {
+      _tick?.wanted = _anyOnScreen;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _tick?.recheck());
+    }
+  }
+
+  @override
+  void dispose() {
+    _tick?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
-        child: RepaintBoundary(child: CustomPaint(painter: LiquidPainter(map, version))),
+        child: RepaintBoundary(
+          child: CustomPaint(painter: LiquidPainter(widget.map, widget.version, viewport: widget.viewport, tick: _tick)),
+        ),
       );
 }
 
 class LiquidPainter extends CustomPainter {
-  LiquidPainter(this.map, this.version, {this.animate = true})
-      : super(repaint: animate ? Listenable.merge([ClockTick.instance, TileTextures.instance]) : TileTextures.instance);
+  LiquidPainter(this.map, this.version, {this.animate = true, this.viewport, Listenable? tick})
+      : super(
+            repaint: !animate
+                ? TileTextures.instance
+                : Listenable.merge([
+                    tick ?? ClockTick.instance,
+                    TileTextures.instance,
+                    if (viewport != null) viewport.transform,
+                  ]));
   final TableMap map;
   final int version;
   final bool animate;
+  final TableViewport? viewport;
 
   @override
   void paint(Canvas canvas, Size size) {
     TileTextures.tints = map.tints;
     final t = animate ? DateTime.now().millisecondsSinceEpoch / 1000.0 % 3600 : 0.0;
+    final view = viewport?.scene();
+    final clip = view == null ? map.pixelRect : map.pixelRect.intersect(view);
+    if (clip.isEmpty) return;
     canvas.save();
-    canvas.clipRect(map.pixelRect);
+    canvas.clipRect(clip);
     for (final body in map.liquids) {
-      paintLiquidBody(canvas, body, t);
+      paintLiquidBody(canvas, body, t, view: view);
     }
     canvas.restore();
   }
@@ -78,9 +136,14 @@ void _partShape(Canvas canvas, FloorShape f, Paint paint) {
 /// uma máscara única (sem emendas nem transparência dobrada) e a textura
 /// corre por cima: nos rios, seguindo cada trecho do primeiro ao último ponto
 /// (correnteza); nos lagos, uma ondulação lenta em duas camadas.
-void paintLiquidBody(Canvas canvas, LiquidBody body, double t, {double opacityScale = 1}) {
+void paintLiquidBody(Canvas canvas, LiquidBody body, double t, {double opacityScale = 1, Rect? view}) {
   final def = body.def;
-  final bounds = body.bounds.inflate(4);
+  var bounds = body.bounds.inflate(4);
+  // Fora da tela: nada a desenhar; parcialmente: só a parte visível.
+  if (view != null) {
+    if (!bounds.overlaps(view)) return;
+    bounds = bounds.intersect(view);
+  }
   if (bounds.isEmpty) return;
   final opacity = (def?.opacity ?? 1) * opacityScale;
   final flow = def?.flow ?? 1;
@@ -115,12 +178,12 @@ void paintLiquidBody(Canvas canvas, LiquidBody body, double t, {double opacitySc
   );
   // Rios: a textura corre ao longo de cada trecho e riscos de correnteza descem.
   for (final part in body.parts.where((p) => p.kind == 'river' && p.pts.length >= 2 && p.tile.isNotEmpty)) {
-    _river(canvas, part, body.tile, t * flow, s);
+    _river(canvas, part, body.tile, t * flow, s, view);
   }
   canvas.restore();
 }
 
-void _river(Canvas canvas, FloorShape part, String tile, double t, double s) {
+void _river(Canvas canvas, FloorShape part, String tile, double t, double s, Rect? view) {
   final pts = part.pts;
   final r = part.r;
   final speed = 34.0;
@@ -132,6 +195,7 @@ void _river(Canvas canvas, FloorShape part, String tile, double t, double s) {
     if (len < 1) continue;
     final at = cum;
     cum += len;
+    if (view != null && !Rect.fromPoints(a, b).inflate(r * 2).overlaps(view)) continue;
     final dir = d / len;
     final n = Offset(-dir.dy, dir.dx) * (r * 1.3);
     // Trechos se sobrepõem um pouco: sem frestas nas curvas (o que passa
@@ -158,26 +222,50 @@ void _river(Canvas canvas, FloorShape part, String tile, double t, double s) {
     ..style = PaintingStyle.stroke
     ..strokeWidth = 1.6
     ..strokeCap = StrokeCap.round;
-  for (final lane in const [-0.45, 0.0, 0.45]) {
-    final path = Path();
-    for (var i = 0; i < pts.length; i++) {
-      final prev = pts[max(0, i - 1)], next = pts[min(pts.length - 1, i + 1)];
-      var d = next - prev;
-      if (d.distance < 0.01) d = const Offset(1, 0);
-      final nn = Offset(-d.dy, d.dx) / d.distance;
-      final q = pts[i] + nn * (lane * r);
-      if (i == 0) {
-        path.moveTo(q.dx, q.dy);
-      } else {
-        path.lineTo(q.dx, q.dy);
+  // Só os trechos na tela (em corridas seguidas), cada corrida começando no
+  // comprimento acumulado certo para os riscos continuarem no compasso.
+  final runs = <(int, int, double)>[]; // primeiro ponto, último ponto, comprimento antes
+  {
+    var acc = 0.0;
+    int? start;
+    var startLen = 0.0;
+    for (var i = 0; i + 1 < pts.length; i++) {
+      final shown = view == null || Rect.fromPoints(pts[i], pts[i + 1]).inflate(r * 2).overlaps(view);
+      if (shown && start == null) {
+        start = i;
+        startLen = acc;
+      } else if (!shown && start != null) {
+        runs.add((start, i, startLen));
+        start = null;
       }
+      acc += (pts[i + 1] - pts[i]).distance;
     }
+    if (start != null) runs.add((start, pts.length - 1, startLen));
+  }
+  for (final lane in const [-0.45, 0.0, 0.45]) {
     const dash = 16.0, period = 46.0;
     final shift = (t * speed * 1.3 + lane * 23) % period;
-    for (final metric in path.computeMetrics()) {
-      for (var at = shift - period; at < metric.length; at += period) {
-        final from = max(0.0, at), to = min(metric.length, at + dash);
-        if (to > from) canvas.drawPath(metric.extractPath(from, to), streak);
+    for (final (from0, to0, before) in runs) {
+      final path = Path();
+      for (var i = from0; i <= to0; i++) {
+        final prev = pts[max(0, i - 1)], next = pts[min(pts.length - 1, i + 1)];
+        var d = next - prev;
+        if (d.distance < 0.01) d = const Offset(1, 0);
+        final nn = Offset(-d.dy, d.dx) / d.distance;
+        final q = pts[i] + nn * (lane * r);
+        if (i == from0) {
+          path.moveTo(q.dx, q.dy);
+        } else {
+          path.lineTo(q.dx, q.dy);
+        }
+      }
+      for (final metric in path.computeMetrics()) {
+        // Primeiro risco desta corrida, na mesma fase do rio inteiro.
+        var at = ((shift - before) % period) - period;
+        for (; at < metric.length; at += period) {
+          final from = max(0.0, at), to = min(metric.length, at + dash);
+          if (to > from) canvas.drawPath(metric.extractPath(from, to), streak);
+        }
       }
     }
   }

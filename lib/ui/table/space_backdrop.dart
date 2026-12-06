@@ -4,18 +4,50 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../widgets/turn_clock.dart' show ClockTick;
+import '../../table/table_map.dart';
+import 'view_cull.dart';
 
 /// Fundo de espaço que aparece nos buracos do tile "Vazio": três camadas de
 /// estrelas que flutuam devagar e se movem em parallax quando a mesa é
-/// arrastada ou ampliada (as de longe andam menos que o mapa).
-class SpaceBackdrop extends StatelessWidget {
-  const SpaceBackdrop({super.key, required this.transform});
-  final TransformationController transform;
+/// arrastada ou ampliada (as de longe andam menos que o mapa). Só desenha a
+/// parte na tela, e só anima enquanto algum "Vazio" está à vista.
+class SpaceBackdrop extends StatefulWidget {
+  const SpaceBackdrop({super.key, required this.viewport, required this.map});
+  final TableViewport viewport;
+  final TableMap map;
+
+  @override
+  State<SpaceBackdrop> createState() => _SpaceBackdropState();
+}
+
+class _SpaceBackdropState extends State<SpaceBackdrop> {
+  late GatedTick _tick = GatedTick(widget.viewport.transform, _onScreen);
+
+  bool _onScreen() {
+    final v = widget.viewport.scene();
+    return widget.map.floors.any((f) => f.tile == spaceTile && (v == null || f.bounds.overlaps(v)));
+  }
+
+  @override
+  void didUpdateWidget(covariant SpaceBackdrop old) {
+    super.didUpdateWidget(old);
+    if (old.viewport != widget.viewport) {
+      _tick.dispose();
+      _tick = GatedTick(widget.viewport.transform, _onScreen);
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _tick.recheck());
+    }
+  }
+
+  @override
+  void dispose() {
+    _tick.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
-    child: RepaintBoundary(child: CustomPaint(painter: _SpacePainter(transform))),
+    child: RepaintBoundary(child: CustomPaint(painter: _SpacePainter(widget.viewport, _tick))),
   );
 }
 
@@ -25,8 +57,9 @@ class _Star {
 }
 
 class _SpacePainter extends CustomPainter {
-  _SpacePainter(this.transform) : super(repaint: Listenable.merge([ClockTick.instance, transform]));
-  final TransformationController transform;
+  _SpacePainter(this.viewport, Listenable tick) : super(repaint: Listenable.merge([tick, viewport.transform]));
+  final TableViewport viewport;
+  TransformationController get transform => viewport.transform;
 
   /// Profundidade de cada camada: quanto ela acompanha o mapa (1 = junto).
   static const _depth = [0.15, 0.35, 0.6];
@@ -50,11 +83,15 @@ class _SpacePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
+    final full = Offset.zero & size;
+    final view = viewport.scene(margin: 8);
+    // Só a parte da mesa que está na tela.
+    final rect = view == null ? full : full.intersect(view);
+    if (rect.isEmpty) return;
     canvas.drawRect(
       rect,
       Paint()
-        ..shader = ui.Gradient.radial(rect.center, size.longestSide * 0.7, const [
+        ..shader = ui.Gradient.radial(full.center, size.longestSide * 0.7, const [
           Color(0xFF111432),
           Color(0xFF05060F),
         ]),
@@ -76,10 +113,13 @@ class _SpacePainter extends CustomPainter {
       final stars = _layers[l];
       for (var i = 0; i < stars.length; i++) {
         final g = groups[i & 3];
-        var x = (stars[i].p.dx + ox) % _tile;
-        while (x < size.width) {
-          var y = (stars[i].p.dy + oy) % _tile;
-          while (y < size.height) {
+        // Primeira repetição da estrela a partir da borda visível.
+        final sx = (stars[i].p.dx + ox) % _tile;
+        final sy = (stars[i].p.dy + oy) % _tile;
+        var x = sx + ((rect.left - sx) / _tile).ceilToDouble() * _tile;
+        while (x < rect.right) {
+          var y = sy + ((rect.top - sy) / _tile).ceilToDouble() * _tile;
+          while (y < rect.bottom) {
             g
               ..add(x)
               ..add(y);
@@ -99,5 +139,5 @@ class _SpacePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _SpacePainter old) => old.transform != transform;
+  bool shouldRepaint(covariant _SpacePainter old) => old.viewport != viewport;
 }

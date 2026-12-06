@@ -83,7 +83,8 @@ Versão atual: **1.7.0.0** (ainda não publicada). A última release publicada n
 - **Mortes por queda:** só quando o mestre empurra. O jogador não entra sozinho no abismo nem em tile de morte. Criatura vai a 0 PV; personagem de jogador morre na hora.
 - Seleção múltipla só pega tokens que não são de jogador e não usa hotbar.
 - Modo de edição = editor de mapas aberto: o tempo para para todos.
-- Régua: no computador, segurar e arrastar mede; ao soltar some. Fica junto dos ícones de todos.
+- Régua: no computador, arrastar do ponto A ao B mede (ao soltar some) e um clique com a régua ou Alt faz o ping. Alt segurado liga a régua (também conferido pelo estado do teclado ao mexer o mouse). O mestre só vê seta de ping para fora da tela. Fica junto dos ícones de todos.
+- **Fora da tela não desenha nem anima** (o José pediu): `view_cull.dart` (`TableViewport` = retângulo visível; `GatedTick` = batida que só corre com algo animado à vista). Líquidos e fundo de espaço usam isso; tokens fora da vista (com folga de 160 px) não são montados. O `ClockTick` para com a janela minimizada. A imagem do chão (TablePainter) continua inteira em cache, porque refazê-la a cada arrasto custaria mais.
 - Cobertura no PF2e/SF2e só vale com a ação Pegar cobertura; sem linha livre do atirador não dá para pegar. Na 5e, criatura no caminho (do tamanho de quem atira ou maior) dá +2 automático.
 
 ## Pendências

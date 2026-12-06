@@ -26,6 +26,7 @@ import 'table_painter.dart';
 import 'tile_textures.dart';
 import 'ping_layer.dart';
 import 'turn_banner.dart';
+import 'view_cull.dart';
 import '../widgets/turn_clock.dart';
 
 export 'table_controller.dart' show TableController, TableTool;
@@ -75,11 +76,13 @@ class _TableViewState extends State<TableView> {
   String? _selectedToken;
   String? _notifiedToken;
   final _transform = TransformationController();
+  late final _vp = TableViewport(_transform);
   final _roller = DiceRoller();
 
   // Régua (botão da barra ou Alt) e seleção múltipla do mestre.
   bool _altDown = false;
   Point<int>? _rulerFrom, _rulerTo;
+  Offset? _rulerDown; // onde o botão desceu (ponto A da régua)
   final Set<String> _multi = {};
   Offset? _boxA, _boxB;
   bool get _rulerOn => ctl.ruler || _altDown;
@@ -149,6 +152,7 @@ class _TableViewState extends State<TableView> {
     ctl.addListener(_onController);
     ctl.requestNextTurn = _nextTurn;
     _transform.value = Matrix4.identity()..scaleByDouble(0.9, 0.9, 1, 1);
+    _transform.addListener(_onViewMoved);
     HardwareKeyboard.instance.addHandler(_onKey);
     if (widget.isDm) {
       // Alinhado ao relógio do sistema (múltiplos de 6 s), igual ao relógio
@@ -169,11 +173,53 @@ class _TableViewState extends State<TableView> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    _transform.removeListener(_onViewMoved);
     _pathTimer?.cancel();
     _pingTimer?.cancel();
     ctl.removeListener(_onController);
     _draw.dispose();
     super.dispose();
+  }
+
+  // ------------------------------------------------- Só o que está na tela
+
+  /// Tokens fora da tela (com folga) não são montados. Ao arrastar/ampliar a
+  /// vista, só redesenha a mesa quando o conjunto de tokens à vista muda.
+  String _shownSig = '';
+
+  bool _tokenOnScreen(MapToken t, Rect? view) {
+    if (view == null || t.id == _dragToken || t.id == _selectedToken || _multi.contains(t.id)) return true;
+    const c = TableMap.cell;
+    final r = Rect.fromCenter(center: map.center(t.x, t.y), width: c * t.footprint, height: c * t.footprint);
+    return view.overlaps(r);
+  }
+
+  String _onScreenSig() {
+    final v = _vp.scene(margin: 160);
+    if (v == null) return '*';
+    final b = StringBuffer();
+    for (final t in map.tokens) {
+      if (_tokenOnScreen(t, v)) b.write('${t.id},');
+    }
+    return b.toString();
+  }
+
+  void _onViewMoved() {
+    if (!mounted) return;
+    final sig = _onScreenSig();
+    if (sig != _shownSig) setState(() {});
+  }
+
+  /// Alt segurado liga a régua. Confere também pelo estado do teclado (ao
+  /// mexer o mouse), porque o Windows às vezes engole o aperto ou a soltura
+  /// do Alt (Alt+Tab, janela sem foco).
+  void _syncAlt() {
+    final down = HardwareKeyboard.instance.isAltPressed;
+    if (down == _altDown || !mounted) return;
+    setState(() {
+      _altDown = down;
+      if (!down && !ctl.ruler) _rulerFrom = _rulerTo = null;
+    });
   }
 
   /// Ctrl+C copia o token selecionado; Ctrl+V cola na casa mais próxima do
@@ -1670,6 +1716,8 @@ class _TableViewState extends State<TableView> {
     final m = map;
     final light = _lightNow();
     final visible = _visibleNow();
+    final screen = _vp.scene(margin: 160);
+    _shownSig = _onScreenSig();
     final selected = m.tokens.where((t) => t.id == _selectedToken).firstOrNull;
     if (selected?.id != _notifiedToken) {
       _notifiedToken = selected?.id;
@@ -1710,6 +1758,11 @@ class _TableViewState extends State<TableView> {
         Expanded(
           child: LayoutBuilder(builder: (context, box) {
             _viewport = Size(box.maxWidth, box.maxHeight);
+            if (_vp.size != _viewport) {
+              _vp.size = _viewport;
+              // Janela mudou de tamanho: confere os tokens à vista.
+              WidgetsBinding.instance.addPostFrameCallback((_) => _onViewMoved());
+            }
             if (_centeredFor != ctl.activeId) {
               _centeredFor = ctl.activeId;
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1740,6 +1793,7 @@ class _TableViewState extends State<TableView> {
                         child: MouseRegion(
                         onHover: (e) {
                           _hover = e.localPosition;
+                          _syncAlt();
                           if (drawing) _draw.hoverAt(e.localPosition);
                         },
                         child: DragTarget<Object>(
@@ -1754,7 +1808,7 @@ class _TableViewState extends State<TableView> {
                             clipBehavior: Clip.none,
                             children: [
                               // Tile "Vazio": o espaço com estrelas aparece pelos buracos do chão.
-                              if (m.hasSpace) Positioned.fill(child: SpaceBackdrop(transform: _transform)),
+                              if (m.hasSpace) Positioned.fill(child: SpaceBackdrop(viewport: _vp, map: m)),
                               Positioned.fill(
                                 child: GestureDetector(
                                   behavior: HitTestBehavior.opaque,
@@ -1770,7 +1824,7 @@ class _TableViewState extends State<TableView> {
                                         ? const [TablePart.all]
                                         : const [TablePart.base, null, TablePart.top])
                                       if (part == null)
-                                        LiquidLayer(map: m, version: ctl.version)
+                                        LiquidLayer(map: m, version: ctl.version, viewport: _vp)
                                       else
                                         RepaintBoundary(
                                           child: CustomPaint(
@@ -1813,7 +1867,7 @@ class _TableViewState extends State<TableView> {
                                   ),
                                 ),
                               for (final t in m.tokens)
-                                if (_tokenShown(t, visible)) _token(t),
+                                if (_tokenShown(t, visible) && _tokenOnScreen(t, screen)) _token(t),
                               if (ctl.targeting != null && _targetPick != null)
                                 for (final t in m.tokens.where((t) => t.id == _targetPick)) _chanceLabel(t),
                               ..._floats(m),
@@ -1840,9 +1894,11 @@ class _TableViewState extends State<TableView> {
                                     onTapUp: _mobile ? null : (d) => _ping(_cellAt(d.localPosition)),
                                     onDoubleTapDown: _mobile ? (d) => _ping(_cellAt(d.localPosition)) : null,
                                     onDoubleTap: _mobile ? () {} : null,
+                                    // Ponto A é onde o botão desceu (não onde o arrasto foi reconhecido).
+                                    onPanDown: (d) => _rulerDown = d.localPosition,
                                     onPanStart: (d) => setState(() {
-                                      _rulerFrom = _cellAt(d.localPosition);
-                                      _rulerTo = _rulerFrom;
+                                      _rulerFrom = _cellAt(_rulerDown ?? d.localPosition);
+                                      _rulerTo = _cellAt(d.localPosition);
                                     }),
                                     onPanUpdate: (d) {
                                       final c = _cellAt(d.localPosition);
@@ -1898,7 +1954,8 @@ class _TableViewState extends State<TableView> {
                       pings: _activePings(m),
                       map: m,
                       transform: _transform,
-                      hidden: (c) => visible != null && !visible.contains(m.key(c.x, c.y)),
+                      // O mestre enxerga o mapa todo: seta só para fora da tela.
+                      hidden: (c) => _playerView && visible != null && !visible.contains(m.key(c.x, c.y)),
                     ),
                   ),
                 if (widget.mode != TableMode.exploration && order.isNotEmpty)

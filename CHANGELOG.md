@@ -37,9 +37,9 @@
   - Nova propriedade **Morte:** a criatura empurrada para o tile vai a 0 PV, e o jogador morre, a não ser que voe ou levite.
 - **Tonalidade:** botão com roda de cores RGB para mudar o tom de uma textura no mapa, e "Restaurar tonalidade".
 - **Régua e alerta (botão novo junto dos ícones de todos):**
-  - Segure e arraste para medir a distância na grade. Ao soltar, a medida some. No computador, segurar Alt também liga a régua.
-  - Clicar num ponto (toque duplo no celular) com a régua ou com Alt marca o ponto para todos: círculos que se expandem e um pino flutuando, por até 3 s.
-  - Quem não enxerga a casa, ou está com ela fora da tela, vê setas apontando para o alerta.
+  - Arraste do ponto A ao ponto B para medir a distância na grade. Ao soltar, a medida some. No computador, segurar Alt liga a régua na hora.
+  - Um clique num ponto (toque duplo no celular) com a régua ou com Alt marca o ponto para todos: círculos que se expandem e um pino flutuando, por até 3 s.
+  - Quem não enxerga a casa, ou está com ela fora da tela, vê setas apontando para o alerta. O mestre vê seta só para alertas fora da tela.
   - Toque duplo no botão escolhe a cor do seu alerta.
 - **Trapaças do mestre (barra lateral):** mover tokens para qualquer lugar do mapa sem gastar turno nem movimento.
 - **Seleção múltipla do mestre:** arraste com o botão esquerdo no vazio para desenhar uma caixa, como num RTS. Ela seleciona os tokens que não são de jogador, sem hotbar, e arrastar um deles move o grupo em formação. O botão direito ou do meio arrasta a vista.
@@ -50,6 +50,10 @@
 - O movimento na mesa conta o terreno difícil em dobro, e a régua do arrasto mostra o custo real.
 - As miniaturas da lista de mapas mostram líquidos e relevo.
 - Desfazer no editor agora vale para todas as camadas.
+
+### Desempenho
+- O que está fora da tela não é desenhado nem animado: líquidos e rios desenham só a parte à vista e param de animar quando nenhum está na tela, o fundo de espaço do "Vazio" faz o mesmo, e tokens longe da vista não são montados.
+- Com a janela minimizada, as animações da mesa e dos relógios param.
 
 ## 1.6.2.0
 

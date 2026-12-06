@@ -19,7 +19,12 @@ class ClockTick extends ChangeNotifier {
   void addListener(VoidCallback listener) {
     super.addListener(listener);
     if (_listeners++ == 0) {
-      _timer = Timer.periodic(const Duration(milliseconds: 33), (_) => notifyListeners());
+      _timer = Timer.periodic(const Duration(milliseconds: 33), (_) {
+        // Janela minimizada/escondida: nada na tela, nada a animar.
+        final s = WidgetsBinding.instance.lifecycleState;
+        if (s == AppLifecycleState.hidden || s == AppLifecycleState.paused) return;
+        notifyListeners();
+      });
     }
   }
 

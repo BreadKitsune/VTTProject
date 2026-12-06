@@ -255,7 +255,29 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
     return base;
   }
 
+  /// Perícias a escolher: as da classe, limitadas ao que sobra para escolher.
+  int get _skillsNeeded {
+    final pool = _skillPool.where((id) => !_fixedSkills.contains(id)).length;
+    return _skillPicks < pool ? _skillPicks : pool;
+  }
+
+  /// Magias a escolher em cada grupo, limitadas ao que existe na lista.
+  int _spellsNeeded(String group) {
+    final available = e.spellsAvailable(_draft);
+    final (want, have) = switch (group) {
+      'cantrips' => (_cantripCount, available.where(e.isCantrip).length),
+      'first' => (_spellCount, available.where((sp) => !e.isCantrip(sp) && ((sp['level'] as num?) ?? 1) == 1).length),
+      _ => (
+          e.focusSpells(_classId).isEmpty ? 0 : _focusCount,
+          e.focusSpells(_classId).where((sp) => ((sp['level'] as num?) ?? 1) <= 1).length
+        ),
+    };
+    return want < have ? want : have;
+  }
+
   bool get _valid {
+    // Conclui só com todas as etapas completas, na ordem.
+    if (!_steps.every(_stepValid)) return false;
     if (_name.text.trim().isEmpty) return false;
     if (_method == 'pointBuy' && _spent > _budget) return false;
     if (_usesPool && _assign.values.any((v) => v == null)) return false;
@@ -430,9 +452,12 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
                     _bgBoosts.any((x) => x == null) ||
                     _freeBoosts.length != _freeCount ||
                     (e.keyAttributes(_classId).isNotEmpty && _classKey == null))),
-        'skills' => _skills.length <= _skillPicks,
+        // Todas as escolhas são obrigatórias (o que dá para escolher).
+        'skills' => _skills.length == _skillsNeeded,
         'subclass' => _subclassId != null,
-        'spells' => _cantrips.length <= _cantripCount && _firstSpells.length <= _spellCount && _focus.length <= _focusCount,
+        'spells' => _cantrips.length == _spellsNeeded('cantrips') &&
+            _firstSpells.length == _spellsNeeded('first') &&
+            _focus.length == _spellsNeeded('focus'),
         // Só exige o talento quando dá para escolher (classe/ancestralidade definidas).
         'feats' => _featTypes.every((t) =>
             _feats[t] != null || (t == 'class' && _classId == null) || (t == 'ancestry' && _ancestryId == null)),

@@ -38,6 +38,9 @@ class LevelUpChoices {
   String? subclassId;
   final Map<String, int> attributeDelta = {};
   final List<Map<String, dynamic>> feats = [];
+
+  /// Truques e magias novas (ids).
+  final List<String> spells = [];
 }
 
 /// Assistente de subir de nível: mostra as habilidades de classe do novo
@@ -120,147 +123,309 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
 
   int get _spent => _ch.attributeDelta.values.fold(0, (a, b) => a + b);
 
-  bool get _ready {
-    if (_needsSubclass && _ch.subclassId == null) return false;
-    final b = _boosts;
-    if (b != null && !(!_paizo && _asiAsFeat) && _spent != b.$1) return false;
-    if (!_paizo && _asiAsFeat && _asiFeat == null) return false;
+  /// Personagem como ficará depois de subir (para saber o círculo de magia novo).
+  Character get _after {
+    final copy = Character.fromJson(jsonDecode(jsonEncode(c.toJson())) as Map<String, dynamic>);
+    e.ensureClassLevels(copy);
+    copy.level++;
+    final entry = copy.classLevels.where((x) => x['classId'] == _ch.classId).firstOrNull;
+    if (entry != null) {
+      entry['level'] = ((entry['level'] as num?)?.toInt() ?? 0) + 1;
+    } else if (_ch.classId != null) {
+      copy.classLevels.add({'classId': _ch.classId, 'level': 1});
+    }
+    return copy;
+  }
+
+  /// Truques e magias novas deste nível: (truques, magias, círculo máximo).
+  (int, int, int) get _spellPicks {
+    final (cantrips, spells) = e.spellsOnLevelUp(_ch.classId, _newClassLevel);
+    if (cantrips == 0 && spells == 0) return (0, 0, 0);
+    final after = _after;
+    final slots = e.spellSlots(after).length;
+    final pact = e.pactSlots(after)?.$2 ?? 0;
+    return (cantrips, spells, slots > pact ? slots : pact);
+  }
+
+  final Set<String> _newCantrips = {};
+  final Set<String> _newSpells = {};
+  String _spellQuery = '';
+  int _step = 0;
+
+  List<Map<String, dynamic>> get _spellPool {
+    final known = c.spells.map((k) => k['id']).toSet();
+    final sc = e.classById(_ch.classId)?['spellcasting'];
+    final list = sc is Map ? '${sc['list']}' : null;
+    return [
+      for (final sp in e.allSpells)
+        if (sp['focus'] != true && !known.contains(sp['id']))
+          if (list == null ||
+              list == 'any' ||
+              ((sp['classes'] as List?) ?? const []).contains(list) ||
+              ((sp['traditions'] as List?) ?? const []).contains(list))
+            sp,
+    ];
+  }
+
+  int _need(bool cantrips) {
+    final (nc, ns, maxLevel) = _spellPicks;
+    final want = cantrips ? nc : ns;
+    final have = _spellPool
+        .where((sp) => cantrips
+            ? e.isCantrip(sp)
+            : !e.isCantrip(sp) && ((sp['level'] as num?) ?? 1) >= 1 && ((sp['level'] as num?) ?? 1) <= maxLevel)
+        .length;
+    return want < have ? want : have;
+  }
+
+  /// Etapas na ordem: classe, habilidades, subclasse, talentos, atributos e
+  /// magias. Cada uma precisa estar completa para seguir.
+  List<String> get _steps => [
+        if (e.allowsMulticlass && e.classes.isNotEmpty) 'class',
+        'features',
+        if (_needsSubclass) 'subclass',
+        if (_paizo && _featTypes.isNotEmpty) 'feats',
+        if (_boosts != null) 'boosts',
+        if (_spellPicks.$1 > 0 || _spellPicks.$2 > 0) 'spells',
+      ];
+
+  bool _stepValid(String step) {
+    switch (step) {
+      case 'class':
+        return _ch.classId != null;
+      case 'subclass':
+        return _ch.subclassId != null;
+      case 'feats':
+        return _featTypes.every((t) => _featSlots[t] != null);
+      case 'boosts':
+        final b = _boosts!;
+        if (!_paizo && _asiAsFeat) return _asiFeat != null;
+        return _spent == b.$1;
+      case 'spells':
+        return _newCantrips.length == _need(true) && _newSpells.length == _need(false);
+    }
     return true;
   }
+
+  bool get _ready => _steps.every(_stepValid);
 
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
-    final boosts = _boosts;
+    final steps = _steps;
+    final at = _step.clamp(0, steps.length - 1);
+    final step = steps[at];
+    final last = at >= steps.length - 1;
+    final body = switch (step) {
+      'class' => _classStep(s),
+      'subclass' => _subclassStep(s),
+      'feats' => [
+          SectionTitle(s.t('lvl.feats')),
+          for (final type in _featTypes) _featRow(type, _featSlots[type], (f) => setState(() => _featSlots[type] = f)),
+        ],
+      'boosts' => _boostsStep(s),
+      'spells' => _spellsStep(s),
+      _ => _featuresStep(s),
+    };
     return AlertDialog(
-      title: Text(s.t('lvl.title', {'name': c.name, 'from': '${c.level}', 'to': '$_newLevel'})),
+      title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(s.t('lvl.title', {'name': c.name, 'from': '${c.level}', 'to': '$_newLevel'})),
+        const SizedBox(height: 8),
+        Wrap(spacing: 4, runSpacing: 4, children: [
+          for (var k = 0; k < steps.length; k++)
+            ChoiceChip(
+              visualDensity: VisualDensity.compact,
+              label: Text('${k + 1}. ${s.t('lvl.step.${steps[k]}')}', style: const TextStyle(fontSize: 12)),
+              selected: k == at,
+              onSelected: k <= at || steps.take(k).every(_stepValid) ? (_) => setState(() => _step = k) : null,
+            ),
+        ]),
+      ]),
       content: SizedBox(
         width: 620,
+        height: 480,
         child: SingleChildScrollView(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            if (e.allowsMulticlass && e.classes.isNotEmpty)
-              DropdownButtonFormField<String?>(
-                initialValue: _ch.classId,
-                decoration: InputDecoration(labelText: s.t('class.levelIn')),
-                items: [
-                  for (final k in e.classes)
-                    DropdownMenuItem(
-                      value: k['id'] as String,
-                      child: Text(
-                          '${s.pick(k['name'])}${e.classEntries(c).any((x) => x['classId'] == k['id']) ? '' : '  (${s.t('class.newMulticlass')})'}'),
-                    ),
-                ],
-                onChanged: (v) => setState(() {
-                  _ch.classId = v;
-                  _ch.subclassId = null;
-                  _ch.attributeDelta.clear();
-                }),
-              ),
-
-            // Habilidades de classe.
-            SectionTitle(s.t('lvl.features', {'cls': s.pick(_class?['name']), 'n': '$_newClassLevel'})),
-            if (_newFeatures.isEmpty)
-              Text(s.t('lvl.noFeatures'), style: const TextStyle(color: HubColors.textMuted))
-            else
-              for (final f in _newFeatures)
-                ExpansionTile(
-                  dense: true,
-                  tilePadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.workspace_premium, color: HubColors.gold),
-                  title: Text(s.pick(f['name'])),
-                  children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 40, bottom: 8),
-                        child: Text(s.pick(f['description']), style: const TextStyle(fontSize: 13)),
-                      ),
-                    ),
-                  ],
-                ),
-            for (final t in e.system
-                .listOf('levelFeatures')
-                .where((f) => ((f['levels'] as List?) ?? const []).contains(_newLevel)))
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.auto_awesome, color: HubColors.gold),
-                title: Text(s.pick(t['text'])),
-              ),
-
-            // Subclasse (estilo de luta, conexão...).
-            if (_needsSubclass) ...[
-              SectionTitle(s.pick(_class?['subclassLabel'] ?? {'pt': 'Subclasse', 'en': 'Subclass'})),
-              RadioGroup<String>(
-                groupValue: _ch.subclassId,
-                onChanged: (v) => setState(() => _ch.subclassId = v),
-                child: Column(children: [
-                  for (final sc in ((_class?['subclasses'] as List?) ?? const []).whereType<Map>())
-                    RadioListTile<String>(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      value: '${sc['id']}',
-                      title: Text(s.pick(sc['name'])),
-                      subtitle: sc['description'] == null
-                          ? null
-                          : Text(s.pick(sc['description']), style: const TextStyle(fontSize: 12)),
-                    ),
-                ]),
-              ),
-            ],
-
-            // Talentos (Paizo).
-            if (_paizo && _featTypes.isNotEmpty) ...[
-              SectionTitle(s.t('lvl.feats')),
-              for (final type in _featTypes) _featRow(type, _featSlots[type], (f) => setState(() => _featSlots[type] = f)),
-            ],
-
-            // Aumentos de atributo (ou talento no lugar, na 5e).
-            if (boosts != null) ...[
-              SectionTitle(s.t(_paizo ? 'lvl.boostsPaizo' : 'lvl.asi', {'n': '${boosts.$1}'})),
-              if (!_paizo && _cfg['asi']?['featAlternative'] == true)
-                SwitchListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(s.t('lvl.asiAsFeat')),
-                  value: _asiAsFeat,
-                  onChanged: (v) => setState(() {
-                    _asiAsFeat = v;
-                    _ch.attributeDelta.clear();
-                  }),
-                ),
-              if (!_paizo && _asiAsFeat)
-                _featRow('any', _asiFeat, (f) => setState(() => _asiFeat = f))
-              else ...[
-                Text(s.t('lvl.pointsLeft', {'n': '${boosts.$1 - _spent}'}),
-                    style: TextStyle(color: boosts.$1 - _spent == 0 ? HubColors.textMuted : HubColors.gold)),
-                const SizedBox(height: 6),
-                for (final a in e.system.attributes) _attrRow(a, boosts),
-              ],
-            ],
-          ]),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: body),
         ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text(s.t('sheet.later'))),
-        FilledButton.icon(
-          onPressed: _ready
-              ? () {
-                  _ch.feats
-                    ..clear()
-                    ..addAll([
-                      for (final e in _featSlots.entries)
-                        if (e.value != null) {...e.value!, 'type': e.key, 'level': _newLevel},
-                      if (_asiFeat != null) {..._asiFeat!, 'type': 'asi', 'level': _newLevel},
-                    ]);
-                  Navigator.pop(context, _ch);
-                }
-              : null,
-          icon: const Icon(Icons.upgrade),
-          label: Text(s.t('lvl.confirm')),
-        ),
+        if (at > 0) TextButton(onPressed: () => setState(() => _step = at - 1), child: Text(s.t('wiz.back'))),
+        if (!last)
+          FilledButton(
+            onPressed: _stepValid(step) ? () => setState(() => _step = at + 1) : null,
+            child: Text(s.t('wiz.next')),
+          )
+        else
+          FilledButton.icon(
+            onPressed: _ready
+                ? () {
+                    _ch.feats
+                      ..clear()
+                      ..addAll([
+                        for (final e in _featSlots.entries)
+                          if (e.value != null) {...e.value!, 'type': e.key, 'level': _newLevel},
+                        if (_asiFeat != null) {..._asiFeat!, 'type': 'asi', 'level': _newLevel},
+                      ]);
+                    _ch.spells
+                      ..clear()
+                      ..addAll([..._newCantrips, ..._newSpells]);
+                    Navigator.pop(context, _ch);
+                  }
+                : null,
+            icon: const Icon(Icons.upgrade),
+            label: Text(s.t('lvl.confirm')),
+          ),
       ],
     );
+  }
+
+  List<Widget> _classStep(AppStrings s) => [
+        Text(s.t('lvl.classHint'), style: const TextStyle(fontSize: 13)),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String?>(
+          initialValue: _ch.classId,
+          decoration: InputDecoration(labelText: s.t('class.levelIn')),
+          items: [
+            for (final k in e.classes)
+              DropdownMenuItem(
+                value: k['id'] as String,
+                child: Text(
+                    '${s.pick(k['name'])}${e.classEntries(c).any((x) => x['classId'] == k['id']) ? '' : '  (${s.t('class.newMulticlass')})'}'),
+              ),
+          ],
+          onChanged: (v) => setState(() {
+            _ch.classId = v;
+            _ch.subclassId = null;
+            _ch.attributeDelta.clear();
+            _featSlots.clear();
+            _newCantrips.clear();
+            _newSpells.clear();
+          }),
+        ),
+      ];
+
+  List<Widget> _featuresStep(AppStrings s) => [
+        SectionTitle(s.t('lvl.features', {'cls': s.pick(_class?['name']), 'n': '$_newClassLevel'})),
+        if (_newFeatures.isEmpty)
+          Text(s.t('lvl.noFeatures'), style: const TextStyle(color: HubColors.textMuted))
+        else
+          for (final f in _newFeatures)
+            ExpansionTile(
+              dense: true,
+              tilePadding: EdgeInsets.zero,
+              initiallyExpanded: _newFeatures.length <= 2,
+              leading: const Icon(Icons.workspace_premium, color: HubColors.gold),
+              title: Text(s.pick(f['name'])),
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 40, bottom: 8),
+                    child: Text(s.pick(f['description']), style: const TextStyle(fontSize: 13)),
+                  ),
+                ),
+              ],
+            ),
+        for (final t in e.system.listOf('levelFeatures').where((f) => ((f['levels'] as List?) ?? const []).contains(_newLevel)))
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.auto_awesome, color: HubColors.gold),
+            title: Text(s.pick(t['text'])),
+          ),
+      ];
+
+  List<Widget> _subclassStep(AppStrings s) => [
+        SectionTitle(s.pick(_class?['subclassLabel'] ?? {'pt': 'Subclasse', 'en': 'Subclass'})),
+        RadioGroup<String>(
+          groupValue: _ch.subclassId,
+          onChanged: (v) => setState(() => _ch.subclassId = v),
+          child: Column(children: [
+            for (final sc in ((_class?['subclasses'] as List?) ?? const []).whereType<Map>())
+              RadioListTile<String>(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                value: '${sc['id']}',
+                title: Text(s.pick(sc['name'])),
+                subtitle: sc['description'] == null ? null : Text(s.pick(sc['description']), style: const TextStyle(fontSize: 12)),
+              ),
+          ]),
+        ),
+      ];
+
+  List<Widget> _boostsStep(AppStrings s) {
+    final boosts = _boosts!;
+    return [
+      SectionTitle(s.t(_paizo ? 'lvl.boostsPaizo' : 'lvl.asi', {'n': '${boosts.$1}'})),
+      if (!_paizo && _cfg['asi']?['featAlternative'] == true)
+        SwitchListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text(s.t('lvl.asiAsFeat')),
+          value: _asiAsFeat,
+          onChanged: (v) => setState(() {
+            _asiAsFeat = v;
+            _ch.attributeDelta.clear();
+          }),
+        ),
+      if (!_paizo && _asiAsFeat)
+        _featRow('any', _asiFeat, (f) => setState(() => _asiFeat = f))
+      else ...[
+        Text(s.t('lvl.pointsLeft', {'n': '${boosts.$1 - _spent}'}),
+            style: TextStyle(color: boosts.$1 - _spent == 0 ? HubColors.textMuted : HubColors.gold)),
+        const SizedBox(height: 6),
+        for (final a in e.system.attributes) _attrRow(a, boosts),
+      ],
+    ];
+  }
+
+  List<Widget> _spellsStep(AppStrings s) {
+    final (_, _, maxLevel) = _spellPicks;
+    final q = _spellQuery.toLowerCase();
+    bool match(Map<String, dynamic> sp) =>
+        q.isEmpty || '${originalText(sp['name'])} ${translatedText(sp['name']) ?? ''}'.toLowerCase().contains(q);
+    final pool = _spellPool.where(match).toList()
+      ..sort((a, b) => ((a['level'] as num?) ?? 0).compareTo((b['level'] as num?) ?? 0));
+    final cantrips = pool.where(e.isCantrip).toList();
+    final spells = pool.where((sp) => !e.isCantrip(sp) && ((sp['level'] as num?) ?? 1) <= maxLevel).toList();
+    final ranks = e.spellCfg['model'] == 'ranks';
+
+    Widget group(String title, List<Map<String, dynamic>> list, Set<String> chosen, int max) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SectionTitle('$title (${chosen.length}/$max)'),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final sp in list)
+                Tooltip(
+                  message: s.pick(sp['description'] ?? ''),
+                  waitDuration: const Duration(milliseconds: 500),
+                  child: FilterChip(
+                    label: Text(
+                        '${s.pick(sp['name'])}${e.isCantrip(sp) ? '' : ' · ${(sp['level'] as num?) ?? 1}'}',
+                        style: const TextStyle(fontSize: 12)),
+                    selected: chosen.contains(sp['id']),
+                    onSelected: (on) => setState(() {
+                      if (on && chosen.length < max) chosen.add('${sp['id']}');
+                      if (!on) chosen.remove(sp['id']);
+                    }),
+                  ),
+                ),
+            ]),
+          ],
+        );
+
+    return [
+      Text(s.t('lvl.spellsHint', {'n': '$maxLevel', 'kind': s.t(ranks ? 'spell.rank' : 'spell.level')}),
+          style: const TextStyle(fontSize: 13)),
+      const SizedBox(height: 6),
+      TextField(
+        decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: s.t('wiz.spellSearch'), isDense: true),
+        onChanged: (v) => setState(() => _spellQuery = v),
+      ),
+      if (_need(true) > 0) group(s.t('wiz.cantrips'), cantrips, _newCantrips, _need(true)),
+      if (_need(false) > 0) group(s.t('lvl.newSpells'), spells, _newSpells, _need(false)),
+    ];
   }
 
   Widget _featRow(String type, Map<String, dynamic>? chosen, ValueChanged<Map<String, dynamic>?> onPick) {
@@ -351,6 +516,9 @@ void applyLevelUpChoices(RulesEngine e, Character c, LevelUpChoices ch) {
     }
   }
   c.feats.addAll(ch.feats);
+  for (final id in ch.spells) {
+    if (!c.spells.any((k) => k['id'] == id)) c.spells.add({'id': id, 'prepared': false});
+  }
 }
 
 /// Pop-up de busca de talentos. [type]: class, skill, general, ancestry ou any.

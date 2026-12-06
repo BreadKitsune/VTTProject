@@ -18,6 +18,8 @@ Versão atual: **1.8.0.0** (ainda não publicada; a 1.7.0.0 também não foi pub
 - Criação 5e por compra de pontos, 4d6 ou valores manuais. Na 5e a CA vem da armadura; no PF2e e no SF2e, da proficiência.
 - Proficiências da classe na criação e na ficha. Loja e kit inicial filtram pelo que a classe sabe usar.
 - Loja da criação com os filtros "Valor" e "Só essenciais".
+- Criação e level-up em etapas obrigatórias e em ordem (classe, habilidades, subclasse, talentos, aumentos, magias novas). `RulesEngine.spellsOnLevelUp` define quantas magias o conjurador aprende por nível.
+- Ficha de magias mostra preparo/espontâneo por classe (`castingStyle`) e o limite de preparadas (`preparedLimit`); fora da exploração as preparadas ficam travadas.
 - Inventário em grade com espaços (cabeça, capa, mãos, pés...) e tags.
 - O mestre cria itens customizados (runas, +X, efeitos ao acertar) e itens de leitura (notas, cartas, livros).
 - Pop-up "Você recebeu X" quando o mestre dá um item.
@@ -97,6 +99,7 @@ Versão atual: **1.8.0.0** (ainda não publicada; a 1.7.0.0 também não foi pub
 - **Habilidades:** formato "Nome, Passiva/Ativa/Reação/Extra, Condição, Efeito". Passivas mostram pop-up do que ativou e do que fez. RP só precisa de nome e descrição; vantagem em teste específico = RP. Reações só por gatilho.
 - "Passada" do PF2e/SF2e se chama **Caminhar**.
 - Interpretações minhas (confirmar): 2º ataque automático da 5e só com arma corpo a corpo na secundária; o ataque de oportunidade é resolvido logo depois do passo (o token já saiu).
+- **Evolução de personagem (José):** o jogador escolhe cada talento, classe, subclasse e habilidade em ordem, porque uns dão ações e outros proficiências. Casters escolhem magias novas no level-up. Conjuradores de preparo trocam as preparadas à vontade em exploração; em turnos/combate fica travado.
 - Cobertura no PF2e/SF2e só vale com a ação Pegar cobertura; sem linha livre do atirador não dá para pegar. Na 5e, criatura no caminho (do tamanho de quem atira ou maior) dá +2 automático.
 
 ## Pendências
@@ -107,7 +110,7 @@ Versão atual: **1.8.0.0** (ainda não publicada; a 1.7.0.0 também não foi pub
 - **Editor de ações e habilidades:** a base (`action_template.dart`, `abilities.dart`) está pronta; falta a tela do editor e os gatilhos além do início de combate e da saída de alcance.
 - **Ataque de oportunidade de criaturas no PF2e:** depende do texto "Reactive Strike/Attack of Opportunity" nas habilidades do bestiário.
 - **PDFs em `Assets/PDFs`:** esperando o José dizer o que aproveitar deles (o TXT de magias do SF2e ainda não foi usado).
-- **Tradução PT:** faltam nomes e descrições de itens, criaturas e talentos do PF2e e do 5e, e magias e habilidades do PF2e e do 5e.
+- **Tradução PT:** 5e completo nas magias e habilidades de classe; SF2e completo nas ações. Faltam classes e magias do PF2e, rulesReference dos três sistemas, e itens, criaturas e talentos (bem grandes).
 - **Multiplayer pela internet:** ainda não foi testado entre duas casas diferentes.
 - **Limites conhecidos do combate:** vantagem e desvantagem fora do ataque com alvo; magias em círculo maior usam o dano base.
 - **Linux com NVIDIA em Wayland:** o quadro sai deslocado. O contorno é abrir o app pela Steam, como jogo não Steam (está no README).

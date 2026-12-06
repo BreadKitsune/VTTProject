@@ -844,6 +844,44 @@ class RulesEngine {
     }).toList();
   }
 
+  /// Truques e magias novas ao subir a classe [classId] para [classLevel]:
+  /// (truques, magias). `spellcasting.perLevel` e `cantripLevels` no JSON
+  /// vencem. Padrão: 5e, mago 2 magias por nível e os outros 1 (meio
+  /// conjurador começa no 2º nível com 2), +1 truque nos níveis 4 e 10;
+  /// PF2e/SF2e, quem prepara 2 (grimório/fórmulas) e espontâneo 1.
+  (int, int) spellsOnLevelUp(String? classId, int classLevel) {
+    final sc = classById(classId)?['spellcasting'];
+    if (sc is! Map) return (0, 0);
+    final half = sc['type'] == 'half';
+    final cantripLevels = (sc['cantripLevels'] as List?) ?? (runeModel || half ? const [] : const [4, 10]);
+    final cantrips = cantripLevels.contains(classLevel) ? 1 : 0;
+    var per = (sc['perLevel'] as num?)?.toInt() ??
+        (runeModel ? (sc['prepared'] == true ? 2 : 1) : (classId == 'wizard' ? 2 : 1));
+    if (!runeModel && half) per = classLevel < 2 ? 0 : (classLevel == 2 ? 2 : per);
+    return (cantrips, per);
+  }
+
+  /// Quantas magias o personagem pode deixar preparadas (null = não prepara).
+  /// 5e: atributo de conjuração + nível de classe (meio conjurador: metade
+  /// do nível), mínimo 1. PF2e/SF2e: um por espaço.
+  int? preparedLimit(Character c) {
+    final casters = casterClasses(c).where((x) => (x.$1['spellcasting'] as Map)['prepared'] == true).toList();
+    if (casters.isEmpty) return null;
+    if (runeModel) return spellSlots(c).fold<int>(0, (a, b) => a + b);
+    var total = 0;
+    for (final (cls, lvl) in casters) {
+      final sc = cls['spellcasting'] as Map;
+      final ab = sc['ability'] as String?;
+      final mod = ab == null ? 0 : modifier(c, ab);
+      total += max(1, mod + (sc['type'] == 'half' ? lvl ~/ 2 : lvl));
+    }
+    return total;
+  }
+
+  /// Tipo de conjuração da classe: 'prepared' (prepara antes) ou 'spontaneous'.
+  String castingStyle(Map<String, dynamic> cls) =>
+      (cls['spellcasting'] as Map?)?['prepared'] == true ? 'prepared' : 'spontaneous';
+
   /// Truque (5e: nível 0; Paizo: traço Cantrip).
   bool isCantrip(Map<String, dynamic> s) =>
       (s['level'] as num?) == 0 || ((s['traits'] as List?) ?? const []).contains('Cantrip');

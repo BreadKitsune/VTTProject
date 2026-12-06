@@ -3,6 +3,7 @@ import '../../combat/spell_info.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n.dart';
+
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
 import '../widgets/hub_widgets.dart';
@@ -58,6 +59,30 @@ class SpellsTab extends StatelessWidget {
               child: _stat(s.t('spell.attack'), signed(atk), rollable: true),
             ),
         ]),
+      // Tipo de conjuração de cada classe: prepara antes ou é espontâneo.
+      if (e.casterClasses(c).isNotEmpty) ...[
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 6, children: [
+          for (final (cls, _) in e.casterClasses(c))
+            Tooltip(
+              message: s.t('spell.style.${e.castingStyle(cls)}Hint'),
+              child: Chip(
+                avatar: Icon(e.castingStyle(cls) == 'prepared' ? Icons.menu_book : Icons.bolt, size: 16, color: HubColors.gold),
+                label: Text('${s.pick(cls['name'])} · ${s.t('spell.style.${e.castingStyle(cls)}')}'),
+              ),
+            ),
+          if (prepares)
+            Chip(
+              avatar: Icon(_locked ? Icons.lock : Icons.lock_open, size: 16, color: _locked ? HubColors.ember : HubColors.textMuted),
+              label: Text(s.t('spell.preparedCount', {'n': '$_preparedNow', 'max': '${e.preparedLimit(c) ?? '-'}'})),
+            ),
+        ]),
+        if (prepares && _locked)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(s.t('spell.prepareLocked'), style: const TextStyle(fontSize: 12, color: HubColors.ember)),
+          ),
+      ],
       if (slots.isNotEmpty || pact != null) ...[
         SectionTitle(ranks ? s.t('spell.slotsRanks') : s.t('spell.slots')),
         for (var l = 1; l <= slots.length; l++)
@@ -114,6 +139,14 @@ class SpellsTab extends StatelessWidget {
       ],
     ]);
   }
+
+  /// Em turnos/combate as magias preparadas ficam travadas.
+  bool get _locked => sheet.mode != TableMode.exploration;
+
+  int get _preparedNow => sheet.character.spells
+      .where((k) => k['prepared'] == true && k['focus'] != true)
+      .where((k) => !sheet.engine.isCantrip(k['custom'] == true ? k : (sheet.engine.spellById(k['id']) ?? const {})))
+      .length;
 
   Widget _stat(String label, String value, {bool rollable = false}) => Container(
         width: 130,
@@ -181,13 +214,22 @@ class SpellsTab extends StatelessWidget {
         child: Row(children: [
           if (prepares && level > 0)
             Tooltip(
-              message: s.t('spell.prepared'),
+              message: s.t(_locked ? 'spell.prepareLocked' : 'spell.prepared'),
               child: Checkbox(
                 value: prepared,
-                onChanged: (v) {
-                  k['prepared'] = v ?? false;
-                  sheet.onChanged();
-                },
+                // Preparar só na exploração, até o limite.
+                onChanged: _locked
+                    ? null
+                    : (v) {
+                        final limit = e.preparedLimit(c);
+                        if (v == true && limit != null && _preparedNow >= limit) {
+                          ScaffoldMessenger.of(context)
+                              .showSnackBar(SnackBar(content: Text(s.t('spell.preparedFull', {'max': '$limit'}))));
+                          return;
+                        }
+                        k['prepared'] = v ?? false;
+                        sheet.onChanged();
+                      },
               ),
             ),
           Expanded(

@@ -28,7 +28,16 @@
 - **PF2e/SF2e: "Passada" agora se chama "Caminhar".** Clicar no contador de movimento da hotbar faz Caminhar (1 ação). A régua só mede distância.
 - **Ícone de interação:** no computador, passar o mouse sobre algo que dá para usar agora (uma porta ao alcance) mostra o ícone de interação ao lado do cursor.
 - **Habilidades passivas com pop-up:** ao começar o combate, as passivas que disparam aí (auras, "ao rolar iniciativa") aparecem sobre o token, no registro e num cartão rápido para o mestre.
+- **Criação e evolução em etapas obrigatórias:** a criação de personagem só termina com todas as etapas completas (perícias e magias na quantidade exata). O level-up virou um passo a passo em ordem: classe (com multiclasse), habilidades de classe, subclasse, talentos (PF2e/SF2e), aumentos de atributo e magias novas, com Voltar/Próximo.
+  - **Magias novas no level-up:** conjuradores escolhem as magias e truques que aprendem no nível, só da lista da própria classe e até o nível de magia que alcançam.
+- **Tipo de conjuração na ficha de magias:** cada classe conjuradora mostra se é de **preparo** ou **espontânea**, e o contador "Preparadas n/máx" respeita o limite da classe.
+  - Em exploração, conjuradores de preparo trocam as magias preparadas à vontade; em turnos e combate, as preparadas ficam travadas.
+- **Tradução PT:** todas as descrições de magias e habilidades de classe do D&D 5e e as classes e magias do Starfinder 2e agora estão em português.
 - **Base do editor de ações e habilidades:** padrão de ação (alcance, forma da área, d20, ataque ou teste de resistência, atributo, partes de dano) e de habilidade ("Nome, Passiva/Ativa/Reação/Extra, Condição, Efeito"), com habilidades só de interpretação (RP) reconhecidas.
+
+### Correções
+- Glitch visual (caixas de erro) ao selecionar tokens de algumas criaturas.
+- Ícones de ações e magias centralizados, sem ficar um abaixo do outro.
 
 ## 1.7.0.0
 

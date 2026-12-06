@@ -363,7 +363,7 @@ ActionIconSpec iconFor(Map<String, dynamic> data, {ActionKind kind = ActionKind.
 
   String text(Object? v) => v is Map ? '${v['en'] ?? ''} ${v['tr'] ?? ''}' : '${v ?? ''}';
   final name = text(data['name']).toLowerCase();
-  final t = '$name ${(data['traits'] as List?)?.join(' ') ?? ''} ${data['school'] ?? ''}'.toLowerCase();
+  final t = '$name ${switch (data['traits']) { List l => l.join(' '), null => '', final x => '$x' }} ${data['school'] ?? ''}'.toLowerCase();
   final dmg = data['damage'];
   final dmgType = '${data['damageType'] ?? (dmg is Map ? dmg['type'] : '') ?? ''}'.toLowerCase();
 
@@ -462,23 +462,15 @@ class ActionIcon extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size,
-      child: Stack(children: [
+      // Tudo centralizado: o auxiliar fica atrás (maior e mais escuro) e o
+      // principal na frente, no mesmo centro.
+      child: Stack(alignment: Alignment.center, children: [
         Positioned.fill(
           child: Image.asset(buttonFrame(kind, divine: spec.divine),
               fit: BoxFit.fill, color: frameTint, colorBlendMode: BlendMode.modulate, filterQuality: FilterQuality.medium),
         ),
-        if (aux == null)
-          Positioned(left: size * 0.21, top: size * 0.21, child: img(spec.main, iconTint, size * 0.58))
-        else ...[
-          // Atrás: menor, mais escuro, no alto à direita.
-          Positioned(
-            left: size * 0.37,
-            top: size * 0.18,
-            child: img(aux, Color.lerp(iconTint, Colors.black, 0.42)!, size * 0.5, opacity: 0.9),
-          ),
-          // Frente: embaixo à esquerda.
-          Positioned(left: size * 0.15, top: size * 0.33, child: img(spec.main, iconTint, size * 0.56)),
-        ],
+        if (aux != null) img(aux, Color.lerp(iconTint, Colors.black, 0.55)!, size * 0.68, opacity: 0.8),
+        img(spec.main, iconTint, size * (aux == null ? 0.58 : 0.5)),
       ]),
     );
   }

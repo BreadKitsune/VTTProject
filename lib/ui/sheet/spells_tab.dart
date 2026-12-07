@@ -1,4 +1,5 @@
 import '../widgets/spell_details.dart';
+import '../widgets/cost_icons.dart';
 import '../../combat/spell_info.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -198,7 +199,6 @@ class SpellsTab extends StatelessWidget {
     final level = ((sp['level'] as num?) ?? 0).toInt();
     final details = [
       if ((sp['school'] as String?)?.isNotEmpty ?? false) sp['school'],
-      if ((sp['castingTime'] as String?)?.isNotEmpty ?? false) sp['castingTime'],
       if ((sp['range'] as String?)?.isNotEmpty ?? false) sp['range'],
       if ((sp['duration'] as String?)?.isNotEmpty ?? false) sp['duration'],
       if (sp['concentration'] == true) s.t('spell.concentration'),
@@ -241,8 +241,15 @@ class SpellsTab extends StatelessWidget {
               explanation: [s.pick(sp['description']), if (sp['higher'] != null) s.pick(sp['higher'])].join('\n\n'),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(s.pick(sp['name']), style: const TextStyle(fontWeight: FontWeight.w600)),
-                if (details.isNotEmpty)
-                  Text(details, style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+                Row(children: [
+                  // Custo em ícones (ação, ação bônus, duas ações...) no lugar do texto.
+                  CostIcons(sp['actions'] ?? sp['castingTime'] ?? sp['cost'],
+                      size: 15, style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+                  if (details.isNotEmpty)
+                    Flexible(
+                      child: Text(' $details', style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+                    ),
+                ]),
               ]),
             ),
             ),

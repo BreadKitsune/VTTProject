@@ -5,6 +5,7 @@ import '../../core/l10n.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
 import 'action_icon.dart';
+import 'cost_icons.dart';
 
 /// Pop-up com tudo sobre uma magia (segurar o clique na ficha ou na hotbar):
 /// custo, alcance, área, duração, se é ataque ou salvaguarda (e o atributo),
@@ -31,7 +32,7 @@ Future<void> showSpellDetails(BuildContext context, RulesEngine e, Map<String, d
           ]),
         );
 
-  final cost = '${sp['actions'] ?? sp['castingTime'] ?? ''}';
+  final Object? cost = sp['actions'] ?? sp['castingTime'] ?? sp['cost'];
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -56,7 +57,14 @@ Future<void> showSpellDetails(BuildContext context, RulesEngine e, Map<String, d
         width: 460,
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            row(s.t('spell.d.cost'), cost),
+            if ('${cost ?? ''}'.trim().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(children: [
+                  SizedBox(width: 120, child: Text(s.t('spell.d.cost'), style: const TextStyle(color: HubColors.textMuted, fontSize: 13))),
+                  CostIcons(cost, size: 22, style: const TextStyle(fontSize: 13)),
+                ]),
+              ),
             row(s.t('spell.d.range'), '${sp['range'] ?? ''}'),
             if (info.hasArea) row(s.t('spell.d.area'), '${info.areaFeet} ft · ${s.t('area.${info.areaType}')}'),
             row(s.t('spell.d.target'), '${sp['target'] ?? ''}'),

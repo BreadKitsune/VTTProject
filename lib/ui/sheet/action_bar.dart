@@ -16,6 +16,7 @@ import '../theme.dart';
 import '../widgets/rule_term.dart';
 import '../widgets/spell_details.dart';
 import '../widgets/action_icon.dart';
+import '../widgets/move_mode_menu.dart';
 import '../widgets/turn_clock.dart';
 import 'character_sheet.dart';
 
@@ -250,7 +251,7 @@ class _ActionBarState extends State<ActionBar> {
         final c = widget.character;
         c.actionsUsed
           ..clear()
-          ..['moveLeft'] = widget.engine.runeModel ? 0 : _speedSquares;
+          ..['moveLeft'] = widget.engine.runeModel ? 0 : _modeSquares;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) widget.onChanged();
         });
@@ -325,7 +326,7 @@ class _ActionBarState extends State<ActionBar> {
     final a = widget.engine.basicActions.where((a) => a['id'] == 'stride').firstOrNull;
     if (a == null || !_spend(a['cost'])) return;
     final c = widget.character;
-    c.actionsUsed['moveLeft'] = (c.actionsUsed['moveLeft'] ?? 0) + _speedSquares;
+    c.actionsUsed['moveLeft'] = (c.actionsUsed['moveLeft'] ?? 0) + _modeSquares;
     c.actionsUsed.remove('disengaged');
     final s = context.strings;
     _logUse(s.pick(a['name']), a['cost'], s.t('move.squares', {'n': '${c.actionsUsed['moveLeft']}'}));
@@ -430,7 +431,7 @@ class _ActionBarState extends State<ActionBar> {
               if (a['id'] == 'take_cover') c.tags.add('taking_cover');
               // Caminhar (andar é uma ação): dá o deslocamento para usar no turno.
               if (e.runeModel && a['id'] == 'stride') {
-                c.actionsUsed['moveLeft'] = (c.actionsUsed['moveLeft'] ?? 0) + _speedSquares;
+                c.actionsUsed['moveLeft'] = (c.actionsUsed['moveLeft'] ?? 0) + _modeSquares;
                 c.actionsUsed.remove('disengaged');
               }
               // Desengajar (5e) / Passo (1 casa, PF2e/SF2e): sair do alcance
@@ -451,13 +452,10 @@ class _ActionBarState extends State<ActionBar> {
           )),
     ];
 
-    // Movimentos (voar, nadar, escalar, cavar): trocam o deslocamento.
-    final walkSq = _speedSquares;
-    final extraMoves = characterMoveSquares(e, c, walkSq);
-    final moveNow = characterMoveMode(c);
+    // Movimentação (andar, voar, nadar, escalar, cavar): um botão só, que
+    // troca o modo como ação livre.
     final moveSlots = [
-      if (extraMoves.isNotEmpty) _hk('move:walk', s.t('move.mode.walk'), _moveSlot(context, 'walk', walkSq, moveNow, extraMoves)),
-      for (final m in extraMoves.keys) _hk('move:$m', s.t('move.mode.$m'), _moveSlot(context, m, extraMoves[m]!, moveNow, extraMoves)),
+      if (_moveSquares.length > 1) _hk('move', s.t('move.modes'), _moveSlot(context)),
     ];
 
     // Ataques: mão principal e secundária (sem arma, ataque desarmado).
@@ -865,6 +863,7 @@ class _ActionBarState extends State<ActionBar> {
           ActionIcon(spec: iconFor(f, kind: ActionKind.classAction), kind: ActionKind.classAction, size: 40),
           const SizedBox(width: 10),
           Expanded(child: Text(name)),
+          if (cost != null) costIcon(),
         ]),
         content: SizedBox(
           width: 440,
@@ -902,7 +901,7 @@ class _ActionBarState extends State<ActionBar> {
                 use();
               },
               icon: cost == null ? const Icon(Icons.play_arrow) : costIcon(),
-              label: Text(cost == null ? s.t('feat.activate') : '${s.t('feat.use')} · ${costLabel(s, e, cost)}'),
+              label: Text(s.t(cost == null ? 'feat.activate' : 'feat.use')),
             ),
         ],
       ),
@@ -978,52 +977,58 @@ class _ActionBarState extends State<ActionBar> {
     item['usesSpent'] = spent;
   }
 
-  /// Atalho de um modo de movimento. Não gasta ações: troca o deslocamento
-  /// que resta pelo do modo (ver movement_modes.dart).
-  Widget _moveSlot(BuildContext context, String mode, int squares, String? now, Map<String, int> extra) {
+  /// Deslocamento de cada modo da ficha em casas (sempre com 'walk').
+  Map<String, int> get _moveSquares =>
+      {'walk': _speedSquares, ...characterMoveSquares(widget.engine, widget.character, _speedSquares)};
+
+  /// Deslocamento do modo atual em casas.
+  int get _modeSquares => _moveSquares[characterMoveMode(widget.character) ?? 'walk'] ?? _speedSquares;
+
+  /// Botão "Movimentação": escolhe o modo (ação livre). Cada modo tem o
+  /// próprio limite por turno (ver movement_modes.dart).
+  Widget _moveSlot(BuildContext context) {
     final s = context.strings;
     final e = widget.engine;
     final c = widget.character;
-    final active = (now ?? 'walk') == mode;
-    final name = s.t('move.mode.$mode');
-    return _Slot(
-      spec: ActionIconSpec(moveModeIcons[mode]!),
-      kind: ActionKind.basic,
-      label: name,
-      value: active ? '✓' : '$squares',
-      hot: active,
-      tooltip: '$name · ${s.t('move.squares', {'n': '$squares'})}\n${s.t('move.modeTip')}',
-      onTap: () {
-        final target = active && mode != 'walk' ? 'walk' : mode;
-        if (target == (now ?? 'walk')) return;
-        final messenger = ScaffoldMessenger.maybeOf(context);
-        if (!(widget.canChangeMove?.call(target == 'walk' ? null : target) ?? true)) {
-          messenger?.showSnackBar(SnackBar(content: Text(s.t('move.cantLand'))));
-          return;
-        }
-        if (widget.mode != TableMode.exploration) {
-          if (!widget.myTurn) {
-            messenger?.showSnackBar(SnackBar(content: Text(s.t('turn.notYours'))));
+    final squares = _moveSquares;
+    final now = characterMoveMode(c) ?? 'walk';
+    final turn = widget.mode != TableMode.exploration;
+    return Builder(builder: (context) {
+      return _Slot(
+        spec: ActionIconSpec(moveModeIcons[now]!),
+        kind: ActionKind.basic,
+        label: s.t('move.modes'),
+        value: s.t('move.mode.$now'),
+        cost: 'free',
+        runeModel: e.runeModel,
+        tooltip: '${s.t('move.modes')} · ${s.t('move.mode.$now')}\n${s.t('move.modeTip')}',
+        onTap: () async {
+          final target = await pickMoveMode(context, squares: squares, current: now, left: turn
+              ? {
+                  for (final m in squares.keys)
+                    m: moveLeftIn(c.actionsUsed, mode: m, current: now, full: squares[m]!, paizo: e.runeModel),
+                }
+              : null);
+          if (target == null || target == now || !context.mounted) return;
+          final messenger = ScaffoldMessenger.maybeOf(context);
+          if (!(widget.canChangeMove?.call(target == 'walk' ? null : target) ?? true)) {
+            messenger?.showSnackBar(SnackBar(content: Text(s.t('move.cantLand'))));
             return;
           }
-          final walk = _speedSquares;
-          final from = now == null ? walk : (extra[now] ?? walk);
-          final to = target == 'walk' ? walk : (extra[target] ?? walk);
-          final left = c.actionsUsed['moveLeft'] ?? 0;
-          final next = switchedMove(paizo: e.runeModel, left: left, fromSquares: from, toSquares: to);
-          if (next == null) {
-            // PF2e/SF2e sem movimento sobrando: o modo funciona como um Caminhar.
-            if (!_spend(1)) return;
-            c.actionsUsed['moveLeft'] = to;
-          } else {
-            c.actionsUsed['moveLeft'] = next;
+          if (turn) {
+            if (!widget.myTurn) {
+              messenger?.showSnackBar(SnackBar(content: Text(s.t('turn.notYours'))));
+              return;
+            }
+            widget.onBeforeAction?.call();
+            switchMovePool(c.actionsUsed, from: now, to: target, toFull: squares[target]!, paizo: e.runeModel);
           }
-        }
-        setCharacterMoveMode(c, target);
-        _logUse(s.t('move.mode.$target'), null, s.t('move.modeTip'));
-        widget.onChanged();
-      },
-    );
+          setCharacterMoveMode(c, target);
+          _logUse(s.t('move.mode.$target'), 'free', s.t('move.modeTip'));
+          widget.onChanged();
+        },
+      );
+    });
   }
 
   /// Atalho de ataque com arma. [offHandFollow]: 5e, arma da mão secundária

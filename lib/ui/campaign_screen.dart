@@ -1308,7 +1308,27 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
 
   /// Turnos/combate: equipar ou desequipar gasta uma ação (todos os sistemas).
-  bool _spendEquip(Character c) {
+  bool _spendEquip(Character c) => _spendAction(c, 'hands.equipCost');
+
+  /// Arremessar um item: gasta uma ação, mira e rola o ataque. O item some
+  /// ([consume]) acertando ou não; cancelar a mira devolve a ação.
+  void _throwItem(Character c, Attack atk, String label, VoidCallback consume) {
+    final before = Map.of(c.actionsUsed);
+    if (!_spendAction(c)) return;
+    _changed();
+    _attackWithTarget(c, atk, label, () {
+      c.actionsUsed
+        ..clear()
+        ..addAll(before);
+      _changed();
+    }, () {
+      consume();
+      _changed();
+    });
+  }
+
+  /// Gasta uma ação em turnos/combate (fora da vez ou sem ações: false).
+  bool _spendAction(Character c, [String? note]) {
     if (_mode == TableMode.exploration || _tokenOf(c) == null) return true;
     final s = context.strings;
     void say(String key) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.t(key))));
@@ -1327,7 +1347,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       return false;
     }
     c.actionsUsed['action'] = used + 1;
-    say('hands.equipCost');
+    if (note != null) say(note);
     return true;
   }
 
@@ -2433,6 +2453,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     CampaignItems.library = _itemLibrary;
     CampaignItems.onChanged = _changed;
     InventoryGrid.spendEquip = _spendEquip;
+    InventoryGrid.throwItem = _throwItem;
     final t = _lastSaved;
     final savedLabel = t == null ? '' : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
     final c = _selected;

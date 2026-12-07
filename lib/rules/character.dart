@@ -142,7 +142,7 @@ class Character {
 
   /// Itens equipados em algum espaço.
   Iterable<Map<String, dynamic>> get equippedItems =>
-      equipped.values.map(item).whereType<Map<String, dynamic>>();
+      equipped.values.toSet().map(item).whereType<Map<String, dynamic>>();
 
   ActiveCondition? condition(String id) =>
       conditions.where((c) => c.id == id).firstOrNull;

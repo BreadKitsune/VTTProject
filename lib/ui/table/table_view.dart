@@ -967,6 +967,16 @@ class _TableViewState extends State<TableView> {
     return '${m == m.roundToDouble() ? m.toInt() : m.toStringAsFixed(1).replaceAll('.', ',')} m';
   }
 
+  /// Deslocamento do modo atual do token (andar, voar...) em casas.
+  int? _modeSquares(MapToken t) {
+    final walk = _speedSquares(t);
+    final mode = _moveMode(t);
+    if (walk == null || mode == null) return walk;
+    final c = _characterOf(t);
+    final extra = c != null ? characterMoveSquares(widget.engine, c, walk) : creatureMoveSquares(t.creature ?? const {}, walk);
+    return extra[mode] ?? walk;
+  }
+
   int? _speedSquares(MapToken t) {
     final c = _characterOf(t);
     if (c == null) {
@@ -1133,7 +1143,7 @@ class _TableViewState extends State<TableView> {
       c.actionsUsed.clear(); // começa o turno com todas as ações
       // Movimento do turno: na 5e já vem o deslocamento inteiro; no PF2e/SF2e
       // andar é uma ação (Caminhar), que dá o deslocamento ao ser usada.
-      c.actionsUsed['moveLeft'] = widget.engine.runeModel ? 0 : (_speedSquares(t) ?? 0);
+      c.actionsUsed['moveLeft'] = widget.engine.runeModel ? 0 : (_modeSquares(t) ?? 0);
       widget.onSelectCharacter(c.id);
     }
   }
@@ -1159,7 +1169,7 @@ class _TableViewState extends State<TableView> {
         };
         continue;
       }
-      t.creature!['actionsUsed'] = <String, dynamic>{'moveLeft': widget.engine.runeModel ? 0 : (_speedSquares(t) ?? 6)};
+      t.creature!['actionsUsed'] = <String, dynamic>{'moveLeft': widget.engine.runeModel ? 0 : (_modeSquares(t) ?? 6)};
     }
   }
 

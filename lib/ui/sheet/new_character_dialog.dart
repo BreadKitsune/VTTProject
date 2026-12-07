@@ -1016,8 +1016,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
     if (weapons.isNotEmpty) {
       final w = weapons.first;
       e.equip(c, 'mainHand', '${w['id']}');
-      final twoHands = '${e.weaponBase(w['baseId'])?['hands'] ?? ''}' == '2' ||
-          ((e.weaponBase(w['baseId'])?['traits'] as List?) ?? const []).any((t) => '$t'.toLowerCase().contains('two-hand'));
+      final twoHands = e.weaponHands(e.weaponBase(w['baseId'])) >= 2;
       final shield = c.inventory.where((i) => i['kind'] == 'shield' && off != null && e.canEquip(off, i)).firstOrNull;
       if (shield != null && !twoHands) e.equip(c, 'offHand', '${shield['id']}');
     }

@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../combat/feature_effects.dart';
+import '../../games/translations.dart';
 import '../../core/l10n.dart';
 import '../theme.dart';
+import '../widgets/cost_icons.dart';
 import '../widgets/hub_widgets.dart';
 import 'character_sheet.dart';
 import 'proficiency_view.dart';
@@ -35,7 +38,11 @@ class ClassFeaturesTab extends StatelessWidget {
             child: ExpansionTile(
               dense: true,
               leading: const Icon(Icons.stars, color: HubColors.gold),
-              title: Text(s.featName(f)),
+              title: Row(children: [
+                Flexible(child: Text(s.featName(f))),
+                const SizedBox(width: 8),
+                CostIcons(f['actions'], fallback: false),
+              ]),
               subtitle: Text(
                 '${s.t('lvl.feat.${f['type'] ?? 'any'}')} · ${s.t('sheet.level', {'n': '${f['level'] ?? '?'}'})}',
                 style: const TextStyle(fontSize: 11),
@@ -202,7 +209,12 @@ class _ClassCard extends StatelessWidget {
                 backgroundColor: HubColors.goldDeep,
                 child: Text('${f['level']}', style: const TextStyle(fontSize: 11, color: Colors.black)),
               ),
-              title: Text(s.pick(f['name'])),
+              title: Row(children: [
+                Flexible(child: Text(s.pick(f['name']))),
+                const SizedBox(width: 8),
+                // Custo (ação, ação bônus, reação...) em ícone, lido do texto.
+                CostIcons(featureCost(f, originalText(f['description']), paizo: e.runeModel), fallback: false),
+              ]),
               childrenPadding: const EdgeInsets.only(left: 40, bottom: 8),
               children: [
                 Align(

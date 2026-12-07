@@ -4,11 +4,11 @@ import '../table/table_map.dart';
 
 /// Modos de movimento além de andar: voar, nadar, escalar e cavar.
 ///
-/// Cada modo que a criatura tem vira uma ação na hotbar. Ela não gasta ações
-/// do turno: troca o deslocamento que resta pelo do modo (regra da 5e: o que
-/// já foi andado sai do novo deslocamento). No PF2e/SF2e, onde o movimento
-/// vem das ações, trocar com movimento sobrando é grátis (proporcional); sem
-/// movimento, o modo funciona como um Caminhar com aquele deslocamento.
+/// Cada modo tem o próprio limite por turno, e trocar de modo é uma ação
+/// livre (botão "Movimentação" da hotbar): o que resta do modo atual fica
+/// guardado e o novo modo usa o que sobrou dele neste turno. Na 5e cada modo
+/// começa o turno com o deslocamento inteiro; no PF2e/SF2e o movimento vem do
+/// Caminhar, que dá o deslocamento do modo atual.
 ///
 /// No mapa: voar passa por cima do relevo, de abismos e do que é
 /// intransitável em terra e não paga terreno difícil; escalar e cavar
@@ -168,15 +168,22 @@ Map<String, int> creatureMoveSquares(Map<String, dynamic> cr, int walkSquares) {
   };
 }
 
-/// Movimento que resta ao trocar de modo. Null = no PF2e/SF2e sem
-/// movimento sobrando (o modo vira um Caminhar e custa 1 ação).
-int? switchedMove({required bool paizo, required int left, required int fromSquares, required int toSquares}) {
-  if (!paizo) {
-    final used = fromSquares - left;
-    final next = toSquares - used;
-    return next < 0 ? 0 : next;
-  }
-  if (left <= 0) return null;
-  if (fromSquares <= 0) return toSquares;
-  return (left * toSquares / fromSquares).floor();
+/// Chave do que resta de um modo que não é o atual ('moveLeft' é o atual).
+String movePoolKey(String mode) => 'moveLeft:$mode';
+
+/// Movimento que resta no modo [mode] neste turno. Modo nunca usado: na 5e
+/// o deslocamento inteiro dele ([full]); no PF2e/SF2e, 0 (vem do Caminhar).
+int moveLeftIn(Map used, {required String mode, required String current, required int full, required bool paizo}) {
+  final v = mode == current ? used['moveLeft'] : (used[movePoolKey(mode)] ?? (paizo ? 0 : full));
+  return v is num ? v.toInt() : 0;
+}
+
+/// Troca o modo (ação livre): guarda o que resta de [from] e carrega o que
+/// resta de [to]. Assim trocar de modo nunca devolve movimento já andado.
+void switchMovePool(Map used, {required String from, required String to, required int toFull, required bool paizo}) {
+  if (from == to) return;
+  final left = moveLeftIn(used, mode: to, current: from, full: toFull, paizo: paizo);
+  used[movePoolKey(from)] = (used['moveLeft'] as num?)?.toInt() ?? 0;
+  used.remove(movePoolKey(to));
+  used['moveLeft'] = left;
 }

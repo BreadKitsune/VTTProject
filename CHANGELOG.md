@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.8.1.0
+
+### Principais adições
+- **Menu do item no inventário:** um clique num item abre as ações possíveis: Consumir (se der), Equipar, Arremessar, Descartar, Descrição e Voltar. O mestre também tem "Adicionar mais ao stack" (itens que empilham) e "Remover do inventário".
+  - **Arremessar** custa 1 ação: fecha a ficha, mira no mapa e faz um ataque a distância com Força. Acertando, causa o dano do item (o da arma, ou 1d4 improvisado). O item é gasto acertando ou não; cancelar a mira devolve a ação.
+- **Botão "Movimentação" na hotbar:** um botão só abre a lista de modos (andar, voar, nadar, escalar, cavar) com o que resta de cada um. Trocar de modo é uma **ação livre**.
+- **Ícones de custo nas magias e habilidades:** ação, ação bônus, duas e três ações, reação e ação livre aparecem como ícones no lugar do texto ("Duas ações"), na ficha de magias, nos detalhes da magia, nas habilidades de classe, nos talentos e no level-up.
+
+### Correções
+- **Movimento infinito ao trocar de modo:** cada modo de movimento agora tem o seu próprio limite por turno. Voltar a um modo usa o que sobrou dele, em vez de reiniciar.
+- **Itens de duas mãos** aparecem nas duas mãos. Desequipar (ou trocar o item de uma das mãos) devolve um item só para a mochila.
+- **Itens equipáveis não empilham mais:** armas, armaduras, escudos, anéis e afins ficam cada um na sua casa. Pilhas antigas são separadas sozinhas.
+- Só o mestre aumenta a quantidade de uma pilha.
+
 ## 1.8.0.0
 
 ### Principais adições

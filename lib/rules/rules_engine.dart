@@ -1021,8 +1021,8 @@ class RulesEngine {
 
   /// Armas equipadas nas mãos.
   List<Map<String, dynamic>> equippedWeapons(Character c) => [
-        for (final slot in const ['mainHand', 'offHand'])
-          if (c.item(c.equipped[slot]) case final i?
+        for (final id in {for (final slot in handSlots) c.equipped[slot]})
+          if (c.item(id) case final i?
               when i['kind'] == 'weapon' && weaponBase(i['baseId']) != null)
             i,
       ];
@@ -1093,15 +1093,7 @@ class RulesEngine {
     final magic = magicBonus(item);
 
     final parts = <Part>[Part(attr, modifier(c, attr))];
-    final int prof;
-    if (runeModel) {
-      final key = '${base['category']}Rank';
-      final def = inputs.where((i) => i['id'] == key).firstOrNull;
-      final rank = (c.inputs[key] ?? def?['default'] ?? 0).toInt();
-      prof = profFor(c, rank);
-    } else {
-      prof = weaponProficient(c, base) ? profBonus(c) : 0;
-    }
+    final prof = _weaponProf(c, base);
     if (prof != 0) parts.add(Part('prof', prof));
     if (magic != 0) parts.add(Part('item', magic));
     if (runeModel && strike > 0) {
@@ -1150,6 +1142,41 @@ class RulesEngine {
       extraDamage: extra,
       onHit: ((item['onHit'] as List?) ?? const []).whereType<Map>().toList(),
       traits: traits,
+    );
+  }
+
+  /// Bônus de proficiência com a arma: grau da categoria (Paizo) ou
+  /// proficiência da classe (5e).
+  int _weaponProf(Character c, Map<String, dynamic> base) {
+    if (!runeModel) return weaponProficient(c, base) ? profBonus(c) : 0;
+    final key = '${base['category']}Rank';
+    final def = inputs.where((i) => i['id'] == key).firstOrNull;
+    return profFor(c, (c.inputs[key] ?? def?['default'] ?? 0).toInt());
+  }
+
+  /// Arremessar um item da mochila: ataque a distância com Força (+
+  /// proficiência e bônus mágico, se for arma). Dano: o da arma, o `damage`
+  /// do item ou 1d4 (improvisado), + Força. Alcance: o da arma ou 6 m (5e) /
+  /// 3 m (Paizo).
+  Attack throwAttack(Character c, Map<String, dynamic> item) {
+    final wb = item['kind'] == 'weapon' ? weaponBase(item['baseId']) : null;
+    final str = modifier(c, 'str');
+    final magic = wb == null ? 0 : magicBonus(item);
+    final parts = <Part>[Part('str', str)];
+    final prof = wb == null ? 0 : _weaponProf(c, wb);
+    if (prof != 0) parts.add(Part('prof', prof));
+    if (magic != 0) parts.add(Part('item', magic));
+    final dice = '${wb?['damage'] ?? item['damage'] ?? '1d4'}';
+    final mod = str + (runeModel ? 0 : magic);
+    return Attack(
+      item: item,
+      base: {...?wb, 'ranged': true, 'range': wb?['range'] ?? (runeModel ? 3 : 6)},
+      line: _withConditions(c, parts, RollKind.attack, 'str'),
+      damage: mod == 0 ? dice : (mod > 0 ? '$dice+$mod' : '$dice$mod'),
+      damageType: '${wb?['damageType'] ?? item['damageType'] ?? 'bludgeoning'}',
+      extraDamage: const [],
+      onHit: const [],
+      traits: wb == null ? const [] : weaponTraits(item),
     );
   }
 
@@ -1213,6 +1240,28 @@ class RulesEngine {
     return itemTags(item).any(accepts.contains);
   }
 
+  /// Cabe em algum espaço de equipamento (arma, armadura, anel...).
+  bool isEquippable(Map<String, dynamic> item) => equipmentSlots.any((s) => canEquip(s, item));
+
+  /// Item que pode ser equipado nunca fica empilhado: cada unidade vai para
+  /// a sua casa. Devolve true se separou algum.
+  bool splitEquippableStacks(Character c) {
+    var changed = false;
+    for (final item in [...c.inventory]) {
+      final qty = (item['qty'] as num?)?.toInt() ?? 1;
+      if (qty <= 1 || !isEquippable(item)) continue;
+      item.remove('qty');
+      final at = c.inventory.indexOf(item);
+      final copies = [
+        for (var n = 1; n < qty; n++)
+          {...item, 'id': Character.newId(), if (item['gift'] != null) 'gift': Character.newId()}..remove('cell'),
+      ];
+      c.inventory.insertAll(at + 1, copies);
+      changed = true;
+    }
+    return changed;
+  }
+
   /// Modelos de item prontos do sistema (`itemTemplates` no JSON).
   List<Map<String, dynamic>> get itemTemplates => system.listOf('itemTemplates');
 
@@ -1254,8 +1303,7 @@ class RulesEngine {
   /// Mãos ocupadas pelos itens empunhados (sem contar [except]).
   int handsUsed(Character c, {String? except}) {
     var n = 0;
-    for (final s in handSlots) {
-      final id = c.equipped[s];
+    for (final id in {for (final s in handSlots) c.equipped[s]}) {
       if (id == null || id == except) continue;
       n += itemHands(c.item(id));
     }
@@ -1269,9 +1317,10 @@ class RulesEngine {
     if (!handSlots.contains(slotId)) return null;
     final replaced = c.equipped[slotId];
     var used = 0;
+    final seen = <String>{};
     for (final s in handSlots) {
       final id = c.equipped[s];
-      if (id == null || s == slotId || id == item['id'] || id == replaced) continue;
+      if (id == null || s == slotId || id == item['id'] || id == replaced || !seen.add(id)) continue;
       used += itemHands(c.item(id));
     }
     if (c.shield && shieldItemOf(c) == null) used += 1;
@@ -1291,12 +1340,23 @@ class RulesEngine {
   }
 
   /// Equipa [itemId] em [slotId] (tirando-o de outro espaço, se estava).
+  /// Item de duas mãos ocupa as duas mãos (com até 2 braços); tirá-lo de uma
+  /// mão o tira das duas, e volta um item só para a mochila.
   void equip(Character c, String slotId, String? itemId) {
+    final replaced = c.equipped[slotId];
     c.equipped.removeWhere((_, v) => v == itemId);
+    if (replaced != null && replaced != itemId) c.equipped.removeWhere((_, v) => v == replaced);
     if (itemId == null) {
       c.equipped.remove(slotId);
-    } else {
-      c.equipped[slotId] = itemId;
+      return;
+    }
+    c.equipped[slotId] = itemId;
+    if (handSlots.contains(slotId) && itemHands(c.item(itemId)) >= 2 && armsOf(c) <= 2) {
+      for (final s in handSlots) {
+        final other = c.equipped[s];
+        if (other != null && other != itemId) c.equipped.removeWhere((_, v) => v == other);
+        c.equipped[s] = itemId;
+      }
     }
   }
 

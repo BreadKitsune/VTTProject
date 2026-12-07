@@ -8,6 +8,7 @@ import '../../table/table_map.dart';
 import '../bestiary_panel.dart';
 import '../theme.dart';
 import '../widgets/action_icon.dart';
+import '../widgets/move_mode_menu.dart';
 import 'character_sheet.dart' show signed;
 
 /// Hotbar do mestre para um token de criatura do compêndio: ataques (com a
@@ -100,6 +101,9 @@ class CreatureBar extends StatelessWidget {
         .whereType<Map>()
         .where((a) => a['perTurn'] != null && a['id'] != 'map')
         .toList();
+    // Deslocamento de cada modo (andar, voar...) em casas e o modo atual.
+    final moveSquares = {'walk': speedSquares, ...creatureMoveSquares(cr, speedSquares)};
+    final now = cr['moveMode'] is String && moveSquares.containsKey(cr['moveMode']) ? cr['moveMode'] as String : 'walk';
 
     Widget slot(ActionIconSpec spec, ActionKind kind, String label, String tip, VoidCallback onTap,
             {String? value, bool hot = false}) =>
@@ -199,7 +203,7 @@ class CreatureBar extends StatelessWidget {
             s.pick(a['description']), () {
           if (!_spend(context, a['cost'])) return;
           if (paizo && a['id'] == 'stride') {
-            _used['moveLeft'] = ((_used['moveLeft'] as num?) ?? 0).toInt() + speedSquares;
+            _used['moveLeft'] = ((_used['moveLeft'] as num?) ?? 0).toInt() + (moveSquares[now] ?? speedSquares);
             _used.remove('disengaged');
           }
           // Desengajar (5e) / Passo (1 casa, PF2e/SF2e): sair do alcance não
@@ -214,39 +218,32 @@ class CreatureBar extends StatelessWidget {
         }),
     ];
 
-    // Movimentos da criatura (voar, nadar, escalar, cavar).
-    final extra = creatureMoveSquares(cr, speedSquares);
-    final now = cr['moveMode'] is String ? cr['moveMode'] as String : null;
+    // Movimentação da criatura: um botão que troca o modo (ação livre).
     final moveSlots = [
-      for (final m in [if (extra.isNotEmpty) 'walk', ...extra.keys])
+      if (moveSquares.length > 1)
         Builder(builder: (context) {
-          final sq = m == 'walk' ? speedSquares : extra[m]!;
-          final active = (now ?? 'walk') == m;
-          final label = s.t('move.mode.$m');
-          return slot(ActionIconSpec(moveModeIcons[m]!), ActionKind.basic, label,
-              '$label · ${s.t('move.squares', {'n': '$sq'})}\n${s.t('move.modeTip')}', () {
-            final target = active && m != 'walk' ? 'walk' : m;
-            if (target == (now ?? 'walk')) return;
+          final label = s.t('move.modes');
+          return slot(ActionIconSpec(moveModeIcons[now]!), ActionKind.basic, label,
+              '$label · ${s.t('move.mode.$now')}\n${s.t('move.modeTip')}', () async {
+            final turn = mode != TableMode.exploration;
+            final target = await pickMoveMode(context, squares: moveSquares, current: now, left: turn
+                ? {
+                    for (final m in moveSquares.keys)
+                      m: moveLeftIn(_used, mode: m, current: now, full: moveSquares[m]!, paizo: paizo),
+                  }
+                : null);
+            if (target == null || target == now || !context.mounted) return;
             if (!(canChangeMove?.call(target == 'walk' ? null : target) ?? true)) {
               ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.t('move.cantLand'))));
               return;
             }
-            if (mode != TableMode.exploration) {
+            if (turn) {
               if (!myTurn) {
                 ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.t('turn.notYours'))));
                 return;
               }
-              final from = now == null ? speedSquares : (extra[now] ?? speedSquares);
-              final to = target == 'walk' ? speedSquares : (extra[target] ?? speedSquares);
-              final left = ((_used['moveLeft'] as num?) ?? 0).toInt();
-              final next = switchedMove(paizo: paizo, left: left, fromSquares: from, toSquares: to);
-              if (next == null) {
-                if (!_spend(context, 1)) return;
-                _used['moveLeft'] = to;
-              } else {
-                onBeforeAction?.call();
-                _used['moveLeft'] = next;
-              }
+              onBeforeAction?.call();
+              switchMovePool(_used, from: now, to: target, toFull: moveSquares[target]!, paizo: paizo);
             }
             if (target == 'walk') {
               cr.remove('moveMode');
@@ -255,7 +252,7 @@ class CreatureBar extends StatelessWidget {
             }
             onLog({'label': '$name · ${s.t('move.mode.$target')}', 'expr': '', 'total': '⚡', 'detail': s.t('move.modeTip')});
             onChanged();
-          }, value: active ? '✓' : '$sq', hot: active);
+          }, value: s.t('move.mode.$now'), hot: now != 'walk');
         }),
     ];
 

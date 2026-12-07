@@ -8,6 +8,7 @@ import '../../core/l10n.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
+import '../widgets/cost_icons.dart';
 import '../widgets/hub_widgets.dart';
 import 'character_sheet.dart' show signed;
 
@@ -621,7 +622,11 @@ class _FeatPickerState extends State<_FeatPicker> {
                       return Card(
                         child: ListTile(
                           enabled: !has,
-                          title: Text('${s.featName(f)}  ${f['actions'] ?? ''}'.trim()),
+                          title: Row(children: [
+                            Flexible(child: Text(s.featName(f))),
+                            const SizedBox(width: 8),
+                            CostIcons(f['actions'], fallback: false),
+                          ]),
                           subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text(
                               '${s.t('lvl.featLevel', {'n': '${f['level']}'})} · ${((f['traits'] as List?) ?? const []).join(', ')}',
@@ -638,6 +643,7 @@ class _FeatPickerState extends State<_FeatPicker> {
                                 if (f['namePt'] != null) 'namePt': f['namePt'],
                                 'summary': f['summary'],
                                 'traits': f['traits'],
+                                if ('${f['actions'] ?? ''}'.isNotEmpty) 'actions': f['actions'],
                               }),
                         ),
                       );

@@ -2,7 +2,7 @@
 
 Hub bizarro de Tabuleiros Virtuais de Augusto: um VTT em Flutter para RPGs (D&D 5e, Pathfinder 2e, Starfinder 2e) e, depois, wargames. Este arquivo resume o que já está pronto, as decisões de design do José e o que está pendente. Ele é atualizado a cada mudança relevante.
 
-Versão atual: **1.8.0.0** (ainda não publicada; a 1.7.0.0 também não foi publicada). A última release publicada no GitHub é a 1.6.2.0.
+Versão atual: **1.8.1.0** (em teste, não publicada). Os comandos de publicação da 1.8.0.0 foram entregues ao José em 2026-12-06.
 
 ## Funcionalidades prontas
 
@@ -21,6 +21,8 @@ Versão atual: **1.8.0.0** (ainda não publicada; a 1.7.0.0 também não foi pub
 - Criação e level-up em etapas obrigatórias e em ordem (classe, habilidades, subclasse, talentos, aumentos, magias novas). `RulesEngine.spellsOnLevelUp` define quantas magias o conjurador aprende por nível.
 - Ficha de magias mostra preparo/espontâneo por classe (`castingStyle`) e o limite de preparadas (`preparedLimit`); fora da exploração as preparadas ficam travadas.
 - Inventário em grade com espaços (cabeça, capa, mãos, pés...) e tags.
+- Menu do item com um clique (`_cellMenu` em `inventory_grid.dart`): consumir, equipar, arremessar (`RulesEngine.throwAttack` + `InventoryGrid.throwItem`, 1 ação, FOR, item gasto sempre), descartar, descrição e voltar; mestre: adicionar ao stack e remover.
+- Equipáveis nunca empilham (`splitEquippableStacks`); duas mãos ocupa `mainHand` e `offHand` com o mesmo id (com até 2 braços) e desequipar devolve um item.
 - O mestre cria itens customizados (runas, +X, efeitos ao acertar) e itens de leitura (notas, cartas, livros).
 - Pop-up "Você recebeu X" quando o mestre dá um item.
 
@@ -53,7 +55,8 @@ Versão atual: **1.8.0.0** (ainda não publicada; a 1.7.0.0 também não foi pub
 - Ataque com alvo e chance de acerto, linha de visão, magias com área, flanqueio, MAP automático, esconder-se, ataque surpresa e desfazer.
 - Hotbar estilo BG3 com ícones (assets/icons: actions/ 142, spells/ 138, frames/, cost/). Ícone principal na frente e auxiliar atrás, combinados por palavras-chave em `action_icon.dart` (`icon`/`auxIcon` no JSON vencem). Moldura pelo tipo (quadrada ação, redonda magia, hexagonal classe, divina dourada). Cor do ícone: magias pelo dano (`damageColor`), ações pelo efeito (`effectColors`).
 - Abas da hotbar: Padrão, Ataques, Classe, Magias e **Custom** (atalhos salvos em `Character.hotbar`; arrastar no PC, + para escolher, botão direito/segurar remove).
-- Modos de movimento (`movement_modes.dart`): voar/nadar/escalar/cavar na hotbar, trocam o deslocamento sem gastar ações (Paizo sem movimento: custa 1 ação).
+- Modos de movimento (`movement_modes.dart`): um botão "Movimentação" na hotbar (`move_mode_menu.dart`). Trocar é ação livre; cada modo guarda o seu limite por turno em `actionsUsed['moveLeft:<modo>']` (`switchMovePool`). 5e: modo ainda não usado começa cheio; Paizo: começa em 0 e Caminhar dá o deslocamento do modo atual.
+- Custos de magias e habilidades em ícones (`cost_icons.dart`, `costKinds`).
 - Ataque de oportunidade por gatilho (sair do alcance sem Desengajar/Passo). PF2e/SF2e: só com Golpe Reativo/Ataque de Oportunidade. Pedido para jogador remoto vai em `campaign['reactions']`; de jogador para o mestre, `provoke` nas ações de combate.
 - Mãos: duas mãos bloqueia escudo, versátil/duas mãos muda o dano, braços extras (`arms` na ancestralidade), 5e mão secundária encadeia ataque bônus, equipar em turnos/combate custa 1 ação.
 - Mestre arrasta valor da barra de dados para token (Danificar/Curar).
@@ -95,7 +98,10 @@ Versão atual: **1.8.0.0** (ainda não publicada; a 1.7.0.0 também não foi pub
 - Régua: no computador, clicar e arrastar mede (ao soltar some) e um clique sem arrastar faz o ping; com Alt, o mesmo. No celular, toque A e toque B mede; dois toques no mesmo ponto fazem o ping. Alt segurado liga a régua. O mestre só vê seta de ping para fora da tela. A régua só mede (José). PF2e/SF2e: Caminhar sai do clique no contador de movimento da hotbar.
 - **Fora da tela não desenha nem anima** (o José pediu): `view_cull.dart` (`TableViewport` = retângulo visível; `GatedTick` = batida que só corre com algo animado à vista). Líquidos e fundo de espaço usam isso; tokens fora da vista (com folga de 160 px) não são montados. O `ClockTick` para com a janela minimizada. A imagem do chão (TablePainter) continua inteira em cache, porque refazê-la a cada arrasto custaria mais.
 - **Ícones (1.8):** sem diferença entre principal e auxiliar; combinar dois quando um não basta (ex.: Ataque Furtivo = ataque + esconder-se). Magias coloridas pelo tipo de dano principal; ações coloridas pelo efeito (vermelho ataque, azul recuperação...).
-- **Movimentos especiais são ações que gastam movimento**, não ações do turno.
+- **Movimentos especiais são ações que gastam movimento**, não ações do turno. Trocar de modo é ação livre e cada modo tem o seu limite por turno (José, 1.8.1).
+- **Inventário (José, 1.8.1):** equipáveis nunca empilham; duas mãos aparece nas duas mãos e desequipar devolve um item; clique abre menu do item; arremessar custa 1 ação, ataque à distância com FOR, dano do item, item sempre gasto.
+- Custos de ação aparecem como ícones, não por extenso.
+- Interpretações minhas (confirmar): Descartar tira a pilha inteira (com confirmação; o "−" do cartão tira uma unidade); arremesso improvisado = 1d4 + FOR, alcance 6 m (5e) / 3 m (Paizo); só o mestre aumenta pilhas.
 - **Habilidades:** formato "Nome, Passiva/Ativa/Reação/Extra, Condição, Efeito". Passivas mostram pop-up do que ativou e do que fez. RP só precisa de nome e descrição; vantagem em teste específico = RP. Reações só por gatilho.
 - "Passada" do PF2e/SF2e se chama **Caminhar**.
 - Interpretações minhas (confirmar): 2º ataque automático da 5e só com arma corpo a corpo na secundária; o ataque de oportunidade é resolvido logo depois do passo (o token já saiu).

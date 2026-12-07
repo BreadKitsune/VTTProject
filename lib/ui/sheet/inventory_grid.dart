@@ -9,6 +9,7 @@ import '../../rules/rules_engine.dart';
 import '../items/item_compendium.dart';
 import '../items/item_editor.dart';
 import '../theme.dart';
+import '../widgets/action_icon.dart';
 import '../widgets/rule_term.dart';
 import 'item_quick_editor.dart';
 import 'proficiency_view.dart';
@@ -35,6 +36,10 @@ class InventoryGrid extends StatefulWidget {
   /// Em turnos/combate, trocar o que está equipado gasta uma ação. A mesa
   /// define esta função: devolve false se não dá (não é a vez, sem ações).
   static bool Function(Character c)? spendEquip;
+
+  /// Arremessar um item: a mesa gasta a ação, mira e rola o ataque, e chama
+  /// [consume] quando o item sai da mão (acertando ou não).
+  static void Function(Character c, Attack attack, String label, VoidCallback consume)? throwItem;
 
   @override
   State<InventoryGrid> createState() => _InventoryGridState();
@@ -156,6 +161,8 @@ class _InventoryGridState extends State<InventoryGrid> {
     final grid = (e.inventoryCfg['grid'] as Map?) ?? const {};
     final cols = (grid['columns'] as num?)?.toInt() ?? 8;
     final minRows = (grid['rows'] as num?)?.toInt() ?? 5;
+    // Equipáveis nunca empilham: separa pilhas antigas (uma casa por item).
+    if (e.splitEquippableStacks(c)) WidgetsBinding.instance.addPostFrameCallback((_) => widget.onChanged());
     final rows = ((c.inventory.length + cols) / cols).ceil().clamp(minRows, 40);
     final items = _gridItems(cols * rows);
     final load = e.carriedLoad(c);
@@ -319,7 +326,7 @@ class _InventoryGridState extends State<InventoryGrid> {
       return;
     }
     if (c.equipped.containsKey(id) && !(InventoryGrid.spendEquip?.call(c) ?? true)) return;
-    c.equipped.remove(id);
+    e.equip(c, id, null);
     if (isArmor) c.armorId = chosen.startsWith('base:') ? chosen.substring(5) : null;
     widget.onChanged();
     setState(() {});
@@ -363,8 +370,10 @@ class _InventoryGridState extends State<InventoryGrid> {
         return _draggable(
             item,
             GestureDetector(
-              onTap: () => setState(() => _selectedId = item['id'] as String),
-              onDoubleTap: () => _itemMenu(item),
+              onTap: () {
+                setState(() => _selectedId = item['id'] as String);
+                _cellMenu(context, item);
+              },
               child: box,
             ),
             s);
@@ -375,7 +384,8 @@ class _InventoryGridState extends State<InventoryGrid> {
   /// Item arrastável com dica (passar o mouse no desktop, tocar no celular).
   Widget _draggable(Map<String, dynamic> item, Widget child, AppStrings s) {
     final tooltip = Tooltip(
-      triggerMode: isMobile ? TooltipTriggerMode.tap : null,
+      // No celular o toque abre o menu do item (a descrição está nele).
+      triggerMode: isMobile ? TooltipTriggerMode.manual : null,
       waitDuration: const Duration(milliseconds: 350),
       richMessage: TextSpan(children: [
         TextSpan(text: '${item['name']}\n', style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
@@ -448,13 +458,7 @@ class _InventoryGridState extends State<InventoryGrid> {
       c.conditions.removeWhere((x) => x.id == 'wounded');
       if (had) parts.add(s.t('inv.woundsTreated'));
     } else {
-      final qty = (item['qty'] as num?)?.toInt() ?? 1;
-      if (qty <= 1) {
-        e.removeItem(c, item['id'] as String);
-        _selectedId = null;
-      } else {
-        item['qty'] = qty - 1;
-      }
+      _takeOne(item);
     }
     widget.onChanged();
     setState(() {});
@@ -462,8 +466,21 @@ class _InventoryGridState extends State<InventoryGrid> {
         ?.showSnackBar(SnackBar(content: Text('${c.name} · ${item['name']}: ${parts.join(' · ')}')));
   }
 
+  /// Tira uma unidade do item (a última some do inventário).
+  void _takeOne(Map<String, dynamic> item) {
+    final qty = (item['qty'] as num?)?.toInt() ?? 1;
+    if (qty <= 1) {
+      e.removeItem(c, item['id'] as String);
+      if (_selectedId == item['id']) _selectedId = null;
+    } else {
+      item['qty'] = qty - 1;
+    }
+  }
+
   Widget _detailCard(AppStrings s, Map<String, dynamic> item) {
     final qty = (item['qty'] as num?)?.toInt() ?? 1;
+    // Equipáveis não empilham; só o mestre aumenta a pilha.
+    final stackable = !e.isEquippable(item);
     return Card(
       margin: const EdgeInsets.only(top: 10),
       child: Padding(
@@ -491,32 +508,25 @@ class _InventoryGridState extends State<InventoryGrid> {
             ]),
           ),
           Column(children: [
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.remove, size: 16),
-                onPressed: () {
-                  if (qty <= 1) {
-                    e.removeItem(c, item['id'] as String);
-                    _selectedId = null;
-                  } else {
-                    item['qty'] = qty - 1;
-                  }
-                  widget.onChanged();
-                  setState(() {});
-                },
-              ),
-              Text('$qty'),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.add, size: 16),
-                onPressed: () {
-                  item['qty'] = qty + 1;
-                  widget.onChanged();
-                  setState(() {});
-                },
-              ),
-            ]),
+            if (stackable)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.remove, size: 16),
+                  onPressed: () {
+                    _takeOne(item);
+                    widget.onChanged();
+                    setState(() {});
+                  },
+                ),
+                Text('$qty'),
+                if (widget.isDm)
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.add, size: 16),
+                    onPressed: () => _addToStack(item, 1),
+                  ),
+              ]),
             TextButton(onPressed: () => _edit(item), child: Text(s.t('inv.edit'))),
           ]),
         ]),
@@ -609,7 +619,155 @@ class _InventoryGridState extends State<InventoryGrid> {
     );
   }
 
-  /// Duplo clique: detalhes do item e, se for consumível, "Consumir".
+  // ---------------------------------------------------------------- Menu do item
+
+  /// Um clique no item: consumir, equipar, arremessar, descartar, descrição
+  /// e voltar. O mestre também aumenta a pilha ou remove o item.
+  Future<void> _cellMenu(BuildContext context, Map<String, dynamic> item) async {
+    final s = context.strings;
+    final tool = (item['use'] as Map?)?['treatWounds'] == true;
+    final consumable = tool || e.isConsumable(item);
+    final slot = _bestSlot(item);
+    final box = context.findRenderObject() as RenderBox?;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final origin = box?.localToGlobal(Offset.zero, ancestor: overlay) ?? Offset.zero;
+    PopupMenuItem<String> entry(String value, IconData icon, String label, {Widget? trailing, Color? color}) =>
+        PopupMenuItem<String>(
+          value: value,
+          height: 38,
+          child: Row(children: [
+            Icon(icon, size: 18, color: color ?? HubColors.gold),
+            const SizedBox(width: 10),
+            Expanded(child: Text(label, style: TextStyle(color: color))),
+            ?trailing,
+          ]),
+        );
+    final chosen = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(origin & (box?.size ?? Size.zero), Offset.zero & overlay.size),
+      items: [
+        PopupMenuItem<String>(
+          enabled: false,
+          height: 30,
+          child: Text('${item['name']}', style: const TextStyle(fontWeight: FontWeight.w800, color: HubColors.gold)),
+        ),
+        if (consumable)
+          entry('consume', tool ? Icons.healing : Icons.restaurant_menu, s.t(tool ? 'inv.treatWounds' : 'inv.consume')),
+        if (slot != null)
+          entry('equip', Icons.back_hand_outlined, s.t('inv.equipIn', {'slot': s.pick(slot['name']).split(' (').first})),
+        entry('throw', Icons.sports_handball, s.t('inv.throw'),
+            trailing: const TurnResourceIcon(kind: 'action', available: true, size: 18)),
+        entry('discard', Icons.delete_outline, s.t('inv.discard')),
+        entry('describe', Icons.info_outline, s.t('inv.describe')),
+        if (widget.isDm) ...[
+          const PopupMenuDivider(),
+          if (!e.isEquippable(item)) entry('stack', Icons.add_circle_outline, s.t('inv.addStack')),
+          entry('remove', Icons.delete_forever, s.t('inv.removeItem'), color: HubColors.ember),
+        ],
+        const PopupMenuDivider(),
+        entry('back', Icons.arrow_back, s.t('inv.back'), color: HubColors.textMuted),
+      ],
+    );
+    if (!mounted) return;
+    switch (chosen) {
+      case 'consume':
+        _useItem(s, item);
+      case 'equip':
+        _equip(slot!, item);
+      case 'throw':
+        _throw(s, item);
+      case 'discard':
+        await _discard(s, item);
+      case 'describe':
+        await _itemMenu(item);
+      case 'stack':
+        await _askStack(s, item);
+      case 'remove':
+        e.removeItem(c, item['id'] as String);
+        if (_selectedId == item['id']) _selectedId = null;
+        widget.onChanged();
+        setState(() {});
+    }
+  }
+
+  /// Espaço para "Equipar": o primeiro livre que aceita o item (senão o
+  /// primeiro que aceita). Duas mãos: sempre a mão principal.
+  Map<String, dynamic>? _bestSlot(Map<String, dynamic> item) {
+    final ok = e.equipmentSlots.where((sl) => e.canEquip(sl, item)).toList();
+    if (ok.isEmpty) return null;
+    if (e.itemHands(item) >= 2) {
+      final main = ok.where((sl) => sl['id'] == RulesEngine.handSlots.first).firstOrNull;
+      if (main != null) return main;
+    }
+    return ok.where((sl) => c.equipped[sl['id']] == null).firstOrNull ?? ok.first;
+  }
+
+  /// Arremessa uma unidade: fecha a ficha para mirar no mapa; o item some
+  /// depois do ataque, acertando ou não.
+  void _throw(AppStrings s, Map<String, dynamic> item) {
+    final hook = InventoryGrid.throwItem;
+    if (hook == null) return;
+    final atk = e.throwAttack(c, item);
+    final label = s.t('inv.thrown', {'item': '${item['name']}'});
+    if (ModalRoute.of(context) is RawDialogRoute) Navigator.of(context).pop();
+    hook(c, atk, label, () {
+      _takeOne(item);
+      if (mounted) setState(() {});
+    });
+  }
+
+  Future<void> _discard(AppStrings s, Map<String, dynamic> item) async {
+    final qty = (item['qty'] as num?)?.toInt() ?? 1;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t('inv.discard')),
+        content: Text(s.t('inv.discardConfirm', {'item': qty > 1 ? '${item['name']} ×$qty' : '${item['name']}'})),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('common.cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('inv.discard'))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    e.removeItem(c, item['id'] as String);
+    if (_selectedId == item['id']) _selectedId = null;
+    widget.onChanged();
+    setState(() {});
+  }
+
+  void _addToStack(Map<String, dynamic> item, int n) {
+    item['qty'] = ((item['qty'] as num?)?.toInt() ?? 1) + n;
+    widget.onChanged();
+    setState(() {});
+  }
+
+  /// Mestre: quantas unidades somar à pilha.
+  Future<void> _askStack(AppStrings s, Map<String, dynamic> item) async {
+    final ctrl = TextEditingController(text: '1');
+    final n = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t('inv.addStack')),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: InputDecoration(labelText: s.t('inv.amount')),
+          onSubmitted: (v) => Navigator.pop(ctx, int.tryParse(v)),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, int.tryParse(ctrl.text)), child: Text(s.t('common.confirm'))),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (n != null && n > 0 && mounted) _addToStack(item, n);
+  }
+
+  /// "Descrição": detalhes do item e, se for consumível, "Consumir".
   Future<void> _itemMenu(Map<String, dynamic> item) async {
     if (item['kind'] == 'reading') return showReadingItem(context, item);
     final s = context.strings;

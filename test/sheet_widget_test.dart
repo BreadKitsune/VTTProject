@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hub_augusto_vtt/core/settings.dart';
 import 'package:hub_augusto_vtt/games/game_system.dart';
+import 'package:hub_augusto_vtt/rules/character.dart';
+import 'package:hub_augusto_vtt/rules/rules_engine.dart';
 import 'package:hub_augusto_vtt/saves/save_repository.dart';
 import 'package:hub_augusto_vtt/ui/campaign_screen.dart';
 import 'package:hub_augusto_vtt/ui/sheet/action_bar.dart';
@@ -77,6 +79,12 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
 
         expect(find.text('Tora'), findsWidgets);
+        // Personagem novo, com o equipamento inicial, não começa sobrecarregado.
+        final engine = RulesEngine(system);
+        final tora = Character.fromJson(Map<String, dynamic>.from((save.campaign['characters'] as List).first as Map));
+        final (enc, cap) = engine.capacity(tora);
+        final limit = enc ?? cap;
+        if (limit != null) expect(engine.carriedLoad(tora), lessThanOrEqualTo(limit));
         if (size.height > 500) expect(find.text('Pontos de Vida'), findsOneWidget);
         expect(tester.takeException(), isNull);
 

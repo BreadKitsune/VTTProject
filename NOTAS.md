@@ -2,7 +2,7 @@
 
 Hub bizarro de Tabuleiros Virtuais de Augusto: um VTT em Flutter para RPGs (D&D 5e, Pathfinder 2e, Starfinder 2e) e, depois, wargames. Este arquivo resume o que já está pronto, as decisões de design do José e o que está pendente. Ele é atualizado a cada mudança relevante.
 
-Versão atual: **1.8.1.0** (em teste, não publicada). Os comandos de publicação da 1.8.0.0 foram entregues ao José em 2026-12-06.
+Versão atual: **1.9.0.0** (em teste, não publicada). A 1.8.1.0 foi entregue para teste e não publicada; os comandos de publicação da 1.8.0.0 foram entregues ao José em 2026-12-06.
 
 ## Funcionalidades prontas
 
@@ -57,6 +57,8 @@ Versão atual: **1.8.1.0** (em teste, não publicada). Os comandos de publicaç�
 - Abas da hotbar: Padrão, Ataques, Classe, Magias e **Custom** (atalhos salvos em `Character.hotbar`; arrastar no PC, + para escolher, botão direito/segurar remove).
 - Modos de movimento (`movement_modes.dart`): um botão "Movimentação" na hotbar (`move_mode_menu.dart`). Trocar é ação livre; cada modo guarda o seu limite por turno em `actionsUsed['moveLeft:<modo>']` (`switchMovePool`). 5e: modo ainda não usado começa cheio; Paizo: começa em 0 e Caminhar dá o deslocamento do modo atual.
 - Custos de magias e habilidades em ícones (`cost_icons.dart`, `costKinds`).
+- **Habilidade x ação (1.9, `ability_actions.dart`):** a ficha guarda todas as habilidades; a hotbar mostra só `grantedActions` (lista de ações com `id`, `cost` e, conforme o tipo: `effects` + `until` (`nextRoll`/`nextTurn`), `selfHeal`, `gainActions`, `replaces`, ou mira `check: save`, `shape` cone/line/sphere, `size`, `range`, `saveAttribute`, `dc` (número, `spell` ou `{attribute}`), `damage`, `halfOnSave`, `onFail`, `recharge`). Benefício só numa situação = `situational` (perguntado na rolagem). Chave do atalho: `act:<habilidade>/<ação>`. Talentos Paizo com custo no campo `actions` viram ação sozinhos (menos reações).
+- Mira em cone/linha (`TargetRequest.areaShape`, `inAimedArea`): 1º clique aponta, 2º no mesmo ponto confirma; prévia marca os alvos. Resolução de área com resistência em `_abilityArea` (campaign_screen): dano rolado 1 vez, resistência por alvo, recarga em `creature['spent']`/`rechargeRolls`.
 - Ataque de oportunidade por gatilho (sair do alcance sem Desengajar/Passo). PF2e/SF2e: só com Golpe Reativo/Ataque de Oportunidade. Pedido para jogador remoto vai em `campaign['reactions']`; de jogador para o mestre, `provoke` nas ações de combate.
 - Mãos: duas mãos bloqueia escudo, versátil/duas mãos muda o dano, braços extras (`arms` na ancestralidade), 5e mão secundária encadeia ataque bônus, equipar em turnos/combate custa 1 ação.
 - Mestre arrasta valor da barra de dados para token (Danificar/Curar).
@@ -101,6 +103,8 @@ Versão atual: **1.8.1.0** (em teste, não publicada). Os comandos de publicaç�
 - **Movimentos especiais são ações que gastam movimento**, não ações do turno. Trocar de modo é ação livre e cada modo tem o seu limite por turno (José, 1.8.1).
 - **Inventário (José, 1.8.1):** equipáveis nunca empilham; duas mãos aparece nas duas mãos e desequipar devolve um item; clique abre menu do item; arremessar custa 1 ação, ataque à distância com FOR, dano do item, item sempre gasto.
 - Custos de ação aparecem como ícones, não por extenso.
+- **Habilidades x ações (José, 1.9):** referência BG3. Toda habilidade fica na ficha; só ações escolhíveis vão para a hotbar. Classificação nos dados, nunca por palavras do texto. Passiva situacional fica na ficha e é confirmada na rolagem quando o VTT não sabe a condição. Habilidade com bônus permanente + ação = uma entrada na ficha e só a ação na hotbar. IDs estáveis ligam habilidade, ação e atalhos.
+- Interpretações minhas (confirmar): o sopro da criatura de jogador (draconato) e habilidades de outras fichas sem dados continuam só na ficha até ganharem `grantedActions`; resistência 5e com 20/1 natural segue a regra já usada nas magias (20 = sucesso, 1 = falha).
 - Interpretações minhas (confirmar): Descartar tira a pilha inteira (com confirmação; o "−" do cartão tira uma unidade); arremesso improvisado = 1d4 + FOR, alcance 6 m (5e) / 3 m (Paizo); só o mestre aumenta pilhas.
 - **Habilidades:** formato "Nome, Passiva/Ativa/Reação/Extra, Condição, Efeito". Passivas mostram pop-up do que ativou e do que fez. RP só precisa de nome e descrição; vantagem em teste específico = RP. Reações só por gatilho.
 - "Passada" do PF2e/SF2e se chama **Caminhar**.
@@ -118,5 +122,6 @@ Versão atual: **1.8.1.0** (em teste, não publicada). Os comandos de publicaç�
 - **PDFs em `Assets/PDFs`:** esperando o José dizer o que aproveitar deles (o TXT de magias do SF2e ainda não foi usado).
 - **Tradução PT:** 5e completo nas magias e habilidades de classe; SF2e completo nas ações. Faltam classes e magias do PF2e, rulesReference dos três sistemas, e itens, criaturas e talentos (bem grandes).
 - **Multiplayer pela internet:** ainda não foi testado entre duas casas diferentes.
+- **Ações de habilidade sem dados:** só 37 habilidades de classe da 5e, 8 do PF2e/SF2e e os 51 sopros do bestiário 5e têm `grantedActions`. As criaturas do PF2e/SF2e não têm texto nas habilidades, então ainda não ganharam ações. Não achei no SRD uma habilidade própria de "vantagem no próximo teste"; o mecanismo (`until: nextRoll`) está pronto e testado.
 - **Limites conhecidos do combate:** vantagem e desvantagem fora do ataque com alvo; magias em círculo maior usam o dano base.
 - **Linux com NVIDIA em Wayland:** o quadro sai deslocado. O contorno é abrir o app pela Steam, como jogo não Steam (está no README).

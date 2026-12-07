@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../games/game_system.dart';
+import '../combat/ability_actions.dart';
 import 'character.dart';
 import 'formula.dart';
 
@@ -21,11 +22,49 @@ class Part {
 }
 
 class StatLine {
-  StatLine(this.parts, {this.mode = RollMode.normal, this.rankIndex, this.autoFail});
+  StatLine(this.parts,
+      {this.mode = RollMode.normal,
+      this.rankIndex,
+      this.autoFail,
+      this.consumes = const [],
+      this.situational = const [],
+      this.adv = false,
+      this.dis = false});
 
   final List<Part> parts;
   final RollMode mode;
   final int? rankIndex;
+
+  /// Efeitos "até o próximo teste" que esta rolagem gasta (ids em
+  /// [Character.activeEffects]).
+  final List<String> consumes;
+
+  /// Benefícios situacionais que podem valer nesta rolagem; quem rola
+  /// confirma se a condição acontece (cada um traz `name` da habilidade).
+  final List<Map<String, dynamic>> situational;
+
+  /// Fontes de vantagem e desvantagem antes de se anularem.
+  final bool adv, dis;
+
+  /// A mesma rolagem com os situacionais confirmados ([chosen]):
+  /// vantagem/desvantagem e bônus somam aos que já havia.
+  StatLine withSituational(List<Map<String, dynamic>> chosen, {required int prof}) {
+    var a = adv, d = dis;
+    final extra = <Part>[];
+    for (final x in chosen) {
+      if (x['mode'] == 'advantage') a = true;
+      if (x['mode'] == 'disadvantage') d = true;
+      final b = x['bonus'] == 'prof' ? prof : (x['bonus'] as num?);
+      if (b != null && b != 0) extra.add(Part('${x['name'] ?? 'situational'}', b, fromCondition: true));
+    }
+    return StatLine([...parts, ...extra],
+        mode: a == d ? RollMode.normal : (a ? RollMode.advantage : RollMode.disadvantage),
+        rankIndex: rankIndex,
+        autoFail: autoFail,
+        consumes: consumes,
+        adv: a,
+        dis: d);
+  }
 
   /// Id da condição que faz esta rolagem falhar automaticamente.
   final String? autoFail;
@@ -290,9 +329,54 @@ class RulesEngine {
 
   StatLine _withConditions(Character c, List<Part> parts, RollKind kind, String? attribute,
       {int? rankIndex, String? skillId}) {
-    final mods = conditionModifiers(c, kind, attribute, skillId: skillId);
+    final matched = <String>{};
+    final flags = <String>{};
+    final mods = conditionModifiers(c, kind, attribute, skillId: skillId, matched: matched, flags: flags);
     return StatLine([...parts, ...mods.$1],
-        mode: mods.$2, rankIndex: rankIndex, autoFail: autoFailBy(c, kind, attribute));
+        mode: mods.$2,
+        rankIndex: rankIndex,
+        autoFail: autoFailBy(c, kind, attribute),
+        consumes: [
+          for (final fx in c.activeEffects)
+            if (fx['until'] == 'nextRoll' && matched.contains('fx:${fx['id']}')) '${fx['id']}',
+        ],
+        situational: situationalFor(c, kind, attribute, skillId: skillId),
+        adv: flags.contains('adv'),
+        dis: flags.contains('dis'));
+  }
+
+  /// Benefícios situacionais das habilidades da ficha que servem para esta
+  /// rolagem (o tipo, o atributo e a perícia batem). Cada um volta com o
+  /// `name` da habilidade.
+  List<Map<String, dynamic>> situationalFor(Character c, RollKind kind, String? attribute, {String? skillId}) {
+    final out = <Map<String, dynamic>>[];
+    for (final (f, _) in abilitiesOf(c)) {
+      for (final x in situationalOf(f)) {
+        if (_effectMatches(x, kind, attribute, skillId, 1)) out.add({...x, 'name': f['name']});
+      }
+    }
+    return out;
+  }
+
+  /// Gasta os efeitos "até o próximo teste" que [line] usou.
+  void consumeRoll(Character c, StatLine line) {
+    if (line.consumes.isEmpty) return;
+    c.activeEffects.removeWhere((fx) => line.consumes.contains('${fx['id']}'));
+  }
+
+  bool _effectMatches(Map e, RollKind kind, String? attribute, String? skillId, int value) {
+    if (value < ((e['minValue'] as num?) ?? 0)) return false;
+    final to = ((e['to'] as List?) ?? const ['all']).cast<String>();
+    final ok = to.contains('all') || to.contains(_kindKey(kind)) ||
+        (kind == RollKind.initiative && to.contains('checks'));
+    if (!ok) return false;
+    final skills = (e['skills'] as List?)?.cast<String>();
+    if (skills != null && (skillId == null || !skills.contains(skillId))) return false;
+    if (e['skillsOnly'] == true && skillId == null) return false;
+    final except = (e['exceptSkills'] as List?)?.cast<String>();
+    if (except != null && skillId != null && except.contains(skillId)) return false;
+    final attrs = (e['attributes'] as List?)?.cast<String>();
+    return attrs == null || (attribute != null && attrs.contains(attribute));
   }
 
   /// Soma os efeitos das condições ativas para uma rolagem.
@@ -301,40 +385,29 @@ class RulesEngine {
   /// e o melhor (bônus), como as penalidades de status do PF2e. Sem `type`,
   /// tudo se acumula. Vantagem e desvantagem se anulam.
   (List<Part>, RollMode) conditionModifiers(Character c, RollKind kind, String? attribute,
-      {String? skillId}) {
+      {String? skillId, Set<String>? matched, Set<String>? flags}) {
     final typedPenalty = <String, Part>{};
     final typedBonus = <String, Part>{};
     final untyped = <Part>[];
     var adv = false, dis = false;
 
-    bool matches(Map e, int value) {
-      if (value < ((e['minValue'] as num?) ?? 0)) return false;
-      final to = ((e['to'] as List?) ?? const ['all']).cast<String>();
-      final ok = to.contains('all') || to.contains(_kindKey(kind)) ||
-          (kind == RollKind.initiative && to.contains('checks'));
-      if (!ok) return false;
-      final skills = (e['skills'] as List?)?.cast<String>();
-      if (skills != null && (skillId == null || !skills.contains(skillId))) return false;
-      if (e['skillsOnly'] == true && skillId == null) return false;
-      final except = (e['exceptSkills'] as List?)?.cast<String>();
-      if (except != null && skillId != null && except.contains(skillId)) return false;
-      final attrs = (e['attributes'] as List?)?.cast<String>();
-      return attrs == null || (attribute != null && attrs.contains(attribute));
-    }
+    bool matches(Map e, int value) => _effectMatches(e, kind, attribute, skillId, value);
 
-    // Fontes de efeito: condições ativas + efeitos do equipamento.
-    final sources = <(String, int, Map)>[
+    // Fontes de efeito: condições ativas + efeitos do equipamento + efeitos
+    // de habilidades em uso.
+    final sources = <(String, int, Map, String)>[
       for (final active in c.conditions)
         if (conditionDef(active.id) case final def?)
-          ('cond:${def['id']}:${active.value}', active.value, (def['effects'] as Map?) ?? const {}),
-      ...equipmentEffects(c).map((e) => ('equip:${e.$1}', 1, e.$2)),
+          ('cond:${def['id']}:${active.value}', active.value, (def['effects'] as Map?) ?? const {}, 'cond:${def['id']}'),
+      ...equipmentEffects(c).map((e) => ('equip:${e.$1}', 1, e.$2, 'equip:${e.$1}')),
       for (final fx in c.activeEffects)
-        if (fx['pending'] != true && fx['effects'] is Map) ('feat:${fx['name']}', 1, fx['effects'] as Map),
+        if (fx['pending'] != true && fx['effects'] is Map) ('feat:${fx['name']}', 1, fx['effects'] as Map, 'fx:${fx['id']}'),
     ];
 
-    for (final (label, value, effects) in sources) {
+    for (final (label, value, effects, key) in sources) {
       for (final m in ((effects['modifiers'] as List?) ?? const []).whereType<Map>()) {
         if (!matches(m, value)) continue;
+        matched?.add(key);
         final per = m['per'];
         final amount = ((m['amount'] as num?) ?? 0) *
             (per == 'value' || per == 'stack' ? value : 1);
@@ -351,10 +424,13 @@ class RulesEngine {
       }
       for (final r in ((effects['rollMode'] as List?) ?? const []).whereType<Map>()) {
         if (!matches(r, value)) continue;
+        matched?.add(key);
         if (r['mode'] == 'advantage') adv = true;
         if (r['mode'] == 'disadvantage') dis = true;
       }
     }
+    if (adv) flags?.add('adv');
+    if (dis) flags?.add('dis');
     final mode = adv == dis
         ? RollMode.normal
         : (adv ? RollMode.advantage : RollMode.disadvantage);
@@ -711,6 +787,48 @@ class RulesEngine {
         .map((m) => Map<String, dynamic>.from(m))
         .where((s) => s['id'] == entry['subclassId'])
         .firstOrNull;
+  }
+
+  /// Habilidades registradas na ficha, com a origem: classe/subclasse
+  /// ('class'), talentos ('feat') e traços da ancestralidade ('ancestry').
+  /// Toda habilidade fica aqui para consulta, tenha ou não ações.
+  List<(Map<String, dynamic>, String)> abilitiesOf(Character c) {
+    final seen = <String>{};
+    final out = <(Map<String, dynamic>, String)>[];
+    void add(Map<String, dynamic> f, String source) {
+      if (seen.add('$source:${abilityId(f)}')) out.add((f, source));
+    }
+
+    for (final entry in classEntries(c)) {
+      for (final f in featuresFor(c, entry)) {
+        add(f, 'class');
+      }
+    }
+    for (final f in c.feats) {
+      add(f, 'feat');
+    }
+    for (final t in ((ancestryOf(c)?['traits'] as List?) ?? const []).whereType<Map>()) {
+      add(Map<String, dynamic>.from(t), 'ancestry');
+    }
+    return out;
+  }
+
+  /// Ações que as habilidades da ficha concedem (o que vai para a hotbar).
+  List<GrantedAction> actionsOf(Character c) => withoutReplaced([
+        for (final (f, source) in abilitiesOf(c))
+          for (final a in grantedActionsOf(f)) GrantedAction(f, a, source: source),
+      ]);
+
+  /// CD de uma ação: número fixo (`dc`), 'spell' (CD de magia) ou
+  /// {"attribute": "con"} (5e: 8 + proficiência + atributo; Paizo: 10 +
+  /// proficiência treinada + atributo).
+  int actionDc(Character c, Map action) {
+    final dc = action['dc'];
+    if (dc is num) return dc.toInt();
+    if (dc == 'spell') return spellDc(c) ?? 10;
+    final attr = dc is Map ? dc['attribute'] as String? : null;
+    final mod = attr == null ? 0 : modifier(c, attr);
+    return runeModel ? 10 + profFor(c, 1) + mod : 8 + profBonus(c) + mod;
   }
 
   /// Habilidades de classe e subclasse até o nível atual de cada classe.
@@ -1189,8 +1307,35 @@ class RulesEngine {
       .toList();
 
   /// Soma de peso (ou Volume, no PF2e) do inventário.
-  num carriedLoad(Character c) => c.inventory.fold<num>(
-      0, (a, i) => a + ((i['weight'] as num?) ?? 0) * ((i['qty'] as num?) ?? 1));
+  num carriedLoad(Character c) =>
+      c.inventory.fold<num>(0, (a, i) => a + itemWeight(i) * ((i['qty'] as num?) ?? 1));
+
+  /// Fator do peso do compêndio para a unidade da ficha (5e: libras → kg).
+  num get catalogWeightFactor => (inventoryCfg['catalogWeightFactor'] as num?) ?? 1;
+
+  /// Peso de uma unidade do item na unidade da ficha. Itens do compêndio
+  /// guardados antes da conversão (sem `wUnit`) ainda estão em libras.
+  num itemWeight(Map i) {
+    final w = (i['weight'] as num?) ?? 0;
+    if (i['compendiumId'] == null || i['wUnit'] != null || catalogWeightFactor == 1) return w;
+    return _round2(w * catalogWeightFactor);
+  }
+
+  static num _round2(num v) => (v * 100).round() / 100;
+
+  /// Converte (uma vez) o peso dos itens antigos do compêndio para a unidade
+  /// da ficha. Devolve true se mudou algum.
+  bool fixCatalogWeights(Character c) {
+    if (catalogWeightFactor == 1) return false;
+    var changed = false;
+    for (final i in c.inventory) {
+      if (i['compendiumId'] == null || i['wUnit'] != null) continue;
+      if (i['weight'] is num) i['weight'] = itemWeight(i);
+      i['wUnit'] = '${inventoryCfg['weightUnit'] ?? ''}';
+      changed = true;
+    }
+    return changed;
+  }
 
   /// Capacidade de carga e limite de sobrecarga, se o JSON tiver as fórmulas.
   (num?, num?) capacity(Character c) {

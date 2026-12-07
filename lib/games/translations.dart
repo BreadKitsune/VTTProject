@@ -119,7 +119,11 @@ class GameTranslations {
           final t = table['$path/$i'];
           if (t is String) node[i] = {'en': item, 'tr': t};
         } else {
-          apply(item, table, '$path/${_seg(item, i)}');
+          final seg = _seg(item, i);
+          apply(item, table, '$path/$seg');
+          // Item que ganhou "id" depois: as traduções antigas pelo índice
+          // continuam valendo (só troca o que ainda não foi traduzido).
+          if (seg != '$i') apply(item, table, '$path/$i');
         }
       }
     }

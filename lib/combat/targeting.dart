@@ -1,4 +1,4 @@
-import 'dart:ui' show VoidCallback;
+import 'dart:ui' show Offset, VoidCallback;
 
 import '../table/table_map.dart';
 
@@ -13,6 +13,8 @@ class TargetRequest {
     required this.onConfirm,
     this.areaRadius = 0,
     this.areaFromSelf = false,
+    this.areaShape = 'burst',
+    this.areaWidth = 1,
     this.chance,
     this.chanceLabel,
     this.needsSight = false,
@@ -53,6 +55,17 @@ class TargetRequest {
   /// Área sai de quem conjura (emanação, cone, linha).
   final bool areaFromSelf;
 
+  /// Forma da área: 'burst' (raio em volta de um ponto), 'cone' ou 'line'
+  /// (saem de quem age; o clique aponta a direção e [areaRadius] é o
+  /// comprimento em casas).
+  final String areaShape;
+
+  /// Largura da linha em casas.
+  final int areaWidth;
+
+  /// A área é apontada (cone ou linha) em vez de posicionada.
+  bool get aimed => areaShape == 'cone' || areaShape == 'line';
+
   /// Chance (0 a 1) de dar certo contra o alvo; null quando não se aplica.
   final double? Function(MapToken target)? chance;
 
@@ -60,6 +73,24 @@ class TargetRequest {
   final String? chanceLabel;
 
   final void Function(List<MapToken> targets) onConfirm;
+}
+
+/// O ponto [p] (pixels) está no cone/linha que sai de [origin] rumo a
+/// [aim]? [length] é o comprimento em casas de [cell] pixels. Cone da 5e:
+/// a largura em cada ponto é igual à distância até a origem. Linha: largura
+/// [width] casas.
+bool inAimedArea(String shape, Offset origin, Offset aim, Offset p,
+    {required double length, required double cell, double width = 1}) {
+  final dir = aim - origin;
+  final dl = dir.distance;
+  if (dl < 1e-6) return false;
+  final ux = dir.dx / dl, uy = dir.dy / dl;
+  final vx = p.dx - origin.dx, vy = p.dy - origin.dy;
+  final along = vx * ux + vy * uy;
+  if (along <= cell * 0.25 || along > length * cell + cell * 0.01) return false;
+  final across = (vx * uy - vy * ux).abs();
+  if (shape == 'line') return across <= width * cell / 2;
+  return across <= along / 2 + cell * 0.01;
 }
 
 /// Chance de acertar um ataque: d20 + [bonus] contra [ac]. O 1 natural

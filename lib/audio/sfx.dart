@@ -23,10 +23,14 @@ class Sfx {
   }
 
   /// Som da rolagem (toca quando o dado começa a girar).
-  static Future<void> diceRoll(String? path, double volume) =>
-      _play(_dice ??= AudioPlayer(playerId: 'sfx_dice'), path, volume);
+  static Future<void> diceRoll(String? path, double volume) async {
+    if (_testing || path == null) return; // sem som: nem cria o player
+    await _play(_dice ??= AudioPlayer(playerId: 'sfx_dice'), path, volume);
+  }
 
   /// Som do 20 natural (toca depois que o valor aparece no dado).
-  static Future<void> criticalHit(String? path, double volume) =>
-      _play(_crit ??= AudioPlayer(playerId: 'sfx_crit'), path, volume);
+  static Future<void> criticalHit(String? path, double volume) async {
+    if (_testing || path == null) return;
+    await _play(_crit ??= AudioPlayer(playerId: 'sfx_crit'), path, volume);
+  }
 }

@@ -4,8 +4,10 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../combat/ability_actions.dart';
 import '../../combat/feature_effects.dart';
 import '../../combat/movement_modes.dart';
+import '../../core/dice.dart';
 import '../../core/l10n.dart';
 import '../../core/settings.dart';
 import '../../games/translations.dart';
@@ -46,7 +48,13 @@ class ActionBar extends StatefulWidget {
     this.currentEntry = false,
     this.canTakeCover,
     this.canChangeMove,
+    this.onAbilityAction,
   });
+
+  /// Ação de habilidade com mira (sopro, ataque especial), depois de gastar o
+  /// custo. Devolve true quando a mesa abriu a mira; [refund] devolve o
+  /// gasto se a mira for cancelada.
+  final bool Function(GrantedAction action, VoidCallback refund)? onAbilityAction;
 
   /// Pode trocar para este modo de movimento agora? (ex.: não pousa sobre o
   /// abismo). Null = andar.
@@ -121,6 +129,20 @@ class _ActionBarState extends State<ActionBar> {
       childWhenDragging: Opacity(opacity: 0.4, child: slot),
       child: slot,
     );
+  }
+
+  /// Atalhos antigos da aba Custom guardavam o nome traduzido da habilidade
+  /// ("feat:Fúria"); passam para a chave por ID ("act:rage/rage").
+  void _migrateFeatKeys(AppStrings s, List<GrantedAction> granted) {
+    final hb = widget.character.hotbar;
+    for (var i = 0; i < hb.length; i++) {
+      if (!hb[i].startsWith('feat:')) continue;
+      final name = hb[i].substring(5);
+      final ga = granted
+          .where((g) => s.pick(g.ability['name']) == name || originalText(g.ability['name']) == name)
+          .firstOrNull;
+      if (ga != null && !hb.contains(ga.key)) hb[i] = ga.key;
+    }
   }
 
   void _addCustom(String key) {
@@ -518,29 +540,16 @@ class _ActionBarState extends State<ActionBar> {
         : _hk('attack:unarmed', s.t('bar.unarmed'), _attackSlot(context, {'kind': 'weapon', 'baseId': unarmed['id'], 'name': s.pick(unarmed['name'])},
             s.t('bar.unarmed'), attackCost));
 
-    // Habilidades de classe do personagem (as agressivas vão para Ataques).
-    final aggressive = RegExp(r'rage|fúria|smite|sneak attack|strike|attack|damage|dano|ataque|golpe|flurry|surge',
-        caseSensitive: false);
+    // Ações concedidas pelas habilidades da ficha (classe, talentos,
+    // ancestralidade). Habilidade sem ação fica só na ficha, para consulta.
+    // As com mira (sopro, ataque especial) vão para Ataques.
+    final abilityActions = e.actionsOf(c);
+    _migrateFeatKeys(s, abilityActions);
     final classFeats = <Widget>[];
     final aggressiveFeats = <Widget>[];
-    for (final entry in e.classEntries(c)) {
-      for (final f in e.featuresFor(c, entry)) {
-        final name = s.pick(f['name']);
-        final desc = s.pick(f['description']);
-        final isAggressive = aggressive.hasMatch('${originalText(f['name'])} $name');
-        final slot = _hk('feat:$name', name, _Slot(
-          spec: iconFor(Map<String, dynamic>.from(f), kind: isAggressive ? ActionKind.attack : ActionKind.classAction),
-          kind: isAggressive ? ActionKind.attack : ActionKind.classAction,
-          label: name,
-          tooltip: '$name\n$desc',
-          onTap: () => _featurePopup(context, Map<String, dynamic>.from(f), name, desc),
-        ));
-        if (isAggressive) {
-          aggressiveFeats.add(slot);
-        } else {
-          classFeats.add(slot);
-        }
-      }
+    for (final ga in abilityActions) {
+      final slot = _hk(ga.key, s.pick(ga.name), _abilitySlot(context, ga));
+      (ga.targeted ? aggressiveFeats : classFeats).add(slot);
     }
 
     // Magias por círculo (truques, 1º, 2º...) e magias de foco à parte.
@@ -823,88 +832,91 @@ class _ActionBarState extends State<ActionBar> {
     );
   }
 
-  /// Habilidade de classe descritiva: explica como funciona e, se custar
-  /// ação/ação bônus/reação, um botão com o ícone do custo gasta o recurso.
-  /// Efeitos que a ficha entende (vantagem, bônus) entram com a aprovação do
-  /// mestre.
-  Future<void> _featurePopup(BuildContext context, Map<String, dynamic> f, String name, String desc) async {
+  /// Usa a ação de uma habilidade. Com mira (sopro, ataque): gasta o custo
+  /// e a mesa abre a mira; cancelar devolve o gasto. Sem mira: aplica o
+  /// efeito (cura, ações extras, benefício até o próximo teste/turno). Tocar
+  /// de novo numa ação com efeito ativo encerra o efeito.
+  void _useAbility(BuildContext context, GrantedAction ga) {
     final s = context.strings;
     final e = widget.engine;
     final c = widget.character;
-    final text = '${originalText(f['description'])} $desc';
-    final cost = featureCost(f, text, paizo: e.runeModel);
-    final effects = featureEffects(f, text);
-    final pt = s.language.name == 'pt';
-    final active = c.activeEffects.any((x) => x['name'] == name);
-
-    void use() {
-      if (cost != null && !_spend(cost)) return;
-      _logUse(name, cost, desc);
-      if (effects != null && !active) {
-        c.activeEffects.add({
-          'id': '${DateTime.now().microsecondsSinceEpoch}',
-          'name': name,
-          'effects': effects,
-          'pending': !widget.isDm,
-        });
-        if (!widget.isDm) {
-          ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.t('feat.askedDm'))));
-        }
-      }
+    final a = ga.action;
+    final name = s.pick(ga.name);
+    final active = c.activeEffects.where((x) => x['abilityId'] == ga.key).firstOrNull;
+    if (active != null) {
+      c.activeEffects.remove(active);
+      _logUse(name, null, s.t('feat.ended'));
       widget.onChanged();
+      return;
     }
+    if (ga.targeted) {
+      final refund = _undoPoint();
+      if (!_spend(ga.cost, undo: refund)) return;
+      if (widget.onAbilityAction?.call(ga, refund) == true) {
+        widget.onChanged();
+        return;
+      }
+      _logUse(name, ga.cost, _abilityText(s, ga));
+      widget.onChanged();
+      return;
+    }
+    if (!_spend(ga.cost)) return;
+    final detail = <String>[];
+    final heal = a['selfHeal'];
+    if (heal is String) {
+      final r = DiceRoller().roll(heal.replaceAll('{level}', '${c.level}'));
+      final before = c.hp;
+      e.heal(c, r.total);
+      detail.add(s.t('feat.healed', {'n': '${c.hp - before}', 'roll': r.breakdown}));
+    }
+    final gain = a['gainActions'];
+    if (gain is Map) {
+      for (final MapEntry(:key, :value) in gain.entries) {
+        final used = c.actionsUsed['$key'] ?? 0;
+        c.actionsUsed['$key'] = used - (value as num).toInt();
+      }
+      detail.add(s.t('feat.gainedActions'));
+    }
+    final effects = a['effects'];
+    if (effects is Map) {
+      c.activeEffects.add({
+        'id': '${DateTime.now().microsecondsSinceEpoch}',
+        'name': name,
+        'abilityId': ga.key,
+        'effects': Map<String, dynamic>.from(effects),
+        'until': ?a['until'],
+        'pending': !widget.isDm,
+      });
+      detail.addAll(describeEffects(Map<String, dynamic>.from(effects), pt: s.language.name == 'pt'));
+      if (a['until'] != null) detail.add(s.t('feat.until.${a['until']}'));
+      if (!widget.isDm) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.t('feat.askedDm'))));
+      }
+    }
+    _logUse(name, ga.cost, detail.isEmpty ? _abilityText(s, ga) : detail.join(' · '));
+    widget.onChanged();
+  }
 
-    Widget costIcon() => TurnResourceIcon(kind: TurnResourceIcon.kindFor(cost) ?? 'action', available: true, size: 20);
+  /// Texto da habilidade que concede a ação (descrição, texto ou resumo).
+  String _abilityText(AppStrings s, GrantedAction ga) =>
+      s.pick(ga.ability['description'] ?? ga.ability['text'] ?? ga.ability['summary']);
 
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(children: [
-          ActionIcon(spec: iconFor(f, kind: ActionKind.classAction), kind: ActionKind.classAction, size: 40),
-          const SizedBox(width: 10),
-          Expanded(child: Text(name)),
-          if (cost != null) costIcon(),
-        ]),
-        content: SizedBox(
-          width: 440,
-          child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(desc, style: const TextStyle(height: 1.4)),
-              if (effects != null) ...[
-                const SizedBox(height: 10),
-                Text(s.t('feat.effects'), style: const TextStyle(fontWeight: FontWeight.w800, color: HubColors.gold)),
-                for (final l in describeEffects(effects, pt: pt)) Text('• $l'),
-                if (!widget.isDm)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(s.t('feat.needsDm'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
-                  ),
-              ],
-            ]),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close'))),
-          if (active)
-            TextButton(
-              onPressed: () {
-                c.activeEffects.removeWhere((x) => x['name'] == name);
-                widget.onChanged();
-                Navigator.pop(ctx);
-              },
-              child: Text(s.t('feat.end')),
-            ),
-          if (cost != null || (effects != null && !active))
-            FilledButton.icon(
-              onPressed: () {
-                Navigator.pop(ctx);
-                use();
-              },
-              icon: cost == null ? const Icon(Icons.play_arrow) : costIcon(),
-              label: Text(s.t(cost == null ? 'feat.activate' : 'feat.use')),
-            ),
-        ],
-      ),
+  /// Atalho da hotbar para uma ação de habilidade.
+  Widget _abilitySlot(BuildContext context, GrantedAction ga) {
+    final s = context.strings;
+    final e = widget.engine;
+    final c = widget.character;
+    final name = s.pick(ga.name);
+    final kind = ga.targeted ? ActionKind.attack : ActionKind.classAction;
+    return _Slot(
+      spec: iconFor(Map<String, dynamic>.from(ga.ability), kind: kind),
+      kind: kind,
+      label: name,
+      cost: ga.cost,
+      runeModel: e.runeModel,
+      hot: c.activeEffects.any((x) => x['abilityId'] == ga.key),
+      tooltip: '$name · ${costLabel(s, e, ga.cost)}\n${_abilityText(s, ga)}',
+      onTap: () => _useAbility(context, ga),
     );
   }
 

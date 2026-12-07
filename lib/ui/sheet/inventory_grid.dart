@@ -162,7 +162,10 @@ class _InventoryGridState extends State<InventoryGrid> {
     final cols = (grid['columns'] as num?)?.toInt() ?? 8;
     final minRows = (grid['rows'] as num?)?.toInt() ?? 5;
     // Equipáveis nunca empilham: separa pilhas antigas (uma casa por item).
-    if (e.splitEquippableStacks(c)) WidgetsBinding.instance.addPostFrameCallback((_) => widget.onChanged());
+    // Pesos antigos do compêndio (libras) passam para a unidade da ficha.
+    if (e.splitEquippableStacks(c) | e.fixCatalogWeights(c)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => widget.onChanged());
+    }
     final rows = ((c.inventory.length + cols) / cols).ceil().clamp(minRows, 40);
     final items = _gridItems(cols * rows);
     final load = e.carriedLoad(c);
@@ -190,6 +193,7 @@ class _InventoryGridState extends State<InventoryGrid> {
             explanation: s.pick(e.inventoryCfg['rules']),
             child: Text(
               '${s.t('inv.load')}: ${_fmt(load)}${max != null ? ' / ${_fmt(max)}' : ''} $_unit'
+              '${encumbered != null ? ' · ${s.t('inv.encumberedAt', {'n': _fmt(encumbered)})}' : ''}'
               '${over ? ' · ${s.t('inv.over')}' : heavy ? ' · ${s.t('inv.encumbered')}' : ''}',
               style: TextStyle(color: over || heavy ? HubColors.ember : HubColors.textMuted),
             ),

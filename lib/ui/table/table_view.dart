@@ -9,7 +9,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../combat/ability_actions.dart' show rollRecharges;
 import '../../combat/movement_modes.dart';
+import '../../combat/targeting.dart';
 import '../../core/dice.dart';
 import '../../core/l10n.dart';
 import '../../core/settings.dart';
@@ -1141,6 +1143,8 @@ class _TableViewState extends State<TableView> {
     final c = _characterOf(t);
     if (c != null) {
       c.actionsUsed.clear(); // começa o turno com todas as ações
+      // Benefícios "até o seu próximo turno" acabam agora.
+      c.activeEffects.removeWhere((fx) => fx['until'] == 'nextTurn');
       // Movimento do turno: na 5e já vem o deslocamento inteiro; no PF2e/SF2e
       // andar é uma ação (Caminhar), que dá o deslocamento ao ser usada.
       c.actionsUsed['moveLeft'] = widget.engine.runeModel ? 0 : (_modeSquares(t) ?? 0);
@@ -1153,6 +1157,8 @@ class _TableViewState extends State<TableView> {
   /// Criatura do compêndio controlada pelo mestre (sem ficha de personagem).
   bool _isCreature(MapToken t) => t.creature != null && t.characterId == null;
 
+  static final _rng = Random();
+
   Map<String, dynamic> _creatureUsed(MapToken t) =>
       (t.creature!['actionsUsed'] as Map<String, dynamic>?) ?? (t.creature!['actionsUsed'] = <String, dynamic>{});
 
@@ -1160,6 +1166,8 @@ class _TableViewState extends State<TableView> {
   /// o movimento vem do Caminhar).
   void _resetCreatures(Iterable<MapToken> tokens) {
     for (final t in tokens) {
+      // Recarga (5e): 1d6 por ação gasta; volta se cair no valor da ação.
+      rollRecharges(t.creature!, () => _rng.nextInt(6) + 1);
       if (t.creature!['surprised'] == true) {
         // Surpresa: nem ações nem movimento neste turno.
         t.creature!['actionsUsed'] = <String, dynamic>{
@@ -1845,7 +1853,7 @@ class _TableViewState extends State<TableView> {
   Point<int>? get _sightTarget {
     final req = ctl.targeting;
     if (req == null || !req.needsSight) return null;
-    if (req.areaRadius > 0) return req.areaFromSelf ? null : _areaCenter;
+    if (req.areaRadius > 0) return req.areaFromSelf || req.aimed ? null : _areaCenter;
     final t = map.tokens.where((t) => t.id == _targetPick).firstOrNull;
     return t == null ? null : Point(t.x, t.y);
   }
@@ -1855,26 +1863,61 @@ class _TableViewState extends State<TableView> {
     final req = ctl.targeting;
     final a = _actorToken;
     if (req == null || a == null || req.areaRadius <= 0) return;
-    final center = req.areaFromSelf ? Point(a.x, a.y) : cell;
-    if (!req.areaFromSelf && map.distance(a.x, a.y, cell.x, cell.y) > req.rangeSquares) {
+    // Cone/linha: o clique aponta a direção (qualquer casa fora de quem age).
+    if (req.aimed && a.x <= cell.x && cell.x < a.x + a.footprint && a.y <= cell.y && cell.y < a.y + a.footprint) return;
+    final center = req.areaFromSelf && !req.aimed ? Point(a.x, a.y) : cell;
+    if (!req.areaFromSelf && !req.aimed && map.distance(a.x, a.y, cell.x, cell.y) > req.rangeSquares) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('target.outOfRange')), duration: const Duration(seconds: 2)));
       return;
     }
     if (_areaCenter == center) {
-      if (req.needsSight && !req.areaFromSelf && _sightBlocked(center)) {
+      if (req.needsSight && !req.areaFromSelf && !req.aimed && _sightBlocked(center)) {
         _noSight();
         return;
       }
-      final inside = map.tokens
-          .where((t) => map.distance(center.x, center.y, t.x, t.y) <= req.areaRadius)
-          .where((t) => !(req.areaFromSelf && t.id == a.id))
-          .toList();
+      final inside = _areaTargets(req, a, center);
       _areaCenter = null;
       ctl.finishTargeting();
       req.onConfirm(inside);
       return;
     }
     setState(() => _areaCenter = center);
+  }
+
+  /// Centro (pixels) do espaço do token (tokens grandes ocupam várias casas).
+  Offset _tokenCenter(MapToken t) {
+    final a = map.center(t.x, t.y), b = map.center(t.x + t.footprint - 1, t.y + t.footprint - 1);
+    return Offset((a.dx + b.dx) / 2, (a.dy + b.dy) / 2);
+  }
+
+  /// Comprimento do cone/linha em casas, medido a partir do centro de quem
+  /// age (a área começa na borda do espaço dele).
+  double _aimedLength(TargetRequest req, MapToken a) => req.areaRadius + (a.footprint - 1) / 2;
+
+  /// Tokens dentro da área: raio em volta do centro, ou cone/linha apontado
+  /// para [center] (basta uma casa do token dentro).
+  List<MapToken> _areaTargets(TargetRequest req, MapToken a, Point<int> center) {
+    if (!req.aimed) {
+      return map.tokens
+          .where((t) => map.distance(center.x, center.y, t.x, t.y) <= req.areaRadius)
+          .where((t) => !(req.areaFromSelf && t.id == a.id))
+          .toList();
+    }
+    final origin = _tokenCenter(a), aim = map.center(center.x, center.y);
+    final length = _aimedLength(req, a);
+    bool hit(MapToken t) {
+      for (var y = t.y; y < t.y + t.footprint; y++) {
+        for (var x = t.x; x < t.x + t.footprint; x++) {
+          if (inAimedArea(req.areaShape, origin, aim, map.center(x, y),
+              length: length, cell: cellSize, width: req.areaWidth.toDouble())) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    return map.tokens.where((t) => t.id != a.id && hit(t)).toList();
   }
 
   /// Porcentagem de acerto acima do alvo escolhido: vermelho até 30%,
@@ -2072,9 +2115,18 @@ class _TableViewState extends State<TableView> {
                                         actor: _actorToken!,
                                         range: ctl.targeting!.rangeSquares,
                                         areaCenter: ctl.targeting!.areaRadius > 0
-                                            ? (ctl.targeting!.areaFromSelf ? Point(_actorToken!.x, _actorToken!.y) : _areaCenter)
+                                            ? (ctl.targeting!.areaFromSelf && !ctl.targeting!.aimed
+                                                ? Point(_actorToken!.x, _actorToken!.y)
+                                                : _areaCenter)
                                             : null,
                                         areaRadius: ctl.targeting!.areaRadius,
+                                        shape: ctl.targeting!.areaShape,
+                                        lineWidth: ctl.targeting!.areaWidth,
+                                        origin: _tokenCenter(_actorToken!),
+                                        aimedLength: _aimedLength(ctl.targeting!, _actorToken!),
+                                        marks: ctl.targeting!.areaRadius > 0 && _areaCenter != null
+                                            ? [for (final t in _areaTargets(ctl.targeting!, _actorToken!, _areaCenter!)) _tokenCenter(t)]
+                                            : const [],
                                         sightTo: _sightTarget,
                                         sightBlocked: _sightTarget != null && _sightBlocked(_sightTarget!),
                                       ),
@@ -2085,6 +2137,9 @@ class _TableViewState extends State<TableView> {
                                 if (_tokenShown(t, visible) && _tokenOnScreen(t, screen)) _token(t),
                               if (ctl.targeting != null && _targetPick != null)
                                 for (final t in m.tokens.where((t) => t.id == _targetPick)) _chanceLabel(t),
+                              // Prévia da área: chance de cada alvo dentro dela.
+                              if (ctl.targeting != null && _actorToken != null && ctl.targeting!.areaRadius > 0 && _areaCenter != null)
+                                for (final t in _areaTargets(ctl.targeting!, _actorToken!, _areaCenter!)) _chanceLabel(t),
                               ..._floats(m),
                               if (_dragToken != null && _dragStart != null && _dragPos != null) _ruler(m),
                               ..._pingMarkers(m),
@@ -3131,7 +3186,23 @@ class _TargetPainter extends CustomPainter {
     this.areaRadius = 0,
     this.sightTo,
     this.sightBlocked = false,
+    this.shape = 'burst',
+    this.lineWidth = 1,
+    this.origin = Offset.zero,
+    this.aimedLength = 0,
+    this.marks = const [],
   });
+
+  /// 'burst', 'cone' ou 'line'.
+  final String shape;
+  final int lineWidth;
+
+  /// Centro de quem age (de onde saem cone e linha) e comprimento em casas.
+  final Offset origin;
+  final double aimedLength;
+
+  /// Centros dos alvos dentro da área (prévia).
+  final List<Offset> marks;
   final Point<int>? sightTo;
   final bool sightBlocked;
   final TableMap map;
@@ -3152,14 +3223,52 @@ class _TargetPainter extends CustomPainter {
         ..color = const Color(0xCCFFD36B));
     }
     final a = areaCenter;
-    if (a != null && areaRadius > 0) {
+    final fill = Paint()..color = const Color(0x44FF6B3D);
+    final edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..color = const Color(0xEEFF6B3D);
+    if (a != null && areaRadius > 0 && (shape == 'cone' || shape == 'line')) {
+      final aim = map.center(a.x, a.y);
+      final d = aim - origin;
+      if (d.distance > 0) {
+        final u = d / d.distance;
+        final n = Offset(-u.dy, u.dx);
+        final len = aimedLength * cellSize;
+        final end = origin + u * len;
+        final half = shape == 'cone' ? len / 2 : lineWidth * cellSize / 2;
+        final path = Path();
+        if (shape == 'cone') {
+          path
+            ..moveTo(origin.dx, origin.dy)
+            ..lineTo(end.dx + n.dx * half, end.dy + n.dy * half)
+            ..lineTo(end.dx - n.dx * half, end.dy - n.dy * half)
+            ..close();
+        } else {
+          final p0 = origin + n * half, p1 = origin - n * half;
+          path
+            ..moveTo(p0.dx, p0.dy)
+            ..lineTo(p0.dx + u.dx * len, p0.dy + u.dy * len)
+            ..lineTo(p1.dx + u.dx * len, p1.dy + u.dy * len)
+            ..lineTo(p1.dx, p1.dy)
+            ..close();
+        }
+        canvas.drawPath(path, fill);
+        canvas.drawPath(path, edge);
+      }
+    } else if (a != null && areaRadius > 0) {
       final ac = map.center(a.x, a.y);
       final ar = (areaRadius + 0.5) * cellSize;
-      canvas.drawCircle(ac, ar, Paint()..color = const Color(0x44FF6B3D));
-      canvas.drawCircle(ac, ar, Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
-        ..color = const Color(0xEEFF6B3D));
+      canvas.drawCircle(ac, ar, fill);
+      canvas.drawCircle(ac, ar, edge);
+    }
+    // Alvos dentro da área (prévia): anel em volta de cada um.
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..color = const Color(0xFFFFD54F);
+    for (final m in marks) {
+      canvas.drawCircle(m, cellSize * 0.45, ring);
     }
     // Linha de visão pontilhada: branca livre, vermelha obstruída.
     final to = sightTo;
@@ -3187,6 +3296,9 @@ class _TargetPainter extends CustomPainter {
       old.range != range ||
       old.areaCenter != areaCenter ||
       old.areaRadius != areaRadius ||
+      old.shape != shape ||
+      old.origin != origin ||
+      old.marks.length != marks.length ||
       old.sightTo != sightTo ||
       old.sightBlocked != sightBlocked;
 }

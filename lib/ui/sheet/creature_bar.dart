@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../combat/ability_actions.dart';
 import '../../combat/movement_modes.dart';
 import '../../core/l10n.dart';
 import '../../games/bestiary.dart';
@@ -29,7 +30,13 @@ class CreatureBar extends StatelessWidget {
     this.speedSquares = 6,
     this.onBeforeAction,
     this.canChangeMove,
+    this.onAbility,
   });
+
+  /// Ação de habilidade com mira (ex.: sopro de dragão), já com o custo
+  /// gasto. Devolve true quando a mesa abriu a mira; [refund] devolve o
+  /// custo se a mira for cancelada.
+  final bool Function(GrantedAction action, VoidCallback refund)? onAbility;
 
   /// Pode trocar para este modo de movimento agora? (null = andar)
   final bool Function(String? mode)? canChangeMove;
@@ -96,7 +103,11 @@ class CreatureBar extends StatelessWidget {
     final hp = (cr['hpNow'] as num?) ?? (cr['hp'] as num?) ?? 1;
     final maxHp = (cr['hp'] as num?) ?? 1;
     final strikes = ((cr['strikes'] as List?) ?? const []).whereType<Map>().toList();
-    final abilities = ((cr['abilities'] as List?) ?? const []).whereType<Map>().toList();
+    // Ações concedidas pelas habilidades (o resto fica só na ficha da criatura).
+    final abilityActions = withoutReplaced([
+      for (final a in Bestiary.abilitiesWithActions(engine.system.id, cr))
+        for (final act in grantedActionsOf(a)) GrantedAction(a, act, source: 'creature'),
+    ]);
     final actions = ((engine.system.combat['actions'] as List?) ?? const [])
         .whereType<Map>()
         .where((a) => a['perTurn'] != null && a['id'] != 'map')
@@ -184,16 +195,42 @@ class CreatureBar extends StatelessWidget {
         }),
     ];
 
+    final spent = (cr['spent'] as Map?) ?? const {};
     final abilitySlots = [
-      for (final a in abilities)
-        slot(iconFor(Map<String, dynamic>.from(a), kind: ActionKind.classAction), ActionKind.classAction, '${a['name']}',
-            '${a['name']}\n${creatureAbilityText(a, s)}', () {
-          onLog({
-            'label': '$name · ${a['name']}',
-            'expr': s.t('bestiary.abilities'),
-            'total': '⚡',
-            'detail': creatureAbilityText(a, s),
-          });
+      for (final ga in abilityActions)
+        Builder(builder: (context) {
+          final label = s.pick(ga.name);
+          final waiting = spent[ga.key] != null;
+          final roll = (cr['rechargeRolls'] as Map?)?[ga.key];
+          final recharge = ga.recharge.isEmpty ? '' : ' · ${s.t('ability.recharge', {'r': ga.recharge.join('–')})}';
+          return slot(
+            iconFor(Map<String, dynamic>.from(ga.ability), kind: ga.targeted ? ActionKind.attack : ActionKind.classAction),
+            waiting ? ActionKind.unavailable : (ga.targeted ? ActionKind.attack : ActionKind.classAction),
+            label,
+            '$label$recharge${waiting ? '\n${s.t('ability.waiting')}${roll != null ? ' (d6: $roll)' : ''}' : ''}\n'
+                '${creatureAbilityText(ga.ability, s)}',
+            () {
+              if (waiting) {
+                ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.t('ability.waiting'))));
+                return;
+              }
+              final before = Map<String, dynamic>.from(_used);
+              if (!_spend(context, ga.cost)) return;
+              void refund() {
+                _used
+                  ..clear()
+                  ..addAll(before);
+                onChanged();
+              }
+
+              if (onAbility?.call(ga, refund) == true) {
+                onChanged();
+                return;
+              }
+              onLog({'label': '$name · $label', 'expr': s.t('bestiary.abilities'), 'total': '⚡', 'detail': creatureAbilityText(ga.ability, s)});
+              onChanged();
+            },
+          );
         }),
     ];
 

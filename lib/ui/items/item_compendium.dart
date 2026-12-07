@@ -52,7 +52,9 @@ Map<String, dynamic> compendiumToInventory(RulesEngine e, AppStrings s, Map<Stri
   final hasBase = kind == 'weapon'
       ? e.weaponBase(baseId) != null
       : kind == 'armor' && e.armorItems.any((a) => a['id'] == baseId);
-  final weight = num.tryParse('${i['bulk'] ?? ''}'.replaceAll(',', '.')) ?? ('${i['bulk']}' == 'L' ? 0.1 : null);
+  // Peso do compêndio na unidade da ficha (5e: libras do SRD → kg).
+  final raw = num.tryParse('${i['bulk'] ?? ''}'.replaceAll(',', '.')) ?? ('${i['bulk']}' == 'L' ? 0.1 : null);
+  final weight = raw == null ? null : (raw * e.catalogWeightFactor * 100).round() / 100;
   final summary = s.pick(i['summary']);
   return {
     'id': Character.newId(),
@@ -64,6 +66,7 @@ Map<String, dynamic> compendiumToInventory(RulesEngine e, AppStrings s, Map<Stri
     'weight': ?weight,
     if (summary.isNotEmpty) 'notes': summary,
     'compendiumId': i['id'],
+    'wUnit': '${e.inventoryCfg['weightUnit'] ?? ''}',
     'use': ?_useWithConditions(e, i),
     if (i['starship'] == true) 'starship': true,
   };

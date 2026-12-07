@@ -11,6 +11,8 @@ import 'package:file_picker/file_picker.dart';
 import '../rules/sheet_file.dart';
 import '../audio/sfx.dart';
 import '../combat/feature_effects.dart';
+import '../combat/ability_actions.dart';
+import '../combat/action_template.dart' show ActionCheck, ActionShape;
 import '../combat/movement_modes.dart';
 import '../combat/combat.dart';
 import '../combat/spell_info.dart';
@@ -23,6 +25,7 @@ import '../core/l10n.dart';
 import '../core/menu_music.dart';
 import '../core/platform.dart';
 import '../core/settings.dart';
+import '../games/bestiary.dart';
 import '../games/game_system.dart';
 import '../net/net_session.dart';
 import '../rules/character.dart';
@@ -64,6 +67,9 @@ import '../net/client_cache.dart';
 /// e rolador de dados, com autosave a cada 5 minutos. A mesa virtual
 /// (mapa, tokens, fog of war) entra na etapa 3.
 class CampaignScreen extends StatefulWidget {
+  /// Sorteio fixo para testes de interface (null = aleatório).
+  static Random? debugRandom;
+
   const CampaignScreen({
     super.key,
     required this.save,
@@ -92,7 +98,7 @@ class CampaignScreen extends StatefulWidget {
 class _CampaignScreenState extends State<CampaignScreen> {
   late final Autosave _autosave = Autosave(() => _save(silent: true));
   late final RulesEngine _engine = RulesEngine(widget.system);
-  final _roller = DiceRoller();
+  final _roller = DiceRoller(CampaignScreen.debugRandom);
   final _diceController = TextEditingController(text: '1d20');
   late final List<Character> _characters;
   String? _selectedId;
@@ -131,6 +137,11 @@ class _CampaignScreenState extends State<CampaignScreen> {
   void initState() {
     super.initState();
     creatureGlossary = widget.system.mapOf('creatureAbilityGlossary');
+    // Compêndio de criaturas em memória: tokens antigos pegam dele as ações
+    // das habilidades (ex.: sopro) que ainda não tinham.
+    unawaited(Bestiary.load(widget.system.id).then((_) {
+      if (mounted) setState(() {});
+    }).catchError((Object _) {}));
     _characters = ((_campaign['characters'] as List?) ?? const [])
         .whereType<Map>()
         .map((m) => Character.fromJson(Map<String, dynamic>.from(m)))
@@ -728,6 +739,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       final heal = (a['heal'] as num?)?.toInt() ?? 0;
       if (dmg > 0) cb.takeDamage(dmg);
       if (heal > 0) cb.heal(heal);
+      if (a['condition'] is String) cb.addCondition(a['condition'] as String);
       touched = true;
     }
     final log = ((msg['log'] as List?) ?? const []).whereType<Map>().toList();
@@ -1041,9 +1053,67 @@ class _CampaignScreenState extends State<CampaignScreen> {
     }
   }
 
-  void _rollLine(Character c, String label, StatLine line) {
+  /// Pergunta quais benefícios situacionais valem nesta rolagem (o VTT não
+  /// sabe o terreno ou a fonte do efeito). Null = rolagem cancelada.
+  Future<List<Map<String, dynamic>>?> _askSituational(String who, List<Map<String, dynamic>> options) {
+    final s = context.strings;
+    final chosen = <int>{};
+    return showDialog<List<Map<String, dynamic>>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text(s.t('situational.title')),
+          content: SizedBox(
+            width: 420,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(who, style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              Text(s.t('situational.ask'), style: Theme.of(ctx).textTheme.bodySmall),
+              for (var i = 0; i < options.length; i++)
+                CheckboxListTile(
+                  value: chosen.contains(i),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  onChanged: (v) => setD(() => v == true ? chosen.add(i) : chosen.remove(i)),
+                  title: Text('${s.pick(options[i]['name'])} · ${_situationalEffect(s, options[i])}'),
+                  subtitle: options[i]['condition'] == null ? null : Text(s.pick(options[i]['condition'])),
+                ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.cancel'))),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, [for (final i in chosen) options[i]]),
+              child: Text(s.t('situational.roll')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// "vantagem", "desvantagem" ou "+bônus" de um benefício situacional.
+  String _situationalEffect(AppStrings s, Map<String, dynamic> x) {
+    final mode = x['mode'];
+    if (mode == 'advantage' || mode == 'disadvantage') return s.t('roll.$mode');
+    final b = x['bonus'];
+    if (b == 'prof') return s.t('situational.prof');
+    return b is num ? (b >= 0 ? '+$b' : '$b') : '';
+  }
+
+  Future<void> _rollLine(Character c, String label, StatLine line) async {
     final s = context.strings;
     final who = '${c.name} · $label';
+    if (line.situational.isNotEmpty && line.autoFail == null) {
+      final chosen = await _askSituational(who, line.situational);
+      if (chosen == null || !mounted) return;
+      if (chosen.isNotEmpty) line = line.withSituational(chosen, prof: _engine.profBonus(c));
+    }
+    // Benefício "até o próximo teste" usado nesta rolagem acaba aqui.
+    if (line.consumes.isNotEmpty) {
+      _engine.consumeRoll(c, line);
+      _changed();
+    }
     if (line.autoFail != null) {
       _log({
         'label': who,
@@ -1108,6 +1178,10 @@ class _CampaignScreenState extends State<CampaignScreen> {
   void _rollAttack(Character c, Attack atk, String label) {
     final s = context.strings;
     final expr = atk.line.rollExpression(_engine.checkDice);
+    if (atk.line.consumes.isNotEmpty) {
+      _engine.consumeRoll(c, atk.line);
+      _changed();
+    }
     final r = _roller.roll(expr);
     final natural = r.groups.isNotEmpty && r.groups.first.sides == 20 && r.groups.first.kept.length == 1
         ? r.groups.first.kept.first
@@ -1941,6 +2015,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         if (c.tags.contains('hiding')) mode = mode < 0 ? 0 : 1;
         final cb = _combatantOf(t);
         if (cb == null) return;
+        if (atk.line.consumes.isNotEmpty) _engine.consumeRoll(c, atk.line);
         final cover = ranged ? _coverAc(tok, t) : 0;
         final res = CombatResolver(paizo: _engine.runeModel, roller: _roller).attack(cb,
             bonus: bonus,
@@ -2074,6 +2149,99 @@ class _CampaignScreenState extends State<CampaignScreen> {
               : s.t(_engine.spellCfg['model'] == 'ranks' ? 'spell.castRank' : 'spell.castLevel', {'n': '$slotLevel'}),
           'total': '✦',
           'detail': lines.isEmpty ? s.t('combat.noTargets') : lines.join('\n'),
+        });
+        if (!_isDm) _sendToHost();
+      },
+    ));
+    return true;
+  }
+
+  /// Ação de habilidade com resistência (ex.: sopro de dragão). Mira em
+  /// cone, linha ou raio saindo do token; o custo já foi gasto e [refund]
+  /// devolve se a mira for cancelada. Ao confirmar: dano rolado uma vez para
+  /// a área, resistência de cada alvo em separado e dano conforme o
+  /// resultado dele. Sem rolagem de ataque. Devolve false se a ação não tem
+  /// os dados de que a mira precisa.
+  bool _abilityArea(MapToken tok, String actor, GrantedAction ga, int dc, VoidCallback refund,
+      {Map<String, dynamic>? creature}) {
+    final s = context.strings;
+    final tpl = ga.template;
+    final saveId = tpl.saveAttribute;
+    if (tpl.check != ActionCheck.save || saveId == null) return false;
+    final name = s.pick(ga.name);
+    final label = '$actor · $name';
+    final shape = switch (tpl.shape) { ActionShape.cone => 'cone', ActionShape.line => 'line', _ => 'burst' };
+    final fromSelf = tpl.shape == ActionShape.self || tpl.shape == ActionShape.aura;
+    final area = tpl.shape == ActionShape.single ? 0 : tpl.size.clamp(1, 60);
+    final resolver = CombatResolver(paizo: _engine.runeModel, roller: _roller);
+    final saveDef = [..._engine.saves, ..._engine.otherChecks].where((d) => d['id'] == saveId).firstOrNull;
+    final saveName = saveDef == null ? saveId.toUpperCase() : s.pick(saveDef['abbr'] ?? saveDef['name']);
+    final onFail = [for (final x in ((ga.action['onFail'] as List?) ?? const []).whereType<Map>()) '${x['condition']}'];
+
+    _table.startTargeting(TargetRequest(
+      actorTokenId: tok.id,
+      label: label,
+      rangeSquares: tpl.range,
+      areaRadius: area,
+      areaFromSelf: fromSelf,
+      areaShape: shape,
+      needsSight: false,
+      onCancel: refund,
+      chance: (t) {
+        final cb = _combatantOf(t);
+        return cb == null ? null : saveFailChance(cb.saveBonus(saveId), dc);
+      },
+      chanceLabel: s.t('target.fail'),
+      onConfirm: (targets) {
+        if (!mounted) return;
+        // Dano da área: cada parcela rolada uma vez, igual para todos.
+        final rolls = [for (final p in tpl.damage) (p, _roller.roll(p.dice))];
+        final lines = <String>[
+          if (rolls.isNotEmpty)
+            '${s.t('atk.damage')}: ${[for (final (p, r) in rolls) '${p.dice} = ${r.breakdown} ${_damageName(p.type)}'].join(' + ')}',
+        ];
+        for (final t in targets) {
+          final cb = _combatantOf(t);
+          if (cb == null) continue;
+          final res = resolver.save(cb, saveId: saveId, dc: dc, apply: false);
+          var dmg = 0;
+          for (final (p, r) in rolls) {
+            dmg += cb.adjustDamage(saveDamage(r.total, res.degree, paizo: _engine.runeModel, halfOnSave: tpl.halfOnSave), p.type);
+          }
+          _lastDealt = 0;
+          if (dmg > 0) {
+            _applyToTarget(t, cb, damage: dmg);
+            _float(t, '-$dmg', damageColor(rolls.first.$1.type));
+          }
+          final failed = res.degree == Degree.failure || res.degree == Degree.criticalFailure;
+          final conds = <String>[];
+          if (failed) {
+            for (final id in onFail) {
+              final def = _engine.conditionDef(id);
+              if (def == null) continue;
+              conds.add(s.pick(def['name']));
+              if (_isDm) {
+                cb.addCondition(id);
+              } else {
+                _pendingCombat.add({'tokenId': t.id, 'condition': id});
+              }
+            }
+          }
+          if (_lastDealt > 0) _notifyAttacked(t, actor, attackerId: tok.id);
+          lines.add('${cb.name}: ${res.total} vs ${s.t('combat.dc')} $dc · ${_degreeText(res.degree, save: true)}'
+              '${rolls.isEmpty ? '' : ' · $dmg ${s.t('combat.damageShort')}'}'
+              '${conds.isEmpty ? '' : ' · ${conds.join(', ')}'}');
+        }
+        if (creature != null) markSpent(creature, ga);
+        if (_isDm) {
+          _table.save();
+          _changed();
+        }
+        _log({
+          'label': label,
+          'expr': '$saveName · ${s.t('combat.dc')} $dc',
+          'total': '✦',
+          'detail': targets.isEmpty ? s.t('combat.noTargets') : lines.join('\n'),
         });
         if (!_isDm) _sendToHost();
       },
@@ -2478,6 +2646,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
             speedSquares: _creatureSpeed(dmToken),
             onBeforeAction: _snapshot,
             canChangeMove: (mode) => _canChangeMove(dmToken, null, mode),
+            onAbility: (ga, refund) => _abilityArea(dmToken, dmToken.name, ga,
+                ((ga.action['dc'] as num?) ?? 10).toInt(), refund, creature: dmToken.creature),
           )
         : barChar == null
         ? const SizedBox.shrink()
@@ -2501,6 +2671,10 @@ class _CampaignScreenState extends State<CampaignScreen> {
             currentEntry: _isCurrentEntry(barChar),
             canTakeCover: () => _canTakeCover(barChar),
             canChangeMove: (mode) => _canChangeMove(_tokenOf(barChar), barChar, mode),
+            onAbilityAction: (ga, refund) {
+              final tok = _tokenOf(barChar);
+              return tok != null && _abilityArea(tok, barChar.name, ga, _engine.actionDc(barChar, ga.action), refund);
+            },
           );
 
     final showWorld = _isDm ? _dmWorldView : _world.shown;

@@ -2,6 +2,7 @@ import 'translations.dart';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import '../combat/ability_actions.dart';
 
 /// Compêndio de monstros de um sistema (`games/<id>/_bestiary.json`).
 ///
@@ -33,6 +34,27 @@ class Bestiary {
     } catch (_) {
       return Bestiary('paizo', const []);
     }
+  }
+
+  /// Bestiário do sistema já carregado (null se ainda não carregou).
+  static Bestiary? loaded(String systemId) =>
+      _cache.entries.where((e) => e.key.startsWith('$systemId|')).map((e) => e.value).firstOrNull;
+
+  /// Habilidades da criatura de um token. Tokens salvos antes das ações
+  /// (sem `grantedActions`) pegam as ações do compêndio atual pelo ID da
+  /// habilidade; o texto da ficha antiga fica como estava.
+  static List<Map<String, dynamic>> abilitiesWithActions(String systemId, Map cr) {
+    final own = [for (final a in ((cr['abilities'] as List?) ?? const []).whereType<Map>()) Map<String, dynamic>.from(a)];
+    if (own.any((a) => a['grantedActions'] != null)) return own;
+    final base = loaded(systemId)?.creatures.where((x) => x['id'] == cr['id']).firstOrNull;
+    if (base == null) return own;
+    final byId = {
+      for (final a in ((base['abilities'] as List?) ?? const []).whereType<Map>()) abilityId(a): a,
+    };
+    return [
+      for (final a in own)
+        if (byId[abilityId(a)]?['grantedActions'] case final List acts) {...a, 'grantedActions': acts} else a,
+    ];
   }
 
   /// Nome no idioma (o compêndio só tem inglês por enquanto).

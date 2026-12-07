@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../combat/ability_actions.dart';
 import '../../combat/feature_effects.dart';
 import '../../games/translations.dart';
 import '../../core/l10n.dart';
@@ -21,6 +22,7 @@ class ClassFeaturesTab extends StatelessWidget {
     final e = sheet.engine;
     final c = sheet.character;
     final entries = e.classEntries(c);
+    final traits = ((e.ancestryOf(c)?['traits'] as List?) ?? const []).whereType<Map>().toList();
 
     return ListView(padding: const EdgeInsets.all(16), children: [
       if (entries.isEmpty)
@@ -31,6 +33,29 @@ class ClassFeaturesTab extends StatelessWidget {
           padding: const EdgeInsets.only(top: 4),
           child: Text(s.t('class.multiclassHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
         ),
+      // Traços da ancestralidade: ficam na ficha para consulta; os que
+      // concedem ação também aparecem na hotbar.
+      if (traits.isNotEmpty) ...[
+        SectionTitle(s.t('sheet.ancestryTraits')),
+        Card(
+          child: Column(children: [
+            for (final t in traits)
+              ExpansionTile(
+                dense: true,
+                leading: const Icon(Icons.diversity_3, color: HubColors.gold, size: 20),
+                title: AbilityTitle(ability: Map<String, dynamic>.from(t), paizo: e.runeModel),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(s.pick(t['text'] ?? t['description']), style: const TextStyle(fontSize: 13, height: 1.4)),
+                  ),
+                  AbilityExtras(ability: Map<String, dynamic>.from(t)),
+                ],
+              ),
+          ]),
+        ),
+      ],
       if (c.feats.isNotEmpty) ...[
         SectionTitle(s.t('lvl.chosenFeats')),
         for (final f in c.feats)
@@ -209,18 +234,14 @@ class _ClassCard extends StatelessWidget {
                 backgroundColor: HubColors.goldDeep,
                 child: Text('${f['level']}', style: const TextStyle(fontSize: 11, color: Colors.black)),
               ),
-              title: Row(children: [
-                Flexible(child: Text(s.pick(f['name']))),
-                const SizedBox(width: 8),
-                // Custo (ação, ação bônus, reação...) em ícone, lido do texto.
-                CostIcons(featureCost(f, originalText(f['description']), paizo: e.runeModel), fallback: false),
-              ]),
+              title: AbilityTitle(ability: Map<String, dynamic>.from(f), paizo: e.runeModel),
               childrenPadding: const EdgeInsets.only(left: 40, bottom: 8),
               children: [
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(s.pick(f['description']), style: const TextStyle(fontSize: 13, height: 1.4)),
                 ),
+                AbilityExtras(ability: Map<String, dynamic>.from(f)),
                 // Mesma habilidade, efeito por subclasse (ex.: Canalizar Divindade).
                 for (final v in (((f['bySubclass'] as Map?)?[sub?['id']] as List?) ?? const []).whereType<Map>())
                   Container(
@@ -254,6 +275,64 @@ class _ClassCard extends StatelessWidget {
           ],
         ]),
       ),
+    );
+  }
+}
+
+/// Nome da habilidade com o custo da ação que ela concede (dos dados) e um
+/// ícone quando a ação aparece na hotbar. Sem ação concedida, o custo lido do
+/// texto aparece só como referência (reações, por exemplo).
+class AbilityTitle extends StatelessWidget {
+  const AbilityTitle({super.key, required this.ability, required this.paizo});
+  final Map<String, dynamic> ability;
+  final bool paizo;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final acts = grantedActionsOf(ability);
+    final cost = acts.isNotEmpty
+        ? acts.first['cost']
+        : featureCost(ability, originalText(ability['description'] ?? ability['text']), paizo: paizo);
+    return Row(children: [
+      Flexible(child: Text(s.pick(ability['name']))),
+      const SizedBox(width: 8),
+      CostIcons(cost, fallback: false),
+      if (acts.isNotEmpty)
+        Tooltip(
+          message: s.t('sheet.hotbarAction'),
+          child: const Padding(
+            padding: EdgeInsets.only(left: 6),
+            child: Icon(Icons.bolt, size: 16, color: HubColors.gold),
+          ),
+        ),
+    ]);
+  }
+}
+
+/// Benefícios situacionais da habilidade (a rolagem pergunta se valem).
+class AbilityExtras extends StatelessWidget {
+  const AbilityExtras({super.key, required this.ability});
+  final Map<String, dynamic> ability;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final list = situationalOf(ability);
+    if (list.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Wrap(spacing: 6, runSpacing: 4, children: [
+        for (final x in list)
+          Chip(
+            visualDensity: VisualDensity.compact,
+            avatar: const Icon(Icons.help_outline, size: 14),
+            label: Text(
+              '${s.t('sheet.situational')}${x['condition'] == null ? '' : ': ${s.pick(x['condition'])}'}',
+              style: const TextStyle(fontSize: 11),
+            ),
+          ),
+      ]),
     );
   }
 }

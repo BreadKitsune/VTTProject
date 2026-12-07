@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.9.0.0
+
+### Principais adições
+- **Habilidades na ficha, ações na hotbar (estilo Baldur's Gate 3):** toda habilidade aprendida ou concedida fica na ficha para consulta. A hotbar mostra só as ações que essas habilidades dão. Uma habilidade pode dar nenhuma, uma ou várias ações, e a escolha vem dos dados da habilidade, não de palavras do texto.
+  - Vale para personagens (classe, talentos e ancestralidade) e para criaturas.
+  - Cada habilidade e cada ação tem um ID fixo. Traduzir ou renomear não quebra a ligação nem os atalhos da aba Custom. Atalhos antigos salvos pelo nome passam para o ID sozinhos.
+  - Fichas antigas, que só têm a descrição, continuam com todas as habilidades na ficha.
+- **Sopro de dragão jogável na mesa:** clicar no sopro na hotbar da criatura abre a mira em **cone** (ou **linha**) saindo do token. A prévia mostra a área e marca cada alvo atingido, com a chance de falhar na resistência.
+  - Tamanho, custo, resistência, CD, dano e recarga vêm da ação, e mudam de um sopro para outro. Os 51 sopros do bestiário da 5e já têm esses dados.
+  - O custo é gasto uma vez, não importa quantos alvos. Cancelar a mira devolve a ação.
+  - O dano é rolado uma vez para a área. Cada alvo faz a própria resistência e recebe o dano do seu resultado (5e: metade se passar; PF2e/SF2e: graus de sucesso). Resistências, imunidades e condições de quem falha (quando o sopro tem) também entram. Não há rolagem de ataque.
+  - O histórico mostra o dano rolado e, para cada alvo, o resultado da resistência e o dano aplicado. O resultado é sincronizado com a mesa sem ser resolvido duas vezes.
+  - **Recarga (5e):** depois do sopro, a criatura rola 1d6 no começo de cada turno. O botão volta quando cai no valor da recarga.
+- **Habilidades ativáveis:** clicar aplica o efeito na ficha até o fim indicado na habilidade: até o próximo teste válido, até o começo do seu próximo turno, ou até clicar de novo. Exemplos: Fúria, Ataque Descuidado, Defesa Paciente, Retomar o Fôlego (cura) e Surto de Ação (ação extra).
+- **Benefícios situacionais:** vantagens que só valem numa situação (Resiliência Anã contra veneno, Sentido de Perigo, Explorador Natural no terreno favorito...) ficam na ficha. Na rolagem certa, a ficha pergunta se a condição vale e aplica o benefício marcado.
+- **Ficha, aba Classe:** traços da ancestralidade aparecem junto das habilidades. Cada habilidade mostra o custo da ação que dá, um raio quando ela tem ação na hotbar e as condições dos benefícios situacionais.
+
+### Correções
+- **Carga na 5e:** personagens começavam com sobrepeso, porque o peso dos itens do compêndio (em libras) entrava como quilos. Agora é convertido para kg, e os itens já guardados nas fichas são corrigidos uma vez, ao abrir o inventário.
+- **Carga no PF2e/SF2e:** não consegui reproduzir a capacidade parada ao subir a Força (nos testes ela muda na hora). O cabeçalho do inventário agora também mostra a partir de quanto você fica sobrecarregado.
+
 ## 1.8.1.0
 
 ### Principais adições

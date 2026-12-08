@@ -151,6 +151,127 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   });
 
+  testWidgets('área posicionada (estilo bola de fogo): alcance, casas acesas e alvos', (tester) async {
+    SharedPreferences.setMockInitialValues({'language': 'pt', 'dice3d': false});
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    for (final ch in ['xyz.luan/audioplayers.global', 'xyz.luan/audioplayers']) {
+      messenger.setMockMethodCallHandler(MethodChannel(ch), (_) async => null);
+      addTearDown(() => messenger.setMockMethodCallHandler(MethodChannel(ch), null));
+    }
+    for (final ch in ['xyz.luan/audioplayers.global/events', 'xyz.luan/audioplayers/events/table_a', 'xyz.luan/audioplayers/events/table_b']) {
+      messenger.setMockStreamHandler(EventChannel(ch), MockStreamHandler.inline(onListen: (_, _) {}));
+      addTearDown(() => messenger.setMockStreamHandler(EventChannel(ch), null));
+    }
+    CampaignScreen.debugRandom = _FixedRandom();
+    addTearDown(() => CampaignScreen.debugRandom = null);
+    final settings = await AppSettings.load();
+    final system = GameSystem.fromJson(gameJson('dnd5e', 'system.json'), source: GameSource.bundled, origin: 'dnd5e');
+    // Criatura de teste com uma explosão de raio 2 casas a até 6 casas.
+    final mage = {
+      'name': 'Mago',
+      'hp': 30,
+      'ac': 12,
+      'abilities': [
+        {
+          'id': 'fire_burst',
+          'name': 'Fire Burst',
+          'text': 'A burst of flame.',
+          'grantedActions': [
+            {
+              'id': 'fire_burst',
+              'cost': 'action',
+              'shape': 'sphere',
+              'size': 2,
+              'range': 6,
+              'check': 'save',
+              'saveAttribute': 'dex',
+              'dc': 15,
+              'damage': [
+                {'dice': '8d6', 'type': 'fire'},
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    Map<String, dynamic> foe(String name, int dex) =>
+        {'name': name, 'hp': 60, 'ac': 12, 'saves': {'dex': dex}, 'attrs': {'dex': dex}};
+    final dir = Directory.systemTemp.createTempSync('burst_test');
+    addTearDown(() {
+      try {
+        dir.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+    final save = SaveGame.create(system, 'Mesa');
+    final map = TableMap(id: 'm1', name: 'Mapa', width: 10, height: 6)
+      ..tokens.addAll([
+        MapToken(id: 'mg', name: 'Mago', x: 0, y: 0, creature: mage),
+        MapToken(id: 'a', name: 'Ágil', x: 5, y: 2, creature: foe('Ágil', 5)),
+        MapToken(id: 'b', name: 'Lento', x: 5, y: 4, creature: foe('Lento', -2)),
+        MapToken(id: 'c', name: 'Longe', x: 8, y: 5, creature: foe('Longe', 0)),
+      ]);
+    save.campaign['maps'] = [map.toJson()];
+    save.campaign['activeMap'] = 'm1';
+    save.campaign['tableMode'] = 'combat';
+    save.campaign['combat'] = {
+      'order': [
+        {'tokenId': 'mg', 'name': 'Mago', 'init': 20, 'side': 'enemy'},
+      ],
+      'current': 0,
+      'round': 1,
+    };
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(AppSettingsScope(
+      settings: settings,
+      child: MaterialApp(
+        theme: buildHubTheme(),
+        home: CampaignScreen(save: save, system: system, saves: SaveRepository(folder: dir)),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 300));
+    final board = find.byWidgetPredicate(
+        (w) => w is SizedBox && w.width == map.pixelSize.width && w.height == map.pixelSize.height);
+    Offset at(int x, int y) {
+      final r = tester.getRect(board);
+      final c = map.center(x, y);
+      return r.topLeft + Offset(c.dx * r.width / map.pixelSize.width, c.dy * r.height / map.pixelSize.height);
+    }
+
+    Map<String, dynamic> live(String id) => Map<String, dynamic>.from(
+        (((save.campaign['maps'] as List).first as Map)['tokens'] as List).cast<Map>().firstWhere((t) => t['id'] == id));
+
+    await tester.tapAt(at(0, 0));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byTooltip(RegExp(r'^Fire Burst')).first);
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // Fora do alcance (8 casas): avisa e não marca a área.
+    await tester.tapAt(at(8, 4));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Fora do alcance.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+
+    // Prévia: o 1º toque acende as casas e mostra a chance em cada alvo.
+    await tester.tapAt(at(5, 3));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.textContaining(RegExp(r'^[0-9]+%$')), findsNWidgets(2));
+    // 2º toque no mesmo ponto confirma.
+    await tester.tapAt(at(5, 3));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect((live('a')['creature'] as Map)['hpNow'], 60 - 16); // 15 ≥ 15: metade de 32
+    expect((live('b')['creature'] as Map)['hpNow'], 60 - 32); // 8: falhou
+    expect((live('c')['creature'] as Map)['hpNow'], isNull);
+    expect(((live('mg')['creature'] as Map)['actionsUsed'] as Map)['action'], 1);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
   testWidgets('ficha: Fúria ativável na hotbar e Resiliência Anã perguntada na salvaguarda', (tester) async {
     SharedPreferences.setMockInitialValues({'language': 'pt', 'dice3d': false});
     CampaignScreen.debugRandom = _FixedRandom();

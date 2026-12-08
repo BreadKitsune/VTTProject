@@ -55,7 +55,8 @@ class TargetRequest {
   /// Área sai de quem conjura (emanação, cone, linha).
   final bool areaFromSelf;
 
-  /// Forma da área: 'burst' (raio em volta de um ponto), 'cone' ou 'line'
+  /// Forma da área: 'burst' (raio em volta de um ponto ou de quem age),
+  /// 'square' (cubo/quadrado de [areaRadius] casas de lado), 'cone' ou 'line'
   /// (saem de quem age; o clique aponta a direção e [areaRadius] é o
   /// comprimento em casas).
   final String areaShape;

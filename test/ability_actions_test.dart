@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hub_augusto_vtt/combat/ability_actions.dart';
 import 'package:hub_augusto_vtt/combat/action_template.dart';
 import 'package:hub_augusto_vtt/combat/combat.dart';
+import 'package:hub_augusto_vtt/combat/spell_info.dart';
 import 'package:hub_augusto_vtt/combat/targeting.dart';
 import 'package:hub_augusto_vtt/core/dice.dart';
 import 'package:hub_augusto_vtt/games/game_system.dart';
@@ -158,6 +159,19 @@ void main() {
       expect(line(0, 6), isTrue);
       expect(line(1, 3), isFalse);
     });
+  });
+
+  test('magias de área: forma e tamanho na mesa', () {
+    final spells = (gameJson('dnd5e', '_actions.json', lang: null)['spells'] as List).cast<Map<String, dynamic>>();
+    final fireball = SpellInfo(spells.firstWhere((x) => x['name'] == 'Fireball'));
+    expect(fireball.areaShape, 'burst');
+    expect(fireball.areaSquares, 4); // 20 pés de raio
+    expect(fireball.areaFromSelf, isFalse);
+    expect((fireball.rangeFeet / 5).floor(), 30);
+    expect(SpellInfo({'area': {'type': 'cone', 'feet': 15}}).areaShape, 'cone');
+    expect(SpellInfo({'area': {'type': 'line', 'feet': 60}}).areaSquares, 12);
+    expect(SpellInfo({'area': {'type': 'cube', 'feet': 20}}).areaShape, 'square');
+    expect(SpellInfo({'area': {'type': 'emanation', 'feet': 10}}).areaFromSelf, isTrue);
   });
 
   group('carga', () {

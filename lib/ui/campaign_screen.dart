@@ -2066,7 +2066,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     final atkBonus = _engine.spellAttack(c) ?? 0;
     final resolver = CombatResolver(paizo: _engine.runeModel, roller: _roller);
     final squares = (info.rangeFeet / 5).floor();
-    final area = info.hasArea ? (info.areaFeet / 5).ceil().clamp(1, 60) : 0;
+    final area = info.areaSquares;
     // Magia de toque (alcance de 1 casa) segue as regras do corpo a corpo.
     final touch = squares <= 1 && !info.hasArea;
 
@@ -2129,6 +2129,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       rangeSquares: squares,
       areaRadius: area,
       areaFromSelf: info.areaFromSelf,
+      areaShape: info.areaShape,
       needsSight: _spellNeedsSight(sp),
       onCancel: refund,
       rollModeFor: info.isAttack && !touch ? (t) => _heightMode(tok, t, 0) : null,
@@ -2170,7 +2171,12 @@ class _CampaignScreenState extends State<CampaignScreen> {
     if (tpl.check != ActionCheck.save || saveId == null) return false;
     final name = s.pick(ga.name);
     final label = '$actor · $name';
-    final shape = switch (tpl.shape) { ActionShape.cone => 'cone', ActionShape.line => 'line', _ => 'burst' };
+    final shape = switch (tpl.shape) {
+      ActionShape.cone => 'cone',
+      ActionShape.line => 'line',
+      ActionShape.cube => 'square',
+      _ => 'burst',
+    };
     final fromSelf = tpl.shape == ActionShape.self || tpl.shape == ActionShape.aura;
     final area = tpl.shape == ActionShape.single ? 0 : tpl.size.clamp(1, 60);
     final resolver = CombatResolver(paizo: _engine.runeModel, roller: _roller);

@@ -37,6 +37,19 @@ class SpellInfo {
   /// Área centrada em quem conjura (emanação, cone e linha saem do conjurador).
   bool get areaFromSelf => const {'emanation', 'cone', 'line'}.contains(areaType);
 
+  /// Forma da área na mesa: cone e linha apontados a partir de quem conjura,
+  /// cubo/quadrado como quadrado de lado igual ao tamanho, o resto (esfera,
+  /// explosão, cilindro, círculo, emanação) como raio.
+  String get areaShape => switch (areaType) {
+        'cone' => 'cone',
+        'line' => 'line',
+        'cube' || 'square' || 'cuboid' => 'square',
+        _ => 'burst',
+      };
+
+  /// Tamanho da área em casas de 1,5 m: raio, lado do quadrado ou comprimento.
+  int get areaSquares => hasArea ? (areaFeet / 5).ceil().clamp(1, 60) : 0;
+
   /// Alcance em pés (0 = toque/pessoal). Lê "30 feet", "120 ft", "touch".
   int get rangeFeet {
     final r = _text(data['range']).toLowerCase();

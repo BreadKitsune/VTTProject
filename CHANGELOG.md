@@ -13,6 +13,10 @@
   - O dano é rolado uma vez para a área. Cada alvo faz a própria resistência e recebe o dano do seu resultado (5e: metade se passar; PF2e/SF2e: graus de sucesso). Resistências, imunidades e condições de quem falha (quando o sopro tem) também entram. Não há rolagem de ataque.
   - O histórico mostra o dano rolado e, para cada alvo, o resultado da resistência e o dano aplicado. O resultado é sincronizado com a mesa sem ser resolvido duas vezes.
   - **Recarga (5e):** depois do sopro, a criatura rola 1d6 no começo de cada turno. O botão volta quando cai no valor da recarga.
+- **Áreas acesas na grade para tudo que tem área:** magias (Bola de Fogo, Cone de Frio, Relâmpago, Nuvem Fétida...) e ações de habilidades usam a mesma mira do sopro.
+  - O alcance aparece em volta de quem conjura e as casas atingidas ficam iluminadas na grade (quadrada ou hexagonal). Cada alvo dentro mostra a chance de falhar.
+  - No computador, a área segue o cursor antes do primeiro clique. O 1º clique fixa a área, e o 2º no mesmo ponto confirma. No celular, o 1º toque mostra e o 2º confirma.
+  - Formas: esfera, explosão, cilindro e círculo como raio; cubo e quadrado como quadrado; cone e linha apontados a partir de quem conjura; emanação em volta dele. Tokens grandes são atingidos se qualquer casa deles estiver na área.
 - **Habilidades ativáveis:** clicar aplica o efeito na ficha até o fim indicado na habilidade: até o próximo teste válido, até o começo do seu próximo turno, ou até clicar de novo. Exemplos: Fúria, Ataque Descuidado, Defesa Paciente, Retomar o Fôlego (cura) e Surto de Ação (ação extra).
 - **Benefícios situacionais:** vantagens que só valem numa situação (Resiliência Anã contra veneno, Sentido de Perigo, Explorador Natural no terreno favorito...) ficam na ficha. Na rolagem certa, a ficha pergunta se a condição vale e aplica o benefício marcado.
 - **Ficha, aba Classe:** traços da ancestralidade aparecem junto das habilidades. Cada habilidade mostra o custo da ação que dá, um raio quando ela tem ação na hotbar e as condições dos benefícios situacionais.

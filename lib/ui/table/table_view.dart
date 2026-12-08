@@ -1584,6 +1584,26 @@ class _TableViewState extends State<TableView> {
   String? _targetPick;
   Point<int>? _areaCenter;
 
+  /// Casa sob o cursor durante a mira de área (prévia no computador antes do
+  /// primeiro clique; no celular o primeiro toque faz a prévia).
+  Point<int>? _areaHover;
+
+  /// Centro da área mostrada: o escolhido, senão o do cursor (se valer).
+  Point<int>? get _previewCenter {
+    final req = ctl.targeting, a = _actorToken;
+    if (req == null || a == null || req.areaRadius <= 0) return null;
+    if (req.areaFromSelf && !req.aimed) return Point(a.x, a.y);
+    return _areaCenter ?? (_areaHover != null && _areaPointOk(req, a, _areaHover!) ? _areaHover : null);
+  }
+
+  /// A casa serve de centro/direção da área? (fora de quem age e no alcance)
+  bool _areaPointOk(TargetRequest req, MapToken a, Point<int> cell) {
+    final onActor = a.x <= cell.x && cell.x < a.x + a.footprint && a.y <= cell.y && cell.y < a.y + a.footprint;
+    if (req.aimed) return !onActor;
+    if (req.areaFromSelf) return true;
+    return map.distance(a.x, a.y, cell.x, cell.y) <= req.rangeSquares;
+  }
+
   MapToken? get _actorToken {
     final id = ctl.targeting?.actorTokenId;
     return id == null ? null : map.tokens.where((t) => t.id == id).firstOrNull;
@@ -1591,7 +1611,7 @@ class _TableViewState extends State<TableView> {
 
   void _cancelTargeting() {
     _targetPick = null;
-    _areaCenter = null;
+    _areaCenter = _areaHover = null;
     ctl.cancelTargeting();
   }
 
@@ -1876,7 +1896,7 @@ class _TableViewState extends State<TableView> {
         return;
       }
       final inside = _areaTargets(req, a, center);
-      _areaCenter = null;
+      _areaCenter = _areaHover = null;
       ctl.finishTargeting();
       req.onConfirm(inside);
       return;
@@ -1894,30 +1914,60 @@ class _TableViewState extends State<TableView> {
   /// age (a área começa na borda do espaço dele).
   double _aimedLength(TargetRequest req, MapToken a) => req.areaRadius + (a.footprint - 1) / 2;
 
-  /// Tokens dentro da área: raio em volta do centro, ou cone/linha apontado
-  /// para [center] (basta uma casa do token dentro).
-  List<MapToken> _areaTargets(TargetRequest req, MapToken a, Point<int> center) {
-    if (!req.aimed) {
-      return map.tokens
-          .where((t) => map.distance(center.x, center.y, t.x, t.y) <= req.areaRadius)
-          .where((t) => !(req.areaFromSelf && t.id == a.id))
-          .toList();
+  /// Casas da área (as que ficam iluminadas na mira): raio em volta do
+  /// centro (ou de quem age, na emanação), quadrado de lado [areaRadius], ou
+  /// cone/linha apontado para [center] a partir de quem age.
+  Set<Point<int>> _areaCells(TargetRequest req, MapToken a, Point<int> center) {
+    final out = <Point<int>>{};
+    final r = req.areaRadius;
+    bool onActor(int x, int y) => a.x <= x && x < a.x + a.footprint && a.y <= y && y < a.y + a.footprint;
+    void scan(int x0, int y0, int x1, int y1, bool Function(int x, int y) inside) {
+      for (var y = max(0, y0); y <= min(map.height - 1, y1); y++) {
+        for (var x = max(0, x0); x <= min(map.width - 1, x1); x++) {
+          if (inside(x, y)) out.add(Point(x, y));
+        }
+      }
     }
-    final origin = _tokenCenter(a), aim = map.center(center.x, center.y);
-    final length = _aimedLength(req, a);
+
+    if (req.aimed) {
+      final origin = _tokenCenter(a), aim = map.center(center.x, center.y);
+      final length = _aimedLength(req, a);
+      final reach = length.ceil() + a.footprint;
+      scan(a.x - reach, a.y - reach, a.x + reach, a.y + reach, (x, y) =>
+          !onActor(x, y) &&
+          inAimedArea(req.areaShape, origin, aim, map.center(x, y),
+              length: length, cell: cellSize, width: req.areaWidth.toDouble()));
+    } else if (req.areaFromSelf) {
+      // Emanação: a partir da borda de quem age (tokens grandes também).
+      final f = a.footprint;
+      scan(a.x - r, a.y - r, a.x + f - 1 + r, a.y + f - 1 + r, (x, y) {
+        if (onActor(x, y)) return false;
+        final nx = x.clamp(a.x, a.x + f - 1), ny = y.clamp(a.y, a.y + f - 1);
+        return map.distance(nx, ny, x, y) <= r;
+      });
+    } else if (req.areaShape == 'square') {
+      scan(center.x - (r - 1) ~/ 2, center.y - (r - 1) ~/ 2, center.x + r ~/ 2, center.y + r ~/ 2, (_, _) => true);
+    } else {
+      scan(center.x - r, center.y - r, center.x + r, center.y + r,
+          (x, y) => map.distance(center.x, center.y, x, y) <= r);
+    }
+    return out;
+  }
+
+  /// Tokens dentro da área: basta uma casa do token numa casa iluminada.
+  /// Quem age fica de fora da emanação, do cone e da linha.
+  List<MapToken> _areaTargets(TargetRequest req, MapToken a, Point<int> center, [Set<Point<int>>? known]) {
+    final cells = known ?? _areaCells(req, a, center);
     bool hit(MapToken t) {
       for (var y = t.y; y < t.y + t.footprint; y++) {
         for (var x = t.x; x < t.x + t.footprint; x++) {
-          if (inAimedArea(req.areaShape, origin, aim, map.center(x, y),
-              length: length, cell: cellSize, width: req.areaWidth.toDouble())) {
-            return true;
-          }
+          if (cells.contains(Point(x, y))) return true;
         }
       }
       return false;
     }
 
-    return map.tokens.where((t) => t.id != a.id && hit(t)).toList();
+    return map.tokens.where((t) => !((req.areaFromSelf || req.aimed) && t.id == a.id) && hit(t)).toList();
   }
 
   /// Porcentagem de acerto acima do alvo escolhido: vermelho até 30%,
@@ -1970,6 +2020,10 @@ class _TableViewState extends State<TableView> {
     final screen = _vp.scene(margin: 160);
     _shownSig = _onScreenSig();
     final selected = m.tokens.where((t) => t.id == _selectedToken).firstOrNull;
+    // Prévia da mira de área, calculada uma vez por quadro.
+    final preview = _previewCenter;
+    final areaCells = preview == null ? const <Point<int>>{} : _areaCells(ctl.targeting!, _actorToken!, preview);
+    final areaHits = preview == null ? const <MapToken>[] : _areaTargets(ctl.targeting!, _actorToken!, preview, areaCells);
     if (selected?.id != _notifiedToken) {
       _notifiedToken = selected?.id;
       final id = _notifiedToken;
@@ -2049,6 +2103,11 @@ class _TableViewState extends State<TableView> {
                         },
                         onHover: (e) {
                           _hover = e.localPosition;
+                          // Mira de área: a prévia segue o cursor até o 1º clique.
+                          if ((ctl.targeting?.areaRadius ?? 0) > 0 && _areaCenter == null) {
+                            final cell = _cellAt(e.localPosition);
+                            if (cell != _areaHover) setState(() => _areaHover = cell);
+                          }
                           _hoverInteract(e.localPosition);
                           _syncAlt();
                           if (drawing) _draw.hoverAt(e.localPosition);
@@ -2113,20 +2172,18 @@ class _TableViewState extends State<TableView> {
                                       painter: _TargetPainter(
                                         map: m,
                                         actor: _actorToken!,
-                                        range: ctl.targeting!.rangeSquares,
-                                        areaCenter: ctl.targeting!.areaRadius > 0
-                                            ? (ctl.targeting!.areaFromSelf && !ctl.targeting!.aimed
-                                                ? Point(_actorToken!.x, _actorToken!.y)
-                                                : _areaCenter)
-                                            : null,
+                                        // Alcance só quando a área é posicionada (ou alvo único).
+                                        range: ctl.targeting!.aimed || (ctl.targeting!.areaRadius > 0 && ctl.targeting!.areaFromSelf)
+                                            ? 0
+                                            : ctl.targeting!.rangeSquares,
+                                        areaCenter: preview,
+                                        cells: areaCells.toList(),
                                         areaRadius: ctl.targeting!.areaRadius,
                                         shape: ctl.targeting!.areaShape,
                                         lineWidth: ctl.targeting!.areaWidth,
                                         origin: _tokenCenter(_actorToken!),
                                         aimedLength: _aimedLength(ctl.targeting!, _actorToken!),
-                                        marks: ctl.targeting!.areaRadius > 0 && _areaCenter != null
-                                            ? [for (final t in _areaTargets(ctl.targeting!, _actorToken!, _areaCenter!)) _tokenCenter(t)]
-                                            : const [],
+                                        marks: [for (final t in areaHits) _tokenCenter(t)],
                                         sightTo: _sightTarget,
                                         sightBlocked: _sightTarget != null && _sightBlocked(_sightTarget!),
                                       ),
@@ -2138,8 +2195,7 @@ class _TableViewState extends State<TableView> {
                               if (ctl.targeting != null && _targetPick != null)
                                 for (final t in m.tokens.where((t) => t.id == _targetPick)) _chanceLabel(t),
                               // Prévia da área: chance de cada alvo dentro dela.
-                              if (ctl.targeting != null && _actorToken != null && ctl.targeting!.areaRadius > 0 && _areaCenter != null)
-                                for (final t in _areaTargets(ctl.targeting!, _actorToken!, _areaCenter!)) _chanceLabel(t),
+                              for (final t in areaHits) _chanceLabel(t),
                               ..._floats(m),
                               if (_dragToken != null && _dragStart != null && _dragPos != null) _ruler(m),
                               ..._pingMarkers(m),
@@ -3191,7 +3247,11 @@ class _TargetPainter extends CustomPainter {
     this.origin = Offset.zero,
     this.aimedLength = 0,
     this.marks = const [],
+    this.cells = const [],
   });
+
+  /// Casas da área, iluminadas na grade.
+  final List<Point<int>> cells;
 
   /// 'burst', 'cone' ou 'line'.
   final String shape;
@@ -3223,7 +3283,18 @@ class _TargetPainter extends CustomPainter {
         ..color = const Color(0xCCFFD36B));
     }
     final a = areaCenter;
-    final fill = Paint()..color = const Color(0x44FF6B3D);
+    // Casas atingidas acesas na grade (quadrada ou hexagonal).
+    final lit = Paint()..color = const Color(0x55FFB347);
+    final litEdge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = const Color(0xAAFFD36B);
+    for (final p in cells) {
+      final poly = map.polygon(p.x, p.y);
+      final path = Path()..addPolygon(poly, true);
+      canvas.drawPath(path, lit);
+      canvas.drawPath(path, litEdge);
+    }
     final edge = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5
@@ -3253,14 +3324,8 @@ class _TargetPainter extends CustomPainter {
             ..lineTo(p1.dx, p1.dy)
             ..close();
         }
-        canvas.drawPath(path, fill);
         canvas.drawPath(path, edge);
       }
-    } else if (a != null && areaRadius > 0) {
-      final ac = map.center(a.x, a.y);
-      final ar = (areaRadius + 0.5) * cellSize;
-      canvas.drawCircle(ac, ar, fill);
-      canvas.drawCircle(ac, ar, edge);
     }
     // Alvos dentro da área (prévia): anel em volta de cada um.
     final ring = Paint()
@@ -3299,6 +3364,7 @@ class _TargetPainter extends CustomPainter {
       old.shape != shape ||
       old.origin != origin ||
       old.marks.length != marks.length ||
+      old.cells.length != cells.length ||
       old.sightTo != sightTo ||
       old.sightBlocked != sightBlocked;
 }

@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.9.0.0
+## 1.8.1.0
 
 ### Principais adições
 - **Habilidades na ficha, ações na hotbar (estilo Baldur's Gate 3):** toda habilidade aprendida ou concedida fica na ficha para consulta. A hotbar mostra só as ações que essas habilidades dão. Uma habilidade pode dar nenhuma, uma ou várias ações, e a escolha vem dos dados da habilidade, não de palavras do texto.
@@ -20,20 +20,14 @@
 - **Habilidades ativáveis:** clicar aplica o efeito na ficha até o fim indicado na habilidade: até o próximo teste válido, até o começo do seu próximo turno, ou até clicar de novo. Exemplos: Fúria, Ataque Descuidado, Defesa Paciente, Retomar o Fôlego (cura) e Surto de Ação (ação extra).
 - **Benefícios situacionais:** vantagens que só valem numa situação (Resiliência Anã contra veneno, Sentido de Perigo, Explorador Natural no terreno favorito...) ficam na ficha. Na rolagem certa, a ficha pergunta se a condição vale e aplica o benefício marcado.
 - **Ficha, aba Classe:** traços da ancestralidade aparecem junto das habilidades. Cada habilidade mostra o custo da ação que dá, um raio quando ela tem ação na hotbar e as condições dos benefícios situacionais.
-
-### Correções
-- **Carga na 5e:** personagens começavam com sobrepeso, porque o peso dos itens do compêndio (em libras) entrava como quilos. Agora é convertido para kg, e os itens já guardados nas fichas são corrigidos uma vez, ao abrir o inventário.
-- **Carga no PF2e/SF2e:** não consegui reproduzir a capacidade parada ao subir a Força (nos testes ela muda na hora). O cabeçalho do inventário agora também mostra a partir de quanto você fica sobrecarregado.
-
-## 1.8.1.0
-
-### Principais adições
 - **Menu do item no inventário:** um clique num item abre as ações possíveis: Consumir (se der), Equipar, Arremessar, Descartar, Descrição e Voltar. O mestre também tem "Adicionar mais ao stack" (itens que empilham) e "Remover do inventário".
   - **Arremessar** custa 1 ação: fecha a ficha, mira no mapa e faz um ataque a distância com Força. Acertando, causa o dano do item (o da arma, ou 1d4 improvisado). O item é gasto acertando ou não; cancelar a mira devolve a ação.
 - **Botão "Movimentação" na hotbar:** um botão só abre a lista de modos (andar, voar, nadar, escalar, cavar) com o que resta de cada um. Trocar de modo é uma **ação livre**.
 - **Ícones de custo nas magias e habilidades:** ação, ação bônus, duas e três ações, reação e ação livre aparecem como ícones no lugar do texto ("Duas ações"), na ficha de magias, nos detalhes da magia, nas habilidades de classe, nos talentos e no level-up.
 
 ### Correções
+- **Carga na 5e:** personagens começavam com sobrepeso, porque o peso dos itens do compêndio (em libras) entrava como quilos. Agora é convertido para kg, e os itens já guardados nas fichas são corrigidos uma vez, ao abrir o inventário.
+- **Carga no PF2e/SF2e:** não consegui reproduzir a capacidade parada ao subir a Força (nos testes ela muda na hora). O cabeçalho do inventário agora também mostra a partir de quanto você fica sobrecarregado.
 - **Movimento infinito ao trocar de modo:** cada modo de movimento agora tem o seu próprio limite por turno. Voltar a um modo usa o que sobrou dele, em vez de reiniciar.
 - **Itens de duas mãos** aparecem nas duas mãos. Desequipar (ou trocar o item de uma das mãos) devolve um item só para a mochila.
 - **Itens equipáveis não empilham mais:** armas, armaduras, escudos, anéis e afins ficam cada um na sua casa. Pilhas antigas são separadas sozinhas.

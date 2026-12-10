@@ -1,8 +1,42 @@
 # Changelog
 
+## 1.10.0.0
+
+### Principais adições
+- **Baú do grupo:** um baú por campanha, compartilhado e salvo, para itens e dinheiro. Na exploração, o menu do item ganhou Separar pilha, Dar a um jogador, Dividir entre jogadores e Enviar ao baú; no baú, Retirar para a ficha. A divisão sugere partes iguais com o resto na origem, e dá para editar antes de confirmar.
+  - Cada transferência é aplicada uma vez só pelo mestre, mesmo com clique repetido, reconexão ou desfazer; dois jogadores pegando o mesmo item ao mesmo tempo não duplicam nada. Fora da exploração as ações ficam bloqueadas.
+  - Itens equipados são desequipados antes de sair; runas, cargas, material, itens dentro de recipientes e identificação vão junto.
+- **Catálogos completos de itens do PF2e (6.177) e do SF2e (1.438)** no compêndio, com traços (filtro e explicação), raridade, preço de lote, Volume, publicação e graus. Itens antigos mantêm o ID; o equipamento de nave continua.
+- **Ficha do compêndio em português:** todos os nomes e descrições dos itens traduzidos, com tipo, preço e resumo em PT. Efeitos que o app ainda não aplica aparecem marcados.
+- **Gerador de recompensas:** pela tabela do sistema e nível, com semente, cotas restantes do nível, raridades permitidas e dinheiro. A prévia é editável e vai para o baú ou para uma ficha com uma confirmação.
+- **Criar itens a partir do compêndio ou em branco**, com prévia bilíngue e comparáveis, e **Manufatura** com CD, talentos exigidos por sistema, materiais e decisão do mestre.
+
+## 1.9.0.0
+
+### Principais adições
+- **Catálogos completos do Pathfinder 2e:** 54 ancestralidades (com as 18 heranças versáteis disponíveis para todas), 547 antecedentes, 29 classes e 3.753 talentos, vindos dos catálogos consolidados. Criar, salvar, reabrir e subir de nível usam esses dados.
+  - Anão e Animal Desperto continuam com os mesmos IDs, heranças, talentos e atalhos; fichas antigas abrem sem perder nada.
+  - Escolhas reais de cada classe (ex.: campo de pesquisa do Alquimista, escola arcana do Mago) e dos antecedentes (atributo, perícia, Saber). Trocar uma escolha refaz a ficha sem acumular benefícios.
+  - Tabela da classe (progressão e espaços de magia por grau) no assistente e na aba Classe.
+- **Tudo dos catálogos do PF2e em português:** nomes, descrições, ações, gatilhos, requisitos, tabelas e rótulos de escolha (cerca de 22 mil textos). As regras continuam as mesmas nos dois idiomas; o que não tiver tradução aparece em inglês.
+- **Catálogos completos do Starfinder 2e:** ancestralidades, antecedentes e classes com o assistente de criação por etapas.
+- **Desempenho:** arrastar tokens não redesenha mais a mesa inteira; abrir painéis, rolar dados e marcar magias na ficha não reconstroem a mesa; seleção de magias mais leve.
+
+- **Conhecimento único:** todo Saber (Lore) dado por antecedente, talento ou divindade treina uma só perícia, Conhecimento. Não é mais preciso dar nome a cada Saber.
+
+### Correções
+- Perícia escolhida no antecedente (ex.: Scholar) agora é aplicada na ficha.
+- Loja de equipamento inicial não estoura em telas baixas.
+
 ## 1.8.1.0
 
 ### Principais adições
+- **Ancestralidades estruturadas do PF2e Remaster: Anão e Animal Desperto.** Heranças, habilidades e talentos com regras de verdade, em PT e EN:
+  - Escolhas na criação (tamanho, variante de nadador, ataque natural) e nos talentos (sentidos, Saberes, segundo ataque), salvas na ficha.
+  - O seletor de talentos confere os pré-requisitos e mostra o que o mestre precisa liberar (incomum/raro).
+  - Deslocamentos, sentidos, resistências, PV, ataques naturais no lugar do punho, familiaridade com armas, magias inatas e itens (Adaga de Clã, trocada pela Pistola de Clã) entram sozinhos e nunca duplicam; remover o talento desfaz.
+  - Ações dos talentos na hotbar com frequência, movimento (Alçar Voo, Marcha pelas Minas...), teste simples, condições e reações fora do turno.
+  - Fichas antigas de anão passam para a versão nova sozinhas.
 - **Habilidades na ficha, ações na hotbar (estilo Baldur's Gate 3):** toda habilidade aprendida ou concedida fica na ficha para consulta. A hotbar mostra só as ações que essas habilidades dão. Uma habilidade pode dar nenhuma, uma ou várias ações, e a escolha vem dos dados da habilidade, não de palavras do texto.
   - Vale para personagens (classe, talentos e ancestralidade) e para criaturas.
   - Cada habilidade e cada ação tem um ID fixo. Traduzir ou renomear não quebra a ligação nem os atalhos da aba Custom. Atalhos antigos salvos pelo nome passam para o ID sozinhos.

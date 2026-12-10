@@ -8,6 +8,7 @@ import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
 import '../items/item_compendium.dart';
 import '../items/item_editor.dart';
+import '../items/stash_ui.dart';
 import '../theme.dart';
 import '../widgets/action_icon.dart';
 import '../widgets/rule_term.dart';
@@ -632,6 +633,9 @@ class _InventoryGridState extends State<InventoryGrid> {
     final tool = (item['use'] as Map?)?['treatWounds'] == true;
     final consumable = tool || e.isConsumable(item);
     final slot = _bestSlot(item);
+    final shared = SharedInventory.current;
+    final qty = (item['qty'] as num?)?.toInt() ?? 1;
+    final sharedColor = shared != null && !shared.exploring ? HubColors.textMuted : null;
     final box = context.findRenderObject() as RenderBox?;
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final origin = box?.localToGlobal(Offset.zero, ancestor: overlay) ?? Offset.zero;
@@ -663,6 +667,14 @@ class _InventoryGridState extends State<InventoryGrid> {
             trailing: const TurnResourceIcon(kind: 'action', available: true, size: 18)),
         entry('discard', Icons.delete_outline, s.t('inv.discard')),
         entry('describe', Icons.info_outline, s.t('inv.describe')),
+        // Inventório compartilhado: só na exploração (o mestre revalida).
+        if (shared != null && shared.controlsChar(c)) ...[
+          const PopupMenuDivider(),
+          if (qty > 1) entry('split', Icons.call_split, s.t('stash.split'), color: sharedColor),
+          entry('give', Icons.volunteer_activism_outlined, s.t('stash.give'), color: sharedColor),
+          if (qty > 1) entry('distribute', Icons.groups_outlined, s.t('stash.distribute'), color: sharedColor),
+          entry('stash', Icons.inventory_outlined, s.t('stash.toStash'), color: sharedColor),
+        ],
         if (widget.isDm) ...[
           const PopupMenuDivider(),
           if (!e.isEquippable(item)) entry('stack', Icons.add_circle_outline, s.t('inv.addStack')),
@@ -684,6 +696,9 @@ class _InventoryGridState extends State<InventoryGrid> {
         await _discard(s, item);
       case 'describe':
         await _itemMenu(item);
+      case 'split' || 'give' || 'distribute' || 'stash':
+        if (shared != null && context.mounted) await runItemTransfer(context, shared: shared, from: c, item: item, action: chosen!);
+        if (mounted) setState(() {});
       case 'stack':
         await _askStack(s, item);
       case 'remove':
@@ -787,6 +802,17 @@ class _InventoryGridState extends State<InventoryGrid> {
         ]),
         content: SizedBox(width: 420, child: Text(_details(s, item))),
         actions: [
+          if (item['compendiumId'] != null)
+            TextButton.icon(
+              icon: const Icon(Icons.menu_book_outlined, size: 18),
+              label: Text(s.t('inv.compendiumSheet')),
+              onPressed: () async {
+                final cat = await ItemCatalog.load(e.system.id);
+                final entry = cat.byId('${item['compendiumId']}');
+                if (entry == null || !ctx.mounted) return;
+                await showCompendiumItem(ctx, engine: e, item: entry);
+              },
+            ),
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close'))),
           if (tool)
             FilledButton.icon(

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/image_store.dart';
 import '../../core/l10n.dart';
+import '../../rules/ancestry_rules.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
@@ -281,7 +282,11 @@ class _Header extends StatelessWidget {
             }),
           if (e.ancestries.isNotEmpty)
             dropdown(s.t('sheet.ancestry'), c.ancestryId, e.ancestries, (v) {
-              _changeKeepingHp(() => c.ancestryId = v);
+              _changeKeepingHp(() {
+                c.ancestryId = v;
+                // Desfaz as concessões únicas da ancestralidade anterior.
+                e.syncGrants(c, itemName: (b) => s.pick(b['name']));
+              });
             }),
           SizedBox(
             width: 160,
@@ -606,7 +611,7 @@ class _DeathCard extends StatelessWidget {
               alignment: Alignment.centerRight,
               child: FilledButton.tonalIcon(
                 icon: const Icon(Icons.casino_outlined),
-                label: Text(s.t('death.recovery', {'dc': '${10 + e.conditionValue(c, 'dying')}'})),
+                label: Text(s.t('death.recovery', {'dc': '${e.recoveryDc(c)}'})),
                 onPressed: () {
                   final roll = Random().nextInt(20) + 1;
                   final result = e.recoveryCheck(c, roll);

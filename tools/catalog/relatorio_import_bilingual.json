@@ -1,0 +1,107 @@
+{
+  "talentos_pf2e": {
+    "catalogo": 389,
+    "reconciliadosPorUuid": 389,
+    "reconciliadosPorNome": 0,
+    "reconciliadosPorSlug": 0,
+    "novos": 0,
+    "duasCategorias": 220,
+    "acessoEspecifico": 116,
+    "nivelMudou": [],
+    "nomeMudou": []
+  },
+  "traducao_pf2e": {
+    "chavesGeradas": {
+      "feats": 1689,
+      "system": 0
+    },
+    "revisadas": {
+      "feats": 191,
+      "system": 0
+    },
+    "manuaisPreservadasDiferentes": {
+      "feats": 0,
+      "system": 0
+    },
+    "amostraManuais": []
+  },
+  "ancestralidadesSF2e": {
+    "ancestralidades": 60,
+    "semRegistroNoCatalogoAtual": 0,
+    "herancasDiferentes": 0,
+    "concessoesDiferentes": 0,
+    "vinculosNovos": {
+      "lashunta": 2,
+      "ord": 1,
+      "shirren": 2,
+      "sro": 1,
+      "vulkarisu": 1,
+      "ysoki": 2
+    },
+    "ancestralidadesComPadronizados": 39,
+    "opcoesPadronizadas": 303,
+    "parametrosTraduzidos": 210,
+    "nomesTraduzidos": 2373,
+    "camposAplicados": 3759,
+    "camposComInglesDiferente": 4,
+    "amostraInglesDiferente": [
+      "Compendium.sf2e.feats.Item.JblOdNCLDFbemSwX/system/description/value",
+      "Compendium.sf2e.feats.Item.mYTMttJyABf20KSk/system/description/value",
+      "Compendium.sf2e.heritages.Item.bjgKWl3GbIywvJm6/system/description/value",
+      "Compendium.sf2e.journals.JournalEntry.Cf6Ej0OgFpqg2VoF.JournalEntryPage.9ksnOvkrSXXFFFDX/text/content"
+    ],
+    "documentosAusentesNoCatalogoAtual": 1
+  },
+  "talentos_sf2e": {
+    "catalogo": 201,
+    "reconciliadosPorUuid": 201,
+    "reconciliadosPorNome": 0,
+    "reconciliadosPorSlug": 0,
+    "novos": 0,
+    "duasCategorias": 166,
+    "acessoEspecifico": 10,
+    "nivelMudou": [],
+    "nomeMudou": []
+  },
+  "traducao_sf2e": {
+    "chavesGeradas": {
+      "feats": 5773,
+      "system": 2160
+    },
+    "revisadas": {
+      "feats": 247,
+      "system": 117
+    },
+    "manuaisPreservadasDiferentes": {
+      "feats": 652,
+      "system": 105
+    },
+    "amostraManuais": [
+      "feats/android_lore/name",
+      "feats/emotionless/name",
+      "feats/memory_recovery/name",
+      "feats/quickened_processor/name",
+      "feats/synthetic_speech/name",
+      "feats/memory_matrix/name",
+      "feats/nanite_form/name",
+      "feats/machine_saboteur/name",
+      "feats/repair_module/name",
+      "feats/advanced_targeting_system/name",
+      "ancestries/android/description",
+      "ancestries/android/traits/constructed/text",
+      "ancestries/android/heritages/artificial_scion_android/summary",
+      "ancestries/android/heritages/mod_fanatic_android/summary",
+      "ancestries/android/heritages/networked_android/summary",
+      "ancestries/android/heritages/renewed_android/summary",
+      "ancestries/barathu/description",
+      "ancestries/barathu/traits/genetic_adaptation/text",
+      "ancestries/barathu/traits/limited_telepathy/text",
+      "ancestries/barathu/heritages/dreamer_barathu/summary"
+    ]
+  },
+  "traducoesRecusadas": {
+    "talentos_pericia_e_gerais_PF2e_SF2e_en_ptBR.json": 0,
+    "ancestralidades_SF2e_en_ptBR.json": 0
+  },
+  "amostraRecusadas": []
+}

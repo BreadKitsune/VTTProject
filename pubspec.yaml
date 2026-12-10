@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.8.1+1810
+version: 1.10.0+11000
 
 environment:
   sdk: ^3.14.0
@@ -82,8 +82,15 @@ flutter:
     - games/dnd5e/translations/
     - games/pf2e/
     - games/pf2e/translations/
+    - games/pf2e/translations/catalog/
+    - games/pf2e/translations/imported/
+    - games/pf2e/translations/items/
+    - games/pf2e/ancestries/
     - games/sf2e/
     - games/sf2e/translations/
+    - games/sf2e/translations/imported/
+    - games/sf2e/translations/items/
+    - games/_shared/
 
   fonts:
     - family: CinzelDecorative

@@ -1,0 +1,4000 @@
+{
+ "sistema": "sf2e",
+ "fonte": {
+  "url": "https://github.com/foundryvtt/pf2e/releases/download/sf2e-1.7.2/json-assets.zip",
+  "sha256": "12c9cc94688679ac6f7e965ffa1d8b32e6df7c21c0c64ef31048d4b9de23b462",
+  "pack": "packs/equipment.json",
+  "release": "sf2e-1.7.2"
+ },
+ "correspondencias": {
+  "archaic_text": "Compendium.sf2e.equipment.Item.84ae9kFPqWmqUZDC",
+  "autograppler_commercial": "Compendium.sf2e.equipment.Item.XrEbh1PXWWVp6O7K",
+  "camping_kit": "Compendium.sf2e.equipment.Item.NAa1537jLii1129F",
+  "climbing_kit_commercial": "Compendium.sf2e.equipment.Item.KFHRIjcpbV8YYtCd",
+  "container_ordinary": "Compendium.sf2e.equipment.Item.XRk3UWHAQ5WVkZGu",
+  "data_chip": "Compendium.sf2e.equipment.Item.FDR6syV9prX8EDF6",
+  "explorer_s_canteen": "Compendium.sf2e.equipment.Item.WGdcokSMynEyF332",
+  "field_scientist_s_toolkit_commercial": "Compendium.sf2e.equipment.Item.pEob2HYKeFtToeeC",
+  "flashlight_commercial": "Compendium.sf2e.equipment.Item.cjOdJfGUs5IDw8Pi",
+  "flashlight_tactical": "Compendium.sf2e.equipment.Item.9gKyKIMhT4AnUwr5",
+  "hacking_toolkit_commercial": "Compendium.sf2e.equipment.Item.qqjDcCW118ySAlAS",
+  "holoskin_commericial": "Compendium.sf2e.equipment.Item.Jvp0x2Sc82WVpExT",
+  "holospark": "Compendium.sf2e.equipment.Item.S12VloOQmRvzHN4D",
+  "hygiene_kit": "Compendium.sf2e.equipment.Item.iNMomdgMWzzZ7cPt",
+  "infiltrator_s_toolkit_commercial": "Compendium.sf2e.equipment.Item.coJUVZGcuVg3FoYh",
+  "infinity_deck": "Compendium.sf2e.equipment.Item.9lRzR6X1xEuBOy6A",
+  "lifesuit": "Compendium.sf2e.equipment.Item.FM97Pfj6jWJSSiK0",
+  "lock_commercial": "Compendium.sf2e.equipment.Item.6gVlmHbuFtwaPCjs",
+  "maker_s_app": "Compendium.sf2e.equipment.Item.keOgvGTouQardZ5f",
+  "maker_s_toolkit_commercial": "Compendium.sf2e.equipment.Item.wCso2FANtxU43Who",
+  "microphone": "Compendium.sf2e.equipment.Item.z6gMut93BGlGbvz1",
+  "repair_toolkit_commercial": "Compendium.sf2e.equipment.Item.vLGDUFrg4yGzpTQX",
+  "sunshades_commercial": "Compendium.sf2e.equipment.Item.0X44YvSjbR2ER0gk",
+  "wheelchair": "Compendium.sf2e.equipment.Item.ll89ge5rVvrQMShV",
+  "aerosol_spray_nozzle": "Compendium.sf2e.equipment.Item.Akb28v1hvTgFWjeg",
+  "chemalyzer": "Compendium.sf2e.equipment.Item.btcbYUK4UqgQ699i",
+  "comm_unit": "Compendium.sf2e.equipment.Item.fClhrG92Zi4k14Hq",
+  "creator_capsule_commercial": "Compendium.sf2e.equipment.Item.urGZmltJAPTPDtcr",
+  "emergency_beacon": "Compendium.sf2e.equipment.Item.5GeONzHSxmn3uvtw",
+  "keypad_lock_commercial": "Compendium.sf2e.equipment.Item.770rM91qLlzblzXF",
+  "lock_tactical": "Compendium.sf2e.equipment.Item.NE6LenCQSFEAhWwX",
+  "medkit_commercial": "Compendium.sf2e.equipment.Item.s1vB3HdXjMigYAnY",
+  "portable_amp": "Compendium.sf2e.equipment.Item.9huJDWkgN0zK5jNw",
+  "remote_lock_app_commercial": "Compendium.sf2e.equipment.Item.ddGVBmRwF7tKSncX",
+  "autograppler_tactical": "Compendium.sf2e.equipment.Item.nYzvVgdK4iS4r2Mk",
+  "creator_capsule_tactical": "Compendium.sf2e.equipment.Item.kaoerU0s3ONkB3Ez",
+  "datapad": "Compendium.sf2e.equipment.Item.HxaKRfVbL1ZyGcu1",
+  "magboots": "Compendium.sf2e.equipment.Item.7CMMrOsOmHPKffsB",
+  "magnetic_jack": "Compendium.sf2e.equipment.Item.GTCGFxcs6t1KPSrT",
+  "microgoggles": "Compendium.sf2e.equipment.Item.XUv5DLh6QUCOs7JT",
+  "neurocam": "Compendium.sf2e.equipment.Item.KV9G6sAR1xshdV1w",
+  "radiation_sweeper": "Compendium.sf2e.equipment.Item.fWsawZJ5YGIyHWpa",
+  "climbing_kit_tactical": "Compendium.sf2e.equipment.Item.xG9CN7dm8Tx7ih83",
+  "container_designer": "Compendium.sf2e.equipment.Item.TirRAlOEF2h2CWUs",
+  "field_scientist_s_toolkit_tactical": "Compendium.sf2e.equipment.Item.7aGluzZ4bjfXbygG",
+  "fire_extinguisher_commercial": "Compendium.sf2e.equipment.Item.QTc6Z2G5G3PORbcB",
+  "hacking_toolkit_tactical": "Compendium.sf2e.equipment.Item.5o7wOnkxEsyBwBNj",
+  "holoskin_tactical": "Compendium.sf2e.equipment.Item.YhkomhtKBK3i9C7Q",
+  "infiltrator_s_toolkit_tactical": "Compendium.sf2e.equipment.Item.ao5MC3I1b4Gx9LNC",
+  "lock_advanced": "Compendium.sf2e.equipment.Item.kjoqoG7H7ceZycez",
+  "maker_s_toolkit_tactical": "Compendium.sf2e.equipment.Item.pMvFn7PTtcpIANTe",
+  "medkit_tactical": "Compendium.sf2e.equipment.Item.SGkOHFyBbzWdBk8D",
+  "repair_toolkit_tactical": "Compendium.sf2e.equipment.Item.aDsdYMPpVc8hOnM5",
+  "sunshades_tactical": "Compendium.sf2e.equipment.Item.CJwfbmQO91Q9v3kg",
+  "creator_capsule_advanced": "Compendium.sf2e.equipment.Item.IUiv47RR3WsYW5jM",
+  "remote_lock_app_tactical": "Compendium.sf2e.equipment.Item.usIv0HZtDFqLtwnk",
+  "hacking_toolkit_advanced": "Compendium.sf2e.equipment.Item.dk4qkf4BF7wCPV4u",
+  "keypad_lock_tactical": "Compendium.sf2e.equipment.Item.QXTjS9nzozhGekz4",
+  "fire_extinguisher_tactical": "Compendium.sf2e.equipment.Item.3pptlSCHkO6d1NeU",
+  "remote_lock_app_advanced": "Compendium.sf2e.equipment.Item.EmsRmlymmvZMNKWt",
+  "lock_superior": "Compendium.sf2e.equipment.Item.6v7263bADqPT8XXp",
+  "creator_capsule_superior": "Compendium.sf2e.equipment.Item.OFbPeVL84spTiJWV",
+  "creator_capsule_elite": "Compendium.sf2e.equipment.Item.2mYm0yHiwJwcw3zg",
+  "fire_extinguisher_advanced": "Compendium.sf2e.equipment.Item.8CgzoVKwSX9TiAaM",
+  "creator_capsule_ultimate": "Compendium.sf2e.equipment.Item.K9M8bBNL1ygWgm07",
+  "lock_elite": "Compendium.sf2e.equipment.Item.EjjBj2kwhHxVisqR",
+  "creator_capsule_paragon": "Compendium.sf2e.equipment.Item.2nsB5ELugA0gBy9b",
+  "abadarcorp_travel_suit": "Compendium.sf2e.equipment.Item.ehsCl5WJTANTlzBy",
+  "aegis_series": "Compendium.sf2e.equipment.Item.E9MKSSJCOk9ceLKc",
+  "archon_armor": "Compendium.sf2e.equipment.Item.nF5CksyPT1gG1ymi",
+  "armored_coat": "Compendium.sf2e.equipment.Item.mkMWda6ivlhnXq4d",
+  "bonecowl_armor": "Compendium.sf2e.equipment.Item.2d2hwUm4sSYIVfJ1",
+  "carapace_armor": "Compendium.sf2e.equipment.Item.S3oO7nV7gapZYjlp",
+  "carbon_skin": "Compendium.sf2e.equipment.Item.aNoSZiPBfxVJYvap",
+  "defiance_series": "Compendium.sf2e.equipment.Item.YkwoE8FiD0UJXDkl",
+  "defrex_hide": "Compendium.sf2e.equipment.Item.IKHNA2PcSB3zIMlp",
+  "estex_suit": "Compendium.sf2e.equipment.Item.FySX3VPYY1YkdBZg",
+  "freebooter_armor": "Compendium.sf2e.equipment.Item.plBUD8dy3M3gGiHK",
+  "hardlight_series": "Compendium.sf2e.equipment.Item.pcPU3BjbNclch4lS",
+  "hidden_soldier_armor": "Compendium.sf2e.equipment.Item.wnJTyjfupLw4Cy7G",
+  "kyokor_plating": "Compendium.sf2e.equipment.Item.g51GJbedie9jebNg",
+  "lucidity_shawl": "Compendium.sf2e.equipment.Item.XQqX4QpgnbP7MDJi",
+  "mageplate": "Compendium.sf2e.equipment.Item.xHAP7L1KOCchHgHz",
+  "microcord_armor": "Compendium.sf2e.equipment.Item.CtWyIgI76ku9Fn8x",
+  "nanosuit": "Compendium.sf2e.equipment.Item.9A15eBpbQpT8Uit4",
+  "quilted_armor": "Compendium.sf2e.equipment.Item.9UiGMq93t13HEz90",
+  "second_skin": "Compendium.sf2e.equipment.Item.BANdFbfuD16lPHs4",
+  "shotalashu_armor": "Compendium.sf2e.equipment.Item.eU5n2fP7DvnFyqov",
+  "skyfire_armor": "Compendium.sf2e.equipment.Item.ElDjApS0gmItATq4",
+  "swarmsuit": "Compendium.sf2e.equipment.Item.a180Wn9Ah604bJST",
+  "tempweave": "Compendium.sf2e.equipment.Item.cDRxtKbxzHQ7t5sb",
+  "thinplate": "Compendium.sf2e.equipment.Item.xQYaULcqM8yE194M",
+  "veskarium_brigandine": "Compendium.sf2e.equipment.Item.gEhGfRXaLJeTeQWJ",
+  "veskarium_imperial_plate": "Compendium.sf2e.equipment.Item.7eVxrzhOlRCw4cvL",
+  "flight_suit": "Compendium.sf2e.equipment.Item.dnv1OFVU6BpyfAWi",
+  "rescue_suit": "Compendium.sf2e.equipment.Item.smezA27ujN6i4lO9",
+  "med_shell": "Compendium.sf2e.equipment.Item.fDJrlBhtmAkuExZB",
+  "sensory_amplification_suit": "Compendium.sf2e.equipment.Item.7WmbBICS2aEV4a6s",
+  "aeon_guard_battle_dress": "Compendium.sf2e.equipment.Item.71qygMjFbIAOah3v",
+  "aquavarius_armor": "Compendium.sf2e.equipment.Item.vpKblQ6BGB63DG6v",
+  "carvesong": "Compendium.sf2e.equipment.Item.BUhgnYrcT1GtChox",
+  "evolutionary_armor": "Compendium.sf2e.equipment.Item.YfJS5VClWTIEqPWZ",
+  "hellknight_plate": "Compendium.sf2e.equipment.Item.FlAVujPTRhJ3U5Bl",
+  "myrmidon_siegebreaker_plate": "Compendium.sf2e.equipment.Item.GoOXgHhuGVz5HCwM",
+  "rocketeer_armor": "Compendium.sf2e.equipment.Item.ljXMUArjRJ1KgiQz",
+  "clandestine_suit": "Compendium.sf2e.equipment.Item.552lkTjeXA7UZc6V",
+  "drifter_s_jacket": "Compendium.sf2e.equipment.Item.bUgSXBXfvEEuKioO",
+  "retrieval_harness": "Compendium.sf2e.equipment.Item.XJt2RsKwIwdXC6ep",
+  "stormbreaker_armor": "Compendium.sf2e.equipment.Item.V9D2HOX0XJA72t7C",
+  "autorecognition_lens": "Compendium.sf2e.equipment.Item.GBtIO5fqFGD9Dzk1",
+  "cosmetic_cybernetics": "Compendium.sf2e.equipment.Item.ccOsKNnt95e30MCN",
+  "hearing_aid": "Compendium.sf2e.equipment.Item.uxJScsvafT7Nqwhj",
+  "moodskin": "Compendium.sf2e.equipment.Item.VYtnxv13EtkyggD4",
+  "necrolung_commerical": "Compendium.sf2e.equipment.Item.CBFbt7Xg5YP856ld",
+  "prosthetic_limb": "Compendium.sf2e.equipment.Item.vJvy0qPz2Mcd7yXl",
+  "bone_blade_commercial": "Compendium.sf2e.equipment.Item.oFio0fHt4jPyhkMJ",
+  "claws_commercial": "Compendium.sf2e.equipment.Item.ipI8RWIRwXU8IzwB",
+  "datajack_commercial": "Compendium.sf2e.equipment.Item.3TQ2WCBNaFwEUDHo",
+  "dermal_plating_commercial": "Compendium.sf2e.equipment.Item.j66fZJrm1nECG3UM",
+  "dragon_gland_commercial": "Compendium.sf2e.equipment.Item.ejsPnjUVXf2TJgeD",
+  "gill_sheath": "Compendium.sf2e.equipment.Item.zyrPSFBAwL58wCUB",
+  "hideaway_limb_commercial": "Compendium.sf2e.equipment.Item.xTbGz4uDeCWwMyVA",
+  "linguistic_coprocessor_commercial": "Compendium.sf2e.equipment.Item.sd2GVXkttjn3k80z",
+  "mechanical_leap_accelerators_commercial": "Compendium.sf2e.equipment.Item.zjIIGaYIsrYjDRSc",
+  "memory_expansion_commercial": "Compendium.sf2e.equipment.Item.dznYVFMMDnu59Ool",
+  "neck_frill": "Compendium.sf2e.equipment.Item.ScUqoxcbElmOvbLv",
+  "patagium_commercial": "Compendium.sf2e.equipment.Item.aAfusONUgf3vLwB9",
+  "predator_teeth_commercial": "Compendium.sf2e.equipment.Item.MPTF42426GMrD6Kb",
+  "retinal_reflectors": "Compendium.sf2e.equipment.Item.PJaarOSEHTLje8sT",
+  "rope_guts_commercial": "Compendium.sf2e.equipment.Item.z4Ix3daVXiDL42qg",
+  "spinal_struts_commercial": "Compendium.sf2e.equipment.Item.xecn2EYcTmZqyeJo",
+  "telepathy_node": "Compendium.sf2e.equipment.Item.Dmwb9DcWLf9y8JmC",
+  "vestibular_enhancement_commercial": "Compendium.sf2e.equipment.Item.802QvCW5TyhKSBqV",
+  "vocal_modulator": "Compendium.sf2e.equipment.Item.QCzqkk6x05wG7qWV",
+  "dragon_gland_tactical": "Compendium.sf2e.equipment.Item.4PgeysPXkt6G5xua",
+  "emergency_buoyancy_bladder_commercial": "Compendium.sf2e.equipment.Item.6RYF6JkqZOM1Y9S5",
+  "glittergland_commercial": "Compendium.sf2e.equipment.Item.5drYSPTfZ74lmNht",
+  "mummified_wraps": "Compendium.sf2e.equipment.Item.ewDxanMgMgFkXNcs",
+  "noxious_sweat_commercial": "Compendium.sf2e.equipment.Item.nWqHGPsjqWsenAZQ",
+  "photosynthetic_skin": "Compendium.sf2e.equipment.Item.IjmO1DY00eygOvCO",
+  "slime_gland_commercial": "Compendium.sf2e.equipment.Item.bKuDqwxYAoUZIItq",
+  "spinneret_commercial": "Compendium.sf2e.equipment.Item.r9yYN25ACXsvb4yP",
+  "venom_spur": "Compendium.sf2e.equipment.Item.nflzpHfTNsAovvhH",
+  "wildwise_graft": "Compendium.sf2e.equipment.Item.8oT6jfnuyUWVU5Nc",
+  "corpseskin_commercial": "Compendium.sf2e.equipment.Item.WMt7xUke0gPagk2q",
+  "darkvision_capacitors_commercial": "Compendium.sf2e.equipment.Item.xKa81R2YkJwdgLPb",
+  "elastic_skin_commercial": "Compendium.sf2e.equipment.Item.141RvMyC8ig8a8Fm",
+  "filament_mesh_commercial": "Compendium.sf2e.equipment.Item.xLAAaq0EuLfnF3Zx",
+  "fins_commercial": "Compendium.sf2e.equipment.Item.Rxrdy9y8VrLuE9nv",
+  "living_ink_tattoo": "Compendium.sf2e.equipment.Item.ChLl3aPFMYA6m8J5",
+  "mechanical_leap_accelerators_tactical": "Compendium.sf2e.equipment.Item.3ZDIJaa4gaZm00Yo",
+  "necrolung_tactical": "Compendium.sf2e.equipment.Item.iPJkp8LnQVKybqqm",
+  "pheromone_gland_commercial": "Compendium.sf2e.equipment.Item.joovle7gQuMEopjo",
+  "psychoactive_eyes_commercial": "Compendium.sf2e.equipment.Item.aXZPaqzYOrY9fVjh",
+  "quick_charge_hand_commercial": "Compendium.sf2e.equipment.Item.zF6vCMrLBIAiSLg9",
+  "shrieking_modulator_commercial": "Compendium.sf2e.equipment.Item.O1axom3ZtD3mZv4P",
+  "ultralight_wings_commercial": "Compendium.sf2e.equipment.Item.5Zgnk1EEYEaddjSY",
+  "voice_amplifier": "Compendium.sf2e.equipment.Item.6Y9wXEATPg8EezD7",
+  "datajack_tactical": "Compendium.sf2e.equipment.Item.PrU4x8lXoSclhUEF",
+  "dermal_plating_tactical": "Compendium.sf2e.equipment.Item.WezCJAnWTRUTLDi7",
+  "extradimensional_cavity_commercial": "Compendium.sf2e.equipment.Item.iTVDauj1U4hyiS96",
+  "hollowed_eardrums_commercial": "Compendium.sf2e.equipment.Item.1iAl59GeVCkgxKSh",
+  "laser_eye": "Compendium.sf2e.equipment.Item.vB760MwE0ZUJv3Rq",
+  "memory_expansion_tactical": "Compendium.sf2e.equipment.Item.WG2ka7PFCfm3uUo6",
+  "rocket_fist_commercial": "Compendium.sf2e.equipment.Item.2YGnPScx3W1c9NRE",
+  "slime_gland_tactical": "Compendium.sf2e.equipment.Item.Ps4IxLRbr5Xkf7qT",
+  "speed_suspension_commercial": "Compendium.sf2e.equipment.Item.HZPVRQWgGreue272",
+  "spinneret_tactical": "Compendium.sf2e.equipment.Item.DCIxwY5FGv9BBLFU",
+  "vacuum_adapted_lungs_commercial": "Compendium.sf2e.equipment.Item.bULYtMu8OL6kd4YR",
+  "vampiric_teeth_commercial": "Compendium.sf2e.equipment.Item.zGdcOTcaXr851tua",
+  "bone_blade_tactical": "Compendium.sf2e.equipment.Item.k5Ukt81hNMtcdgep",
+  "cardiac_accelerator": "Compendium.sf2e.equipment.Item.vsNJcwknK2irmIjC",
+  "claws_tactical": "Compendium.sf2e.equipment.Item.61INsrSj0gA69Reg",
+  "danger_sensor_commercial": "Compendium.sf2e.equipment.Item.sdUDVj6VcamRcijv",
+  "darkvision_capacitors_tactical": "Compendium.sf2e.equipment.Item.lOnsIupW1Ocve3kB",
+  "despoiler_maw_commercial": "Compendium.sf2e.equipment.Item.UmcG2RjfqaE7tx2y",
+  "emergency_buoyancy_bladder_tactical": "Compendium.sf2e.equipment.Item.qGjFXzOCgWgdziFL",
+  "hideaway_limb_tactical": "Compendium.sf2e.equipment.Item.ib7UwlCqzgOlC4wK",
+  "linguistic_coprocessor_tactical": "Compendium.sf2e.equipment.Item.HkZ5P0i7SPzGknfd",
+  "necrocortex_commercial": "Compendium.sf2e.equipment.Item.1a5qIKEx2bVE979w",
+  "necrotic_infusion_commercial": "Compendium.sf2e.equipment.Item.qcE7sH3cchRugNKm",
+  "patagium_tactical": "Compendium.sf2e.equipment.Item.2MCHcOiW3I6AngsZ",
+  "predator_teeth_tactical": "Compendium.sf2e.equipment.Item.WFrm5Gz145fHVNLk",
+  "quick_charge_hand_tactical": "Compendium.sf2e.equipment.Item.LzZRVQdBTlpkKveF",
+  "quills_commercial": "Compendium.sf2e.equipment.Item.BVCjA91bdwrJGIzj",
+  "rope_guts_tactical": "Compendium.sf2e.equipment.Item.691js1diszFah52p",
+  "fins_tactical": "Compendium.sf2e.equipment.Item.pbLE3DpMOtjjaSi2",
+  "glittergland_tactical": "Compendium.sf2e.equipment.Item.Q9Eull0MJVlCLIxs",
+  "nihili_gaze_commercial": "Compendium.sf2e.equipment.Item.uTLxLT2HHNtNY5KX",
+  "psychoactive_eyes_tactical": "Compendium.sf2e.equipment.Item.oBmL3AYC9mPIxci0",
+  "tangle_vine_germinator": "Compendium.sf2e.equipment.Item.Tb1048IAUFAtCu30",
+  "ultralight_wings_tactical": "Compendium.sf2e.equipment.Item.hCGBEZKmTi6oLGBI",
+  "vestibular_enhancement_tactical": "Compendium.sf2e.equipment.Item.2tmCGVlyMupxHLiZ",
+  "corpseskin_tactical": "Compendium.sf2e.equipment.Item.9hUbLRMOy2aOaTuB",
+  "dermal_plating_advanced": "Compendium.sf2e.equipment.Item.RfKBzZcysjL6f4Vq",
+  "despoiler_maw_tactical": "Compendium.sf2e.equipment.Item.R4BudvV69l4LVL3p",
+  "dragon_gland_advanced": "Compendium.sf2e.equipment.Item.lfWvZTop2cPqufWU",
+  "elastic_skin_tactical": "Compendium.sf2e.equipment.Item.NrfdGDD1TOuR7yfg",
+  "enervating_hand_commercial": "Compendium.sf2e.equipment.Item.MyP7tzmpyYHjhm9b",
+  "extradimensional_cavity_tactical": "Compendium.sf2e.equipment.Item.q2XbUh50CTN4JySj",
+  "filament_mesh_tactical": "Compendium.sf2e.equipment.Item.5Q33ZY9GVdBGRGta",
+  "ghoul_stomach_commercial": "Compendium.sf2e.equipment.Item.1SulTzN71IrTFUTY",
+  "mobility_enhancer_commercial": "Compendium.sf2e.equipment.Item.F76S117Yl85MCqp0",
+  "quantum_multitool_appendage_commercial": "Compendium.sf2e.equipment.Item.xUksoxrmJsxXDlxL",
+  "quick_charge_hand_advanced": "Compendium.sf2e.equipment.Item.c0D9h5UysoObUs5B",
+  "vampiric_teeth_tactical": "Compendium.sf2e.equipment.Item.p47r2P6qrDUJvdxo",
+  "additional_appendage_commercial": "Compendium.sf2e.equipment.Item.nYGX2d000Pbrv7hO",
+  "cloaking_skin_commercial": "Compendium.sf2e.equipment.Item.XrMKojmO5brKtWGR",
+  "datajack_advanced": "Compendium.sf2e.equipment.Item.bMgxTWp5PGp30uQ8",
+  "homunculus_limb": "Compendium.sf2e.equipment.Item.uo8skyT3okFn1x2R",
+  "noxious_sweat_tactical": "Compendium.sf2e.equipment.Item.RwoDhWdilV3poS8a",
+  "phasic_limb": "Compendium.sf2e.equipment.Item.x01nc9rre7YOOWF2",
+  "rocket_fist_tactical": "Compendium.sf2e.equipment.Item.7aLO3tZS9YAGxOTs",
+  "shielding_skin_commercial": "Compendium.sf2e.equipment.Item.OxabxPb3yC7AcKSw",
+  "speed_suspension_tactical": "Compendium.sf2e.equipment.Item.q5vKWIwkpKECVPN1",
+  "charmed_smile_tactical": "Compendium.sf2e.equipment.Item.31ZDfz0lPyItVgP9",
+  "fins_advanced": "Compendium.sf2e.equipment.Item.RaBdt017eZHPPHhf",
+  "forceful_evolution": "Compendium.sf2e.equipment.Item.uNx2TvNYhS9tzwQn",
+  "hollowed_eardrums_tactical": "Compendium.sf2e.equipment.Item.J3xiaG76kjpUYaTx",
+  "linguistic_coprocessor_advanced": "Compendium.sf2e.equipment.Item.9ph9STvXA0HgSOfk",
+  "mechanical_leap_accelerators_advanced": "Compendium.sf2e.equipment.Item.39Kc763e0Y1S8Pg1",
+  "moonlight_fibers_commercial": "Compendium.sf2e.equipment.Item.APqwg0Sg34bZ0dMa",
+  "necrocortex_tactical": "Compendium.sf2e.equipment.Item.S5BIhVJAorjpbihi",
+  "pheromone_gland_tactical": "Compendium.sf2e.equipment.Item.uTZbnQMxA5KuMzom",
+  "quills_tactical": "Compendium.sf2e.equipment.Item.Fm8Kw4Xfep5u16uo",
+  "regenerative_rune_splice": "Compendium.sf2e.equipment.Item.BzX1RzuIyckt52k6",
+  "shrieking_modulator_tactical": "Compendium.sf2e.equipment.Item.7yjN0tw6Ieo0uokm",
+  "slime_gland_advanced": "Compendium.sf2e.equipment.Item.jd0EmVHLlxVcdpyS",
+  "spinal_struts_tactical": "Compendium.sf2e.equipment.Item.MQohluLHBTZRaKaX",
+  "ultralight_wings_advanced": "Compendium.sf2e.equipment.Item.h8YVrmdfqepbhS2T",
+  "vacuum_adapted_lungs_tactical": "Compendium.sf2e.equipment.Item.CYKuwMzXsqkAzXa2",
+  "cloaking_skin_tactical": "Compendium.sf2e.equipment.Item.4Yj6UtcTQAp2OyU4",
+  "dermal_plating_superior": "Compendium.sf2e.equipment.Item.120680FW1mXo1vgt",
+  "drift_valve_commercial": "Compendium.sf2e.equipment.Item.kLMwpp1TItCghPZb",
+  "eyes_of_the_soul_commercial": "Compendium.sf2e.equipment.Item.MZ4Rwf1RCyuN1cPY",
+  "memory_expansion_advanced": "Compendium.sf2e.equipment.Item.Iq4dAtyGFtboJZHL",
+  "necrolung_advanced": "Compendium.sf2e.equipment.Item.vvoIYWfv7OGgeEqR",
+  "nihili_gaze_tactical": "Compendium.sf2e.equipment.Item.EPJCt9DxlUJvBAZR",
+  "autodreamer": "Compendium.sf2e.equipment.Item.AdUYBa6CvmgDSN0v",
+  "corpseskin_advanced": "Compendium.sf2e.equipment.Item.4uupAXpTwpQp3nsr",
+  "emergency_buoyancy_bladder_advanced": "Compendium.sf2e.equipment.Item.mQJV7Nex8OkY18HB",
+  "enervating_hand_tactical": "Compendium.sf2e.equipment.Item.0HgNsKaV32Lez2rt",
+  "extradimensional_cavity_advanced": "Compendium.sf2e.equipment.Item.fzfCJd4irv3RdZYS",
+  "filament_mesh_advanced": "Compendium.sf2e.equipment.Item.hR89c0o9MqY7eezz",
+  "ghoul_stomach_tactical": "Compendium.sf2e.equipment.Item.pVVEKqbVr22IfmF0",
+  "mobility_enhancer_tactical": "Compendium.sf2e.equipment.Item.rBIx7Ll5RFo4ZQsQ",
+  "nano_optics_node": "Compendium.sf2e.equipment.Item.SoB2prFShd0z31Cp",
+  "tremor_soles_commercial": "Compendium.sf2e.equipment.Item.uLClojocGd90z7zQ",
+  "cloaking_skin_advanced": "Compendium.sf2e.equipment.Item.qUak1gMC2VQGANSR",
+  "danger_sensor_tactical": "Compendium.sf2e.equipment.Item.MQwVtsSfIWgbWmR3",
+  "despoiler_maw_advanced": "Compendium.sf2e.equipment.Item.2G6aRZbBrwOJKFvk",
+  "dragon_gland_superior": "Compendium.sf2e.equipment.Item.W64JcFdOg4XjucFP",
+  "fins_superior": "Compendium.sf2e.equipment.Item.lKUct3YKy7eDqxvl",
+  "glittergland_advanced": "Compendium.sf2e.equipment.Item.NEPd8O5lQqqskplC",
+  "rocket_fist_advanced": "Compendium.sf2e.equipment.Item.AVaBrqOMNlZOa3BV",
+  "speed_suspension_advanced": "Compendium.sf2e.equipment.Item.VIGFz39NLcNarYl9",
+  "ultralight_wings_superior": "Compendium.sf2e.equipment.Item.OCqs5ZRBmqsGmKfr",
+  "dermal_plating_elite": "Compendium.sf2e.equipment.Item.OesDcmqYJV7OGJ1F",
+  "extradimensional_cavity_superior": "Compendium.sf2e.equipment.Item.UCypmb23DqrESnwG",
+  "necrocortex_advanced": "Compendium.sf2e.equipment.Item.akKbJQEIGHjBMbg2",
+  "necrotic_infusion_tactical": "Compendium.sf2e.equipment.Item.ZRliouT8FZfYQ1I2",
+  "quantum_multitool_appendage_tactical": "Compendium.sf2e.equipment.Item.0IqCiMjjJQR6BItB",
+  "quick_charge_hand_superior": "Compendium.sf2e.equipment.Item.O9FIooWkO3cDigNN",
+  "quills_advanced": "Compendium.sf2e.equipment.Item.vNAxabaACsyXojHB",
+  "elastic_skin_advanced": "Compendium.sf2e.equipment.Item.EsiFoyalwzmyeWzx",
+  "eyes_of_the_soul_tactical": "Compendium.sf2e.equipment.Item.UxyUeZKfzDBvvJgC",
+  "hollowed_eardrums_advanced": "Compendium.sf2e.equipment.Item.FfYPqp4OggsZu5M2",
+  "shielding_skin_tactical": "Compendium.sf2e.equipment.Item.jKsuo5rytI4rvr8q",
+  "charmed_smile_advanced": "Compendium.sf2e.equipment.Item.zs3L56oK92jFYdx0",
+  "corpseskin_superior": "Compendium.sf2e.equipment.Item.2WFDvSWQ0LnntftC",
+  "enervating_hand_advanced": "Compendium.sf2e.equipment.Item.x1EiTU2D71TegZo7",
+  "filament_mesh_superior": "Compendium.sf2e.equipment.Item.UmsxwI3IEaSnEZh6",
+  "ghoul_stomach_advanced": "Compendium.sf2e.equipment.Item.ZSYJxfdQhophWsLZ",
+  "hellsight_tactical": "Compendium.sf2e.equipment.Item.A4kEIWq9et0nxiRF",
+  "moonlight_fibers_tactical": "Compendium.sf2e.equipment.Item.2q0Khm1G7AeJSfM5",
+  "noxious_sweat_advanced": "Compendium.sf2e.equipment.Item.iyOsSYO6iABWL0P8",
+  "quick_charge_hand_elite": "Compendium.sf2e.equipment.Item.BkV5PnZNfccQ7VNU",
+  "shrieking_modulator_advanced": "Compendium.sf2e.equipment.Item.DiqpHv1N4PLND2qv",
+  "danger_sensor_advanced": "Compendium.sf2e.equipment.Item.Yt6JF5pzmk5ysAzN",
+  "dermal_plating_ultimate": "Compendium.sf2e.equipment.Item.AlRslI3YH2h1B4xY",
+  "drift_valve_tactical": "Compendium.sf2e.equipment.Item.QGillK34u008bz74",
+  "linguistic_coprocessor_superior": "Compendium.sf2e.equipment.Item.H0BKgB6FgVBkQhvp",
+  "additional_appendage_tactical": "Compendium.sf2e.equipment.Item.C6RE9jaJwJr4b0lM",
+  "artificial_immortalizer": "Compendium.sf2e.equipment.Item.0J8PMTLDGIIP1KGE",
+  "cognition_accelerator": "Compendium.sf2e.equipment.Item.AupC6W7aSI3Sszg7",
+  "cosmic_connector": "Compendium.sf2e.equipment.Item.X3nrJlRfyuuHKOtb",
+  "despoiler_maw_superior": "Compendium.sf2e.equipment.Item.ia4rh2XIYrF99jaM",
+  "dragon_gland_elite": "Compendium.sf2e.equipment.Item.T3QeQ51KwNyJdkLb",
+  "hypernerves": "Compendium.sf2e.equipment.Item.ZYEtDkPBD5Lm6Unj",
+  "mechanical_leap_accelerators_superior": "Compendium.sf2e.equipment.Item.5oyICJH03mXK4xQ1",
+  "muscle_invigorator": "Compendium.sf2e.equipment.Item.AMO15E9lrNJ93fJI",
+  "necrocortex_superior": "Compendium.sf2e.equipment.Item.oHSYGb6V7HVvhb4K",
+  "presence_intensifier": "Compendium.sf2e.equipment.Item.JU2rhUAAl824OYAH",
+  "quills_superior": "Compendium.sf2e.equipment.Item.S10um3l3nXkGWxb5",
+  "chronoculus_eye": "Compendium.sf2e.equipment.Item.phawrsDiMhj06BlZ",
+  "tremor_soles_tactical": "Compendium.sf2e.equipment.Item.noPK2RzngTyp0n7Q",
+  "corpseskin_elite": "Compendium.sf2e.equipment.Item.QKC6mFBzruml847Y",
+  "dermal_plating_paragon": "Compendium.sf2e.equipment.Item.UlKke1R62YMFXrdG",
+  "enervating_hand_superior": "Compendium.sf2e.equipment.Item.GcKuR10qNttWUXR7",
+  "filament_mesh_elite": "Compendium.sf2e.equipment.Item.2dVw2sMcrrw8GBDB",
+  "ghoul_stomach_superior": "Compendium.sf2e.equipment.Item.8KG8cSg4tDinndlN",
+  "despoiler_maw_elite": "Compendium.sf2e.equipment.Item.lDFEQetYGVyvtP0u",
+  "dragon_gland_ultimate": "Compendium.sf2e.equipment.Item.RMrZyCh0sdhEF8Mp",
+  "necrocortex_elite": "Compendium.sf2e.equipment.Item.58dqj75KPYcyrQIb",
+  "shielding_skin_advanced": "Compendium.sf2e.equipment.Item.q8FqlWg5u1Qvih0r",
+  "antimagic_grenade_commercial": "Compendium.sf2e.equipment.Item.tpwhJakfQGmJSES0",
+  "corrosive_grenade_commercial": "Compendium.sf2e.equipment.Item.OzQR0yvCRu7S1QPE",
+  "electromag_grenade_commercial": "Compendium.sf2e.equipment.Item.zZfvCl6hcRMAiJQB",
+  "flash_grenade_commercial": "Compendium.sf2e.equipment.Item.yZ1PddTL7huZhECC",
+  "frag_grenade_commercial": "Compendium.sf2e.equipment.Item.SzGr78zdpnnrorre",
+  "frost_grenade_commercial": "Compendium.sf2e.equipment.Item.lBREvoGcwsQaa2xa",
+  "glitterbomb_commercial": "Compendium.sf2e.equipment.Item.L9pQxd2frLhPXfQD",
+  "grenade_launcher_commercial": "Compendium.sf2e.equipment.Item.rgprAOXrCIFtwfpr",
+  "hologrenade_commercial": "Compendium.sf2e.equipment.Item.y8jsa7jH21euRPeQ",
+  "incendiary_grenade_commercial": "Compendium.sf2e.equipment.Item.EgAVqAYCrSJzxF1j",
+  "smoke_grenade_commercial": "Compendium.sf2e.equipment.Item.7y8IWTlnQnnjkfXe",
+  "stickybomb_grenade_commercial": "Compendium.sf2e.equipment.Item.uKktsggv9YpIL8Ep",
+  "antimagic_grenade_tactical": "Compendium.sf2e.equipment.Item.iNYwB7n4DI07jLcj",
+  "corrosive_grenade_tactical": "Compendium.sf2e.equipment.Item.UzfH2YhQ4tI8DpEp",
+  "electromag_grenade_tactical": "Compendium.sf2e.equipment.Item.PQU82RsdMS1g7YTV",
+  "flash_grenade_tactical": "Compendium.sf2e.equipment.Item.0fZ9jBVvpljgAZC8",
+  "frag_grenade_tactical": "Compendium.sf2e.equipment.Item.BmJARyq7RrMXQezF",
+  "frost_grenade_tactical": "Compendium.sf2e.equipment.Item.u5wYp1YRzAs5Z8Av",
+  "glitterbomb_tactical": "Compendium.sf2e.equipment.Item.diwPo5HAZDuAjRIq",
+  "grenade_launcher_tactical": "Compendium.sf2e.equipment.Item.Gvd406aqaxjBcnFI",
+  "hologrenade_tactical": "Compendium.sf2e.equipment.Item.c0BSiHfyVJLgW0Hi",
+  "incendiary_grenade_tactical": "Compendium.sf2e.equipment.Item.TrS4puy7wfjbDJIA",
+  "smoke_grenade_tactical": "Compendium.sf2e.equipment.Item.5Tc2Eaaf15LVByBJ",
+  "stickybomb_grenade_tactical": "Compendium.sf2e.equipment.Item.zKN34oTLfRgyJw5x",
+  "antimagic_grenade_advanced": "Compendium.sf2e.equipment.Item.3p1QAU1IWfCRLiv6",
+  "corrosive_grenade_advanced": "Compendium.sf2e.equipment.Item.jrv0UCd7dWJE0Zde",
+  "electromag_grenade_advanced": "Compendium.sf2e.equipment.Item.nW1ZJKG81d9I3mAA",
+  "flash_grenade_advanced": "Compendium.sf2e.equipment.Item.yJYorlEvJLSxc3VS",
+  "frag_grenade_advanced": "Compendium.sf2e.equipment.Item.omxqK2E84pGaMj6x",
+  "frost_grenade_advanced": "Compendium.sf2e.equipment.Item.6IV5CUbzktPfl9EW",
+  "glitterbomb_advanced": "Compendium.sf2e.equipment.Item.dnQQ62ghbbQYWDhb",
+  "hologrenade_advanced": "Compendium.sf2e.equipment.Item.do5JaM8UZqOuAsEz",
+  "incendiary_grenade_advanced": "Compendium.sf2e.equipment.Item.h53QPQt1GlzPwdaY",
+  "smoke_grenade_advanced": "Compendium.sf2e.equipment.Item.HlrNSzynsQuZrc2o",
+  "stickybomb_grenade_advanced": "Compendium.sf2e.equipment.Item.hqhInlROf6wRd83a",
+  "antimagic_grenade_superior": "Compendium.sf2e.equipment.Item.HQy8dTfSPT8yWeTO",
+  "corrosive_grenade_superior": "Compendium.sf2e.equipment.Item.XYBs62RfN6wl02bY",
+  "electromag_grenade_superior": "Compendium.sf2e.equipment.Item.oBIUI95iuUisM7fZ",
+  "flash_grenade_superior": "Compendium.sf2e.equipment.Item.z4hYYCFlMRypJ6Wd",
+  "frag_grenade_superior": "Compendium.sf2e.equipment.Item.8ThQnRVi44idLq8T",
+  "frost_grenade_superior": "Compendium.sf2e.equipment.Item.VlDySUm4fKWX8lbF",
+  "glitterbomb_superior": "Compendium.sf2e.equipment.Item.ZgIYaMIXWC8tdv4k",
+  "grenade_launcher_superior": "Compendium.sf2e.equipment.Item.qqFSu3Ed6zirmoXn",
+  "hologrenade_superior": "Compendium.sf2e.equipment.Item.C09h9aBCWVO9V7zX",
+  "incendiary_grenade_superior": "Compendium.sf2e.equipment.Item.fvKj2J4p6MwXeupx",
+  "reality_splicing_grenade_commercial": "Compendium.sf2e.equipment.Item.Gf4NskyoCXy4IsCB",
+  "smoke_grenade_superior": "Compendium.sf2e.equipment.Item.Lx9IS1tHIzSICJi7",
+  "stickybomb_grenade_superior": "Compendium.sf2e.equipment.Item.Lm1IVWsaDUWQIvC4",
+  "antimagic_grenade_elite": "Compendium.sf2e.equipment.Item.OCdIvH35ibjWLrjc",
+  "corrosive_grenade_elite": "Compendium.sf2e.equipment.Item.FFIH71vn6P2Hpqye",
+  "electromag_grenade_elite": "Compendium.sf2e.equipment.Item.TTWzhSdn1RlBVJ2D",
+  "flash_grenade_elite": "Compendium.sf2e.equipment.Item.zQlnRRTdC4pdwCvi",
+  "frag_grenade_elite": "Compendium.sf2e.equipment.Item.KaUapB2WwBE6wnzd",
+  "frost_grenade_elite": "Compendium.sf2e.equipment.Item.In8gl8jvdZttRA8n",
+  "glitterbomb_elite": "Compendium.sf2e.equipment.Item.Ix4mqtmib554dQxl",
+  "hologrenade_elite": "Compendium.sf2e.equipment.Item.P90ZbakrM3UPJsZQ",
+  "incendiary_grenade_elite": "Compendium.sf2e.equipment.Item.R8dEureCA93msBsa",
+  "smoke_grenade_elite": "Compendium.sf2e.equipment.Item.kzc2sa3DulMUTx3m",
+  "stickybomb_grenade_elite": "Compendium.sf2e.equipment.Item.IOiDCepKBcAvTUml",
+  "antimagic_grenade_ultimate": "Compendium.sf2e.equipment.Item.YSDgW2nZNnlfGmdn",
+  "corrosive_grenade_ultimate": "Compendium.sf2e.equipment.Item.qUfn0ujbLHB5jb9a",
+  "electromag_grenade_ultimate": "Compendium.sf2e.equipment.Item.s2uqSzSvkRFXb3Ag",
+  "flash_grenade_ultimate": "Compendium.sf2e.equipment.Item.p4S4iBqbVkpvWP6Z",
+  "frag_grenade_ultimate": "Compendium.sf2e.equipment.Item.LaDOwzjCIAskfql0",
+  "frost_grenade_ultimate": "Compendium.sf2e.equipment.Item.PKshP9PL48XY23w3",
+  "glitterbomb_ultimate": "Compendium.sf2e.equipment.Item.s0aAIc8A3NiM0vop",
+  "hologrenade_ultimate": "Compendium.sf2e.equipment.Item.LaVJfmuPBwuvH5BC",
+  "incendiary_grenade_ultimate": "Compendium.sf2e.equipment.Item.xFmyDUWtH9PDJ8ww",
+  "reality_splicing_grenade_tactical": "Compendium.sf2e.equipment.Item.uBGD1DN34u57HGvI",
+  "smoke_grenade_ultimate": "Compendium.sf2e.equipment.Item.7NnacNASvkIezlZO",
+  "stickybomb_grenade_ultimate": "Compendium.sf2e.equipment.Item.lBCnd2stmghM7neX",
+  "grenade_launcher_ultimate": "Compendium.sf2e.equipment.Item.P4SuZ6SumQ0YV9JN",
+  "antimagic_grenade_paragon": "Compendium.sf2e.equipment.Item.8l4DXU6T20fdWJOx",
+  "corrosive_grenade_paragon": "Compendium.sf2e.equipment.Item.4ga0bG72TCkn1E4m",
+  "electromag_grenade_paragon": "Compendium.sf2e.equipment.Item.aVuRjQz18Sjv1ipB",
+  "flash_grenade_paragon": "Compendium.sf2e.equipment.Item.KtThxo7Jv7eYAiwR",
+  "frag_grenade_paragon": "Compendium.sf2e.equipment.Item.weV9f340wsszD1rD",
+  "frost_grenade_paragon": "Compendium.sf2e.equipment.Item.dIVwQk0NkiQ27kEX",
+  "glitterbomb_paragon": "Compendium.sf2e.equipment.Item.0omd5UjfvBvWNrcd",
+  "hologrenade_paragon": "Compendium.sf2e.equipment.Item.KQbCnL5sIN1J5pGL",
+  "incendiary_grenade_paragon": "Compendium.sf2e.equipment.Item.ZIm4WMr5CYblEBHF",
+  "reality_splicing_grenade_advanced": "Compendium.sf2e.equipment.Item.3JjtrfGhWJ3xRvIO",
+  "smoke_grenade_paragon": "Compendium.sf2e.equipment.Item.OvyHsBJVspNBZQhR",
+  "stickybomb_grenade_paragon": "Compendium.sf2e.equipment.Item.vtxAice0nCBHJAlW",
+  "hardlight_handwraps_commercial": "Compendium.sf2e.equipment.Item.b12tnjobe9IrphII",
+  "cellular_stimulant_spell_amp": "Compendium.sf2e.equipment.Item.4G2EmBJ1B0a6lzqx",
+  "mnemonic_editor_commercial": "Compendium.sf2e.equipment.Item.EqYVUjA42N43HtFO",
+  "reusable_grenade_shell": "Compendium.sf2e.equipment.Item.MCRSSwFdemDLmLYv",
+  "hardlight_handwraps_tactical": "Compendium.sf2e.equipment.Item.xJBRvJHRz7KHAlpj",
+  "jump_spell_amp": "Compendium.sf2e.equipment.Item.GXq5CGCuz4xd2Hps",
+  "mnemonic_editor_tactical": "Compendium.sf2e.equipment.Item.8g1rSHSqKIvlqtUs",
+  "akashic_lens_commercial": "Compendium.sf2e.equipment.Item.coLUuQfleC56qdhe",
+  "duo_enhancers": "Compendium.sf2e.equipment.Item.cw9u2izfwLqWZYBb",
+  "environmental_inverter_commercial": "Compendium.sf2e.equipment.Item.n735W73H6tGlu8SJ",
+  "programmer_s_plushie_commercial": "Compendium.sf2e.equipment.Item.z9B1rE6L3ICLyKsG",
+  "shrink_spell_amp": "Compendium.sf2e.equipment.Item.iRaxjZFzrdCHETt2",
+  "diva_s_microphone_commercial": "Compendium.sf2e.equipment.Item.kljB8eEkjUKfcmY2",
+  "hardlight_handwraps_advanced": "Compendium.sf2e.equipment.Item.pwN8Bh8amBjBPka4",
+  "invisibility_spell_amp": "Compendium.sf2e.equipment.Item.2lTv6zUJBAtgcxs2",
+  "miniaturization_tag": "Compendium.sf2e.equipment.Item.uxuZZkKuS4DiQVRS",
+  "mnemonic_editor_advanced": "Compendium.sf2e.equipment.Item.DlmHsPDb6tXnuSCp",
+  "null_space_chamber_commercial": "Compendium.sf2e.equipment.Item.EAMHdtJLqWUO0ZU0",
+  "aeon_stone_uplifting": "Compendium.sf2e.equipment.Item.kFfYq4ONuKMgISRi",
+  "fixit_paint": "Compendium.sf2e.equipment.Item.uWzAPtTTLURNDODI",
+  "fly_spell_amp": "Compendium.sf2e.equipment.Item.GRbM0QdnPCAW4OHl",
+  "ghostviz_headset": "Compendium.sf2e.equipment.Item.tQgufszYmFLiOgTu",
+  "antigrav_harness_commercial": "Compendium.sf2e.equipment.Item.KbVBdUXq1kOcC2vI",
+  "spell_server_of_the_robot_master_commercial": "Compendium.sf2e.equipment.Item.qjMYejjqd2HWq83a",
+  "spell_server_of_the_streamer_commercial": "Compendium.sf2e.equipment.Item.QuDmojkKGAlOw50v",
+  "aeon_stone_life_giving": "Compendium.sf2e.equipment.Item.7pABFja0fmeeSJGo",
+  "feline_senses_spell_amp": "Compendium.sf2e.equipment.Item.JSPjvrjCVWvmrDol",
+  "null_space_chamber_tactical": "Compendium.sf2e.equipment.Item.ASYV7hnQ7PzICUzp",
+  "pain_journal_commercial": "Compendium.sf2e.equipment.Item.smtr0wluu4BChOoR",
+  "haste_spell_amp": "Compendium.sf2e.equipment.Item.TEYH3HhM9vs5hmky",
+  "null_space_holster": "Compendium.sf2e.equipment.Item.3tFGGVRz7pU3cL3s",
+  "programmer_s_plushie_tactical": "Compendium.sf2e.equipment.Item.REFyZv56sXT408L6",
+  "akashic_lens_tactical": "Compendium.sf2e.equipment.Item.DSDFCIDP7qPcDadq",
+  "biometric_thief_commercial": "Compendium.sf2e.equipment.Item.1m6qz9hctH0EpnSp",
+  "magical_mixtape": "Compendium.sf2e.equipment.Item.urSu39gh0Cz3Eqok",
+  "torchbox_truck": "Compendium.sf2e.equipment.Item.MpNlJlXF8Nitqdd8",
+  "diva_s_microphone_tactical": "Compendium.sf2e.equipment.Item.RfYKYFGsjUemREqF",
+  "hardlight_handwraps_superior": "Compendium.sf2e.equipment.Item.MeV8qRq6cMlSBC2E",
+  "spell_server_of_the_robot_master_tactical": "Compendium.sf2e.equipment.Item.z2y15eJ4cQ6KrKUW",
+  "spell_server_of_the_streamer_tactical": "Compendium.sf2e.equipment.Item.2SlMHaMMoUYmkWex",
+  "chronowatch": "Compendium.sf2e.equipment.Item.eiksuVngMHNrPjKp",
+  "null_space_chamber_advanced": "Compendium.sf2e.equipment.Item.4lriWcmTDwklOTqO",
+  "aeon_stone_containing": "Compendium.sf2e.equipment.Item.hYPbnqp2OLVhCCwH",
+  "antigrav_harness_tactical": "Compendium.sf2e.equipment.Item.voeYTU9JcpjmOufS",
+  "hardlight_handwraps_elite": "Compendium.sf2e.equipment.Item.Q2wVgoS7y1JlciTV",
+  "aeon_stone_projecting": "Compendium.sf2e.equipment.Item.JTgJTAunHqnLjwLs",
+  "genetic_backup": "Compendium.sf2e.equipment.Item.sEbnELlwNxgCWil5",
+  "null_space_chamber_superior": "Compendium.sf2e.equipment.Item.klJ5cYUmVrHHVBaH",
+  "biometric_thief_tactical": "Compendium.sf2e.equipment.Item.JubPg4CXZhzxdJ0g",
+  "environmental_inverter_tactical": "Compendium.sf2e.equipment.Item.Jkk5MDtZdiYb88OX",
+  "programmer_s_plushie_advanced": "Compendium.sf2e.equipment.Item.ly2Jpx5f5SlF0WRS",
+  "spell_server_of_the_robot_master_advanced": "Compendium.sf2e.equipment.Item.PoSITC5ItPFObdHF",
+  "spell_server_of_the_streamer_advanced": "Compendium.sf2e.equipment.Item.MAiM3mhqcM9cu4Su",
+  "aeon_stone_guiding": "Compendium.sf2e.equipment.Item.uxHoe7QTTXreGBky",
+  "akashic_lens_advanced": "Compendium.sf2e.equipment.Item.yAXP5QTRFBf8mvqR",
+  "pain_journal_tactical": "Compendium.sf2e.equipment.Item.a0Kh8y8UHHyRVcz4",
+  "aeon_stone_navigating": "Compendium.sf2e.equipment.Item.lLXSHmNwWUuSiACi",
+  "hardlight_handwraps_ultimate": "Compendium.sf2e.equipment.Item.Vp7O4NTBJ5OZwGMG",
+  "ephemeral_exoskeleton": "Compendium.sf2e.equipment.Item.pRtcUhXWG6mRaEqm",
+  "antigrav_harness_advanced": "Compendium.sf2e.equipment.Item.d2Z53s2y4CUJi7sK",
+  "cosmic_defender_core": "Compendium.sf2e.equipment.Item.C1sSZv4YcXlH0UBB",
+  "diva_s_microphone_advanced": "Compendium.sf2e.equipment.Item.54kRtg5Dies13GLc",
+  "hardlight_handwraps_paragon": "Compendium.sf2e.equipment.Item.xIyau4fBsCcoLB9x",
+  "antibiotic_commercial": "Compendium.sf2e.equipment.Item.8bNxbAfJblrXdd9m",
+  "antitoxin_commercial": "Compendium.sf2e.equipment.Item.vHiHC1NM7sXyw0Yl",
+  "blacklight_serum": "Compendium.sf2e.equipment.Item.VA3kfIN9dK0j1jk6",
+  "antibiotic_tactical": "Compendium.sf2e.equipment.Item.9dfmoKQlgfDKMtyg",
+  "antiemetic_commercial": "Compendium.sf2e.equipment.Item.oa8BRG2pAaU1zeYS",
+  "antitoxin_tactical": "Compendium.sf2e.equipment.Item.ffnBPX4PalIC7eii",
+  "celebrity_serum": "Compendium.sf2e.equipment.Item.JgVv4m4sh9faVSDD",
+  "coagulant_commercial": "Compendium.sf2e.equipment.Item.VbUfMCL8pNtnk8Sq",
+  "corona_serum_commercial": "Compendium.sf2e.equipment.Item.sMosM4o3LeiVlBGO",
+  "hypopen_commercial": "Compendium.sf2e.equipment.Item.ckRc9E6AmJRalfV4",
+  "medpatch_commercial": "Compendium.sf2e.equipment.Item.B0FiYMxy7iDiHh48",
+  "sprayflesh": "Compendium.sf2e.equipment.Item.sFKOrJVfupoXyNtO",
+  "adrenosuppressant_serum_commercial": "Compendium.sf2e.equipment.Item.8BvS0Cc9xoMQtNQh",
+  "bone_serum": "Compendium.sf2e.equipment.Item.dvvYuzx0QUORXMl1",
+  "infiltrator_serum": "Compendium.sf2e.equipment.Item.u82tssnDgj4f9UCS",
+  "shimmerstone_serum": "Compendium.sf2e.equipment.Item.5IayDQk6oasOBPOM",
+  "coagulant_tactical": "Compendium.sf2e.equipment.Item.n4qzzK93cbWscfwf",
+  "commando_serum": "Compendium.sf2e.equipment.Item.Yuws1too4LhO7Cu9",
+  "corona_serum_tactical": "Compendium.sf2e.equipment.Item.nDoO4I2RvN0qNGdP",
+  "giantblood_serum": "Compendium.sf2e.equipment.Item.DjJloS7Tu2jPxdba",
+  "hypopen_tactical": "Compendium.sf2e.equipment.Item.LD6JfxuvszVgQWVd",
+  "sharpshooter_serum_commercial": "Compendium.sf2e.equipment.Item.xBlfbu0fUmV6ucqR",
+  "medpatch_tactical": "Compendium.sf2e.equipment.Item.HWHdAQArhRauTpm6",
+  "antibiotic_advanced": "Compendium.sf2e.equipment.Item.vY9z7hcGEc8A8g9r",
+  "antiemetic_tactical": "Compendium.sf2e.equipment.Item.hR6A2UGmAAxYZv2O",
+  "antitoxin_advanced": "Compendium.sf2e.equipment.Item.y40dp62aywiZxWDm",
+  "hypopen_advanced": "Compendium.sf2e.equipment.Item.sOnw25eL6RJuc5rE",
+  "corona_serum_advanced": "Compendium.sf2e.equipment.Item.sjS3GyLI26r1J1eW",
+  "medpatch_advanced": "Compendium.sf2e.equipment.Item.55nSLw1aQ0K0rK2L",
+  "adrenosuppressant_serum_tactical": "Compendium.sf2e.equipment.Item.lg5WEPodc5soVdpd",
+  "antibiotic_superior": "Compendium.sf2e.equipment.Item.AaKJebglS91fIk5F",
+  "antiemetic_advanced": "Compendium.sf2e.equipment.Item.Qr5qYCFYr7rohAuo",
+  "antitoxin_superior": "Compendium.sf2e.equipment.Item.CC2LRAin7SoZGJZl",
+  "hypopen_superior": "Compendium.sf2e.equipment.Item.kJmAAmnck30kNx2X",
+  "coagulant_advanced": "Compendium.sf2e.equipment.Item.AfjttIsnbTEtt3vj",
+  "hypopen_elite": "Compendium.sf2e.equipment.Item.gRZxPwfmz3O0bgOt",
+  "medpatch_superior": "Compendium.sf2e.equipment.Item.6VDHl7xkSp8Sc8yy",
+  "antibiotic_elite": "Compendium.sf2e.equipment.Item.9y5C3x4r3AHbLRqt",
+  "antiemetic_superior": "Compendium.sf2e.equipment.Item.MEDdZ8gUF9ineoCM",
+  "antitoxin_elite": "Compendium.sf2e.equipment.Item.1HlR2Ec1ljuszoXg",
+  "hypopen_ultimate": "Compendium.sf2e.equipment.Item.6JzH3VDHqv2rZJer",
+  "sharpshooter_serum_tactical": "Compendium.sf2e.equipment.Item.vcCeNRokXv5HSlRf",
+  "adrenosuppressant_serum_advanced": "Compendium.sf2e.equipment.Item.IlVMNMvaAA5eiZes",
+  "corona_serum_superior": "Compendium.sf2e.equipment.Item.jSKHCIYJNlxeOzJ3",
+  "medpatch_elite": "Compendium.sf2e.equipment.Item.KFjPEG7kw733splu",
+  "coagulant_superior": "Compendium.sf2e.equipment.Item.UrnHzwa36JvMiS7g",
+  "medpatch_ultimate": "Compendium.sf2e.equipment.Item.dJyYifMFfgbIwT3c",
+  "electronic_guard_dog_commercial": "Compendium.sf2e.equipment.Item.ngo8myqVUw924Ews",
+  "laser_grid_commercial": "Compendium.sf2e.equipment.Item.p7sfuJqulO2vM75s",
+  "electronic_guard_dog_tactical": "Compendium.sf2e.equipment.Item.BsWWpX7EvbSmcRt8",
+  "laser_grid_tactical": "Compendium.sf2e.equipment.Item.aip709rH9LNp4LqZ",
+  "laser_grid_advanced": "Compendium.sf2e.equipment.Item.ETagvhKrOu2Pe36x",
+  "laser_grid_superior": "Compendium.sf2e.equipment.Item.bDWEfL3m6Fjx3DTo",
+  "laser_grid_elite": "Compendium.sf2e.equipment.Item.Z5x9VVWsRMG86Px0",
+  "amphitheatarge": "Compendium.sf2e.equipment.Item.74Is2VFp0GIAHigW",
+  "beauty_barrier": "Compendium.sf2e.equipment.Item.KXiAqRbBoj26LmAB",
+  "carbon_shield": "Compendium.sf2e.equipment.Item.7fIZAOxTqKohRhVv",
+  "compact_shield": "Compendium.sf2e.equipment.Item.T0E2WL0QBpaUSlNL",
+  "deflecting_field": "Compendium.sf2e.equipment.Item.ZIIEmh2nAnST6vGk",
+  "doshkalani": "Compendium.sf2e.equipment.Item.7Vf8HoJRf0K0bclO",
+  "irising_shield": "Compendium.sf2e.equipment.Item.Myr4T1uWznTNsWhZ",
+  "magnetic_edge": "Compendium.sf2e.equipment.Item.5HGhm21b38Tnxcj7",
+  "mediblocker": "Compendium.sf2e.equipment.Item.5KtFVTNZIEZKELCA",
+  "mobile_bulwark": "Compendium.sf2e.equipment.Item.l59yRzJzWCMgjcVi",
+  "phase_shield": "Compendium.sf2e.equipment.Item.SYQx5Lv36L0yOrrN",
+  "riot_shield": "Compendium.sf2e.equipment.Item.n7My3cvLdfygf9xp",
+  "shelter_wall": "Compendium.sf2e.equipment.Item.MZJuwJNsG4RDEFdd",
+  "spliced_geneshield": "Compendium.sf2e.equipment.Item.ASTMuVPhcvjQMKIB",
+  "vaccikite": "Compendium.sf2e.equipment.Item.PN3nwB4Vcj5NOq6e",
+  "watchful_timepiece": "Compendium.sf2e.equipment.Item.I2wNz9bewcnbZufS",
+  "firewall_projector_tactical": "Compendium.sf2e.equipment.Item.Qar4Grvi2yscqeKT",
+  "lissalan_barrier_tactical": "Compendium.sf2e.equipment.Item.HUXCDG5XW9u4vpAG",
+  "independent_obstructobot_advanced": "Compendium.sf2e.equipment.Item.4C4X8J1VqATULgAy",
+  "firewall_projector_superior": "Compendium.sf2e.equipment.Item.yH24K8x8TMRKwHu9",
+  "lissalan_barrier_superior": "Compendium.sf2e.equipment.Item.JukH6Jjmp5078T6i",
+  "independent_obstructobot_elite": "Compendium.sf2e.equipment.Item.JXhEqbM57RQmwYvq",
+  "firewall_projector_ultimate": "Compendium.sf2e.equipment.Item.O0tv8sIeFQEZpUmo",
+  "independent_obstructobot_ultimate": "Compendium.sf2e.equipment.Item.r5SH3CcYPs5hdA9L",
+  "lissalan_barrier_ultimate": "Compendium.sf2e.equipment.Item.t2wDFU9Bsn3ELPUg",
+  "basic_environmental_protection": "Compendium.sf2e.equipment.Item.FLODmOj4yK7eJn0a",
+  "bipod_commercial": "Compendium.sf2e.equipment.Item.xgeRYUg32Jex5GSY",
+  "filtered_rebreather_commercial": "Compendium.sf2e.equipment.Item.0kD0MZgiK0SYS6e6",
+  "silencer_commercial": "Compendium.sf2e.equipment.Item.nPmeqjZ8b0mjqSfs",
+  "undermounted_grenade_launcher_commercial": "Compendium.sf2e.equipment.Item.UbgiYNUHFy0pycfS",
+  "bipod_tactical": "Compendium.sf2e.equipment.Item.20MrfbsA9c1LN2Is",
+  "darkvision_visor": "Compendium.sf2e.equipment.Item.7psnMwQ95uO5apQz",
+  "filtered_rebreather_tactical": "Compendium.sf2e.equipment.Item.rvHo4g2VFgGdUESn",
+  "force_field_commercial": "Compendium.sf2e.equipment.Item.ZdItrVii0l2yuSMJ",
+  "glamer_projector": "Compendium.sf2e.equipment.Item.5ar8OM7cYywnfTjD",
+  "junk_hopper": "Compendium.sf2e.equipment.Item.aNMPca2ThUaTMmNP",
+  "radiation_buffer_commercial": "Compendium.sf2e.equipment.Item.p8WHKcuKovu9Q4pR",
+  "sniper_s_scope_commercial": "Compendium.sf2e.equipment.Item.10lYyQDoJXUojKm2",
+  "sound_system_commercial": "Compendium.sf2e.equipment.Item.uC8uOKNxNRKACjpg",
+  "thermal_capacitor_commercial": "Compendium.sf2e.equipment.Item.92Q2vr8vxJgldLKQ",
+  "uniclamp": "Compendium.sf2e.equipment.Item.0PuufwwJdcFcUPjt",
+  "auto_cpr_unit": "Compendium.sf2e.equipment.Item.1kYUux9KdGkPggB4",
+  "bipod_advanced": "Compendium.sf2e.equipment.Item.wn4wjYcoVxAm0lWy",
+  "load_lifter_commercial": "Compendium.sf2e.equipment.Item.qyqiI7slF9PEHSI3",
+  "smuggler_s_grip_commercial": "Compendium.sf2e.equipment.Item.dJgKsigmKDBjWz7u",
+  "undermounted_grenade_launcher_tactical": "Compendium.sf2e.equipment.Item.GmdWyq6QB9n1DHxi",
+  "aqua_jets_commercial": "Compendium.sf2e.equipment.Item.CYNZnduBJCF6XCFs",
+  "flechette_launcher_commercial": "Compendium.sf2e.equipment.Item.p43Qx9bZNQtj3khd",
+  "full_spectrum_sensor_suite_commercial": "Compendium.sf2e.equipment.Item.55elqx7N7Upze3lR",
+  "impact_enhancer_commercial": "Compendium.sf2e.equipment.Item.i6tZtuc7LbJojtoy",
+  "jump_jets": "Compendium.sf2e.equipment.Item.rcoxWcmLV9G7HKG0",
+  "kinetic_generator_commercial": "Compendium.sf2e.equipment.Item.Fx3Ct0aBpeIdMgZ8",
+  "residual_energy_conductor_commercial": "Compendium.sf2e.equipment.Item.psTUmCP9Ne6eEbcN",
+  "retrieval_boosters": "Compendium.sf2e.equipment.Item.dUeJNZWPHaTDf3qT",
+  "sniper_s_scope_tactical": "Compendium.sf2e.equipment.Item.kx5czsbsN9ryr1z2",
+  "tracer_matrix_projector_commercial": "Compendium.sf2e.equipment.Item.Ej8dKmU4gkxupGBW",
+  "void_mesh": "Compendium.sf2e.equipment.Item.4Vz5dXL0K16maRr9",
+  "duality_circuit_commercial": "Compendium.sf2e.equipment.Item.EgZovDyIWDHaho5S",
+  "energized_spikes_commercial": "Compendium.sf2e.equipment.Item.BSATLOr4qZU6XllN",
+  "fireburst_chamber": "Compendium.sf2e.equipment.Item.3gQ8AI0DUEJE7s9t",
+  "force_field_tactical": "Compendium.sf2e.equipment.Item.6ZW9IcSwd4WCFuf6",
+  "ghost_killer": "Compendium.sf2e.equipment.Item.TgJMTB1ub5Eh4xJO",
+  "load_lifter_tactical": "Compendium.sf2e.equipment.Item.sEFRqPaYmIvc3H0Q",
+  "maneuvering_unit_commercial": "Compendium.sf2e.equipment.Item.JkAPHaa3tRidHD2M",
+  "merciful": "Compendium.sf2e.equipment.Item.ftorYf0SB1C4omud",
+  "suppression_matrix_commercial": "Compendium.sf2e.equipment.Item.GPzxlanBTrXae2Nw",
+  "tactical_bioscanner": "Compendium.sf2e.equipment.Item.KDLa7VIQJfE74bHK",
+  "zeroedge_blade_sharpener": "Compendium.sf2e.equipment.Item.PJlFyPjJzbwJvtsf",
+  "active_camouflage_commercial": "Compendium.sf2e.equipment.Item.7Qj7zNHqp5KW9omz",
+  "aeon_transmitter_commercial": "Compendium.sf2e.equipment.Item.pjYp3oJJOLZce7W2",
+  "arcane_adapter_commercial": "Compendium.sf2e.equipment.Item.uyWF03I1L1tgb1Mk",
+  "boom_ripple_commercial": "Compendium.sf2e.equipment.Item.9HCskcUj7DAO6P7A",
+  "easypatcher_commercial": "Compendium.sf2e.equipment.Item.hH1vCb2EJyqMo8ac",
+  "fear_projector_commercial": "Compendium.sf2e.equipment.Item.QuUyXSB0yTCM3bcR",
+  "glitch_compensator": "Compendium.sf2e.equipment.Item.xqmXyTPJS7jgGw2v",
+  "jetpack_commercial": "Compendium.sf2e.equipment.Item.CIZ3Walj6DmiaJGq",
+  "micro_cutters_commercial": "Compendium.sf2e.equipment.Item.Vf46UFWambNggUuP",
+  "molten_vambrace_commercial": "Compendium.sf2e.equipment.Item.xZODGEm6Lb7LWN2e",
+  "piloting_instruments_commericial": "Compendium.sf2e.equipment.Item.qDGTwtoPBdL6S5nQ",
+  "spell_refactoring_matrix": "Compendium.sf2e.equipment.Item.2jZBn3NMSiN8EmlT",
+  "duality_circuit_tactical": "Compendium.sf2e.equipment.Item.iWJ3IXRyrv9tvOIo",
+  "filtered_rebreather_advanced": "Compendium.sf2e.equipment.Item.aac5hRRU0wbqSHki",
+  "load_lifter_advanced": "Compendium.sf2e.equipment.Item.CiGu0DmW03OiYkLY",
+  "radiation_buffer_tactical": "Compendium.sf2e.equipment.Item.lLBKptoIh0mj2KV4",
+  "residual_energy_conductor_tactical": "Compendium.sf2e.equipment.Item.68w2OzQp8JwiYf78",
+  "smuggler_s_grip_tactical": "Compendium.sf2e.equipment.Item.fUbHquBm5ImybSTz",
+  "sound_system_tactical": "Compendium.sf2e.equipment.Item.qgtW8C2cWwUviNdm",
+  "thermal_capacitor_tactical": "Compendium.sf2e.equipment.Item.6oHrw4XN1IULr9fv",
+  "flechette_launcher_tactical": "Compendium.sf2e.equipment.Item.cRJFtBFHgU8vWWT7",
+  "force_field_advanced": "Compendium.sf2e.equipment.Item.NN0cdTkaj69R2B2u",
+  "full_spectrum_sensor_suite_tactical": "Compendium.sf2e.equipment.Item.Y29T9xXByIpAynzp",
+  "kinetic_generator_tactical": "Compendium.sf2e.equipment.Item.1MXxZIEWlvHKVbit",
+  "maneuvering_unit_tactical": "Compendium.sf2e.equipment.Item.VS8uXQqDqsc6hp8k",
+  "moisture_harvester": "Compendium.sf2e.equipment.Item.KKIJ0qsvkyacjkTX",
+  "radiation_module_commerical": "Compendium.sf2e.equipment.Item.crqZYSijrzjI0rm2",
+  "rebound_actuator_commercial": "Compendium.sf2e.equipment.Item.ztiJjljC29DYhTSv",
+  "survival_subroutine": "Compendium.sf2e.equipment.Item.YxxnN68bFZGvPjuX",
+  "acid_module_commercial": "Compendium.sf2e.equipment.Item.CPjtvVPbeTJaAhKR",
+  "adrenal_autoinjectors_commercial": "Compendium.sf2e.equipment.Item.R7uoNlruIyBzSvKy",
+  "aeon_transmitter_tactical": "Compendium.sf2e.equipment.Item.7Rlz9ZmhAaGY2k0c",
+  "cloaking_device_commercial": "Compendium.sf2e.equipment.Item.4sj4PcFSP7dAqaIp",
+  "duality_circuit_advanced": "Compendium.sf2e.equipment.Item.A7dWszL0YjMnI4ru",
+  "energy_shielding_commercial": "Compendium.sf2e.equipment.Item.fQxWOthZx2HZUEzZ",
+  "entropic_destabilizer_commercial": "Compendium.sf2e.equipment.Item.JGbmqiZS3kurgKFu",
+  "explosive_defense_unit": "Compendium.sf2e.equipment.Item.OsURCZfOTbeU5wqq",
+  "flaming_module_commercial": "Compendium.sf2e.equipment.Item.h4oJih49e0kZcsWG",
+  "frost_module_commercial": "Compendium.sf2e.equipment.Item.CcN2GgKeeau0IUJk",
+  "impact_enhancer_tactical": "Compendium.sf2e.equipment.Item.YX508hRpcGmHVS7V",
+  "loudener_commercial": "Compendium.sf2e.equipment.Item.tMVTprjg28EEYqz9",
+  "protection_grid_commercial": "Compendium.sf2e.equipment.Item.pIQolofaGlQpoyja",
+  "psychic_shielding_commercial": "Compendium.sf2e.equipment.Item.LDwvJyV0tSiHDJjW",
+  "shock_module_commercial": "Compendium.sf2e.equipment.Item.0Hdg9aWMIYVGjvj0",
+  "suspended_fire_modulator": "Compendium.sf2e.equipment.Item.ziVBiaYkD1Kmbal4",
+  "truesight_sight_commercial": "Compendium.sf2e.equipment.Item.fY3howNXvpWRYW4j",
+  "active_camouflage_tactical": "Compendium.sf2e.equipment.Item.PwEKIutKVOwGmk4o",
+  "drift_drive_relay_commercial": "Compendium.sf2e.equipment.Item.svVf0omcrf3rv63C",
+  "silencer_tactical": "Compendium.sf2e.equipment.Item.G64VfK5H5zUM1tB0",
+  "sniper_s_scope_advanced": "Compendium.sf2e.equipment.Item.ZTTC6SoRggi3HIoq",
+  "tracer_matrix_projector_tactical": "Compendium.sf2e.equipment.Item.vWtci4PT6gN7RAt6",
+  "cloaking_device_tactical": "Compendium.sf2e.equipment.Item.efmRJxyFS6KUTeMr",
+  "distributed_blast_unit": "Compendium.sf2e.equipment.Item.IGzgRAWJb20lDgSs",
+  "duality_circuit_superior": "Compendium.sf2e.equipment.Item.Ddu2jh4Yxd2n9pJv",
+  "easypatcher_tactical": "Compendium.sf2e.equipment.Item.DMnQqPRDROpx9Nvj",
+  "filtered_rebreather_superior": "Compendium.sf2e.equipment.Item.41drAN0CXPX7whb9",
+  "force_field_superior": "Compendium.sf2e.equipment.Item.2637b5l0hxitACkR",
+  "gravitational_generator": "Compendium.sf2e.equipment.Item.id21jX09NZlkGUmV",
+  "radiation_buffer_advanced": "Compendium.sf2e.equipment.Item.gZmmlNszibwt5y0f",
+  "residual_energy_conductor_advanced": "Compendium.sf2e.equipment.Item.DVF8oy3d7qgPEAmw",
+  "spell_gauntlet": "Compendium.sf2e.equipment.Item.poAcHnUcPh7GY3aH",
+  "thermal_capacitor_advanced": "Compendium.sf2e.equipment.Item.P4807u23Ixo6Puat",
+  "undermounted_grenade_launcher_advanced": "Compendium.sf2e.equipment.Item.fZ0YzlGLRk1FUrLp",
+  "flechette_launcher_advanced": "Compendium.sf2e.equipment.Item.br2hX2bUc71j3Nr7",
+  "full_spectrum_sensor_suite_advanced": "Compendium.sf2e.equipment.Item.UVUWVxSbkL3xTj0L",
+  "holy_module_commercial": "Compendium.sf2e.equipment.Item.he1AD9ck10fLSvWn",
+  "kinetic_generator_advanced": "Compendium.sf2e.equipment.Item.HeXqUOYhoO5PNbYb",
+  "maneuvering_unit_advanced": "Compendium.sf2e.equipment.Item.1034KqIGsMWJuEb3",
+  "piloting_instruments_tactical": "Compendium.sf2e.equipment.Item.ywrFbvrJNQSKck8C",
+  "adrenal_autoinjectors_tactical": "Compendium.sf2e.equipment.Item.C5mvn2Phs4LfBUTN",
+  "animated_intelligence_commercial": "Compendium.sf2e.equipment.Item.diAapfk5dEZlghqV",
+  "boom_ripple_tactical": "Compendium.sf2e.equipment.Item.QTOXQke0oJK3azR3",
+  "duality_circuit_elite": "Compendium.sf2e.equipment.Item.CUAwX0Fj5mVSX7ke",
+  "energized_spikes_tactical": "Compendium.sf2e.equipment.Item.XXQhsRsShBRRUTY4",
+  "energy_shielding_tactical": "Compendium.sf2e.equipment.Item.on8hik5UAQRzJTjN",
+  "fear_projector_tactical": "Compendium.sf2e.equipment.Item.5esAuSMPfXOGd0P2",
+  "psychic_shielding_tactical": "Compendium.sf2e.equipment.Item.sJHd19TTB1hRwsUX",
+  "adaptive_energy_shielding": "Compendium.sf2e.equipment.Item.T4JV6YG5OwIPh5UL",
+  "force_field_elite": "Compendium.sf2e.equipment.Item.YZjmnoJD64oLMQ7q",
+  "molten_vambrace_tactical": "Compendium.sf2e.equipment.Item.45zG5KsekGNftFZN",
+  "truesight_sight_tactical": "Compendium.sf2e.equipment.Item.jYBxzNbdEanJ89rA",
+  "arcane_adapter_tactical": "Compendium.sf2e.equipment.Item.9dLmsmowcWEARHSa",
+  "cryolizer": "Compendium.sf2e.equipment.Item.2Z24iMonB5ulPUFv",
+  "filtered_rebreather_elite": "Compendium.sf2e.equipment.Item.hFU8q6aCS6bq89oW",
+  "radiation_buffer_superior": "Compendium.sf2e.equipment.Item.xvYdM79er23ljP6T",
+  "suppression_matrix_tactical": "Compendium.sf2e.equipment.Item.8hzwKa4RFH9gOQRx",
+  "thermal_capacitor_superior": "Compendium.sf2e.equipment.Item.Xuz9uyRo2hE2CNvh",
+  "acid_module_tactical": "Compendium.sf2e.equipment.Item.Wo1OFl8YueeaqnsV",
+  "drift_drive_relay_tactical": "Compendium.sf2e.equipment.Item.Tsdd09IhpCtZDTkv",
+  "duality_circuit_ultimate": "Compendium.sf2e.equipment.Item.9n8JAoRw5u9aseSm",
+  "easypatcher_advanced": "Compendium.sf2e.equipment.Item.iyGcRLTCRThFdg7d",
+  "entropic_destabilizer_tactical": "Compendium.sf2e.equipment.Item.DObTb7yBvPPvl8nq",
+  "flaming_module_tactical": "Compendium.sf2e.equipment.Item.nVHtapEShNIu1f4V",
+  "flechette_launcher_superior": "Compendium.sf2e.equipment.Item.e50ROiVvYCuowg1p",
+  "frost_module_tactical": "Compendium.sf2e.equipment.Item.OpSc2QLvJECTWRov",
+  "impact_enhancer_advanced": "Compendium.sf2e.equipment.Item.U9wfttEwaL3mbpHk",
+  "kinetic_generator_superior": "Compendium.sf2e.equipment.Item.Ajs85BL43AMjTtJc",
+  "loudener_tactical": "Compendium.sf2e.equipment.Item.OyqLJ1zQy8PpnSHR",
+  "maneuvering_unit_superior": "Compendium.sf2e.equipment.Item.uyBTaJIspxwF4598",
+  "radiation_module_tactical": "Compendium.sf2e.equipment.Item.gLFBzdKcSJXOtdZ7",
+  "rebound_actuator_tactical": "Compendium.sf2e.equipment.Item.OhiofAS5iehBrScA",
+  "residual_energy_conductor_superior": "Compendium.sf2e.equipment.Item.qWcQkAlLvflhvn4e",
+  "shock_module_tactical": "Compendium.sf2e.equipment.Item.nl4tBzrHddJgpgbs",
+  "sound_system_advanced": "Compendium.sf2e.equipment.Item.geTkNArjKf0P3snc",
+  "tracer_matrix_projector_advanced": "Compendium.sf2e.equipment.Item.NLunWP4dHcxInQ9x",
+  "animated_intelligence_tactical": "Compendium.sf2e.equipment.Item.qbmzVsnSWfneGlI9",
+  "force_field_ultimate": "Compendium.sf2e.equipment.Item.6hunzJ4gwfNT58vl",
+  "holy_module_tactical": "Compendium.sf2e.equipment.Item.XJEqTuohpEGkHQAt",
+  "quicklock": "Compendium.sf2e.equipment.Item.2GvHO9VAUNqY4hUX",
+  "undermounted_grenade_launcher_superior": "Compendium.sf2e.equipment.Item.3sTFk0Qxt656QpuU",
+  "active_camouflage_advanced": "Compendium.sf2e.equipment.Item.GKnDEM8RWyo3UhKu",
+  "aqua_jets_tactical": "Compendium.sf2e.equipment.Item.wg0YiODNpygNeiiA",
+  "drift_drive_relay_advanced": "Compendium.sf2e.equipment.Item.uAW9pGeIQ4VeOkMV",
+  "protection_grid_tactical": "Compendium.sf2e.equipment.Item.GmnwA4AdqthcOWTI",
+  "sniper_s_scope_superior": "Compendium.sf2e.equipment.Item.ClyvL5OGaqYbZ6jQ",
+  "adrenal_autoinjectors_advanced": "Compendium.sf2e.equipment.Item.xKo4T2RLhB8do3p5",
+  "disintegrator_module": "Compendium.sf2e.equipment.Item.CMkqj3iFVSdhsp2a",
+  "duality_circuit_paragon": "Compendium.sf2e.equipment.Item.1D3q4AvssIZ1eVTG",
+  "energy_shielding_advanced": "Compendium.sf2e.equipment.Item.F3xHu12Jmk8GgPGI",
+  "psychic_shielding_advanced": "Compendium.sf2e.equipment.Item.p2L6DVXqMdavluXf",
+  "energized_spikes_advanced": "Compendium.sf2e.equipment.Item.WsYD5WqRVpcBWsc2",
+  "flechette_launcher_elite": "Compendium.sf2e.equipment.Item.M3L1Y9RdyCUYQ9nR",
+  "force_field_paragon": "Compendium.sf2e.equipment.Item.24LGHALXm2vl3oqq",
+  "jetpack_tactical": "Compendium.sf2e.equipment.Item.DnuTMCJFBDj9nNRx",
+  "kinetic_generator_elite": "Compendium.sf2e.equipment.Item.FoA5xELBKc7zeRH5",
+  "micro_cutters_tactical": "Compendium.sf2e.equipment.Item.Gbkmv5dp3llY6AG6",
+  "molten_vambrace_advanced": "Compendium.sf2e.equipment.Item.KbBhl5IEb91IVN8b",
+  "animated_intelligence_advanced": "Compendium.sf2e.equipment.Item.AILwbnjXnT1BVYYd",
+  "residual_energy_conductor_elite": "Compendium.sf2e.equipment.Item.RvFZOeBEmug8Asbw",
+  "universal_translation_app_commercial": "Compendium.sf2e.equipment.Item.8Mm0LBAoXRSXz87V",
+  "autopilot_commercial": "Compendium.sf2e.equipment.Item.NALcDAMUKlqdj8oG",
+  "autopilot_tactical": "Compendium.sf2e.equipment.Item.EffooqsdGkmoagnQ",
+  "universal_translation_app_tactical": "Compendium.sf2e.equipment.Item.LaJJ1yQ7GKzK5bCi",
+  "autopilot_advanced": "Compendium.sf2e.equipment.Item.hhHRdWCHmQjOTIAZ",
+  "universal_translation_app_advanced": "Compendium.sf2e.equipment.Item.5z5eN1pqkU5SqlJu",
+  "autopilot_superior": "Compendium.sf2e.equipment.Item.IYuiqL9eyIh6lZyg",
+  "autopilot_elite": "Compendium.sf2e.equipment.Item.3NkggN0DKQbONvuU",
+  "acid_dart_rifle": "Compendium.sf2e.equipment.Item.25ePewNhni6x8zgX",
+  "aeon_rifle": "Compendium.sf2e.equipment.Item.OP6XoTRsDvPfYU5o",
+  "aeon_storm": "Compendium.sf2e.equipment.Item.J4Lc32paQp5F4BN6",
+  "arc_emitter": "Compendium.sf2e.equipment.Item.uk9u5cX31uEuFMEa",
+  "arc_pistol": "Compendium.sf2e.equipment.Item.M0PsUbGLkBk878YZ",
+  "arc_rifle": "Compendium.sf2e.equipment.Item.TAgaAiDMPGnF87Vv",
+  "artillery_laser": "Compendium.sf2e.equipment.Item.iQqOE805CjAUyTt3",
+  "assassin_rifle": "Compendium.sf2e.equipment.Item.4X0L8oORH8ty2tH4",
+  "atomic_spear": "Compendium.sf2e.equipment.Item.B14tsTPlMi11vUDo",
+  "aucturnite_chakram": "Compendium.sf2e.equipment.Item.utPFW3Cg5iPOUMPO",
+  "autotarget_rifle": "Compendium.sf2e.equipment.Item.dxkmvJZOblZ8oImW",
+  "baton": "Compendium.sf2e.equipment.Item.D4KuxPi9gqFkvZ3h",
+  "battle_ribbon": "Compendium.sf2e.equipment.Item.PIdM8V0m8nLEI73e",
+  "battleglove": "Compendium.sf2e.equipment.Item.7KrNTRa5WpVdv2Vw",
+  "biotic_equalizer": "Compendium.sf2e.equipment.Item.OnhZ9jBsiqfR2Sa5",
+  "bone_scepter": "Compendium.sf2e.equipment.Item.w0ajYoUHRxs0mdHM",
+  "boom_pistol": "Compendium.sf2e.equipment.Item.6goqwLZUy4eUro6T",
+  "breaching_gun": "Compendium.sf2e.equipment.Item.qRg7totm2jOAWd4c",
+  "card_slinger": "Compendium.sf2e.equipment.Item.4pnd1mGCNrsQckXi",
+  "chordpocalypse": "Compendium.sf2e.equipment.Item.KXt5RgRSrBA1I82r",
+  "coil_rifle": "Compendium.sf2e.equipment.Item.V7epvZwIrMLMYI97",
+  "crimson_claw": "Compendium.sf2e.equipment.Item.FJ7EOlmjgYSRWZMv",
+  "crossbolter": "Compendium.sf2e.equipment.Item.gwVhd31nGDXo5HAa",
+  "cryo_carbine": "Compendium.sf2e.equipment.Item.C4hNwCwFSYV26uYD",
+  "cryopike": "Compendium.sf2e.equipment.Item.G8dJYbYBmxHZhV8q",
+  "degeneration_derringer": "Compendium.sf2e.equipment.Item.ltTSxl5YcbKphDeY",
+  "dirge_pistol": "Compendium.sf2e.equipment.Item.NaNmPmpDsgW3gqb0",
+  "disintegration_lash": "Compendium.sf2e.equipment.Item.SiYdlPu9zfqZrBdR",
+  "doshko": "Compendium.sf2e.equipment.Item.QWWg91KgMFSqK6lv",
+  "dueling_sword": "Compendium.sf2e.equipment.Item.a2e5svVQ20WrzRTK",
+  "fangblade": "Compendium.sf2e.equipment.Item.7BZM2I0fasujPIEa",
+  "flamethrower": "Compendium.sf2e.equipment.Item.3yWQhmBrAXnBhYaF",
+  "force_needle": "Compendium.sf2e.equipment.Item.NvchdxN8P3W2rLJo",
+  "grapnel_pick": "Compendium.sf2e.equipment.Item.sCicm4McRdENaCs3",
+  "grindblade": "Compendium.sf2e.equipment.Item.awjAsQFUBIFFx7R1",
+  "gyrojet_pistol": "Compendium.sf2e.equipment.Item.dEk5qaPw43AoKhxv",
+  "hammer": "Compendium.sf2e.equipment.Item.8nvXQmFxd5eCkD9v",
+  "injection_rifle": "Compendium.sf2e.equipment.Item.iANhSMVTStYEyUzi",
+  "knife": "Compendium.sf2e.equipment.Item.V0LgOSOvkNvs2i0x",
+  "laser_pistol": "Compendium.sf2e.equipment.Item.qIgcUV22LaDCzmb2",
+  "laser_rifle": "Compendium.sf2e.equipment.Item.0TSUahGsoVnDZ6kv",
+  "laserdisc": "Compendium.sf2e.equipment.Item.Loioronlqpzxd3I5",
+  "liquidator": "Compendium.sf2e.equipment.Item.cS9QKT3CEczwe6oX",
+  "machine_gun": "Compendium.sf2e.equipment.Item.EnufuFPBa1U2pPDn",
+  "magnetar_rifle": "Compendium.sf2e.equipment.Item.bHHFXS2nmfOQFQyu",
+  "mass_distributed_hammer": "Compendium.sf2e.equipment.Item.NiJncSkqSoqbJyrU",
+  "monowhip": "Compendium.sf2e.equipment.Item.4gVQ2PRwoqBQ3nra",
+  "nano_edge_rapier": "Compendium.sf2e.equipment.Item.VkepQ6oX9SYeQrTt",
+  "neural_lash": "Compendium.sf2e.equipment.Item.wbXXoYRwqZDKPTFr",
+  "painglaive": "Compendium.sf2e.equipment.Item.eUZcCSon8XlQzOqR",
+  "phase_cutlass": "Compendium.sf2e.equipment.Item.eBWGwv3rryQkHfh4",
+  "plasma_cannon": "Compendium.sf2e.equipment.Item.WTG6BeN4WJfbA3lO",
+  "plasma_caster": "Compendium.sf2e.equipment.Item.OQJQqJlUYR9JhWjs",
+  "plasma_doshko": "Compendium.sf2e.equipment.Item.quVFEQcSblaeKD1v",
+  "plasma_sword": "Compendium.sf2e.equipment.Item.jLiackiAHgru9OY0",
+  "polyglove": "Compendium.sf2e.equipment.Item.zMq3hXhcgohjoSnp",
+  "psyche_pistol": "Compendium.sf2e.equipment.Item.qgi07zaTU3NP7eD9",
+  "pulse_gauntlet": "Compendium.sf2e.equipment.Item.6g4SJgd2LUGnA0jj",
+  "pulsecaster_pistol": "Compendium.sf2e.equipment.Item.vpjJYIgYZab0UZFa",
+  "puzzleblade": "Compendium.sf2e.equipment.Item.NENPU3uX5dtxdakS",
+  "reaction_breacher": "Compendium.sf2e.equipment.Item.nCDhToSxmf9xrpEh",
+  "rotating_pistol": "Compendium.sf2e.equipment.Item.hrjtJgBrmYfDPRlx",
+  "rotolaser": "Compendium.sf2e.equipment.Item.QqR5bmqrv8VzWdll",
+  "scattergun": "Compendium.sf2e.equipment.Item.1cSlAefjEmcQd4h1",
+  "screamer": "Compendium.sf2e.equipment.Item.tAolYCDR7VlfJZjQ",
+  "seeker_rifle": "Compendium.sf2e.equipment.Item.2gIo208O7zxPTL5J",
+  "semi_auto_pistol": "Compendium.sf2e.equipment.Item.K0xFwEC6Zv7ghVFa",
+  "shirren_eye_rifle": "Compendium.sf2e.equipment.Item.LTYzHdOOhCjtb79T",
+  "shock_pad": "Compendium.sf2e.equipment.Item.sTe6qQmJ1lC1xDfC",
+  "shock_truncheon": "Compendium.sf2e.equipment.Item.ST6R4rRFf50vzSdJ",
+  "shooting_starknife": "Compendium.sf2e.equipment.Item.wbKiBgYY120RyoGg",
+  "shuriken_drone": "Compendium.sf2e.equipment.Item.OEZJFJFLL5xmfAaZ",
+  "singing_coil": "Compendium.sf2e.equipment.Item.mBwMcT367Qaigo0t",
+  "singing_spear": "Compendium.sf2e.equipment.Item.2BrT2UOFKWbXncAd",
+  "skyfire_sword": "Compendium.sf2e.equipment.Item.QdxskYrRPk92siaB",
+  "sonic_rifle": "Compendium.sf2e.equipment.Item.QzG4mOFftnN2v9Wd",
+  "starfall_pistol": "Compendium.sf2e.equipment.Item.XOT0d4a0G5fhb674",
+  "stellar_cannon": "Compendium.sf2e.equipment.Item.HubVnt6gFuzaXMUK",
+  "streetsweeper": "Compendium.sf2e.equipment.Item.SGy1aJYOIKeg1k4T",
+  "syringe_skewer": "Compendium.sf2e.equipment.Item.qEF2PGXzFXng44A0",
+  "tailblade": "Compendium.sf2e.equipment.Item.KA4zMLBuYb3DgUe6",
+  "talon": "Compendium.sf2e.equipment.Item.jBc5pGz3AbkKTx9v",
+  "thermal_dynafan": "Compendium.sf2e.equipment.Item.lzhMTwh9Ur1Enf6D",
+  "voltaic_rifle": "Compendium.sf2e.equipment.Item.aGQDfOYG21rRaBlk",
+  "waspslicer": "Compendium.sf2e.equipment.Item.XRgcX29Z9obKHoVR",
+  "zero_cannon": "Compendium.sf2e.equipment.Item.nTfNpQOrzgNuWcSx",
+  "zero_knife": "Compendium.sf2e.equipment.Item.Jtl2vxrTdhm1e3Er",
+  "zero_pistol": "Compendium.sf2e.equipment.Item.O3QRrXVfhNpF0XyY",
+  "disc_thrower": "Compendium.sf2e.equipment.Item.6EZIKvgBVCuVsbCo",
+  "honor_enforcer": "Compendium.sf2e.equipment.Item.3wR1qoPwcYCzlEiN",
+  "molten_edge": "Compendium.sf2e.equipment.Item.133i2CJObrpd3oHW",
+  "skyfire_volt_caster": "Compendium.sf2e.equipment.Item.SABSMZF33dAH1SRy",
+  "flashbang_ammunition_commercial": "Compendium.sf2e.equipment.Item.nRNsR4m114L6NwMw",
+  "injection_shotgun": "Compendium.sf2e.equipment.Item.qgylDRRkdUIsaLl8",
+  "knuckle_sheller": "Compendium.sf2e.equipment.Item.ibOlE6puxx0Usnou",
+  "mercy_ammunition": "Compendium.sf2e.equipment.Item.pRAoHwFagGFvjRYF",
+  "reverb_knife": "Compendium.sf2e.equipment.Item.dW1QLhkAsjpBhZmL",
+  "runic_pick": "Compendium.sf2e.equipment.Item.JhFPdI5raMNEu8Pn",
+  "assassin_s_garrote": "Compendium.sf2e.equipment.Item.1wY65KLrp4AqWQKC",
+  "pacifier_ammunition_commercial": "Compendium.sf2e.equipment.Item.bC2PbbYwPLMTESWG",
+  "adhesive_dispenser": "Compendium.sf2e.equipment.Item.YM7RbKOpF7LBjJme",
+  "anti_life_crossbow": "Compendium.sf2e.equipment.Item.bETDhx1kN7S5qf2h",
+  "ball_lightning_cannon": "Compendium.sf2e.equipment.Item.Hx2qRbaV9C9SjTo6",
+  "binary_blaster": "Compendium.sf2e.equipment.Item.A8TzoRIpghVGPnnN",
+  "boom_shot": "Compendium.sf2e.equipment.Item.cinn4BsQb2ztK63s",
+  "disintegration_rifle": "Compendium.sf2e.equipment.Item.MFl90rBZYTcJzP2H",
+  "drift_pulse_ammunition": "Compendium.sf2e.equipment.Item.w2wFfR9v0QJXzn15",
+  "electroflail": "Compendium.sf2e.equipment.Item.2iuk5aKX2z7fOS4U",
+  "frostmaw": "Compendium.sf2e.equipment.Item.OQVB8NClF4GxYnlp",
+  "frytech_rifle": "Compendium.sf2e.equipment.Item.SdyB0VMpz3jTtHgm",
+  "maglock_spine": "Compendium.sf2e.equipment.Item.vdflezUaoJL2CvXX",
+  "pneumatic_basher": "Compendium.sf2e.equipment.Item.x5Y3a4ZScVHpsIyO",
+  "skitterstaff": "Compendium.sf2e.equipment.Item.k5oH53qTQraBgrza",
+  "subliminator": "Compendium.sf2e.equipment.Item.vCHD2KZLWWiT8orW",
+  "unseen_saw": "Compendium.sf2e.equipment.Item.R8RDLCTvR0dB6anc",
+  "void_cutlass": "Compendium.sf2e.equipment.Item.bUAvFWPGAnEgMmbe",
+  "coalescing_ammunition": "Compendium.sf2e.equipment.Item.nvob9ODVknAnYXOe",
+  "magnet_directed_battleglove": "Compendium.sf2e.equipment.Item.niPHIp5Mt0lbXcYd",
+  "accelerator_ammunition": "Compendium.sf2e.equipment.Item.BA9W7yxshVmu5Rlh",
+  "painter_ammunition": "Compendium.sf2e.equipment.Item.sFBm9F5LrEYiWNQI",
+  "spellcarver": "Compendium.sf2e.equipment.Item.BSwPoQJZN3ETjXkG",
+  "supercharged_dynafan": "Compendium.sf2e.equipment.Item.R52nISb4cpI517oW",
+  "flashbang_ammunition_tactical": "Compendium.sf2e.equipment.Item.ilFS1zknO97jKyZC",
+  "blast_knife": "Compendium.sf2e.equipment.Item.OvSox4RqZLotLhPW",
+  "flashbang_ammunition_advanced": "Compendium.sf2e.equipment.Item.aSGDn3qUmkII0UJ6",
+  "ionized_slag_lobber": "Compendium.sf2e.equipment.Item.9fPviMVFtIbNhQEi",
+  "phoboverge": "Compendium.sf2e.equipment.Item.h8Pv44yfRMIfTly8",
+  "flesh_eater_ammunition": "Compendium.sf2e.equipment.Item.HhbrXYYjBWuEmT50",
+  "graviton_ammunition": "Compendium.sf2e.equipment.Item.5jchdSb3aDrN5M9E",
+  "fractal_hook": "Compendium.sf2e.equipment.Item.icfkAt37QyH9AVYZ",
+  "pacifier_ammunition_tactical": "Compendium.sf2e.equipment.Item.MFTDYv8buQbzogYR",
+  "flashbang_ammunition_superior": "Compendium.sf2e.equipment.Item.J3ygsy3ZyOMfo6bo"
+ },
+ "semCorrespondencia": [
+  {
+   "id": "cable_line_commercial",
+   "nome": "Cable Line (Commercial)",
+   "nave": false
+  },
+  {
+   "id": "musical_instrument_commercial_handheld",
+   "nome": "Musical Instrument (Commercial Handheld)",
+   "nave": false
+  },
+  {
+   "id": "musical_instrument_commercial_heavy",
+   "nome": "Musical Instrument (Commercial Heavy)",
+   "nave": false
+  },
+  {
+   "id": "cable_line_tactical",
+   "nome": "Cable Line (Tactical)",
+   "nave": false
+  },
+  {
+   "id": "fingerprint_scanner",
+   "nome": "Fingerprint Scanner",
+   "nave": false
+  },
+  {
+   "id": "musical_instrument_tactical_handheld",
+   "nome": "Musical Instrument (Tactical Handheld)",
+   "nave": false
+  },
+  {
+   "id": "musical_instrument_tactical_heavy",
+   "nome": "Musical Instrument (Tactical Heavy)",
+   "nave": false
+  },
+  {
+   "id": "retina_scanner",
+   "nome": "Retina Scanner",
+   "nave": false
+  },
+  {
+   "id": "voice_recognition",
+   "nome": "Voice Recognition",
+   "nave": false
+  },
+  {
+   "id": "remote_lock_app_superior",
+   "nome": "Remote Lock App (Superior)",
+   "nave": false
+  },
+  {
+   "id": "facial_recognition",
+   "nome": "Facial Recognition",
+   "nave": false
+  },
+  {
+   "id": "dna_matching",
+   "nome": "Dna Matching",
+   "nave": false
+  },
+  {
+   "id": "no_armor",
+   "nome": "No Armor",
+   "nave": false
+  },
+  {
+   "id": "charmed_smile_commercial",
+   "nome": "Charmed Smile (Commercial)",
+   "nave": false
+  },
+  {
+   "id": "hellsight_commercial",
+   "nome": "Hellsight (Commercial)",
+   "nave": false
+  },
+  {
+   "id": "nihili_gaze_advanced",
+   "nome": "Nihili Gaze (Advanced)",
+   "nave": false
+  },
+  {
+   "id": "mobility_enhancer_advanced",
+   "nome": "Mobility Enhancer (Advanced)",
+   "nave": false
+  },
+  {
+   "id": "nihili_gaze_superior",
+   "nome": "Nihili Gaze (Superior)",
+   "nave": false
+  },
+  {
+   "id": "hollowed_eardrums_superior",
+   "nome": "Hollowed Eardrums (Superior)",
+   "nave": false
+  },
+  {
+   "id": "shrieking_modulator_superior",
+   "nome": "Shrieking Modulator (Superior)",
+   "nave": false
+  },
+  {
+   "id": "1st_rank_spell_gem",
+   "nome": "1st-rank spell gem",
+   "nave": false
+  },
+  {
+   "id": "basic",
+   "nome": "Basic",
+   "nave": false
+  },
+  {
+   "id": "commercial_glow_up_spell_amp",
+   "nome": "Commercial Glow Up Spell Amp",
+   "nave": false
+  },
+  {
+   "id": "1st_rank_spell_chip",
+   "nome": "1st-rank spell chip",
+   "nave": false
+  },
+  {
+   "id": "2nd_rank_spell_gem",
+   "nome": "2nd-rank spell gem",
+   "nave": false
+  },
+  {
+   "id": "elemental",
+   "nome": "Elemental",
+   "nave": false
+  },
+  {
+   "id": "2nd_rank_spell_chip",
+   "nome": "2nd-rank spell chip",
+   "nave": false
+  },
+  {
+   "id": "3rd_rank_spell_gem",
+   "nome": "3rd-rank spell gem",
+   "nave": false
+  },
+  {
+   "id": "tactical_glow_up_spell_amp",
+   "nome": "Tactical Glow Up Spell Amp",
+   "nave": false
+  },
+  {
+   "id": "commercial_resist_energy_spell_amp",
+   "nome": "Commercial Resist Energy Spell Amp",
+   "nave": false
+  },
+  {
+   "id": "devastating",
+   "nome": "Devastating",
+   "nave": false
+  },
+  {
+   "id": "foul",
+   "nome": "Foul",
+   "nave": false
+  },
+  {
+   "id": "3rd_rank_spell_chip",
+   "nome": "3rd-rank spell chip",
+   "nave": false
+  },
+  {
+   "id": "4th_rank_spell_gem",
+   "nome": "4th-rank spell gem",
+   "nave": false
+  },
+  {
+   "id": "commercial_cairn_form_spell_amp",
+   "nome": "Commercial Cairn Form Spell Amp",
+   "nave": false
+  },
+  {
+   "id": "elegant",
+   "nome": "Elegant",
+   "nave": false
+  },
+  {
+   "id": "4th_rank_spell_chip",
+   "nome": "4th-rank spell chip",
+   "nave": false
+  },
+  {
+   "id": "5th_rank_spell_gem",
+   "nome": "5th-rank spell gem",
+   "nave": false
+  },
+  {
+   "id": "advanced_glow_up_spell_amp",
+   "nome": "Advanced Glow Up Spell Amp",
+   "nave": false
+  },
+  {
+   "id": "tactical_resist_energy_spell_amp",
+   "nome": "Tactical Resist Energy Spell Amp",
+   "nave": false
+  },
+  {
+   "id": "5th_rank_spell_chip",
+   "nome": "5th-rank spell chip",
+   "nave": false
+  },
+  {
+   "id": "6th_rank_spell_gem",
+   "nome": "6th-rank spell gem",
+   "nave": false
+  },
+  {
+   "id": "tactical_cairn_form_spell_amp",
+   "nome": "Tactical Cairn Form Spell Amp",
+   "nave": false
+  },
+  {
+   "id": "6th_rank_spell_chip",
+   "nome": "6th-rank spell chip",
+   "nave": false
+  },
+  {
+   "id": "7th_rank_spell_gem",
+   "nome": "7th-rank spell gem",
+   "nave": false
+  },
+  {
+   "id": "advanced_resist_energy_spell_amp",
+   "nome": "Advanced Resist Energy Spell Amp",
+   "nave": false
+  },
+  {
+   "id": "7th_rank_spell_chip",
+   "nome": "7th-rank spell chip",
+   "nave": false
+  },
+  {
+   "id": "8th_rank_spell_gem",
+   "nome": "8th-rank spell gem",
+   "nave": false
+  },
+  {
+   "id": "8th_rank_spell_chip",
+   "nome": "8th-rank spell chip",
+   "nave": false
+  },
+  {
+   "id": "9th_rank_spell_gem",
+   "nome": "9th-rank spell gem",
+   "nave": false
+  },
+  {
+   "id": "10th_rank_spell_gem",
+   "nome": "10th-rank spell gem",
+   "nave": false
+  },
+  {
+   "id": "9th_rank_spell_chip",
+   "nome": "9th-rank spell chip",
+   "nave": false
+  },
+  {
+   "id": "camerabot_commercial",
+   "nome": "Camerabot (Commercial)",
+   "nave": false
+  },
+  {
+   "id": "petbot",
+   "nome": "Petbot",
+   "nave": false
+  },
+  {
+   "id": "beatbot_commercial",
+   "nome": "Beatbot (Commercial)",
+   "nave": false
+  },
+  {
+   "id": "bellbot_commercial",
+   "nome": "Bellbot (Commercial)",
+   "nave": false
+  },
+  {
+   "id": "glampbot_commercial",
+   "nome": "Glampbot (Commercial)",
+   "nave": false
+  },
+  {
+   "id": "camerabot_tactical",
+   "nome": "Camerabot (Tactical)",
+   "nave": false
+  },
+  {
+   "id": "grabot_commercial",
+   "nome": "Grabot (Commercial)",
+   "nave": false
+  },
+  {
+   "id": "medbot_commercial",
+   "nome": "Medbot (Commercial)",
+   "nave": false
+  },
+  {
+   "id": "beatbot_tactical",
+   "nome": "Beatbot (Tactical)",
+   "nave": false
+  },
+  {
+   "id": "glampbot_tactical",
+   "nome": "Glampbot (Tactical)",
+   "nave": false
+  },
+  {
+   "id": "grabot_tactical",
+   "nome": "Grabot (Tactical)",
+   "nave": false
+  },
+  {
+   "id": "butlerbot_commercial",
+   "nome": "Butlerbot (Commercial)",
+   "nave": false
+  },
+  {
+   "id": "camerabot_advanced",
+   "nome": "Camerabot (Advanced)",
+   "nave": false
+  },
+  {
+   "id": "firebot_commercial",
+   "nome": "Firebot (Commercial)",
+   "nave": false
+  },
+  {
+   "id": "grabot_advanced",
+   "nome": "Grabot (Advanced)",
+   "nave": false
+  },
+  {
+   "id": "medbot_tactical",
+   "nome": "Medbot (Tactical)",
+   "nave": false
+  },
+  {
+   "id": "bellbot_tactical",
+   "nome": "Bellbot (Tactical)",
+   "nave": false
+  },
+  {
+   "id": "glampbot_advanced",
+   "nome": "Glampbot (Advanced)",
+   "nave": false
+  },
+  {
+   "id": "bellbot_advanced",
+   "nome": "Bellbot (Advanced)",
+   "nave": false
+  },
+  {
+   "id": "firebot_tactical",
+   "nome": "Firebot (Tactical)",
+   "nave": false
+  },
+  {
+   "id": "butlerbot_tactical",
+   "nome": "Butlerbot (Tactical)",
+   "nave": false
+  },
+  {
+   "id": "glampbot_superior",
+   "nome": "Glampbot (Superior)",
+   "nave": false
+  },
+  {
+   "id": "bellbot_superior",
+   "nome": "Bellbot (Superior)",
+   "nave": false
+  },
+  {
+   "id": "bellbot_elite",
+   "nome": "Bellbot (Elite)",
+   "nave": false
+  },
+  {
+   "id": "firebot_advanced",
+   "nome": "Firebot (Advanced)",
+   "nave": false
+  },
+  {
+   "id": "cold_iron_ammunition_low_grade",
+   "nome": "Cold Iron Ammunition (Low-Grade)",
+   "nave": false
+  },
+  {
+   "id": "cold_iron_grenade_missile_low_grade",
+   "nome": "Cold Iron Grenade/Missile (Low-Grade)",
+   "nave": false
+  },
+  {
+   "id": "cold_iron_weapon_low_grade",
+   "nome": "Cold Iron Weapon (Low-Grade)",
+   "nave": false
+  },
+  {
+   "id": "silver_ammunition_low_grade",
+   "nome": "Silver Ammunition (Low-Grade)",
+   "nave": false
+  },
+  {
+   "id": "silver_grenade_missile_low_grade",
+   "nome": "Silver Grenade/Missile (Low-Grade)",
+   "nave": false
+  },
+  {
+   "id": "silver_weapon_low_grade",
+   "nome": "Silver Weapon (Low-Grade)",
+   "nave": false
+  },
+  {
+   "id": "cold_iron_ammunition_standard_grade",
+   "nome": "Cold Iron Ammunition (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "cold_iron_grenade_missile_standard_grade",
+   "nome": "Cold Iron Grenade/Missile (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "cold_iron_weapon_standard_grade",
+   "nome": "Cold Iron Weapon (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "silver_ammunition_standard_grade",
+   "nome": "Silver Ammunition (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "silver_grenade_missile_standard_grade",
+   "nome": "Silver Grenade/Missile (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "silver_weapon_standard_grade",
+   "nome": "Silver Weapon (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "abysium_ammunition_standard_grade",
+   "nome": "Abysium Ammunition (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "abysium_grenade_missile_standard_grade",
+   "nome": "Abysium Grenade/Missile (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "abysium_weapon_standard_grade",
+   "nome": "Abysium Weapon (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "adamantine_ammunition_standard_grade",
+   "nome": "Adamantine Ammunition (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "adamantine_grenade_missile_standard_grade",
+   "nome": "Adamantine Grenade/Missile (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "adamantine_weapon_standard_grade",
+   "nome": "Adamantine Weapon (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "aucturnite_ammunition_standard_grade",
+   "nome": "Aucturnite Ammunition (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "aucturnite_grenade_missile_standard_grade",
+   "nome": "Aucturnite Grenade/Missile (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "aucturnite_weapon_standard_grade",
+   "nome": "Aucturnite Weapon (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "siccatite_ammunition_standard_grade",
+   "nome": "Siccatite Ammunition (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "siccatite_grenade_missile_standard_grade",
+   "nome": "Siccatite Grenade/Missile (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "siccatite_weapon_standard_grade",
+   "nome": "Siccatite Weapon (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "djezet_ammunition_standard_grade",
+   "nome": "Djezet Ammunition (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "djezet_grenade_missile_standard_grade",
+   "nome": "Djezet Grenade/Missile (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "djezet_weapon_standard_grade",
+   "nome": "Djezet Weapon (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "noqual_ammunition_standard_grade",
+   "nome": "Noqual Ammunition (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "noqual_grenade_missile_standard_grade",
+   "nome": "Noqual Grenade/Missile (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "noqual_weapon_standard_grade",
+   "nome": "Noqual Weapon (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "shimmerstone_ammunition_standard_grade",
+   "nome": "Shimmerstone Ammunition (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "shimmerstone_grenade_missile_standard_grade",
+   "nome": "Shimmerstone Grenade/Missile (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "shimmerstone_weapon_standard_grade",
+   "nome": "Shimmerstone Weapon (Standard-Grade)",
+   "nave": false
+  },
+  {
+   "id": "cold_iron_ammunition_high_grade",
+   "nome": "Cold Iron Ammunition (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "cold_iron_grenade_missile_high_grade",
+   "nome": "Cold Iron Grenade/Missile (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "cold_iron_weapon_high_grade",
+   "nome": "Cold Iron Weapon (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "silver_ammunition_high_grade",
+   "nome": "Silver Ammunition (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "silver_grenade_missile_high_grade",
+   "nome": "Silver Grenade/Missile (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "silver_weapon_high_grade",
+   "nome": "Silver Weapon (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "abysium_ammunition_high_grade",
+   "nome": "Abysium Ammunition (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "abysium_grenade_missile_high_grade",
+   "nome": "Abysium Grenade/Missile (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "abysium_weapon_high_grade",
+   "nome": "Abysium Weapon (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "adamantine_ammunition_high_grade",
+   "nome": "Adamantine Ammunition (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "adamantine_grenade_missile_high_grade",
+   "nome": "Adamantine Grenade/Missile (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "adamantine_weapon_high_grade",
+   "nome": "Adamantine Weapon (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "aucturnite_ammunition_high_grade",
+   "nome": "Aucturnite Ammunition (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "aucturnite_grenade_missile_high_grade",
+   "nome": "Aucturnite Grenade/Missile (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "aucturnite_weapon_high_grade",
+   "nome": "Aucturnite Weapon (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "siccatite_ammunition_high_grade",
+   "nome": "Siccatite Ammunition (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "siccatite_grenade_missile_high_grade",
+   "nome": "Siccatite Grenade/Missile (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "siccatite_weapon_high_grade",
+   "nome": "Siccatite Weapon (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "djezet_ammunition_high_grade",
+   "nome": "Djezet Ammunition (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "djezet_grenade_missile_high_grade",
+   "nome": "Djezet Grenade/Missile (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "djezet_weapon_high_grade",
+   "nome": "Djezet Weapon (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "noqual_ammunition_high_grade",
+   "nome": "Noqual Ammunition (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "noqual_grenade_missile_high_grade",
+   "nome": "Noqual Grenade/Missile (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "noqual_weapon_high_grade",
+   "nome": "Noqual Weapon (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "orichalcum_ammunition_high_grade",
+   "nome": "Orichalcum Ammunition (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "orichalcum_grenade_missile_high_grade",
+   "nome": "Orichalcum Grenade/Missile (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "orichalcum_weapon_high_grade",
+   "nome": "Orichalcum Weapon (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "shimmerstone_ammunition_high_grade",
+   "nome": "Shimmerstone Ammunition (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "shimmerstone_grenade_missile_high_grade",
+   "nome": "Shimmerstone Grenade/Missile (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "shimmerstone_weapon_high_grade",
+   "nome": "Shimmerstone Weapon (High-Grade)",
+   "nave": false
+  },
+  {
+   "id": "infrared",
+   "nome": "Infrared",
+   "nave": false
+  },
+  {
+   "id": "ultrasonic",
+   "nome": "Ultrasonic",
+   "nave": false
+  },
+  {
+   "id": "microwave",
+   "nome": "Microwave",
+   "nave": false
+  },
+  {
+   "id": "tomographic",
+   "nome": "Tomographic",
+   "nave": false
+  },
+  {
+   "id": "cost_of_living",
+   "nome": "Cost of Living",
+   "nave": false
+  },
+  {
+   "id": "spellcasting_1st_rank",
+   "nome": "Spellcasting (1st Rank)",
+   "nave": false
+  },
+  {
+   "id": "spellcasting_2nd_rank",
+   "nome": "Spellcasting (2nd Rank)",
+   "nave": false
+  },
+  {
+   "id": "spellcasting_3rd_rank",
+   "nome": "Spellcasting (3rd Rank)",
+   "nave": false
+  },
+  {
+   "id": "spellcasting_4th_rank",
+   "nome": "Spellcasting (4th Rank)",
+   "nave": false
+  },
+  {
+   "id": "spellcasting_5th_rank",
+   "nome": "Spellcasting (5th Rank)",
+   "nave": false
+  },
+  {
+   "id": "spellcasting_6th_rank",
+   "nome": "Spellcasting (6th Rank)",
+   "nave": false
+  },
+  {
+   "id": "spellcasting_7th_rank",
+   "nome": "Spellcasting (7th Rank)",
+   "nave": false
+  },
+  {
+   "id": "spellcasting_8th_rank",
+   "nome": "Spellcasting (8th Rank)",
+   "nave": false
+  },
+  {
+   "id": "spellcasting_9th_rank",
+   "nome": "Spellcasting (9th Rank)",
+   "nave": false
+  },
+  {
+   "id": "overload_buckle",
+   "nome": "Overload Buckle",
+   "nave": false
+  },
+  {
+   "id": "weapon_potency_commercial",
+   "nome": "Weapon Potency (Commercial)",
+   "nave": false
+  },
+  {
+   "id": "striking_commercial",
+   "nome": "Striking (Commercial)",
+   "nave": false
+  },
+  {
+   "id": "cycling",
+   "nome": "Cycling",
+   "nave": false
+  },
+  {
+   "id": "gluon_commercial",
+   "nome": "Gluon (Commercial)",
+   "nave": false
+  },
+  {
+   "id": "graviton_commercial",
+   "nome": "Graviton (Commercial)",
+   "nave": false
+  },
+  {
+   "id": "photon_commercial",
+   "nome": "Photon (Commercial)",
+   "nave": false
+  },
+  {
+   "id": "gluon_tactical",
+   "nome": "Gluon (Tactical)",
+   "nave": false
+  },
+  {
+   "id": "weapon_potency_tactical",
+   "nome": "Weapon Potency (Tactical)",
+   "nave": false
+  },
+  {
+   "id": "gluon_advanced",
+   "nome": "Gluon (Advanced)",
+   "nave": false
+  },
+  {
+   "id": "striking_tactical",
+   "nome": "Striking (Tactical)",
+   "nave": false
+  },
+  {
+   "id": "quasar",
+   "nome": "Quasar",
+   "nave": false
+  },
+  {
+   "id": "graviton_tactical",
+   "nome": "Graviton (Tactical)",
+   "nave": false
+  },
+  {
+   "id": "photon_tactical",
+   "nome": "Photon (Tactical)",
+   "nave": false
+  },
+  {
+   "id": "gluon_superior",
+   "nome": "Gluon (Superior)",
+   "nave": false
+  },
+  {
+   "id": "weapon_potency_advanced",
+   "nome": "Weapon Potency (Advanced)",
+   "nave": false
+  },
+  {
+   "id": "striking_advanced",
+   "nome": "Striking (Advanced)",
+   "nave": false
+  },
+  {
+   "id": "communications_overlay",
+   "nome": "Communications Overlay",
+   "nave": true
+  },
+  {
+   "id": "drone_shield_protocol",
+   "nome": "Drone Shield Protocol",
+   "nave": true
+  },
+  {
+   "id": "executive_escape_pod",
+   "nome": "Executive Escape Pod",
+   "nave": true
+  },
+  {
+   "id": "explorer_survival_pod",
+   "nome": "Explorer Survival Pod",
+   "nave": true
+  },
+  {
+   "id": "gunnery_turret_mount",
+   "nome": "Gunnery Turret Mount",
+   "nave": true
+  },
+  {
+   "id": "mine_deployment_shell",
+   "nome": "Mine Deployment Shell",
+   "nave": true
+  },
+  {
+   "id": "munitions_deflection_unit",
+   "nome": "Munitions Deflection Unit",
+   "nave": true
+  },
+  {
+   "id": "mystic_magic_module",
+   "nome": "Mystic Magic Module",
+   "nave": true
+  },
+  {
+   "id": "ordnance_hinges",
+   "nome": "Ordnance Hinges",
+   "nave": true
+  },
+  {
+   "id": "powerful_thrusters",
+   "nome": "Powerful Thrusters",
+   "nave": true
+  },
+  {
+   "id": "rotational_thrusters",
+   "nome": "Rotational Thrusters",
+   "nave": true
+  },
+  {
+   "id": "secondary_armaments",
+   "nome": "Secondary Armaments",
+   "nave": true
+  },
+  {
+   "id": "security_relay_commercial",
+   "nome": "Security Relay (Commercial)",
+   "nave": true
+  },
+  {
+   "id": "tangle_ward_commercial",
+   "nome": "Tangle Ward (Commercial)",
+   "nave": true
+  },
+  {
+   "id": "technomancer_magic_module_commercial",
+   "nome": "Technomancer Magic Module (Commercial)",
+   "nave": true
+  },
+  {
+   "id": "witchwarper_magic_module",
+   "nome": "Witchwarper Magic Module",
+   "nave": true
+  },
+  {
+   "id": "gravity_toggle",
+   "nome": "Gravity Toggle",
+   "nave": true
+  },
+  {
+   "id": "mechanic_generator_module",
+   "nome": "Mechanic Generator Module",
+   "nave": true
+  },
+  {
+   "id": "pulse_shield_commercial",
+   "nome": "Pulse Shield (Commercial)",
+   "nave": true
+  },
+  {
+   "id": "solar_generator_crystal",
+   "nome": "Solar Generator Crystal",
+   "nave": true
+  },
+  {
+   "id": "starship_weapon_crystal_commercial",
+   "nome": "Starship Weapon Crystal (Commercial)",
+   "nave": true
+  },
+  {
+   "id": "thasteron_afterburner_commercial",
+   "nome": "Thasteron Afterburner (Commercial)",
+   "nave": true
+  },
+  {
+   "id": "towing_winch",
+   "nome": "Towing Winch",
+   "nave": true
+  },
+  {
+   "id": "solar_thrusters",
+   "nome": "Solar Thrusters",
+   "nave": true
+  },
+  {
+   "id": "starship_weapon_crystal_tactical",
+   "nome": "Starship Weapon Crystal (Tactical)",
+   "nave": true
+  },
+  {
+   "id": "thasteron_afterburner_tactical",
+   "nome": "Thasteron Afterburner (Tactical)",
+   "nave": true
+  },
+  {
+   "id": "magnepod",
+   "nome": "Magnepod",
+   "nave": true
+  },
+  {
+   "id": "operator_s_switchboard",
+   "nome": "Operator's Switchboard",
+   "nave": true
+  },
+  {
+   "id": "pet_drone_shell",
+   "nome": "Pet Drone Shell",
+   "nave": true
+  },
+  {
+   "id": "starship_weapon_crystal_advanced",
+   "nome": "Starship Weapon Crystal (Advanced)",
+   "nave": true
+  },
+  {
+   "id": "thasteron_afterburner_advanced",
+   "nome": "Thasteron Afterburner (Advanced)",
+   "nave": true
+  },
+  {
+   "id": "tractor_beam",
+   "nome": "Tractor Beam",
+   "nave": true
+  },
+  {
+   "id": "nova_prow_commercial",
+   "nome": "Nova Prow (Commercial)",
+   "nave": true
+  },
+  {
+   "id": "primal_shielding",
+   "nome": "Primal Shielding",
+   "nave": true
+  },
+  {
+   "id": "pulse_shield_tactical",
+   "nome": "Pulse Shield (Tactical)",
+   "nave": true
+  },
+  {
+   "id": "ramming_prow_commercial",
+   "nome": "Ramming Prow (Commercial)",
+   "nave": true
+  },
+  {
+   "id": "tangle_ward_tactical",
+   "nome": "Tangle Ward (Tactical)",
+   "nave": true
+  },
+  {
+   "id": "technomancer_magic_module_tactical",
+   "nome": "Technomancer Magic Module (Tactical)",
+   "nave": true
+  },
+  {
+   "id": "security_relay_tactical",
+   "nome": "Security Relay (Tactical)",
+   "nave": true
+  },
+  {
+   "id": "cloaking_unit_commercial",
+   "nome": "Cloaking Unit (Commercial)",
+   "nave": true
+  },
+  {
+   "id": "pulse_shield_advanced",
+   "nome": "Pulse Shield (Advanced)",
+   "nave": true
+  },
+  {
+   "id": "nova_prow_tactical",
+   "nome": "Nova Prow (Tactical)",
+   "nave": true
+  },
+  {
+   "id": "ramming_prow_tactical",
+   "nome": "Ramming Prow (Tactical)",
+   "nave": true
+  },
+  {
+   "id": "cloaking_unit_tactical",
+   "nome": "Cloaking Unit (Tactical)",
+   "nave": true
+  },
+  {
+   "id": "thasteron_afterburner_superior",
+   "nome": "Thasteron Afterburner (Superior)",
+   "nave": true
+  },
+  {
+   "id": "tangle_ward_advanced",
+   "nome": "Tangle Ward (Advanced)",
+   "nave": true
+  },
+  {
+   "id": "thasteron_afterburner_elite",
+   "nome": "Thasteron Afterburner (Elite)",
+   "nave": true
+  },
+  {
+   "id": "thasteron_afterburner_ultimate",
+   "nome": "Thasteron Afterburner (Ultimate)",
+   "nave": true
+  },
+  {
+   "id": "nova_prow_advanced",
+   "nome": "Nova Prow (Advanced)",
+   "nave": true
+  },
+  {
+   "id": "ramming_prow_advanced",
+   "nome": "Ramming Prow (Advanced)",
+   "nave": true
+  },
+  {
+   "id": "telepod",
+   "nome": "Telepod",
+   "nave": true
+  },
+  {
+   "id": "interplanar_pod",
+   "nome": "Interplanar Pod",
+   "nave": true
+  },
+  {
+   "id": "nova_prow_superior",
+   "nome": "Nova Prow (Superior)",
+   "nave": true
+  },
+  {
+   "id": "ramming_prow_superior",
+   "nome": "Ramming Prow (Superior)",
+   "nave": true
+  },
+  {
+   "id": "tangle_ward_superior",
+   "nome": "Tangle Ward (Superior)",
+   "nave": true
+  },
+  {
+   "id": "nova_prow_elite",
+   "nome": "Nova Prow (Elite)",
+   "nave": true
+  },
+  {
+   "id": "ramming_prow_elite",
+   "nome": "Ramming Prow (Elite)",
+   "nave": true
+  },
+  {
+   "id": "thasteron_afterburner_paragon",
+   "nome": "Thasteron Afterburner (Paragon)",
+   "nave": true
+  },
+  {
+   "id": "mobility_enhancer",
+   "nome": "Mobility Enhancer",
+   "nave": false
+  },
+  {
+   "id": "exhaust_dispersal_unit_commercial",
+   "nome": "Exhaust Dispersal Unit (Commercial)",
+   "nave": false
+  },
+  {
+   "id": "exhaust_dispersal_unit_tactical",
+   "nome": "Exhaust Dispersal Unit (Tactical)",
+   "nave": false
+  },
+  {
+   "id": "exhaust_dispersal_unit_advanced",
+   "nome": "Exhaust Dispersal Unit (Advanced)",
+   "nave": false
+  },
+  {
+   "id": "shield_bash",
+   "nome": "Shield Bash",
+   "nave": false
+  },
+  {
+   "id": "fist",
+   "nome": "Fist",
+   "nave": false
+  },
+  {
+   "id": "plasma_spike",
+   "nome": "Plasma Spike",
+   "nave": false
+  },
+  {
+   "id": "drone_console",
+   "nome": "Drone Console",
+   "nave": true
+  },
+  {
+   "id": "generator",
+   "nome": "Generator",
+   "nave": true
+  },
+  {
+   "id": "gunnery",
+   "nome": "Gunnery",
+   "nave": true
+  },
+  {
+   "id": "magic_conduit",
+   "nome": "Magic Conduit",
+   "nave": true
+  },
+  {
+   "id": "pilot_s_console",
+   "nome": "Pilot's Console",
+   "nave": true
+  },
+  {
+   "id": "scanners",
+   "nome": "Scanners",
+   "nave": true
+  },
+  {
+   "id": "crew_quarters",
+   "nome": "Crew Quarters",
+   "nave": true
+  },
+  {
+   "id": "data_center",
+   "nome": "Data Center",
+   "nave": true
+  },
+  {
+   "id": "fabrication_lab",
+   "nome": "Fabrication Lab",
+   "nave": true
+  },
+  {
+   "id": "holo_den",
+   "nome": "Holo Den",
+   "nave": true
+  },
+  {
+   "id": "lounge",
+   "nome": "Lounge",
+   "nave": true
+  },
+  {
+   "id": "medical_bay",
+   "nome": "Medical Bay",
+   "nave": true
+  },
+  {
+   "id": "mess_bay",
+   "nome": "Mess Bay",
+   "nave": true
+  },
+  {
+   "id": "passenger_quarters",
+   "nome": "Passenger Quarters",
+   "nave": true
+  },
+  {
+   "id": "science_lab",
+   "nome": "Science Lab",
+   "nave": true
+  },
+  {
+   "id": "pyrotechnics_drone",
+   "nome": "Pyrotechnics Drone",
+   "nave": true
+  },
+  {
+   "id": "repair_drone",
+   "nome": "Repair Drone",
+   "nave": true
+  },
+  {
+   "id": "scramble_drone",
+   "nome": "Scramble Drone",
+   "nave": true
+  },
+  {
+   "id": "bulwark",
+   "nome": "Bulwark",
+   "nave": true
+  },
+  {
+   "id": "explorer",
+   "nome": "Explorer",
+   "nave": true
+  },
+  {
+   "id": "skirmisher",
+   "nome": "Skirmisher",
+   "nave": true
+  },
+  {
+   "id": "acid_capsule_launcher",
+   "nome": "Acid Capsule Launcher",
+   "nave": true
+  },
+  {
+   "id": "aeon_cannon",
+   "nome": "Aeon Cannon",
+   "nave": true
+  },
+  {
+   "id": "artillery_cannon",
+   "nome": "Artillery Cannon",
+   "nave": true
+  },
+  {
+   "id": "asteroid_breacher",
+   "nome": "Asteroid Breacher",
+   "nave": true
+  },
+  {
+   "id": "chain_repeater",
+   "nome": "Chain Repeater",
+   "nave": true
+  },
+  {
+   "id": "coilgun",
+   "nome": "Coilgun",
+   "nave": true
+  },
+  {
+   "id": "disruptor_rifle",
+   "nome": "Disruptor Rifle",
+   "nave": true
+  },
+  {
+   "id": "farseeker_missiles",
+   "nome": "Farseeker Missiles",
+   "nave": true
+  },
+  {
+   "id": "fragment_launcher",
+   "nome": "Fragment Launcher",
+   "nave": true
+  },
+  {
+   "id": "gravity_cannon",
+   "nome": "Gravity Cannon",
+   "nave": true
+  },
+  {
+   "id": "hypervelocity_macron_accelerator",
+   "nome": "Hypervelocity Macron Accelerator",
+   "nave": true
+  },
+  {
+   "id": "light_laser_cannon",
+   "nome": "Light Laser Cannon",
+   "nave": true
+  },
+  {
+   "id": "magnetar_rail",
+   "nome": "Magnetar Rail",
+   "nave": true
+  },
+  {
+   "id": "polarizing_beam",
+   "nome": "Polarizing Beam",
+   "nave": true
+  },
+  {
+   "id": "pulse_beam_cannon",
+   "nome": "Pulse Beam Cannon",
+   "nave": true
+  },
+  {
+   "id": "pulsecaster_cannon",
+   "nome": "Pulsecaster Cannon",
+   "nave": true
+  },
+  {
+   "id": "starballista",
+   "nome": "Starballista",
+   "nave": true
+  }
+ ],
+ "conflitosId": [
+  {
+   "idLocal": "mobility_enhancer",
+   "uuid": "Compendium.sf2e.equipment.Item.F76S117Yl85MCqp0",
+   "jaUsadoPor": "mobility_enhancer_commercial"
+  }
+ ],
+ "conflitosPreco": [
+  {
+   "id": "mobility_enhancer_commercial",
+   "local": 3400,
+   "foundry": 1000,
+   "por": 1
+  },
+  {
+   "id": "corpseskin_advanced",
+   "local": 11500,
+   "foundry": 500,
+   "por": 1
+  },
+  {
+   "id": "mobility_enhancer_tactical",
+   "local": 13000,
+   "foundry": 11000,
+   "por": 1
+  },
+  {
+   "id": "mechanical_leap_accelerators_superior",
+   "local": 13000,
+   "foundry": 130000,
+   "por": 1
+  },
+  {
+   "id": "spell_server_of_the_robot_master_advanced",
+   "local": 40000,
+   "foundry": 9000,
+   "por": 1
+  },
+  {
+   "id": "pneumatic_basher",
+   "local": 1250,
+   "foundry": 1750,
+   "por": 1
+  },
+  {
+   "id": "ionized_slag_lobber",
+   "local": 1150,
+   "foundry": 11850,
+   "por": 1
+  },
+  {
+   "id": "phoboverge",
+   "local": 1060,
+   "foundry": 10060,
+   "por": 1
+  }
+ ],
+ "conflitosNome": [],
+ "efeitosPendentes": [
+  {
+   "id": "explorer_s_canteen",
+   "uuid": "Compendium.sf2e.equipment.Item.WGdcokSMynEyF332",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "flashlight_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.cjOdJfGUs5IDw8Pi",
+   "regras": [
+    "RollOption",
+    "TokenLight"
+   ]
+  },
+  {
+   "id": "flashlight_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.9gKyKIMhT4AnUwr5",
+   "regras": [
+    "RollOption",
+    "TokenLight"
+   ]
+  },
+  {
+   "id": "chemalyzer",
+   "uuid": "Compendium.sf2e.equipment.Item.btcbYUK4UqgQ699i",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "comm_unit",
+   "uuid": "Compendium.sf2e.equipment.Item.fClhrG92Zi4k14Hq",
+   "regras": [
+    "TokenLight",
+    "RollOption",
+    "TokenEffectIcon"
+   ]
+  },
+  {
+   "id": "magboots",
+   "uuid": "Compendium.sf2e.equipment.Item.7CMMrOsOmHPKffsB",
+   "regras": [
+    "RollOption",
+    "FlatModifier",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "microgoggles",
+   "uuid": "Compendium.sf2e.equipment.Item.XUv5DLh6QUCOs7JT",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "climbing_kit_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.xG9CN7dm8Tx7ih83",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "container_designer",
+   "uuid": "Compendium.sf2e.equipment.Item.TirRAlOEF2h2CWUs",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "field_scientist_s_toolkit_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.7aGluzZ4bjfXbygG",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "hacking_toolkit_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.5o7wOnkxEsyBwBNj",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "holoskin_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.YhkomhtKBK3i9C7Q",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "infiltrator_s_toolkit_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.ao5MC3I1b4Gx9LNC",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "maker_s_toolkit_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.pMvFn7PTtcpIANTe",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "medkit_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.SGkOHFyBbzWdBk8D",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "repair_toolkit_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.aDsdYMPpVc8hOnM5",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "sunshades_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.CJwfbmQO91Q9v3kg",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "hacking_toolkit_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.dk4qkf4BF7wCPV4u",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "bone_blade_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.oFio0fHt4jPyhkMJ",
+   "regras": [
+    "Strike"
+   ]
+  },
+  {
+   "id": "claws_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.ipI8RWIRwXU8IzwB",
+   "regras": [
+    "Strike"
+   ]
+  },
+  {
+   "id": "dragon_gland_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.ejsPnjUVXf2TJgeD",
+   "regras": [
+    "ChoiceSet",
+    "DamageAlteration"
+   ]
+  },
+  {
+   "id": "predator_teeth_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.MPTF42426GMrD6Kb",
+   "regras": [
+    "Strike"
+   ]
+  },
+  {
+   "id": "retinal_reflectors",
+   "uuid": "Compendium.sf2e.equipment.Item.PJaarOSEHTLje8sT",
+   "regras": [
+    "Sense",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "dragon_gland_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.4PgeysPXkt6G5xua",
+   "regras": [
+    "ChoiceSet",
+    "DamageAlteration"
+   ]
+  },
+  {
+   "id": "venom_spur",
+   "uuid": "Compendium.sf2e.equipment.Item.nflzpHfTNsAovvhH",
+   "regras": [
+    "Strike",
+    "DamageDice"
+   ]
+  },
+  {
+   "id": "corpseskin_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.WMt7xUke0gPagk2q",
+   "regras": [
+    "FlatModifier",
+    "Resistance"
+   ]
+  },
+  {
+   "id": "darkvision_capacitors_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.xKa81R2YkJwdgLPb",
+   "regras": [
+    "Sense"
+   ]
+  },
+  {
+   "id": "elastic_skin_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.141RvMyC8ig8a8Fm",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "fins_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.Rxrdy9y8VrLuE9nv",
+   "regras": [
+    "BaseSpeed",
+    "RollOption"
+   ]
+  },
+  {
+   "id": "mechanical_leap_accelerators_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.3ZDIJaa4gaZm00Yo",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "necrolung_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.iPJkp8LnQVKybqqm",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "pheromone_gland_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.joovle7gQuMEopjo",
+   "regras": [
+    "FlatModifier",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "ultralight_wings_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.5Zgnk1EEYEaddjSY",
+   "regras": [
+    "RollOption",
+    "BaseSpeed",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "voice_amplifier",
+   "uuid": "Compendium.sf2e.equipment.Item.6Y9wXEATPg8EezD7",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "datajack_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.PrU4x8lXoSclhUEF",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "laser_eye",
+   "uuid": "Compendium.sf2e.equipment.Item.vB760MwE0ZUJv3Rq",
+   "regras": [
+    "Strike"
+   ]
+  },
+  {
+   "id": "speed_suspension_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.HZPVRQWgGreue272",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "vampiric_teeth_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.zGdcOTcaXr851tua",
+   "regras": [
+    "Strike"
+   ]
+  },
+  {
+   "id": "bone_blade_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.k5Ukt81hNMtcdgep",
+   "regras": [
+    "Strike",
+    "CriticalSpecialization"
+   ]
+  },
+  {
+   "id": "claws_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.61INsrSj0gA69Reg",
+   "regras": [
+    "Strike",
+    "CriticalSpecialization"
+   ]
+  },
+  {
+   "id": "danger_sensor_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.sdUDVj6VcamRcijv",
+   "regras": [
+    "FlatModifier",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "darkvision_capacitors_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.lOnsIupW1Ocve3kB",
+   "regras": [
+    "Sense",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "predator_teeth_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.WFrm5Gz145fHVNLk",
+   "regras": [
+    "Strike",
+    "CriticalSpecialization"
+   ]
+  },
+  {
+   "id": "fins_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.pbLE3DpMOtjjaSi2",
+   "regras": [
+    "BaseSpeed",
+    "RollOption"
+   ]
+  },
+  {
+   "id": "ultralight_wings_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.hCGBEZKmTi6oLGBI",
+   "regras": [
+    "RollOption",
+    "BaseSpeed",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "corpseskin_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.9hUbLRMOy2aOaTuB",
+   "regras": [
+    "FlatModifier",
+    "Resistance"
+   ]
+  },
+  {
+   "id": "dragon_gland_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.lfWvZTop2cPqufWU",
+   "regras": [
+    "ChoiceSet",
+    "DamageAlteration"
+   ]
+  },
+  {
+   "id": "elastic_skin_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.NrfdGDD1TOuR7yfg",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "ghoul_stomach_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.1SulTzN71IrTFUTY",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "mobility_enhancer_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.F76S117Yl85MCqp0",
+   "regras": [
+    "ItemAlteration"
+   ]
+  },
+  {
+   "id": "vampiric_teeth_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.p47r2P6qrDUJvdxo",
+   "regras": [
+    "Strike",
+    "CriticalSpecialization"
+   ]
+  },
+  {
+   "id": "datajack_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.bMgxTWp5PGp30uQ8",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "shielding_skin_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.OxabxPb3yC7AcKSw",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "speed_suspension_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.q5vKWIwkpKECVPN1",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "fins_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.RaBdt017eZHPPHhf",
+   "regras": [
+    "BaseSpeed",
+    "RollOption"
+   ]
+  },
+  {
+   "id": "mechanical_leap_accelerators_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.39Kc763e0Y1S8Pg1",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "pheromone_gland_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.uTZbnQMxA5KuMzom",
+   "regras": [
+    "FlatModifier",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "ultralight_wings_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.h8YVrmdfqepbhS2T",
+   "regras": [
+    "RollOption",
+    "BaseSpeed",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "eyes_of_the_soul_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.MZ4Rwf1RCyuN1cPY",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "necrolung_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.vvoIYWfv7OGgeEqR",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "corpseskin_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.4uupAXpTwpQp3nsr",
+   "regras": [
+    "FlatModifier",
+    "Resistance"
+   ]
+  },
+  {
+   "id": "ghoul_stomach_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.pVVEKqbVr22IfmF0",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "mobility_enhancer_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.rBIx7Ll5RFo4ZQsQ",
+   "regras": [
+    "ItemAlteration"
+   ]
+  },
+  {
+   "id": "danger_sensor_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.MQwVtsSfIWgbWmR3",
+   "regras": [
+    "FlatModifier",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "dragon_gland_superior",
+   "uuid": "Compendium.sf2e.equipment.Item.W64JcFdOg4XjucFP",
+   "regras": [
+    "ChoiceSet",
+    "DamageAlteration"
+   ]
+  },
+  {
+   "id": "fins_superior",
+   "uuid": "Compendium.sf2e.equipment.Item.lKUct3YKy7eDqxvl",
+   "regras": [
+    "BaseSpeed",
+    "RollOption"
+   ]
+  },
+  {
+   "id": "speed_suspension_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.VIGFz39NLcNarYl9",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "ultralight_wings_superior",
+   "uuid": "Compendium.sf2e.equipment.Item.OCqs5ZRBmqsGmKfr",
+   "regras": [
+    "RollOption",
+    "BaseSpeed",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "elastic_skin_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.EsiFoyalwzmyeWzx",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "eyes_of_the_soul_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.UxyUeZKfzDBvvJgC",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "shielding_skin_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.jKsuo5rytI4rvr8q",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "ghoul_stomach_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.ZSYJxfdQhophWsLZ",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "danger_sensor_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.Yt6JF5pzmk5ysAzN",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "cognition_accelerator",
+   "uuid": "Compendium.sf2e.equipment.Item.AupC6W7aSI3Sszg7",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "dragon_gland_elite",
+   "uuid": "Compendium.sf2e.equipment.Item.T3QeQ51KwNyJdkLb",
+   "regras": [
+    "ChoiceSet",
+    "DamageAlteration"
+   ]
+  },
+  {
+   "id": "mechanical_leap_accelerators_superior",
+   "uuid": "Compendium.sf2e.equipment.Item.5oyICJH03mXK4xQ1",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "chronoculus_eye",
+   "uuid": "Compendium.sf2e.equipment.Item.phawrsDiMhj06BlZ",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "corpseskin_elite",
+   "uuid": "Compendium.sf2e.equipment.Item.QKC6mFBzruml847Y",
+   "regras": [
+    "FlatModifier",
+    "Resistance"
+   ]
+  },
+  {
+   "id": "ghoul_stomach_superior",
+   "uuid": "Compendium.sf2e.equipment.Item.8KG8cSg4tDinndlN",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "dragon_gland_ultimate",
+   "uuid": "Compendium.sf2e.equipment.Item.RMrZyCh0sdhEF8Mp",
+   "regras": [
+    "ChoiceSet",
+    "DamageAlteration"
+   ]
+  },
+  {
+   "id": "shielding_skin_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.q8FqlWg5u1Qvih0r",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "programmer_s_plushie_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.z9B1rE6L3ICLyKsG",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "diva_s_microphone_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.kljB8eEkjUKfcmY2",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "aeon_stone_uplifting",
+   "uuid": "Compendium.sf2e.equipment.Item.kFfYq4ONuKMgISRi",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "antigrav_harness_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.KbVBdUXq1kOcC2vI",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "aeon_stone_life_giving",
+   "uuid": "Compendium.sf2e.equipment.Item.7pABFja0fmeeSJGo",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "pain_journal_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.smtr0wluu4BChOoR",
+   "regras": [
+    "ChoiceSet",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "programmer_s_plushie_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.REFyZv56sXT408L6",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "diva_s_microphone_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.RfYKYFGsjUemREqF",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "antigrav_harness_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.voeYTU9JcpjmOufS",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "programmer_s_plushie_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.ly2Jpx5f5SlF0WRS",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "pain_journal_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.a0Kh8y8UHHyRVcz4",
+   "regras": [
+    "ChoiceSet",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "aeon_stone_navigating",
+   "uuid": "Compendium.sf2e.equipment.Item.lLXSHmNwWUuSiACi",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "antigrav_harness_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.d2Z53s2y4CUJi7sK",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "diva_s_microphone_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.54kRtg5Dies13GLc",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "bipod_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.xgeRYUg32Jex5GSY",
+   "regras": [
+    "RollOption",
+    "AdjustModifier"
+   ]
+  },
+  {
+   "id": "bipod_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.20MrfbsA9c1LN2Is",
+   "regras": [
+    "RollOption",
+    "AdjustModifier"
+   ]
+  },
+  {
+   "id": "darkvision_visor",
+   "uuid": "Compendium.sf2e.equipment.Item.7psnMwQ95uO5apQz",
+   "regras": [
+    "Sense"
+   ]
+  },
+  {
+   "id": "filtered_rebreather_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.rvHo4g2VFgGdUESn",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "radiation_buffer_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.p8WHKcuKovu9Q4pR",
+   "regras": [
+    "Resistance",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "sniper_s_scope_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.10lYyQDoJXUojKm2",
+   "regras": [
+    "RollOption",
+    "ItemAlteration",
+    "ItemAlteration"
+   ]
+  },
+  {
+   "id": "sound_system_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.uC8uOKNxNRKACjpg",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "auto_cpr_unit",
+   "uuid": "Compendium.sf2e.equipment.Item.1kYUux9KdGkPggB4",
+   "regras": [
+    "ActiveEffectLike"
+   ]
+  },
+  {
+   "id": "bipod_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.wn4wjYcoVxAm0lWy",
+   "regras": [
+    "RollOption",
+    "AdjustModifier"
+   ]
+  },
+  {
+   "id": "load_lifter_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.qyqiI7slF9PEHSI3",
+   "regras": [
+    "ActiveEffectLike",
+    "ActiveEffectLike"
+   ]
+  },
+  {
+   "id": "smuggler_s_grip_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.dJgKsigmKDBjWz7u",
+   "regras": [
+    "ItemAlteration"
+   ]
+  },
+  {
+   "id": "retrieval_boosters",
+   "uuid": "Compendium.sf2e.equipment.Item.dUeJNZWPHaTDf3qT",
+   "regras": [
+    "AdjustStrike"
+   ]
+  },
+  {
+   "id": "sniper_s_scope_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.kx5czsbsN9ryr1z2",
+   "regras": [
+    "FlatModifier",
+    "RollOption",
+    "ItemAlteration",
+    "ItemAlteration"
+   ]
+  },
+  {
+   "id": "fireburst_chamber",
+   "uuid": "Compendium.sf2e.equipment.Item.3gQ8AI0DUEJE7s9t",
+   "regras": [
+    "RollOption",
+    "ItemAlteration",
+    "ItemAlteration"
+   ]
+  },
+  {
+   "id": "ghost_killer",
+   "uuid": "Compendium.sf2e.equipment.Item.TgJMTB1ub5Eh4xJO",
+   "regras": [
+    "AdjustStrike"
+   ]
+  },
+  {
+   "id": "load_lifter_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.sEFRqPaYmIvc3H0Q",
+   "regras": [
+    "ActiveEffectLike",
+    "ActiveEffectLike"
+   ]
+  },
+  {
+   "id": "merciful",
+   "uuid": "Compendium.sf2e.equipment.Item.ftorYf0SB1C4omud",
+   "regras": [
+    "AdjustStrike"
+   ]
+  },
+  {
+   "id": "active_camouflage_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.7Qj7zNHqp5KW9omz",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "boom_ripple_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.9HCskcUj7DAO6P7A",
+   "regras": [
+    "Note"
+   ]
+  },
+  {
+   "id": "fear_projector_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.QuUyXSB0yTCM3bcR",
+   "regras": [
+    "Note"
+   ]
+  },
+  {
+   "id": "piloting_instruments_commericial",
+   "uuid": "Compendium.sf2e.equipment.Item.qDGTwtoPBdL6S5nQ",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "filtered_rebreather_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.aac5hRRU0wbqSHki",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "load_lifter_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.CiGu0DmW03OiYkLY",
+   "regras": [
+    "ActiveEffectLike",
+    "ActiveEffectLike"
+   ]
+  },
+  {
+   "id": "radiation_buffer_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.lLBKptoIh0mj2KV4",
+   "regras": [
+    "Resistance",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "smuggler_s_grip_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.fUbHquBm5ImybSTz",
+   "regras": [
+    "ItemAlteration"
+   ]
+  },
+  {
+   "id": "sound_system_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.qgtW8C2cWwUviNdm",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "radiation_module_commerical",
+   "uuid": "Compendium.sf2e.equipment.Item.crqZYSijrzjI0rm2",
+   "regras": [
+    "DamageDice",
+    "Note"
+   ]
+  },
+  {
+   "id": "acid_module_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.CPjtvVPbeTJaAhKR",
+   "regras": [
+    "DamageDice",
+    "Note"
+   ]
+  },
+  {
+   "id": "energy_shielding_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.fQxWOthZx2HZUEzZ",
+   "regras": [
+    "ChoiceSet",
+    "Resistance"
+   ]
+  },
+  {
+   "id": "entropic_destabilizer_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.JGbmqiZS3kurgKFu",
+   "regras": [
+    "DamageDice",
+    "DamageDice",
+    "Note"
+   ]
+  },
+  {
+   "id": "flaming_module_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.h4oJih49e0kZcsWG",
+   "regras": [
+    "DamageDice",
+    "DamageDice"
+   ]
+  },
+  {
+   "id": "frost_module_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.CcN2GgKeeau0IUJk",
+   "regras": [
+    "DamageDice",
+    "Note"
+   ]
+  },
+  {
+   "id": "loudener_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.tMVTprjg28EEYqz9",
+   "regras": [
+    "DamageDice",
+    "Note"
+   ]
+  },
+  {
+   "id": "psychic_shielding_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.LDwvJyV0tSiHDJjW",
+   "regras": [
+    "Resistance"
+   ]
+  },
+  {
+   "id": "shock_module_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.0Hdg9aWMIYVGjvj0",
+   "regras": [
+    "DamageDice",
+    "Note"
+   ]
+  },
+  {
+   "id": "truesight_sight_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.fY3howNXvpWRYW4j",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "active_camouflage_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.PwEKIutKVOwGmk4o",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "silencer_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.G64VfK5H5zUM1tB0",
+   "regras": [
+    "Note"
+   ]
+  },
+  {
+   "id": "sniper_s_scope_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.ZTTC6SoRggi3HIoq",
+   "regras": [
+    "FlatModifier",
+    "RollOption",
+    "ItemAlteration",
+    "ItemAlteration"
+   ]
+  },
+  {
+   "id": "filtered_rebreather_superior",
+   "uuid": "Compendium.sf2e.equipment.Item.41drAN0CXPX7whb9",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "radiation_buffer_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.gZmmlNszibwt5y0f",
+   "regras": [
+    "Resistance",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "holy_module_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.he1AD9ck10fLSvWn",
+   "regras": [
+    "DamageDice",
+    "DamageAlteration",
+    "Note"
+   ]
+  },
+  {
+   "id": "piloting_instruments_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.ywrFbvrJNQSKck8C",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "boom_ripple_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.QTOXQke0oJK3azR3",
+   "regras": [
+    "Note"
+   ]
+  },
+  {
+   "id": "energy_shielding_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.on8hik5UAQRzJTjN",
+   "regras": [
+    "ChoiceSet",
+    "Resistance"
+   ]
+  },
+  {
+   "id": "fear_projector_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.5esAuSMPfXOGd0P2",
+   "regras": [
+    "Note"
+   ]
+  },
+  {
+   "id": "psychic_shielding_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.sJHd19TTB1hRwsUX",
+   "regras": [
+    "Resistance"
+   ]
+  },
+  {
+   "id": "truesight_sight_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.jYBxzNbdEanJ89rA",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "filtered_rebreather_elite",
+   "uuid": "Compendium.sf2e.equipment.Item.hFU8q6aCS6bq89oW",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "radiation_buffer_superior",
+   "uuid": "Compendium.sf2e.equipment.Item.xvYdM79er23ljP6T",
+   "regras": [
+    "Resistance",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "acid_module_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.Wo1OFl8YueeaqnsV",
+   "regras": [
+    "DamageDice",
+    "Note"
+   ]
+  },
+  {
+   "id": "entropic_destabilizer_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.DObTb7yBvPPvl8nq",
+   "regras": [
+    "DamageDice",
+    "DamageDice",
+    "Note"
+   ]
+  },
+  {
+   "id": "flaming_module_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.nVHtapEShNIu1f4V",
+   "regras": [
+    "DamageDice",
+    "DamageDice"
+   ]
+  },
+  {
+   "id": "frost_module_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.OpSc2QLvJECTWRov",
+   "regras": [
+    "DamageDice",
+    "Note"
+   ]
+  },
+  {
+   "id": "loudener_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.OyqLJ1zQy8PpnSHR",
+   "regras": [
+    "DamageDice",
+    "Note"
+   ]
+  },
+  {
+   "id": "radiation_module_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.gLFBzdKcSJXOtdZ7",
+   "regras": [
+    "DamageDice",
+    "Note"
+   ]
+  },
+  {
+   "id": "shock_module_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.nl4tBzrHddJgpgbs",
+   "regras": [
+    "DamageDice",
+    "DamageDice",
+    "Note"
+   ]
+  },
+  {
+   "id": "sound_system_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.geTkNArjKf0P3snc",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "holy_module_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.XJEqTuohpEGkHQAt",
+   "regras": [
+    "DamageDice",
+    "DamageAlteration",
+    "Note"
+   ]
+  },
+  {
+   "id": "quicklock",
+   "uuid": "Compendium.sf2e.equipment.Item.2GvHO9VAUNqY4hUX",
+   "regras": [
+    "AdjustStrike"
+   ]
+  },
+  {
+   "id": "active_camouflage_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.GKnDEM8RWyo3UhKu",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "sniper_s_scope_superior",
+   "uuid": "Compendium.sf2e.equipment.Item.ClyvL5OGaqYbZ6jQ",
+   "regras": [
+    "FlatModifier",
+    "RollOption",
+    "ItemAlteration",
+    "ItemAlteration"
+   ]
+  },
+  {
+   "id": "energy_shielding_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.F3xHu12Jmk8GgPGI",
+   "regras": [
+    "ChoiceSet",
+    "Resistance"
+   ]
+  },
+  {
+   "id": "psychic_shielding_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.p2L6DVXqMdavluXf",
+   "regras": [
+    "Resistance"
+   ]
+  },
+  {
+   "id": "biotic_equalizer",
+   "uuid": "Compendium.sf2e.equipment.Item.OnhZ9jBsiqfR2Sa5",
+   "regras": [
+    "Note"
+   ]
+  },
+  {
+   "id": "knuckle_sheller",
+   "uuid": "Compendium.sf2e.equipment.Item.ibOlE6puxx0Usnou",
+   "regras": [
+    "Note"
+   ]
+  },
+  {
+   "id": "assassin_s_garrote",
+   "uuid": "Compendium.sf2e.equipment.Item.1wY65KLrp4AqWQKC",
+   "regras": [
+    "Note",
+    "Note"
+   ]
+  },
+  {
+   "id": "ball_lightning_cannon",
+   "uuid": "Compendium.sf2e.equipment.Item.Hx2qRbaV9C9SjTo6",
+   "regras": [
+    "Note"
+   ]
+  },
+  {
+   "id": "electroflail",
+   "uuid": "Compendium.sf2e.equipment.Item.2iuk5aKX2z7fOS4U",
+   "regras": [
+    "Note",
+    "Note"
+   ]
+  },
+  {
+   "id": "subliminator",
+   "uuid": "Compendium.sf2e.equipment.Item.vCHD2KZLWWiT8orW",
+   "regras": [
+    "ItemAlteration"
+   ]
+  },
+  {
+   "id": "void_cutlass",
+   "uuid": "Compendium.sf2e.equipment.Item.bUAvFWPGAnEgMmbe",
+   "regras": [
+    "RollOption",
+    "DamageAlteration"
+   ]
+  },
+  {
+   "id": "accelerator_ammunition",
+   "uuid": "Compendium.sf2e.equipment.Item.BA9W7yxshVmu5Rlh",
+   "regras": [
+    "FlatModifier",
+    "AdjustModifier",
+    "AdjustModifier"
+   ]
+  },
+  {
+   "id": "supercharged_dynafan",
+   "uuid": "Compendium.sf2e.equipment.Item.R52nISb4cpI517oW",
+   "regras": [
+    "Note"
+   ]
+  },
+  {
+   "id": "fractal_hook",
+   "uuid": "Compendium.sf2e.equipment.Item.icfkAt37QyH9AVYZ",
+   "regras": [
+    "Note"
+   ]
+  },
+  {
+   "id": "graviton_crystal_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.0KN1ZsFpc7ks9eB7",
+   "regras": [
+    "ChoiceSet",
+    "DamageDice",
+    "Note"
+   ]
+  },
+  {
+   "id": "hook_claws_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.6f309Pt3H8lbqrYI",
+   "regras": [
+    "Strike",
+    "ChoiceSet",
+    "BaseSpeed",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "stun_stick_paragon",
+   "uuid": "Compendium.sf2e.equipment.Item.6q3QrYpQVgy3MLHO",
+   "regras": [
+    "DamageAlteration",
+    "RollOption",
+    "Note"
+   ]
+  },
+  {
+   "id": "retrocognitive_lens",
+   "uuid": "Compendium.sf2e.equipment.Item.796ZmXOaT15j2Jwg",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "divinity_jammer",
+   "uuid": "Compendium.sf2e.equipment.Item.7dyVoodFXOHPdtzW",
+   "regras": [
+    "Note"
+   ]
+  },
+  {
+   "id": "ghosts_harness_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.8nv08VZScFuwjWth",
+   "regras": [
+    "ActiveEffectLike",
+    "ActiveEffectLike"
+   ]
+  },
+  {
+   "id": "skull_of_yore",
+   "uuid": "Compendium.sf2e.equipment.Item.9u9HHjFJuCQeYhSq",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "2_weapon_potency_crystal",
+   "uuid": "Compendium.sf2e.equipment.Item.AYZ8VGXirdelFqBb",
+   "regras": [
+    "ChoiceSet",
+    "FlatModifier",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "striking_crystal_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.AmF4ApGgYVhwU04Z",
+   "regras": [
+    "ChoiceSet",
+    "ItemAlteration"
+   ]
+  },
+  {
+   "id": "ghosts_harness_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.BBlRJVB2l0zPlKM1",
+   "regras": [
+    "ActiveEffectLike",
+    "ActiveEffectLike"
+   ]
+  },
+  {
+   "id": "cycling_crystal",
+   "uuid": "Compendium.sf2e.equipment.Item.FtXDw1QyZz3CJoKX",
+   "regras": [
+    "ChoiceSet"
+   ]
+  },
+  {
+   "id": "photon_crystal_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.HRpZtAdpSg12N9n0",
+   "regras": [
+    "ChoiceSet",
+    "DamageDice",
+    "Note"
+   ]
+  },
+  {
+   "id": "1_weapon_potency_crystal",
+   "uuid": "Compendium.sf2e.equipment.Item.JdBYoPRqFhVWoJFi",
+   "regras": [
+    "ChoiceSet",
+    "FlatModifier",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "hoverzooms",
+   "uuid": "Compendium.sf2e.equipment.Item.KUFtUjzQ8RzQ5Ykd",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "gluon_crystal_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.KZhgAm5kmlv5KWIQ",
+   "regras": [
+    "ChoiceSet",
+    "DamageDice",
+    "Note"
+   ]
+  },
+  {
+   "id": "gluon_crystal_superior",
+   "uuid": "Compendium.sf2e.equipment.Item.LgJrTVo1rReh9H5m",
+   "regras": [
+    "ChoiceSet",
+    "DamageDice",
+    "Note"
+   ]
+  },
+  {
+   "id": "iridescent_baton",
+   "uuid": "Compendium.sf2e.equipment.Item.QG0q4MGYUmqArJcd",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "great_absalom_relay_medal",
+   "uuid": "Compendium.sf2e.equipment.Item.QGV4NiKDCHYOK5Dj",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "shredskin_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.SGdVaPZmhell8gsV",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "hook_claws_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.TvFBj3qzCP5zNHX7",
+   "regras": [
+    "Strike",
+    "ChoiceSet",
+    "BaseSpeed",
+    "BaseSpeed"
+   ]
+  },
+  {
+   "id": "musical_instrument_handheld_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.TwnyjvE7ZX35lCrj",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "3_weapon_potency_crystal",
+   "uuid": "Compendium.sf2e.equipment.Item.U746WCfdSOJs0qwd",
+   "regras": [
+    "ChoiceSet",
+    "FlatModifier",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "stun_stick_ultimate",
+   "uuid": "Compendium.sf2e.equipment.Item.V02hmKhF0g6s6jHA",
+   "regras": [
+    "DamageAlteration",
+    "RollOption",
+    "Note"
+   ]
+  },
+  {
+   "id": "mindshutter_stone",
+   "uuid": "Compendium.sf2e.equipment.Item.VJ0d47CiCGXR9m4P",
+   "regras": [
+    "Resistance"
+   ]
+  },
+  {
+   "id": "shredskin_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.VYC16EQv9hqltURV",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "limscanner",
+   "uuid": "Compendium.sf2e.equipment.Item.VqqxwnjFeCNmHSe0",
+   "regras": [
+    "FlatModifier",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "photon_crystal_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.WZgjjY3FrWG7p8B7",
+   "regras": [
+    "ChoiceSet",
+    "DamageDice",
+    "Note"
+   ]
+  },
+  {
+   "id": "slough_do_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.ZHqx7LT3eIYnA1T8",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "quasar_crystal",
+   "uuid": "Compendium.sf2e.equipment.Item.ZzdJKzOrz6i5WuAp",
+   "regras": [
+    "ChoiceSet",
+    "AdjustDegreeOfSuccess"
+   ]
+  },
+  {
+   "id": "revealing_flashlight",
+   "uuid": "Compendium.sf2e.equipment.Item.axKDg2EZTQu0E4Il",
+   "regras": [
+    "RollOption",
+    "TokenLight",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "plasma_pike",
+   "uuid": "Compendium.sf2e.equipment.Item.bQzvRAg0aWMiSgfD",
+   "regras": [
+    "RollOption",
+    "AdjustStrike",
+    "AdjustStrike",
+    "AdjustStrike"
+   ]
+  },
+  {
+   "id": "stun_stick_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.bU7hbVlqO6RGrXsH",
+   "regras": [
+    "DamageAlteration",
+    "RollOption",
+    "Note"
+   ]
+  },
+  {
+   "id": "eyeswide_trench_coat",
+   "uuid": "Compendium.sf2e.equipment.Item.dhZYfkxfyxskFx3G",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "raptorial_edge",
+   "uuid": "Compendium.sf2e.equipment.Item.eBWGwv3rFyQkHfh4",
+   "regras": [
+    "DamageDice",
+    "DamageDice"
+   ]
+  },
+  {
+   "id": "stun_stick_superior",
+   "uuid": "Compendium.sf2e.equipment.Item.fGrTEBJ59Q58oRvB",
+   "regras": [
+    "DamageAlteration",
+    "RollOption",
+    "Note"
+   ]
+  },
+  {
+   "id": "iovan_ammunition",
+   "uuid": "Compendium.sf2e.equipment.Item.g00dmHOWZiRVk3yU",
+   "regras": [
+    "AdjustStrike"
+   ]
+  },
+  {
+   "id": "striking_crystal_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.hLQlFY3NpdZ67uWE",
+   "regras": [
+    "ChoiceSet",
+    "ItemAlteration"
+   ]
+  },
+  {
+   "id": "gluon_crystal_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.icgDHyiDNUspNcR7",
+   "regras": [
+    "ChoiceSet",
+    "DamageDice",
+    "Note"
+   ]
+  },
+  {
+   "id": "slough_do_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.ifIGbGiqjGRpzwDO",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "multithreaded_carcanet",
+   "uuid": "Compendium.sf2e.equipment.Item.jgs0PtcFQqpRvIsN",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "striking_crystal_advanced",
+   "uuid": "Compendium.sf2e.equipment.Item.nZVTCMNdBmbNBQmb",
+   "regras": [
+    "ChoiceSet",
+    "ItemAlteration"
+   ]
+  },
+  {
+   "id": "atraxid_jewelry",
+   "uuid": "Compendium.sf2e.equipment.Item.oY475DZHPB78o0TC",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "functionarys_mask",
+   "uuid": "Compendium.sf2e.equipment.Item.pD2x3KhZhmTRLeIP",
+   "regras": [
+    "Sense"
+   ]
+  },
+  {
+   "id": "ghosts_harness_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.pHbdlRGxW7OyAxzE",
+   "regras": [
+    "ActiveEffectLike",
+    "ActiveEffectLike"
+   ]
+  },
+  {
+   "id": "stun_stick_elite",
+   "uuid": "Compendium.sf2e.equipment.Item.rG3i7wIEu6YOAcPO",
+   "regras": [
+    "DamageAlteration",
+    "RollOption",
+    "Note"
+   ]
+  },
+  {
+   "id": "gluon_crystal_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.sZcqNfSvls2rI8xU",
+   "regras": [
+    "ChoiceSet",
+    "DamageDice",
+    "Note"
+   ]
+  },
+  {
+   "id": "musical_instrument_heavy_tactical",
+   "uuid": "Compendium.sf2e.equipment.Item.suvVsy5oA4WjgetD",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "graviton_crystal_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.uj6raatkNE6E9nFA",
+   "regras": [
+    "ChoiceSet",
+    "DamageDice",
+    "Note"
+   ]
+  },
+  {
+   "id": "shredskin_commercial",
+   "uuid": "Compendium.sf2e.equipment.Item.wS5fBC7TRbDM4q3q",
+   "regras": [
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "limscan_lenses",
+   "uuid": "Compendium.sf2e.equipment.Item.yBL3bM1dTrD1a3eX",
+   "regras": [
+    "FlatModifier",
+    "FlatModifier"
+   ]
+  },
+  {
+   "id": "bone_speaker_bobblehead",
+   "uuid": "Compendium.sf2e.equipment.Item.zdIIbAt8D0CMwzEL",
+   "regras": [
+    "ActiveEffectLike"
+   ]
+  }
+ ],
+ "precoAusente": [
+  "mnemonic_editor_advanced",
+  "genetic_backup",
+  "battlement_spliced_geneshield",
+  "battlement_doshkalani",
+  "hellforged_plates",
+  "urog_shell",
+  "vesk_scales",
+  "petrified_bark",
+  "chitinous_shield",
+  "armplates",
+  "scrimshaw_shard",
+  "armored_copi_exoskeleton",
+  "gnarefuroid_carapace",
+  "chitinous_plates",
+  "atraxid_jewelry",
+  "barathu_shell",
+  "battlement_mediblocker",
+  "motion_sensors_microwave"
+ ],
+ "totais": {
+  "foundry": 1164,
+  "locaisAntes": 1117,
+  "correspondidos": 843,
+  "locaisProprios": 274,
+  "novos": 321,
+  "final": 1438
+ }
+}

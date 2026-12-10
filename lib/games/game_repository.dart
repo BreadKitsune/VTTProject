@@ -6,6 +6,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../core/platform.dart';
+import 'ancestry_data.dart';
+import 'foundry_catalog.dart';
 import 'game_system.dart';
 import 'translations.dart';
 
@@ -45,24 +47,17 @@ class GameRepository {
     final errors = <GameLoadError>[];
 
     Future<void> add(String origin, String text, GameSource source,
-        {Future<String?> Function(String name)? sibling, String? folder}) async {
+        {Future<String?> Function(String name)? sibling, Future<List<String>> Function()? ancestryFiles, String? folder}) async {
       try {
         final decoded = jsonDecode(text);
         if (decoded is! Map<String, dynamic>) {
           throw GameSystemFormatException(origin, 'o JSON deve ser um objeto');
         }
-        // Ações (magias, ações básicas...) ficam num arquivo à parte.
-        final actionsText = await sibling?.call('_actions.json');
-        if (actionsText != null) {
-          final actions = jsonDecode(actionsText) as Map<String, dynamic>;
-          actions.remove('id');
-          decoded.addAll(actions);
-        }
+        await composeSystem(decoded, sibling: sibling, ancestryFiles: ancestryFiles, onError: (m) => errors.add(GameLoadError(origin, m)));
         final id = '${decoded['id']}';
         if (folder != null) GameTranslations.userFolders[id] = folder;
         final original = GameTranslations.deepCopy(decoded);
-        await GameTranslations.localize(id, 'system', decoded, bundle: bundle);
-        await GameTranslations.localize(id, 'actions', decoded, bundle: bundle);
+        await GameTranslations.localizeSystem(id, decoded, bundle: bundle);
         final system =
             GameSystem.fromJson(decoded, source: source, origin: origin)..original = original;
         systems[system.id] = system;
@@ -89,7 +84,10 @@ class GameRepository {
         } catch (_) {
           return null;
         }
-      });
+      }, ancestryFiles: () async => [
+            for (final a in manifest.listAssets().where((a) => a.startsWith('$dir/ancestries/') && a.endsWith('.json')).toList()..sort())
+              await assetBundle.loadString(a),
+          ]);
     }
 
     // 2 e 3. Pastas externas.
@@ -113,6 +111,12 @@ class GameRepository {
           await add(f.path, await f.readAsString(), GameSource.userFolder, folder: dir, sibling: (name) async {
             final s = File(p.join(dir, name));
             return await s.exists() ? s.readAsString() : null;
+          }, ancestryFiles: () async {
+            final d = Directory(p.join(dir, 'ancestries'));
+            if (!await d.exists()) return const [];
+            final files = await d.list().where((e) => e is File && e.path.endsWith('.json')).cast<File>().toList()
+              ..sort((a, b) => a.path.compareTo(b.path));
+            return [for (final f in files) await f.readAsString()];
           });
         } on FileSystemException catch (e) {
           errors.add(GameLoadError(f.path, e.message));
@@ -126,6 +130,49 @@ class GameRepository {
         return t != 0 ? t : a.shortName.compareTo(b.shortName);
       });
     return GameCatalog(list, errors, userFolder?.path);
+  }
+
+  /// Monta o sistema completo a partir do `system.json` já lido: ações
+  /// (`_actions.json`), ancestralidades das planilhas (`ancestries/*.json`)
+  /// e os catálogos do compêndio (`_ancestries.json`, `_classes.json`,
+  /// `_backgrounds.json`, habilitados pelo `meta.systemId`). O mesmo caminho
+  /// vale para o sistema empacotado, a pasta do usuário e o jogador remoto
+  /// (que confere a impressão digital contra o mestre).
+  static Future<void> composeSystem(Map<String, dynamic> decoded,
+      {Future<String?> Function(String name)? sibling,
+      Future<List<String>> Function()? ancestryFiles,
+      void Function(String message)? onError}) async {
+    final actionsText = await sibling?.call('_actions.json');
+    if (actionsText != null) {
+      final actions = jsonDecode(actionsText) as Map<String, dynamic>;
+      actions.remove('id');
+      decoded.addAll(actions);
+    }
+    final ancestries = <Map<String, dynamic>>[];
+    for (final t in await ancestryFiles?.call() ?? const <String>[]) {
+      try {
+        final a = jsonDecode(t);
+        if (a is Map<String, dynamic>) ancestries.add(a);
+      } on FormatException catch (e) {
+        onError?.call('ancestralidade com JSON inválido: ${e.message}');
+      }
+    }
+    if (ancestries.isNotEmpty) mergeAncestryFiles(decoded, ancestries);
+    final catalogs = <Map<String, dynamic>>[];
+    for (final name in foundryCatalogFiles) {
+      final t = await sibling?.call(name);
+      if (t == null) continue;
+      try {
+        final c = jsonDecode(t);
+        if (c is Map<String, dynamic>) catalogs.add(c);
+      } on FormatException catch (e) {
+        onError?.call('$name: JSON inválido: ${e.message}');
+      }
+    }
+    final report = applyFoundryCatalogs(decoded, catalogs);
+    for (final e in report?.errors ?? const <String>[]) {
+      onError?.call(e);
+    }
   }
 
   /// Cria (se preciso) e devolve a pasta de jogos do usuário.
@@ -144,6 +191,9 @@ class GameRepository {
     final name = p.basename(path);
     // Traduções ficam em translations/ e não são sistemas.
     if (path.replaceAll('\\', '/').contains('/translations/')) return false;
+    // Dados compartilhados entre sistemas (traços, regras de itens).
+    if (path.replaceAll('\\', '/').contains('/_shared/')) return false;
+    if (isAncestryFile(path)) return false;
     return name.toLowerCase().endsWith('.json') && !name.startsWith('_');
   }
 }

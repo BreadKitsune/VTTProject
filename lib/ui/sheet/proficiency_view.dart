@@ -105,3 +105,45 @@ class AcLine extends StatelessWidget {
         ]),
       );
 }
+
+/// Tabelas da classe vindas do catálogo (progressão, espaços de magia...).
+/// Fechadas por padrão: o conteúdo só é montado ao abrir.
+class ClassTables extends StatelessWidget {
+  const ClassTables({super.key, required this.cls});
+  final Map<String, dynamic>? cls;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final tables = ((cls?['featureTables'] as List?) ?? const []).whereType<Map>().where((t) => ((t['rows'] as List?)?.length ?? 0) > 1).toList();
+    if (tables.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (var i = 0; i < tables.length; i++)
+        ExpansionTile(
+          dense: true,
+          tilePadding: EdgeInsets.zero,
+          title: Text('${s.t('class.tables')} ${tables.length > 1 ? '${i + 1}' : ''}'.trim(), style: const TextStyle(fontSize: 13, color: HubColors.gold)),
+          children: [_table(s, (tables[i]['rows'] as List).whereType<List>().toList())],
+        ),
+    ]);
+  }
+
+  Widget _table(AppStrings s, List<List> rows) {
+    final cols = rows.fold<int>(0, (m, r) => r.length > m ? r.length : m);
+    Widget cell(Object? v, bool head) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+          child: Text(s.pick(v), style: TextStyle(fontSize: 11, fontWeight: head ? FontWeight.w700 : FontWeight.normal)),
+        );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Table(
+        defaultColumnWidth: const IntrinsicColumnWidth(),
+        border: TableBorder.all(color: HubColors.textMuted.withValues(alpha: 0.25), width: 0.5),
+        children: [
+          for (var r = 0; r < rows.length; r++)
+            TableRow(children: [for (var c = 0; c < cols; c++) cell(c < rows[r].length ? rows[r][c] : '', r == 0)]),
+        ],
+      ),
+    );
+  }
+}

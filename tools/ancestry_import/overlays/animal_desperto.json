@@ -1,0 +1,228 @@
+{
+  "_doc": "Camada do importador para a planilha animal desperto.xlsx (inglês + mecânica pelo ID).",
+  "system": "pf2e",
+  "ancestry": {
+    "name": "Awakened Animal",
+    "languages": ["Common"],
+    "speedFromHeritage": true,
+    "description": "Awakened animals were once ordinary creatures until they gained a sapience that lets them keep one paw in the wild and the other in cities and society. Almost any animal can be awakened, allowing a huge variety of characters. You once lived moment to moment as part of the wild, with no past to dwell on and no future to fear. Then something changed everything: a glowing pool, a magical prank, or a druid who wished to lift your mind. For the first time you had a past and began to think about the future. Awakened animals were normal animals that went through an experience that awakened their minds, most famously the Awaken Animal ritual. Each reacts differently, with shock, sorrow, euphoria, curiosity, or anger, and each must find its place between civilization and the wild, since each offers only part of what it needs. Pick an awakened animal if you want to play a truly unusual character who walks between the civilized and natural worlds.",
+    "sizeLabel": {"en": "Size", "pt": "Tamanho"},
+    "naturalAttackLabel": {"en": "Animal attack", "pt": "Ataque animal"},
+    "naturalAttackNote": {"en": "Pick, with your GM's approval, an attack that fits your animal and heritage. It replaces the standard fist.", "pt": "Escolha, com aprovação do mestre, um ataque que combine com o animal e a herança. Ele substitui o punho padrão."}
+  },
+  "naturalAttacks": {
+    "galhada": {"name": "Antler"},
+    "bico": {"name": "Beak"},
+    "garra": {"name": "Claw"},
+    "presas": {"name": "Fangs"},
+    "punho": {"name": "Fist"},
+    "chifre": {"name": "Horn"},
+    "mandibulas": {"name": "Jaws"},
+    "cauda": {"name": "Tail"},
+    "garra_de_ave": {"name": "Talon"},
+    "lingua": {"name": "Tongue"},
+    "asa": {"name": "Wing"}
+  },
+  "heritages": {
+    "animal_escalador": {"name": "Climbing Animal", "summary": "Your limbs are adapted for grasping, climbing, and swinging from branch to branch. You might be dexterous and able to use tools, like a chimpanzee or otter, or simply a nimble climber, like a bear, raccoon, or sloth. You have a land Speed of 20 feet, a climb Speed of 20 feet, and one animal attack of your choice, typically claw, fist, or jaws."},
+    "animal_voador": {"name": "Flying Animal", "summary": "You are an animal that can fly for long or sustained stretches, like an eagle, bat, bee, or flying squirrel. Awakening has made flight less automatic: what once came naturally now takes conscious effort until it becomes natural again. You can still slow your descent, so you take no damage from falling, no matter the distance. Most flying awakened animals take the Take Flight feat at 1st level to regain limited flight. You have a land Speed of 20 feet and one animal attack of your choice, typically beak, claw, jaws, talon, or wing."},
+    "animal_corredor": {"name": "Running Animal", "summary": "You are naturally built to run at great speed over land, usually on four legs like a dog, cheetah, or iguana, but possibly on two like a kangaroo, emu, or penguin. You have a land Speed of 30 feet and one animal attack of your choice, typically claw, jaws, or tail."},
+    "animal_nadador": {"name": "Swimming Animal", "summary": "You are an aquatic animal most comfortable in the water. You might spend much of your time there, like an alligator, seal, whale, or dolphin, or depend on it to breathe, like a fish or some crustaceans. You have one animal attack of your choice, typically claw, jaws, or tail. Choose between aquatic and water dweller. Aquatic: you gain the aquatic trait and a swim Speed of 30 feet; you breathe water but not air, and your bludgeoning and slashing unarmed Strikes don't take the usual -2 penalty for being underwater. Water dweller: you can hold your breath underwater for 10 minutes; you have a swim Speed of 20 feet and, if you can move on land, a land Speed of 20 feet.",
+      "variantLabel": {"en": "Variant", "pt": "Variante"},
+      "variants": {
+        "aquatico": {"name": "Aquatic", "grants": [{"type": "trait", "trait": "aquatic"}, {"type": "breath", "water": true, "air": false}]},
+        "habitante_das_aguas": {"name": "Water Dweller", "grants": [{"type": "breath", "water": false, "air": true, "holdWater": 10}]}
+      }
+    }
+  },
+  "abilities": {
+    "forma_desperta": {"name": "Awakened Form", "text": "Awakening changed your form, letting you speak aloud and stand on two legs. You can wear, hold, wield, and use items. You and your GM decide which limbs you use to manipulate objects and how many, but for the purpose of rules you function as a humanoid with two hands.", "grants": [{"type": "hands", "value": 2}]},
+    "mente_desperta": {"name": "Awakened Mind", "text": "Awakening changed your mind. You are no longer an animal, but you can still ask questions of, receive answers from, and use the Diplomacy skill with animals of your kind. By recalling your instincts, you can allow spells and other effects to affect you as though you were still an animal.", "grants": [{"type": "speakWithAnimals", "scope": "kind"}, {"type": "optionalTrait", "trait": "animal", "note": {"en": "You may choose to be affected as an animal.", "pt": "Pode escolher ser afetado como animal."}}]},
+    "descida_controlada": {"name": "Slow Descent", "text": "You can slow your descent and take no damage from falling, no matter the distance.", "grants": [{"type": "noFallDamage"}]},
+    "adaptacao_aquatica": {"name": "Aquatic Adaptation", "text": "You gain the aquatic trait. You breathe water but not air. Your bludgeoning and slashing unarmed Strikes don't take the usual -2 penalty for being underwater.", "grants": [{"type": "underwaterUnarmed", "noPenalty": ["bludgeoning", "slashing"]}]},
+    "respiracao_prolongada": {"name": "Held Breath", "text": "You can hold your breath underwater for 10 minutes before you need to breathe."}
+  },
+  "feats": {
+    "saber_dos_animais_despertos": {
+      "name": "Awakened Animal Lore",
+      "text": "You've taken time to learn about the awakening process and the experiences of others like you. You become trained in Arcana and Nature. If you would automatically become trained in one of these skills, you instead become trained in a skill of your choice. You also gain the Additional Lore general feat for Awakened Animal Lore.",
+      "grants": [
+        {"type": "skill", "skill": "arcana", "rank": 1, "fallback": "choice"},
+        {"type": "skill", "skill": "nature", "rank": 1, "fallback": "choice"},
+        {"type": "feat", "feat": "additional_lore", "note": {"en": "Awakened Animal Lore", "pt": "Saber dos Animais Despertos"}},
+        {"type": "lore", "name": {"en": "Awakened Animal Lore", "pt": "Saber dos Animais Despertos"}, "ranks": {"1": 1, "3": 2, "7": 3, "15": 4}, "via": "additional_lore"}
+      ]
+    },
+    "magia_desperta": {
+      "name": "Awakened Magic",
+      "text": "When you awakened, primal magic was unleashed within you. Choose one cantrip from the primal spell list. You can cast this cantrip as a primal innate spell at will. A cantrip is heightened to a spell rank equal to half your level rounded up.",
+      "choices": [{"group": "truque", "count": 1, "label": {"en": "Primal cantrip", "pt": "Truque primal"}, "from": "spells", "filter": {"tradition": "primal", "cantrip": true}, "grants": [{"type": "innateSpell", "spell": "@option", "tradition": "primal", "rank": "halfLevel", "atWill": true}]}]
+    },
+    "fascinio_pela_sociedade": {
+      "name": "Fascinated by Society",
+      "text": "Just as some humanoids are drawn to study nature, you're obsessed with society's artificial constructs and never tire of them. You become trained in Society; if you would automatically become trained in Society, you instead become trained in a skill of your choice. As a newcomer, your understanding is sometimes skewed: when you fail (but don't critically fail) a Society check to Recall Knowledge or Decipher Writing, you learn both the correct information you would get on a success and the false information you would get on a critical failure, with no way to tell which is which.",
+      "grants": [{"type": "skill", "skill": "society", "rank": 1, "fallback": "choice"}]
+    },
+    "pernas_terrestres": {
+      "name": "Land Legs",
+      "prereq": "Swimming Animal heritage; aquatic trait",
+      "prereqs": {"all": [{"heritage": "animal_nadador"}, {"trait": "aquatic"}]},
+      "text": "You can stay comfortably on land for a short time. You gain a land Speed of 20 feet and can breathe air for 10 minutes.",
+      "grants": [{"type": "speed", "mode": "land", "value": 6}, {"type": "breath", "holdAir": 10}]
+    },
+    "aprender_observando": {
+      "name": "Learn by Watching",
+      "text": "Before you awakened, you often watched humanoids practice a particular skill near you. You didn't know it then, but your curiosity let you learn that skill. You become trained in Crafting, Medicine, or Performance (your choice). In addition, when you Follow the Expert during exploration, if you're untrained in the skill being used, you add 2 + your level as your proficiency bonus instead of just your level.",
+      "choices": [{"group": "pericia", "count": 1, "label": {"en": "Skill", "pt": "Perícia"}, "options": [
+        {"id": "crafting", "skill": "crafting", "grants": [{"type": "skill", "skill": "crafting", "rank": 1}]},
+        {"id": "medicine", "skill": "medicine", "grants": [{"type": "skill", "skill": "medicine", "rank": 1}]},
+        {"id": "performance", "skill": "performance", "grants": [{"type": "skill", "skill": "performance", "rank": 1}]}
+      ]}],
+      "grants": [{"type": "followTheExpert", "untrainedBonus": 2}]
+    },
+    "sentidos_naturais": {
+      "name": "Natural Senses",
+      "repeatable": true,
+      "text": "You've retained the keen animal senses you had before awakening. Choose one of the following senses appropriate to your kind of animal: darkvision, echolocation 10 feet, low-light vision, imprecise scent 30 feet, or imprecise tremorsense 30 feet. Echolocation lets you use hearing as a precise sense within the listed range. If your kind of animal doesn't normally have a given sense, you can't gain it with this feat. Special: you can select this feat multiple times, choosing a different sense each time.",
+      "choices": [{"group": "sentido", "count": 1, "uniqueAcrossInstances": true, "label": {"en": "Sense", "pt": "Sentido"}, "options": [
+        {"id": "darkvision", "label": {"en": "Darkvision", "pt": "Visão no escuro"}, "grants": [{"type": "sense", "sense": "darkvision", "precision": "precise"}]},
+        {"id": "echolocation", "label": {"en": "Echolocation (precise, 10 ft.)", "pt": "Ecolocalização (precisa, 3 m)"}, "grants": [{"type": "sense", "sense": "echolocation", "precision": "precise", "range": 3}]},
+        {"id": "low_light_vision", "label": {"en": "Low-light vision", "pt": "Visão na penumbra"}, "grants": [{"type": "sense", "sense": "low_light_vision", "precision": "precise"}]},
+        {"id": "scent", "label": {"en": "Scent (imprecise, 30 ft.)", "pt": "Faro (impreciso, 9 m)"}, "grants": [{"type": "sense", "sense": "scent", "precision": "imprecise", "range": 9}]},
+        {"id": "tremorsense", "label": {"en": "Tremorsense (imprecise, 30 ft.)", "pt": "Sentido sísmico (impreciso, 9 m)"}, "grants": [{"type": "sense", "sense": "tremorsense", "precision": "imprecise", "range": 9}]}
+      ]}]
+    },
+    "pernas_maritimas": {
+      "name": "Sea Legs",
+      "prereq": "You don't have a swim Speed",
+      "prereqs": {"not": {"speed": "swim"}},
+      "text": "You can stay comfortably in water for a short time. You gain a swim Speed of 10 feet and can breathe underwater for 5 minutes.",
+      "grants": [{"type": "speed", "mode": "swim", "value": 3}, {"type": "breath", "holdWater": 5}]
+    },
+    "alcar_voo": {
+      "name": "Take Flight",
+      "prereq": "Flying Animal heritage",
+      "prereqs": {"heritage": "animal_voador"},
+      "text": "Though it isn't fully functional, much of your ability to fly has stayed with you. You Fly. If you don't normally have a fly Speed, you gain a fly Speed of 15 feet for this movement. If you aren't on solid ground at the end of this movement, you fall.",
+      "grantedActions": [{"id": "alcar_voo", "cost": 1, "frequency": {"times": 1, "per": "round"}, "move": {"mode": "fly", "speed": 4.5, "strides": 1, "useOwnSpeed": true, "fallAtEnd": true}}]
+    },
+    "dentes_e_garras": {
+      "name": "Tooth and Claw",
+      "text": "You've become adept with your born weapons. Choose a second animal attack appropriate to your animal type and heritage.",
+      "choices": [{"group": "ataque_natural", "count": 1, "label": {"en": "Second animal attack", "pt": "Segundo ataque animal"}, "from": "naturalAttacks", "grants": [{"type": "unarmed", "attack": "@option"}]}]
+    },
+    "voce_e_tao_fofo": {
+      "name": "You're So Cute!",
+      "text": "You know how to turn on the charm, performing cute tricks to win others over. You become trained in Performance and gain the Impressive Performance skill feat. When you perform for humanoids, you gain a +1 circumstance bonus to checks to Make an Impression using Performance.",
+      "grants": [{"type": "skill", "skill": "performance", "rank": 1}, {"type": "feat", "feat": "impressive_performance"}],
+      "situational": [{"id": "voce_e_tao_fofo", "to": ["checks"], "skills": ["performance"], "bonus": 1, "type": "circumstance", "condition": {"en": "Make an Impression with Performance for humanoids", "pt": "Causar Impressão com Performance para humanoides"}}]
+    },
+    "agarre_feroz": {
+      "name": "Fierce Grasp",
+      "prereq": "Climbing Animal heritage",
+      "prereqs": {"heritage": "animal_escalador"},
+      "requirements": "You have an opponent grabbed or restrained.",
+      "text": "Once you've got someone in your grip, it's hard to get free. Your opponent takes a -2 circumstance penalty to its next attempt to Escape while grabbed or restrained by you. You gain a +1 circumstance bonus to AC against any attacks that opponent makes against you while it's grabbed by you.",
+      "grantedActions": [{"id": "agarre_feroz", "cost": 1, "effects": {"modifiers": [{"to": ["ac"], "amount": 1, "type": "circumstance"}]}, "note": {"en": "Opponent: -2 circumstance to its next Escape. Your AC bonus applies only against that opponent while grabbed.", "pt": "Oponente: -2 de circunstância na próxima tentativa de Escapar. O bônus de CA vale só contra ele enquanto agarrado."}}]
+    },
+    "despertar_tardio": {
+      "name": "Late Awakener",
+      "prereq": "You have a versatile heritage",
+      "prereqs": {"versatileHeritage": true},
+      "outOfScope": true,
+      "text": "Whether through a more gradual process or a particularly fierce struggle between your animal and sapient sides, your awakening was slower than most. Now your eyes are fully open and your abilities have returned. You gain all the mechanical benefits of the awakened animal heritage you selected at 1st level, allowing you to take feats and gain any benefits that require a specific awakened animal heritage."
+    },
+    "embaixador_natural": {
+      "name": "Natural Ambassador",
+      "prereq": "Awakened mind",
+      "prereqs": {"ability": "mente_desperta"},
+      "text": "You remember how easy it was to communicate with other animals, using old and familiar ways to learn what they want and ask favors in return. You can ask questions of, receive answers from, and use the Diplomacy skill with all animals, not just those of your kind. When you do, you gain a +1 circumstance bonus to Diplomacy, or +2 with animals of your own kind.",
+      "grants": [{"type": "speakWithAnimals", "scope": "all"}],
+      "situational": [
+        {"id": "embaixador_natural_1", "to": ["checks"], "skills": ["diplomacy"], "bonus": 1, "type": "circumstance", "condition": {"en": "Diplomacy with an animal", "pt": "Diplomacia com um animal"}},
+        {"id": "embaixador_natural_2", "to": ["checks"], "skills": ["diplomacy"], "bonus": 2, "type": "circumstance", "condition": {"en": "Diplomacy with an animal of your own kind", "pt": "Diplomacia com um animal da sua espécie"}}
+      ]
+    },
+    "corra": {
+      "name": "Scurry!",
+      "prereq": "Tiny size",
+      "prereqs": {"size": "tiny"},
+      "trigger": "You roll initiative.",
+      "text": "Your instincts to seek safety are strong. You Stride. You must end this movement in a location where you have cover from at least one enemy you can see; you can't use this action if that isn't possible. You can Climb, Fly, or Swim instead of Striding if you have the corresponding movement type.",
+      "grantedActions": [{"id": "corra", "cost": "free", "triggerEvent": "initiative", "move": {"strides": 1, "anyMode": true}}]
+    },
+    "asas_fortes": {
+      "name": "Strong of Wing",
+      "prereq": "Take Flight",
+      "prereqs": {"feat": "alcar_voo"},
+      "text": "You can fly farther. The fly Speed granted by Take Flight increases to 25 feet.",
+      "grants": [{"type": "actionMod", "action": "alcar_voo", "set": {"speed": 7.5}}]
+    },
+    "selva_urbana": {
+      "name": "Urban Jungle",
+      "prereq": "Fascinated by Society; expert in Society or Survival",
+      "prereqs": {"all": [{"feat": "fascinio_pela_sociedade"}, {"any": [{"skill": "society", "rank": 2}, {"skill": "survival", "rank": 2}]}]},
+      "text": "Cities are just a new kind of wilderness, and you've adapted to move through them as easily as your old habitat. While in an urban area, you can move at full Speed while you Track, and you can use Society or Survival (your choice) to Track.",
+      "grants": [{"type": "trackWith", "skills": ["society", "survival"], "where": "urban", "fullSpeed": true}]
+    },
+    "passada_selvagem": {
+      "name": "Wild Stride",
+      "requirements": "You have a free hand.",
+      "text": "You can move quickly using your preferred forms of locomotion. You Stride twice. You gain a +5-foot circumstance bonus to your Speed during these Strides, or a +10-foot circumstance bonus if you have two hands free.",
+      "grantedActions": [{"id": "passada_selvagem", "cost": 2, "requiresFreeHands": 1, "move": {"strides": 2, "bonus": 1.5, "bonusTwoHands": 3}}]
+    },
+    "voo_pleno": {
+      "name": "Full Flight",
+      "prereq": "Strong of Wing",
+      "prereqs": {"feat": "asas_fortes"},
+      "text": "Your flight is unbound, as natural as it was before you were awakened. You have a fly Speed of 25 feet at all times.",
+      "grants": [{"type": "speed", "mode": "fly", "value": 7.5}]
+    },
+    "invocador_de_animais": {
+      "name": "Animal Summoner",
+      "prereq": "Awakened Magic",
+      "prereqs": {"feat": "magia_desperta"},
+      "text": "Your connection to primal magic deepens. You can cast summon animal as a primal innate spell once per day, heightened to a spell rank equal to half your level rounded up.",
+      "grants": [{"type": "innateSpell", "spell": "summon_animal", "tradition": "primal", "rank": "halfLevel", "uses": 1, "per": "day"}]
+    },
+    "despertar_outros": {
+      "name": "Awaken Others",
+      "prereq": "Master in Nature",
+      "prereqs": {"skill": "nature", "rank": 3},
+      "text": "You can awaken other animals simply through contact and communication. You learn the awaken animal ritual. You use your own nature to supplement the ritual, so its cost is 1/10 the listed value on the Creature Creation Rituals table instead of 1/5. If you critically fail the check, you get a failure instead.",
+      "grants": [{"type": "ritual", "ritual": "awaken_animal", "costFactor": 0.1, "critFailBecomesFail": true}]
+    },
+    "escavador": {
+      "name": "Digger",
+      "prereq": "Climbing Animal or Running Animal heritage",
+      "prereqs": {"any": [{"heritage": "animal_escalador"}, {"heritage": "animal_corredor"}]},
+      "text": "You're used to building shelters and defenses underground. You gain a burrow Speed of 15 feet.",
+      "grants": [{"type": "speed", "mode": "burrow", "value": 4.5}]
+    },
+    "sentidos_agucados": {
+      "name": "Sharpened Senses",
+      "text": "Your senses have become so sharp that you notice changes without thinking. You Seek. If you use one of the senses gained from Natural Senses, you gain a +2 circumstance bonus to the check.",
+      "grantedActions": [{"id": "sentidos_agucados", "cost": "free", "frequency": {"times": 1, "per": "round"}, "roll": {"save": "perception"}}],
+      "situational": [{"id": "sentidos_agucados", "to": ["checks"], "skills": ["perception"], "bonus": 2, "type": "circumstance", "condition": {"en": "Seeking with a sense from Natural Senses (Sharpened Senses)", "pt": "Procurando com um sentido de Sentidos Naturais (Sentidos Aguçados)"}}]
+    },
+    "passada_desperta": {
+      "name": "Awakened Stride",
+      "prereq": "Wild Stride",
+      "prereqs": {"feat": "passada_selvagem"},
+      "text": "You combine your instincts and intellect to move so fast you're a blur. When you use Wild Stride, you can Stride three times, and you're concealed during the movement.",
+      "grants": [{"type": "actionMod", "action": "passada_selvagem", "set": {"strides": 3, "concealed": true}}]
+    },
+    "forma_aterradora": {
+      "name": "Fearsome Form",
+      "text": "A terrifying illusion surrounds you, calling up the dread of the most dangerous animals. You can cast mask of terror as a primal innate spell once per day. You can target only yourself, and your appearance is always a monstrous version of yourself.",
+      "grants": [{"type": "innateSpell", "spell": "mask_of_terror", "tradition": "primal", "uses": 1, "per": "day", "restriction": {"en": "Only yourself; always a monstrous version of you.", "pt": "Só em si mesmo; sempre uma versão monstruosa de você."}}]
+    },
+    "sentidos_verdadeiros": {
+      "name": "True Senses",
+      "prereq": "Natural Senses",
+      "prereqs": {"feat": "sentidos_naturais"},
+      "text": "Your senses are so sharp they can pierce all illusions. You heighten your senses to gain the effects of a 6th-rank truesight spell for 10 minutes, without magic. Seeing through illusions and polymorph effects applies to any precise sense you have.",
+      "grantedActions": [{"id": "sentidos_verdadeiros", "cost": 2, "frequency": {"times": 1, "per": "day"}, "effects": {"senses": [{"sense": "truesight", "precision": "precise"}]}, "duration": {"en": "10 minutes", "pt": "10 minutos"}}]
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../core/dice.dart';
+import '../rules/ancestry_rules.dart';
 import '../rules/character.dart';
 import '../rules/rules_engine.dart';
 
@@ -59,8 +60,17 @@ class CharacterCombatant extends Combatant {
     return 0;
   }
 
+  /// Resistências das concessões (ancestralidade, herança, talentos): valor
+  /// fixo subtraído do dano do tipo (PF2e). "thunder" do sistema = sônico.
   @override
-  int adjustDamage(int amount, String? type) => amount;
+  int adjustDamage(int amount, String? type) {
+    if (type == null || amount <= 0) return amount;
+    final res = engine.resistancesOf(character);
+    if (res.isEmpty) return amount;
+    final t = type.toLowerCase();
+    final v = res[t] ?? (t == 'thunder' ? res['sonic'] : (t == 'sonic' ? res['thunder'] : null));
+    return v == null ? amount : max(0, amount - v);
+  }
 
   @override
   void takeDamage(int amount) => engine.damage(character, amount);

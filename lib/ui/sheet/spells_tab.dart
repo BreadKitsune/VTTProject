@@ -379,9 +379,12 @@ class _SpellPickerState extends State<_SpellPicker> {
           ),
           const SizedBox(height: 6),
           Expanded(
-            child: ListView(children: [
-              for (final sp in list)
-                ListTile(
+            // Lista preguiçosa: só monta os itens visíveis.
+            child: ListView.builder(
+              itemCount: list.length,
+              itemBuilder: (context, i) {
+                final sp = list[i];
+                return ListTile(
                   dense: true,
                   title: Text(s.pick(sp['name'])),
                   subtitle: Text(
@@ -393,8 +396,9 @@ class _SpellPickerState extends State<_SpellPicker> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   onTap: () => Navigator.pop(context, sp),
-                ),
-            ]),
+                );
+              },
+            ),
           ),
         ]),
       ),

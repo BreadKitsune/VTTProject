@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../combat/ability_actions.dart';
 import '../../combat/feature_effects.dart';
 import '../../games/translations.dart';
+import '../../rules/ancestry_rules.dart';
 import '../../core/l10n.dart';
 import '../theme.dart';
 import '../widgets/cost_icons.dart';
 import '../widgets/hub_widgets.dart';
+import 'ancestry_panel.dart';
 import 'character_sheet.dart';
 import 'proficiency_view.dart';
 
@@ -22,7 +24,14 @@ class ClassFeaturesTab extends StatelessWidget {
     final e = sheet.engine;
     final c = sheet.character;
     final entries = e.classEntries(c);
-    final traits = ((e.ancestryOf(c)?['traits'] as List?) ?? const []).whereType<Map>().toList();
+    final structured = e.isStructuredAncestry(e.ancestryOf(c));
+    final traits = structured
+        ? e.ancestryAbilities(c)
+        : ((e.ancestryOf(c)?['traits'] as List?) ?? const []).whereType<Map>().toList();
+    void featsChanged() {
+      e.syncGrants(c, itemName: (b) => s.pick(b['name']));
+      sheet.onChanged();
+    }
 
     return ListView(padding: const EdgeInsets.all(16), children: [
       if (entries.isEmpty)
@@ -33,6 +42,36 @@ class ClassFeaturesTab extends StatelessWidget {
           padding: const EdgeInsets.only(top: 4),
           child: Text(s.t('class.multiclassHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
         ),
+      // Ancestralidade estruturada: escolhas (tamanho, variante, ataque
+      // natural, sentidos...) e o resumo do que ela concede.
+      if (structured) ...[
+        SectionTitle(s.t('anc.title')),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              AncestrySummary(engine: e, character: c),
+              const SizedBox(height: 8),
+              AncestryChoicesEditor(engine: e, character: c, onChanged: sheet.onChanged),
+              if (sheet.isDm)
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(s.t('anc.unlockRare'), style: const TextStyle(fontSize: 12)),
+                  value: c.choices['gm:rarity']?.contains('open') ?? false,
+                  onChanged: (v) {
+                    if (v) {
+                      c.choices['gm:rarity'] = ['open'];
+                    } else {
+                      c.choices.remove('gm:rarity');
+                    }
+                    sheet.onChanged();
+                  },
+                ),
+            ]),
+          ),
+        ),
+      ],
       // Traços da ancestralidade: ficam na ficha para consulta; os que
       // concedem ação também aparecem na hotbar.
       if (traits.isNotEmpty) ...[
@@ -50,6 +89,7 @@ class ClassFeaturesTab extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: Text(s.pick(t['text'] ?? t['description']), style: const TextStyle(fontSize: 13, height: 1.4)),
                   ),
+                  AncestryRecordInfo(record: Map<String, dynamic>.from(t)),
                   AbilityExtras(ability: Map<String, dynamic>.from(t)),
                 ],
               ),
@@ -58,7 +98,7 @@ class ClassFeaturesTab extends StatelessWidget {
       ],
       if (c.feats.isNotEmpty) ...[
         SectionTitle(s.t('lvl.chosenFeats')),
-        for (final f in c.feats)
+        for (final (raw, f) in [for (final x in c.feats) (x, e.featWithDef(x))])
           Card(
             child: ExpansionTile(
               dense: true,
@@ -73,16 +113,26 @@ class ClassFeaturesTab extends StatelessWidget {
                 style: const TextStyle(fontSize: 11),
               ),
               children: [
-                if ('${f['summary'] ?? ''}'.isNotEmpty)
+                if ('${f['text'] ?? f['summary'] ?? ''}'.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: Align(alignment: Alignment.centerLeft, child: Text('${f['summary']}')),
+                    child: Align(alignment: Alignment.centerLeft, child: Text(s.pick(f['text'] ?? f['summary']))),
                   ),
+                if (f['params'] != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('${s.t('lvl.params')}: ${s.pick(f['params'])}', style: const TextStyle(fontSize: 12, color: HubColors.gold)),
+                    ),
+                  ),
+                AncestryRecordInfo(record: f),
+                if (f['kind'] != null) AbilityExtras(ability: f),
                 if (sheet.isDm)
                   TextButton.icon(
                     onPressed: () {
-                      c.feats.remove(f);
-                      sheet.onChanged();
+                      c.feats.remove(raw);
+                      featsChanged();
                     },
                     icon: const Icon(Icons.delete_outline, size: 18),
                     label: Text(s.t('saves.delete')),
@@ -190,6 +240,7 @@ class _ClassCard extends StatelessWidget {
             ),
           ]),
           ClassProficiencies(engine: e, cls: cls),
+          ClassTables(cls: cls),
           if (subs.isNotEmpty) ...[
             const SizedBox(height: 8),
             Tooltip(

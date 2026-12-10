@@ -16,6 +16,7 @@ import '../../core/dice.dart';
 import '../../core/l10n.dart';
 import '../../core/settings.dart';
 import '../../rules/character.dart';
+import '../../rules/ancestry_rules.dart';
 import '../../rules/rules_engine.dart';
 import '../../games/bestiary.dart';
 import '../../table/table_map.dart';
@@ -99,7 +100,12 @@ class _TableViewState extends State<TableView> {
   // Arrasto de token.
   String? _dragToken;
   Point<int>? _dragStart;
-  Offset? _dragPos;
+  /// Posição do token arrastado: muda a cada movimento do ponteiro e só o
+  /// token e a régua escutam (a mesa não é reconstruída a cada quadro).
+  final ValueNotifier<Offset?> _dragPosN = ValueNotifier<Offset?>(null);
+  static final ValueNotifier<Offset?> _noDrag = ValueNotifier<Offset?>(null);
+  Offset? get _dragPos => _dragPosN.value;
+  set _dragPos(Offset? v) => _dragPosN.value = v;
 
   // Centralização: ao abrir a campanha e quando o mapa muda.
   String? _centeredFor;
@@ -199,6 +205,7 @@ class _TableViewState extends State<TableView> {
 
   @override
   void dispose() {
+    _dragPosN.dispose();
     HardwareKeyboard.instance.removeHandler(_onKey);
     _transform.removeListener(_onViewMoved);
     _pathTimer?.cancel();
@@ -1101,6 +1108,15 @@ class _TableViewState extends State<TableView> {
     ctl.beforeTurn?.call();
     final ending = ((_combat['current'] as int?) ?? 0).clamp(0, order.length - 1);
     _endSurprise(order[ending] as Map);
+    // Fim do turno: condições que caem sozinhas e efeitos "até o fim do
+    // turno" (os do próprio turno de quem acabou e os de reação de todos).
+    final endingToken = map.tokens.where((t) => t.id == (order[ending] as Map)['tokenId']).firstOrNull;
+    final endingChar = endingToken == null ? null : _characterOf(endingToken);
+    if (endingChar != null) widget.engine.endTurn(endingChar);
+    for (final t in map.tokens) {
+      final ch = _characterOf(t);
+      if (ch != null) widget.engine.expireEffects(ch, 'endOfTurn');
+    }
     var cur = ((_combat['current'] as int?) ?? 0) + 1;
     if (cur >= order.length) {
       cur = 0;
@@ -1144,7 +1160,11 @@ class _TableViewState extends State<TableView> {
     if (c != null) {
       c.actionsUsed.clear(); // começa o turno com todas as ações
       // Benefícios "até o seu próximo turno" acabam agora.
-      c.activeEffects.removeWhere((fx) => fx['until'] == 'nextTurn');
+      widget.engine.expireEffects(c, 'nextTurn');
+      // "Até o fim do seu próximo turno": passa a acabar no fim deste.
+      for (final fx in c.activeEffects) {
+        if (fx['until'] == 'nextTurnEnd') fx['until'] = 'ownTurnEnd';
+      }
       // Movimento do turno: na 5e já vem o deslocamento inteiro; no PF2e/SF2e
       // andar é uma ação (Caminhar), que dá o deslocamento ao ser usada.
       c.actionsUsed['moveLeft'] = widget.engine.runeModel ? 0 : (_modeSquares(t) ?? 0);
@@ -1299,6 +1319,10 @@ class _TableViewState extends State<TableView> {
   /// Visão no escuro ou visão na penumbra (low-light).
   bool _nightVision(MapToken v) {
     if (v.darkvision > 0) return true;
+    final ch = _characterOf(v);
+    if (ch != null && widget.engine.sensesOf(ch).any((x) => const {'darkvision', 'greater_darkvision', 'low_light_vision'}.contains(x['sense']))) {
+      return true;
+    }
     final senses = '${v.creature?['senses'] ?? ''}'.toLowerCase();
     return RegExp(r'darkvision|low-light|visão no escuro|penumbra').hasMatch(senses);
   }
@@ -2013,6 +2037,7 @@ class _TableViewState extends State<TableView> {
 
   @override
   Widget build(BuildContext context) {
+    _rulerCache = null;
     final s = context.strings;
     final m = map;
     final light = _lightNow();
@@ -2197,7 +2222,8 @@ class _TableViewState extends State<TableView> {
                               // Prévia da área: chance de cada alvo dentro dela.
                               for (final t in areaHits) _chanceLabel(t),
                               ..._floats(m),
-                              if (_dragToken != null && _dragStart != null && _dragPos != null) _ruler(m),
+                              if (_dragToken != null && _dragStart != null)
+                                ValueListenableBuilder<Offset?>(valueListenable: _dragPosN, builder: (_, p, _) => p == null ? const SizedBox.shrink() : _ruler(m)),
                               ..._pingMarkers(m),
                               if (_rulerFrom != null && _rulerTo != null && _rulerOn) _measure(m),
                               if (_boxA != null && _boxB != null)
@@ -2527,20 +2553,25 @@ class _TableViewState extends State<TableView> {
 
     // Centro do token: no meio das casas que ele ocupa.
     final home = (map.center(t.x, t.y) + map.center(t.x + f - 1, t.y + f - 1)) / 2;
-    final pos = (dragging && _dragPos != null ? _dragPos! : home) - Offset(box / 2, box / 2);
+    Widget at(Offset center, Widget child) {
+      final pos = center - Offset(box / 2, box / 2);
+      return AnimatedPositioned(
+        duration: dragging ? Duration.zero : const Duration(milliseconds: 420),
+        curve: Curves.easeInOutCubic,
+        left: pos.dx,
+        top: pos.dy,
+        width: box,
+        height: box,
+        child: child,
+      );
+    }
 
     // Movimento fluido (patrulha, clique ou arrasto confirmado); durante o
     // arrasto o token segue o dedo/mouse sem atraso.
-    return AnimatedPositioned(
-      duration: dragging ? Duration.zero : const Duration(milliseconds: 420),
-      curve: Curves.easeInOutCubic,
-      left: pos.dx,
-      top: pos.dy,
-      width: box,
-      height: box,
-      // Camada própria por token: arrastar um token (ou mudar outro) não
-      // redesenha os outros, que reaproveitam a imagem já pronta.
-      child: RepaintBoundary(
+    //
+    // Camada própria por token: arrastar um token (ou mudar outro) não
+    // redesenha os outros, que reaproveitam a imagem já pronta.
+    final body = RepaintBoundary(
         child: IgnorePointer(
         ignoring: ctl.editMode,
         child: Opacity(
@@ -2561,7 +2592,7 @@ class _TableViewState extends State<TableView> {
                     });
                   }
                 : null,
-            onPanUpdate: movable ? (d) => setState(() => _dragPos = (_dragPos ?? Offset.zero) + d.delta) : null,
+            onPanUpdate: movable ? (d) => _dragPos = (_dragPos ?? Offset.zero) + d.delta : null,
             onPanEnd: movable
                 ? (_) {
                     // Casa de referência (canto superior esquerdo) para tokens grandes.
@@ -2683,13 +2714,31 @@ class _TableViewState extends State<TableView> {
         ),
       ),
       ),
-      ),
+      );
+    // Arrasto: só a posição deste token acompanha o ponteiro (sem reconstruir
+    // a mesa). A mesma estrutura para todos, para o gesto não se perder.
+    return ValueListenableBuilder<Offset?>(
+      valueListenable: dragging ? _dragPosN : _noDrag,
+      child: body,
+      builder: (_, p, child) => at(dragging ? (p ?? home) : home, child!),
     );
   }
 
+  // Régua do arrasto: o caminho (custo, bloqueio) só é recalculado quando
+  // o ponteiro muda de casa, não a cada movimento.
+  (Point<int>, Widget)? _rulerCache;
+
   Widget _ruler(TableMap m) {
-    final start = _dragStart!;
     final cell = _cellAt(_dragPos!);
+    final cached = _rulerCache;
+    if (cached != null && cached.$1 == cell) return cached.$2;
+    final w = _rulerAt(m, cell);
+    _rulerCache = (cell, w);
+    return w;
+  }
+
+  Widget _rulerAt(TableMap m, Point<int> cell) {
+    final start = _dragStart!;
     final t = m.tokens.firstWhere((t) => t.id == _dragToken);
     final ghost = _translucent(t);
     final cheat = widget.isDm && ctl.cheats;

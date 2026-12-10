@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../games/game_system.dart';
 import '../combat/ability_actions.dart';
+import 'ancestry_rules.dart';
 import 'character.dart';
 import 'formula.dart';
 
@@ -143,8 +144,10 @@ class RulesEngine {
 
   Map<String, dynamic>? classOf(Character c) =>
       classes.where((k) => k['id'] == c.classId).firstOrNull;
-  Map<String, dynamic>? ancestryOf(Character c) =>
-      ancestries.where((k) => k['id'] == c.ancestryId).firstOrNull;
+  /// Ancestralidade da ficha (pelo ID ou por um ID antigo em `aliases`).
+  Map<String, dynamic>? ancestryOf(Character c) => c.ancestryId == null
+      ? null
+      : ancestries.where((k) => k['id'] == c.ancestryId || ((k['aliases'] as List?) ?? const []).contains(c.ancestryId)).firstOrNull;
 
   Map<String, dynamic>? conditionDef(String id) =>
       system.conditions.where((k) => k['id'] == id).firstOrNull;
@@ -254,6 +257,17 @@ class RulesEngine {
 
     fields('class', classes, classOf(c), 'classDefaults');
     fields('ancestry', ancestries, ancestryOf(c), 'ancestryDefaults');
+    // Ancestralidades estruturadas: PV pelo tamanho, deslocamento pela
+    // herança, PV extras e penalidade de armadura das concessões.
+    final anc = ancestryOf(c);
+    if (isStructuredAncestry(anc)) {
+      final hp = ancestryHpFromChoice(c);
+      if (hp != null) v['ancestry.hp'] = hp;
+      final land = speedsOf(c)['land'];
+      if (land != null || anc?['speedFromHeritage'] == true) v['ancestry.speed'] = land ?? 0;
+      v['hpBonus'] = (v['hpBonus'] ?? 0) + grantedHp(c);
+      if (ignoresArmorSpeedPenalty(c)) v['armor.speedPenalty'] = 0;
+    }
     // Salvaguardas e testes extras viram variáveis (ex.: "perception").
     for (final s in [...saves, ...otherChecks]) {
       final id = s['id'] as String;
@@ -501,6 +515,28 @@ class RulesEngine {
         existing.value = value.clamp(1, maxValue(def));
       }
     }
+  }
+
+  /// Fim do turno da ficha: condições que caem sozinhas (Amedrontado, com
+  /// `endOfTurnDecrease` no JSON; concessões como Bravura Anã aumentam a
+  /// queda) e efeitos "até o fim do seu turno".
+  void endTurn(Character c) {
+    for (final cond in [...c.conditions]) {
+      final d = conditionDef(cond.id)?['endOfTurnDecrease'];
+      if (d is num) setConditionValue(c, cond.id, cond.value - max(d.toInt(), conditionDecay(c, cond.id)));
+    }
+    expireEffects(c, 'ownTurnEnd');
+  }
+
+  /// Remove os efeitos com `until` == [until] (e a condição que eles
+  /// aplicaram, ex.: Petrificado da Muralha de Pedra).
+  void expireEffects(Character c, String until) {
+    final gone = c.activeEffects.where((fx) => fx['until'] == until).toList();
+    for (final fx in gone) {
+      final cond = fx['condition'];
+      if (cond is String) c.conditions.removeWhere((x) => x.id == cond);
+    }
+    c.activeEffects.removeWhere(gone.contains);
   }
 
   // ---------- Progressão ----------
@@ -805,19 +841,27 @@ class RulesEngine {
       }
     }
     for (final f in c.feats) {
-      add(f, 'feat');
+      add(featWithDef(f), 'feat');
     }
-    for (final t in ((ancestryOf(c)?['traits'] as List?) ?? const []).whereType<Map>()) {
-      add(Map<String, dynamic>.from(t), 'ancestry');
+    // Traços da ancestralidade e habilidades da herança/variante/talentos.
+    final anc = ancestryOf(c);
+    if (isStructuredAncestry(anc)) {
+      for (final a in ancestryAbilities(c)) {
+        add(a, 'ancestry');
+      }
+    } else {
+      for (final t in ((anc?['traits'] as List?) ?? const []).whereType<Map>()) {
+        add(Map<String, dynamic>.from(t), 'ancestry');
+      }
     }
     return out;
   }
 
   /// Ações que as habilidades da ficha concedem (o que vai para a hotbar).
-  List<GrantedAction> actionsOf(Character c) => withoutReplaced([
+  List<GrantedAction> actionsOf(Character c) => withoutReplaced(modifiedActions(this, c, [
         for (final (f, source) in abilitiesOf(c))
           for (final a in grantedActionsOf(f)) GrantedAction(f, a, source: source),
-      ]);
+      ]));
 
   /// CD de uma ação: número fixo (`dc`), 'spell' (CD de magia) ou
   /// {"attribute": "con"} (5e: 8 + proficiência + atributo; Paizo: 10 +
@@ -935,6 +979,12 @@ class RulesEngine {
   }
 
   int? spellDc(Character c) => _spellFormula(c, 'dc');
+
+  /// A ficha não pode usar a magia (traço proibido por uma concessão).
+  bool spellForbidden(Character c, Map<String, dynamic> sp) {
+    final banned = forbiddenTraits(c);
+    return banned.isNotEmpty && ((sp['traits'] as List?) ?? const []).any((t) => banned.contains('$t'.toLowerCase()));
+  }
   int? spellAttack(Character c) => _spellFormula(c, 'attack');
 
   int? _spellFormula(Character c, String key) {
@@ -952,7 +1002,7 @@ class RulesEngine {
   List<Map<String, dynamic>> spellsAvailable(Character c) {
     final lists = casterClasses(c).map((x) => '${(x.$1['spellcasting'] as Map)['list']}').toSet();
     // Magias de foco ficam à parte (gastam pontos de foco, não espaços).
-    final normal = allSpells.where((s) => s['focus'] != true).toList();
+    final normal = allSpells.where((s) => s['focus'] != true && !spellForbidden(c, s)).toList();
     if (lists.isEmpty) return normal;
     return normal.where((s) {
       if (lists.contains('any')) return true;
@@ -1056,7 +1106,9 @@ class RulesEngine {
       .whereType<Map>()
       .map((e) => Map<String, dynamic>.from(e))
       .toList();
-  Map<String, dynamic>? weaponBase(Object? id) =>
+  Map<String, dynamic>? weaponBase(Object? id) => _systemWeapon(id) ?? naturalAttackBase(id);
+
+  Map<String, dynamic>? _systemWeapon(Object? id) =>
       id == null ? null : weaponBases.where((w) => w['id'] == id).firstOrNull;
 
   Map<String, dynamic> get magicCfg => system.mapOf('magicItems');
@@ -1203,7 +1255,17 @@ class RulesEngine {
   /// dano, a não ser que seja negativo).
   Attack attack(Character c, Map<String, dynamic> item, {int strike = 0, bool offHand = false}) {
     final base = weaponBase(item['baseId'])!;
-    final traits = weaponTraits(item);
+    var traits = weaponTraits(item);
+    // Efeitos em uso no ataque desarmado (ex.: Punho Flamejante).
+    final unarmedFx = [
+      if (base['category'] == 'unarmed')
+        for (final fx in c.activeEffects)
+          if (fx['pending'] != true && (fx['effects'] as Map?)?['unarmedExtra'] is Map) (fx['effects'] as Map)['unarmedExtra'] as Map,
+    ];
+    for (final u in unarmedFx) {
+      final drop = ((u['removeTraits'] as List?) ?? const []).toSet();
+      traits = traits.where((t) => !drop.contains(t)).toList();
+    }
     final ranged = base['ranged'] == true;
     final finesse = traits.contains(weaponsCfg['finesseTrait'] ?? 'finesse');
     final str = modifier(c, 'str'), dex = modifier(c, 'dex');
@@ -1246,7 +1308,12 @@ class RulesEngine {
         if (b is num) dmgMod += b;
       }
     }
-    final extra = ((item['extraDamage'] as List?) ?? const []).whereType<Map>().toList();
+    final weaponDice = int.tryParse(RegExp(r'^(\d+)d').firstMatch(dice)?[1] ?? '') ?? 1;
+    final extra = [
+      ...((item['extraDamage'] as List?) ?? const []).whereType<Map>(),
+      for (final u in unarmedFx)
+        {'dice': '${u['amount'] == 'weaponDice' ? weaponDice : (u['amount'] ?? 1)}', 'type': u['type']},
+    ];
     final expr = [
       dmgMod == 0 ? dice : (dmgMod > 0 ? '$dice+$dmgMod' : '$dice$dmgMod'),
       for (final x in extra) '${x['dice']}',
@@ -1267,9 +1334,12 @@ class RulesEngine {
   /// proficiência da classe (5e).
   int _weaponProf(Character c, Map<String, dynamic> base) {
     if (!runeModel) return weaponProficient(c, base) ? profBonus(c) : 0;
-    final key = '${base['category']}Rank';
+    // Familiaridade muda a categoria só para a proficiência; treinamento
+    // específico (ex.: Pistola de Clã) vale se for maior.
+    final key = '${proficiencyCategory(c, base)}Rank';
     final def = inputs.where((i) => i['id'] == key).firstOrNull;
-    return profFor(c, (c.inputs[key] ?? def?['default'] ?? 0).toInt());
+    final rank = (c.inputs[key] ?? def?['default'] ?? 0).toInt();
+    return profFor(c, max(rank, weaponTrainingRank(c, base)));
   }
 
   /// Arremessar um item da mochila: ataque a distância com Força (+
@@ -1375,6 +1445,8 @@ class RulesEngine {
   /// Consumível (cura, munição, comida, poção...): não vai para espaços de equipamento.
   bool isConsumable(Map<String, dynamic> item) {
     if (item['kind'] == 'consumable' || item['use'] is Map && item['use']['treatWounds'] != true) return true;
+    // Catálogos do Foundry: o traço consumable vale mesmo em arma (granada).
+    if (item['consumable'] == true || ((item['traitIds'] as List?) ?? const []).contains('consumable')) return true;
     final tags = itemTags(item);
     return tags.any((t) => const {'consumable', 'potion', 'ammo', 'food', 'scroll'}.contains(t));
   }
@@ -1675,10 +1747,14 @@ class RulesEngine {
     return roll >= 10 ? 'death.success' : (roll == 1 ? 'death.nat1' : 'death.failure');
   }
 
+  /// CD do teste de recuperação: 10 + Morrendo (ou menos, com concessões
+  /// como Robustez da Montanha).
+  int recoveryDc(Character c) => recoveryDcBase(c) + conditionValue(c, 'dying');
+
   /// Paizo: teste de recuperação (CD 10 + Morrendo) com o d20 [roll].
   String recoveryCheck(Character c, int roll) {
     final dying = conditionValue(c, 'dying');
-    final dc = 10 + dying;
+    final dc = recoveryDc(c);
     var degree = roll >= dc + 10 ? 3 : (roll >= dc ? 2 : (roll <= dc - 10 ? 0 : 1));
     if (roll == 20) degree = (degree + 1).clamp(0, 3);
     if (roll == 1) degree = (degree - 1).clamp(0, 3);

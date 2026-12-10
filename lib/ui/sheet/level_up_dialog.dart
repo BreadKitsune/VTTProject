@@ -5,11 +5,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../games/translations.dart';
 import '../../core/l10n.dart';
+import '../../rules/ancestry_rules.dart';
+import '../../rules/catalog_build.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
 import '../widgets/cost_icons.dart';
 import '../widgets/hub_widgets.dart';
+import 'ancestry_panel.dart' show AncestryRecordInfo;
 import 'character_sheet.dart' show signed;
 
 /// Lista de talentos de um sistema (`games/<id>/_feats.json`), carregada sob demanda.
@@ -47,18 +50,21 @@ class LevelUpChoices {
 /// Assistente de subir de nível: mostra as habilidades de classe do novo
 /// nível, as escolhas (subclasse como estilo de luta), os talentos (com busca)
 /// e os aumentos de atributo com + e -. Devolve null se cancelar.
-Future<LevelUpChoices?> showLevelUpDialog(BuildContext context, {required RulesEngine engine, required Character character}) {
+/// [allowRestricted]: mestre (vê conteúdo incomum/raro sem liberação).
+Future<LevelUpChoices?> showLevelUpDialog(BuildContext context,
+    {required RulesEngine engine, required Character character, bool allowRestricted = true}) {
   return showDialog<LevelUpChoices>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => _LevelUpDialog(engine: engine, character: character),
+    builder: (_) => _LevelUpDialog(engine: engine, character: character, allowRestricted: allowRestricted),
   );
 }
 
 class _LevelUpDialog extends StatefulWidget {
-  const _LevelUpDialog({required this.engine, required this.character});
+  const _LevelUpDialog({required this.engine, required this.character, required this.allowRestricted});
   final RulesEngine engine;
   final Character character;
+  final bool allowRestricted;
 
   @override
   State<_LevelUpDialog> createState() => _LevelUpDialogState();
@@ -103,9 +109,15 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
   }
 
   /// Tipos de talento ganhos neste nível (Paizo).
+  /// Catálogos (SF2e): os níveis vêm da classe (Mystic e Technomancer têm
+  /// talento de classe só a partir do 2º nível, por exemplo).
   List<String> get _featTypes => [
         for (final f in ((_cfg['feats'] as List?) ?? const []).whereType<Map>())
-          if (((f['levels'] as List?) ?? const []).contains(_newLevel)) '${f['type']}',
+          if ((e.usesCatalogBuild && e.featLevelsFor(c, '${f['type']}').isNotEmpty
+                  ? e.featLevelsFor(c, '${f['type']}')
+                  : ((f['levels'] as List?) ?? const []))
+              .contains(_newLevel))
+            '${f['type']}',
       ];
 
   /// Aumentos de atributo neste nível: (quantidade, máximo por atributo).
@@ -436,7 +448,7 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
         leading: const Icon(Icons.stars, color: HubColors.gold),
         title: Text(chosen == null ? s.t('lvl.feat.$type') : s.featName(chosen)),
         subtitle: Text(
-          chosen == null ? s.t('lvl.pickFeat') : '${s.t('lvl.feat.$type')} · ${chosen['summary'] ?? ''}',
+          chosen == null ? s.t('lvl.pickFeat') : '${s.t('lvl.feat.$type')} · ${s.pick(chosen['summary'] ?? '')}',
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 12),
@@ -445,7 +457,8 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
             ? const Icon(Icons.search)
             : IconButton(icon: const Icon(Icons.close), onPressed: () => onPick(null)),
         onTap: () async {
-          final f = await showFeatPicker(context, engine: e, character: c, type: type, level: _newLevel);
+          final f = await showFeatPicker(context,
+              engine: e, character: c, type: type, level: _newLevel, allowRestricted: widget.allowRestricted);
           if (f != null) onPick(f);
         },
       ),
@@ -495,7 +508,11 @@ void applyLevelUpChoices(RulesEngine e, Character c, LevelUpChoices ch) {
     entry?['subclassId'] = ch.subclassId;
   }
   final partialAbove = ((e.system.mapOf('levelUp')['attributeBoosts'] as Map?)?['partialAbove'] as num?) ?? 4;
-  for (final entry in ch.attributeDelta.entries) {
+  if (e.usesCatalogBuild && ch.attributeDelta.values.any((v) => v > 0)) {
+    // Catálogos: quatro aumentos distintos, o parcial fica registrado no rascunho.
+    e.applyLevelBoosts(c, c.level, [for (final x in ch.attributeDelta.entries) if (x.value > 0) x.key]);
+  }
+  for (final entry in e.usesCatalogBuild ? const <MapEntry<String, int>>[] : ch.attributeDelta.entries) {
     if (entry.value <= 0) continue;
     if (e.runeModel) {
       // Paizo: acima de +4 cada aumento vale meio (dois aumentos = +1).
@@ -520,23 +537,34 @@ void applyLevelUpChoices(RulesEngine e, Character c, LevelUpChoices ch) {
   for (final id in ch.spells) {
     if (!c.spells.any((k) => k['id'] == id)) c.spells.add({'id': id, 'prepared': false});
   }
+  // Concessões únicas dos talentos novos (perícias, itens).
+  e.syncGrants(c);
 }
 
 /// Pop-up de busca de talentos. [type]: class, skill, general, ancestry ou any.
+/// Talentos de ancestralidades estruturadas vêm dos dados delas, com os
+/// pré-requisitos checados; incomum/raro só com [allowRestricted] (mestre)
+/// ou com a liberação do mestre na ficha.
 Future<Map<String, dynamic>?> showFeatPicker(BuildContext context,
-    {required RulesEngine engine, required Character character, required String type, required int level}) {
+    {required RulesEngine engine,
+    required Character character,
+    required String type,
+    required int level,
+    bool allowRestricted = true}) {
   return showDialog<Map<String, dynamic>>(
     context: context,
-    builder: (_) => _FeatPicker(engine: engine, character: character, type: type, level: level),
+    builder: (_) => _FeatPicker(engine: engine, character: character, type: type, level: level, allowRestricted: allowRestricted),
   );
 }
 
 class _FeatPicker extends StatefulWidget {
-  const _FeatPicker({required this.engine, required this.character, required this.type, required this.level});
+  const _FeatPicker(
+      {required this.engine, required this.character, required this.type, required this.level, required this.allowRestricted});
   final RulesEngine engine;
   final Character character;
   final String type;
   final int level;
+  final bool allowRestricted;
 
   @override
   State<_FeatPicker> createState() => _FeatPickerState();
@@ -551,15 +579,44 @@ class _FeatPickerState extends State<_FeatPicker> {
   void initState() {
     super.initState();
     FeatCatalog.load(widget.engine.system.id).then((l) {
-      if (mounted) setState(() => _all = l);
+      if (!mounted) return;
+      // Talentos estruturados (planilhas e catálogos) têm prioridade; a
+      // lista geral não repete o mesmo ID.
+      final e = widget.engine;
+      // Catálogos: todos os talentos estruturados (ancestralidade, classe,
+      // perícia, gerais) vêm primeiro; a lista geral não repete ID nem nome.
+      final structured = [...e.ancestryFeatDefs, if (e.usesCatalogBuild) ...e.system.listOf('catalogFeats').where((f) => ((f['ancestryIds'] as List?) ?? const []).isEmpty && f['heritageIds'] == null)];
+      final ids = {for (final f in structured) f['id']};
+      final names = {for (final f in structured) originalText(f['name']).toLowerCase()};
+      setState(() => _all = [...structured, ...l.where((f) => !ids.contains(f['id']) && !names.contains(originalText(f['name']).toLowerCase()))]);
     });
   }
 
   bool _matchesType(Map<String, dynamic> f) {
-    if (_anyType || widget.type == 'any') return true;
-    final traits = ((f['traits'] as List?) ?? const []).map((t) => '$t').toList();
     final e = widget.engine;
     final c = widget.character;
+    // Habilidades de classe/ancestralidade do catálogo não são talentos escolhíveis.
+    if (const {'classfeature', 'ancestryfeature', 'bonus'}.contains(f['category'])) return false;
+    // Talento de outra ancestralidade estruturada: só com "todos os tipos".
+    if (f['ancestryId'] != null && !e.featFitsAncestry(c, f)) return _anyType;
+    if (_anyType || widget.type == 'any') return true;
+    // Catálogos: talento de classe/ancestralidade só dos registros estruturados.
+    if (e.usesCatalogBuild && (widget.type == 'class' || widget.type == 'ancestry') && !e.isStructuredFeat(f)) return false;
+    // Catálogo: a categoria e as classes vêm do próprio registro.
+    if (f['catalog'] == true && f['category'] != null) {
+      final cat = '${f['category']}';
+      if (widget.type == 'class') {
+        final ids = (f['classIds'] as List?) ?? const [];
+        return cat == 'class' && (ids.isEmpty || e.classEntries(c).any((x) => ids.contains(x['classId'])) || ids.contains(c.classId));
+      }
+      // Um talento pode valer em mais de uma categoria (perícia e geral) sem
+      // virar duas entradas; sem a lista, talento de perícia com o traço
+      // General também serve no espaço de talento geral.
+      final traits = ((f['traits'] as List?) ?? const []).map((t) => '$t');
+      final cats = (f['categories'] as List?) ?? [cat, if (cat == 'skill' && traits.contains('General')) 'general'];
+      return cats.contains(widget.type);
+    }
+    final traits = ((f['traits'] as List?) ?? const []).map((t) => '$t').toList();
     switch (widget.type) {
       case 'class':
         final names = e.classEntries(c).map((x) => originalText(e.classById(x['classId'])?['name']));
@@ -569,6 +626,7 @@ class _FeatPickerState extends State<_FeatPicker> {
       case 'general':
         return traits.contains('General');
       case 'ancestry':
+        if (f['ancestryId'] != null) return true;
         final anc = originalText(e.ancestries.where((a) => a['id'] == c.ancestryId).firstOrNull?['name']);
         return anc.isNotEmpty ? traits.contains(anc) : ((f['groups'] as List?) ?? const []).contains('Ancestry');
     }
@@ -579,7 +637,10 @@ class _FeatPickerState extends State<_FeatPicker> {
   Widget build(BuildContext context) {
     final s = context.strings;
     final all = _all;
-    final taken = widget.character.feats.map((f) => f['id']).toSet();
+    final e = widget.engine;
+    final c = widget.character;
+    final taken = e.ownedFeatIds(c);
+    final unlocked = widget.allowRestricted || (c.choices['gm:rarity']?.contains('open') ?? false);
     final q = _q.toLowerCase();
     final list = all == null
         ? const <Map<String, dynamic>>[]
@@ -618,10 +679,25 @@ class _FeatPickerState extends State<_FeatPicker> {
                     itemCount: list.length,
                     itemBuilder: (context, i) {
                       final f = list[i];
-                      final has = taken.contains(f['id']);
+                      final structured = e.isStructuredFeat(f);
+                      // Talento padronizado: parâmetros da ancestralidade da ficha.
+                      final params = (f['standardParams'] as Map?)?[e.ancestryOf(c)?['id']];
+                      final has = taken.contains(f['id']) && f['repeatable'] != true;
+                      final check = structured ? e.canTakeFeat(c, f, widget.level) : const PrereqResult(true);
+                      final locked = !unlocked && e.restricted(f);
+                      final blocked = has || !check.ok || locked;
+                      final reason = locked
+                          ? s.t('anc.rareLocked')
+                          : check.outOfScope
+                              ? s.t('anc.outOfScope')
+                              : !check.ok && !has
+                                  ? s.t('anc.prereqFail')
+                                  : check.needsGm
+                                      ? s.t('anc.needsGm')
+                                      : null;
                       return Card(
                         child: ListTile(
-                          enabled: !has,
+                          enabled: !blocked,
                           title: Row(children: [
                             Flexible(child: Text(s.featName(f))),
                             const SizedBox(width: 8),
@@ -632,16 +708,30 @@ class _FeatPickerState extends State<_FeatPicker> {
                               '${s.t('lvl.featLevel', {'n': '${f['level']}'})} · ${((f['traits'] as List?) ?? const []).join(', ')}',
                               style: const TextStyle(fontSize: 11, color: HubColors.gold),
                             ),
-                            if ('${f['prereq'] ?? ''}'.isNotEmpty)
+                            if (structured)
+                              AncestryRecordInfo(record: f, padding: EdgeInsets.zero)
+                            else if ('${f['prereq'] ?? ''}'.isNotEmpty)
                               Text('${s.t('lvl.prereq')}: ${f['prereq']}', style: const TextStyle(fontSize: 11)),
-                            Text('${f['summary'] ?? ''}', style: const TextStyle(fontSize: 12)),
+                            if (params != null)
+                              Text('${s.t('lvl.params')}: ${s.pick(params)}', style: const TextStyle(fontSize: 11, color: HubColors.gold)),
+                            if (reason != null)
+                              Text(reason, style: const TextStyle(fontSize: 11, color: HubColors.ember)),
+                            Text(s.pick(f['summary'] ?? ''), style: const TextStyle(fontSize: 12)),
                           ]),
-                          trailing: has ? const Icon(Icons.check, color: HubColors.textMuted) : null,
-                          onTap: has ? null : () => Navigator.pop(context, {
+                          trailing: has
+                              ? const Icon(Icons.check, color: HubColors.textMuted)
+                              : locked
+                                  ? const Icon(Icons.lock_outline, color: HubColors.textMuted)
+                                  : null,
+                          onTap: blocked ? null : () => Navigator.pop(context, {
                                 'id': f['id'],
+                                if (f['foundryUuid'] != null) 'foundryUuid': f['foundryUuid'],
                                 'name': f['name'],
                                 if (f['namePt'] != null) 'namePt': f['namePt'],
                                 'summary': f['summary'],
+                                if (f['text'] != null && f['foundryUuid'] != null) 'text': f['text'],
+                                if (f['prereq'] != null && f['foundryUuid'] != null) 'prereq': f['prereq'],
+                                'params': ?params,
                                 'traits': f['traits'],
                                 if ('${f['actions'] ?? ''}'.isNotEmpty) 'actions': f['actions'],
                               }),

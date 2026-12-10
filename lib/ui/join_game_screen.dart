@@ -284,8 +284,7 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
       final original = Map<String, dynamic>.from(welcome['system'] as Map);
       final rules = GameTranslations.deepCopy(original);
       final sid = '${rules['id']}';
-      await GameTranslations.localize(sid, 'system', rules);
-      await GameTranslations.localize(sid, 'actions', rules);
+      await GameTranslations.localizeSystem(sid, rules);
       final system = GameSystem.fromJson(rules, source: GameSource.userFolder, origin: 'host:${widget.code}')
         ..original = original;
       setState(() => _step = 3);

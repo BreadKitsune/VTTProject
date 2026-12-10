@@ -50,6 +50,14 @@ class _RulesPanelState extends State<RulesPanel> {
         for (final a in sys.attributes) {'name': a['name'], 'text': a['description']},
       ]));
     }
+    // Ancestralidades dos catálogos com a página de apresentação (SF2e):
+    // texto completo e talentos padronizados, no idioma escolhido.
+    final ancestries = [for (final a in sys.listOf('ancestries')) if (a['journal'] != null) a];
+    if (ancestries.isNotEmpty) {
+      out.add(section('ancestries', 'person', 'rules.ancestries', [
+        for (final a in ancestries) {'name': a['name'], 'text': a['journal'], 'tag': a['rarity'] == 'common' ? null : a['rarity']},
+      ]));
+    }
     if (sys.skills.isNotEmpty) {
       final abbr = {for (final a in sys.attributes) a['id']: a['abbr']};
       out.add(section('skills', 'list', 'campaign.skills', [

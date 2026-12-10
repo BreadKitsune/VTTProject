@@ -13,6 +13,7 @@ import 'package:hub_augusto_vtt/ui/sheet/character_sheet.dart';
 import 'package:hub_augusto_vtt/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'catalog_wizard_driver.dart';
 import 'game_data.dart';
 
 void main() {
@@ -53,30 +54,35 @@ void main() {
 
         await tester.tap(find.text('Novo personagem').last);
         await tester.pump(const Duration(milliseconds: 400));
-        await tester.enterText(
-            find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)).first,
-            'Tora');
-        await tester.pump();
-        // Criação em etapas: avança até o fim (modo manual nos atributos e
-        // loja do dinheiro inicial no PF2e/SF2e).
-        for (var step = 0; step < 10 && find.text('Criar personagem').evaluate().isEmpty; step++) {
-          if (find.text('Manual').evaluate().isNotEmpty) {
-            await tester.ensureVisible(find.text('Manual'));
-            await tester.tap(find.text('Manual'));
-            await tester.pump();
+        if (id == 'pf2e') {
+          // PF2e usa o assistente dos catálogos (antecedente, aumentos, resumo).
+          await driveCatalogWizard(tester, name: 'Tora', ancestry: 'Human', background: 'Acolyte', klass: 'Guerreiro');
+        } else {
+          await tester.enterText(
+              find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)).first,
+              'Tora');
+          await tester.pump();
+          // Criação em etapas: avança até o fim (modo manual nos atributos e
+          // loja do dinheiro inicial no PF2e/SF2e).
+          for (var step = 0; step < 10 && find.text('Criar personagem').evaluate().isEmpty; step++) {
+            if (find.text('Manual').evaluate().isNotEmpty) {
+              await tester.ensureVisible(find.text('Manual'));
+              await tester.tap(find.text('Manual'));
+              await tester.pump();
+            }
+            await tester.tap(find.text('Próximo'));
+            await tester.pump(const Duration(milliseconds: 300));
           }
-          await tester.tap(find.text('Próximo'));
-          await tester.pump(const Duration(milliseconds: 300));
+          if (find.text('Comprar equipamento').evaluate().isNotEmpty) {
+            await tester.ensureVisible(find.text('Comprar equipamento'));
+            await tester.tap(find.text('Comprar equipamento'));
+            await tester.pump(const Duration(milliseconds: 300));
+            await tester.tap(find.text('Concluir compras'));
+            await tester.pump(const Duration(milliseconds: 300));
+          }
+          await tester.tap(find.text('Criar personagem'));
+          await tester.pump(const Duration(milliseconds: 400));
         }
-        if (find.text('Comprar equipamento').evaluate().isNotEmpty) {
-          await tester.ensureVisible(find.text('Comprar equipamento'));
-          await tester.tap(find.text('Comprar equipamento'));
-          await tester.pump(const Duration(milliseconds: 300));
-          await tester.tap(find.text('Concluir compras'));
-          await tester.pump(const Duration(milliseconds: 300));
-        }
-        await tester.tap(find.text('Criar personagem'));
-        await tester.pump(const Duration(milliseconds: 400));
 
         expect(find.text('Tora'), findsWidgets);
         // Personagem novo, com o equipamento inicial, não começa sobrecarregado.
@@ -147,7 +153,12 @@ void main() {
           for (var i = 0; i < 6; i++) {
             await tester.pump(const Duration(milliseconds: 100));
           }
-          expect(find.text('Escolha uma classe no cabeçalho da aba Geral.'), findsOneWidget); // criado sem classe
+          if (id == 'pf2e') {
+            // Criado pelo assistente dos catálogos, já com classe.
+            expect(find.text('Escolha uma classe no cabeçalho da aba Geral.'), findsNothing);
+          } else {
+            expect(find.text('Escolha uma classe no cabeçalho da aba Geral.'), findsOneWidget); // criado sem classe
+          }
           await tester.tap(find.descendant(of: find.byType(TabBar), matching: find.text('Magias')));
           await tester.pump(const Duration(milliseconds: 400));
           expect(tester.takeException(), isNull);

@@ -26,8 +26,11 @@ import '../core/menu_music.dart';
 import '../core/platform.dart';
 import '../core/settings.dart';
 import '../games/bestiary.dart';
+import '../games/feat_refresh.dart';
 import '../games/game_system.dart';
 import '../net/net_session.dart';
+import '../rules/ancestry_rules.dart';
+import '../rules/catalog_build.dart';
 import '../rules/character.dart';
 import '../rules/rules_engine.dart';
 import '../saves/save_repository.dart';
@@ -44,6 +47,8 @@ import 'dice/dice3d.dart';
 import 'bestiary_panel.dart';
 import 'help_panel.dart';
 import 'items/item_compendium.dart';
+import 'items/stash_ui.dart';
+import '../rules/shared_stash.dart';
 import 'music_panel.dart';
 import 'table/maps_list_panel.dart';
 import 'world/world_map.dart';
@@ -62,6 +67,8 @@ import 'widgets/turn_clock.dart' show TurnClock;
 import 'theme.dart';
 import 'widgets/hub_widgets.dart';
 import '../net/client_cache.dart';
+
+part 'campaign_panels.dart';
 
 /// Tela da campanha: fichas automatizadas, modo da mesa, regras do sistema
 /// e rolador de dados, com autosave a cada 5 minutos. A mesa virtual
@@ -102,6 +109,15 @@ class _CampaignScreenState extends State<CampaignScreen> {
   final _diceController = TextEditingController(text: '1d20');
   late final List<Character> _characters;
   String? _selectedId;
+  FeatTextRefresh? _featText;
+
+  /// Ficha lida da campanha ou da rede, com os talentos do catálogo no
+  /// idioma atual (a cópia salva guarda o idioma da escolha).
+  Character _readCharacter(Map<String, dynamic> json) {
+    final character = Character.fromJson(json);
+    _featText?.refresh(character.feats);
+    return character;
+  }
 
   /// NPCs e criaturas customizadas da campanha.
   List<Map<String, dynamic>> get _customCreatures {
@@ -144,8 +160,27 @@ class _CampaignScreenState extends State<CampaignScreen> {
     }).catchError((Object _) {}));
     _characters = ((_campaign['characters'] as List?) ?? const [])
         .whereType<Map>()
-        .map((m) => Character.fromJson(Map<String, dynamic>.from(m)))
+        .map((m) => _readCharacter(Map<String, dynamic>.from(m)))
         .toList();
+    // IDs antigos de ancestralidade/herança/talento (ex.: 'dwarf') → atuais.
+    // SF2e com catálogos: valores antigos ambíguos ficam guardados para revisão.
+    for (final c in _characters) {
+      if (!_engine.migrateLegacyCatalogSheet(c)) _engine.migrateAncestryIds(c);
+    }
+    // Saves antigos: baú comunitário começa vazio.
+    if (widget.isDm) stashOf(_campaign);
+    if (widget.system.id == 'pf2e' || widget.system.id == 'sf2e') {
+      unawaited(FeatCatalog.load(widget.system.id).then((feats) {
+        final index = FeatTextRefresh(feats);
+        if (!mounted || index.isEmpty) return;
+        setState(() {
+          _featText = index;
+          for (final c in _characters) {
+            index.refresh(c.feats);
+          }
+        });
+      }));
+    }
     _mode = TableMode.values.firstWhere(
       (m) => m.name == _campaign['tableMode'],
       orElse: () => TableMode.exploration,
@@ -451,7 +486,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     if (choice == 'create') {
       final created = await showDialog<Character>(
         context: context,
-        builder: (_) => NewCharacterDialog(engine: _engine, owner: widget.playerName, lockOwner: true),
+        builder: (_) => NewCharacterDialog(engine: _engine, owner: widget.playerName, lockOwner: true, allowRestricted: false),
       );
       if (created != null) {
         created.owner = widget.playerName;
@@ -563,7 +598,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
                   ListTile(
                     dense: true,
                     leading: Icon(itemIcon(it), color: HubColors.gold),
-                    title: Text('${(it['qty'] as num? ?? 1) > 1 ? '${it['qty']}× ' : ''}${it['name']}'),
+                    title: Text('${(it['giftQty'] ?? it['qty'] ?? 1) as num > 1 ? '${it['giftQty'] ?? it['qty']}× ' : ''}${it['name']}'),
                     subtitle: several ? Text(s.t('gift.for', {'name': c.name})) : null,
                   ),
               ]),
@@ -583,6 +618,83 @@ class _CampaignScreenState extends State<CampaignScreen> {
     );
   }
 
+  // ------------------------------------------------- Inventário compartilhado
+
+  late final SharedInventory _shared = SharedInventory(
+    actor: widget.isDm ? 'DM' : widget.playerName,
+    isDm: widget.isDm,
+    mode: () => _mode,
+    characters: () => _characters,
+    campaign: () => _campaign,
+    submit: _submitStashOp,
+    engine: _engine,
+  );
+
+  /// Jogador: operações enviadas esperando a confirmação do mestre.
+  final Map<String, Completer<String?>> _stashWaits = {};
+
+  /// Mestre: aplica uma operação (dele ou de um jogador) de uma vez.
+  /// Recusa fica em `stash.results` para o jogador ver o motivo.
+  String? _applyStashOp(Map<String, dynamic> op, {bool broadcast = true}) {
+    final r = applyStashOp(
+      StashContext(
+        characters: _characters,
+        campaign: _campaign,
+        mode: _mode.name,
+        isEquippable: _engine.isEquippable,
+        unequip: (c, id) {
+          for (final slot in [...c.equipped.keys]) {
+            if (c.equipped[slot] == id) _engine.equip(c, slot, null);
+          }
+        },
+        moneyTotal: _engine.moneyTotal,
+        setMoneyTotal: _engine.setMoneyTotal,
+      ),
+      op,
+    );
+    final stash = stashOf(_campaign);
+    if (!r.ok) {
+      final res = Map<String, dynamic>.from((stash['results'] as Map?) ?? const {});
+      res['${op['opId']}'] = r.error;
+      while (res.length > 50) {
+        res.remove(res.keys.first);
+      }
+      stash['results'] = res;
+    }
+    if (broadcast && (r.ok && !r.duplicate || !r.ok)) _changed();
+    return r.ok ? null : r.error;
+  }
+
+  Future<String?> _submitStashOp(Map<String, dynamic> op) async {
+    if (widget.isDm) return _applyStashOp(op);
+    final client = widget.client;
+    if (client == null) return 'stash.err.offline';
+    final id = '${op['opId']}';
+    final wait = _stashWaits[id] = Completer<String?>();
+    client.send({'stashOps': [op]});
+    try {
+      return await wait.future.timeout(const Duration(seconds: 10), onTimeout: () => 'stash.err.timeout');
+    } finally {
+      _stashWaits.remove(id);
+    }
+  }
+
+  /// Jogador: o estado novo do mestre diz se a operação entrou ou não.
+  void _resolveStashWaits() {
+    if (_stashWaits.isEmpty) return;
+    final stash = (_campaign['stash'] as Map?) ?? const {};
+    final ops = (stash['ops'] as Map?) ?? const {};
+    final results = (stash['results'] as Map?) ?? const {};
+    for (final e in _stashWaits.entries.toList()) {
+      if (e.value.isCompleted) continue;
+      if (ops.containsKey(e.key)) {
+        e.value.complete(null);
+      } else if (results.containsKey(e.key)) {
+        e.value.complete('${results[e.key]}');
+      }
+    }
+  }
+
   /// Jogador: aplica o estado enviado pelo mestre (sem reenviar).
   void _applyRemoteState(Map<String, dynamic> campaign) {
     if (!mounted) return;
@@ -594,11 +706,12 @@ class _CampaignScreenState extends State<CampaignScreen> {
         ..clear()
         ..addAll(((_campaign['characters'] as List?) ?? const [])
             .whereType<Map>()
-            .map((m) => Character.fromJson(Map<String, dynamic>.from(m))));
+            .map((m) => _readCharacter(Map<String, dynamic>.from(m))));
       _mode = TableMode.values.firstWhere((m) => m.name == _campaign['tableMode'], orElse: () => TableMode.exploration);
     });
     _table.reload(_campaign);
     _checkGifts();
+    _resolveStashWaits();
     _checkReactionPrompts();
     final nowId = '${(_music['now'] as Map?)?['trackId']}';
     if (_musicConsent == false && _waitUntilChange != null && _waitUntilChange != nowId) {
@@ -642,7 +755,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     }
     final newChar = msg['newCharacter'];
     if (newChar is Map) {
-      final c = Character.fromJson(Map<String, dynamic>.from(newChar));
+      final c = _readCharacter(Map<String, dynamic>.from(newChar));
       if (!_characters.any((x) => x.id == c.id) && !_characters.any((x) => x.owner == player)) {
         c.owner = player;
         c.tokenImage = mapImage(c.tokenImage);
@@ -653,10 +766,12 @@ class _CampaignScreenState extends State<CampaignScreen> {
       }
     }
     for (final raw in ((msg['characters'] as List?) ?? const []).whereType<Map>()) {
-      final incoming = Character.fromJson(Map<String, dynamic>.from(raw));
+      final incoming = _readCharacter(Map<String, dynamic>.from(raw));
       final i = _characters.indexWhere((c) => c.id == incoming.id);
       if (i < 0 || _characters[i].owner != player) continue;
       incoming.owner = player; // o jogador não pode passar a ficha para outro
+      // Cópia antiga do cliente não desfaz transferência confirmada.
+      mergeIncomingInventory(_characters[i], incoming);
       incoming.tokenImage = mapImage(incoming.tokenImage, _characters[i].tokenImage);
       incoming.portraitImage = mapImage(incoming.portraitImage, _characters[i].portraitImage);
       _applyEffectDecisions(incoming);
@@ -667,6 +782,11 @@ class _CampaignScreenState extends State<CampaignScreen> {
       for (final fx in incoming.activeEffects.where((x) => x['pending'] == true && !_effectDecisions.containsKey(x['id']))) {
         _askEffect(player, incoming, fx);
       }
+    }
+    for (final raw in ((msg['stashOps'] as List?) ?? const []).whereType<Map>()) {
+      // O jogador só fala por si mesmo.
+      _applyStashOp({...Map<String, dynamic>.from(raw), 'by': player}, broadcast: false);
+      touched = true;
     }
     for (final raw in ((msg['tokens'] as List?) ?? const []).whereType<Map>()) {
       final map = _table.maps.where((m) => m.id == raw['mapId']).firstOrNull;
@@ -831,7 +951,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       // A ficha já está na campanha: só passa para o jogador.
       existing.owner = player;
     } else {
-      final c = Character.fromJson(json)
+      final c = _readCharacter(json)
         ..owner = player;
       c.tokenImage = mapImage(c.tokenImage);
       c.portraitImage = mapImage(c.portraitImage);
@@ -972,6 +1092,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   @override
   void dispose() {
+    if (identical(SharedInventory.current, _shared)) SharedInventory.current = null;
     if (_portraitPanel) {
       SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
     }
@@ -1298,6 +1419,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
   void _restore(String json) {
     _table.cancelTargeting();
     final state = Map<String, dynamic>.from(jsonDecode(json) as Map);
+    // Desfazer não devolve itens transferidos nem mexe no baú.
+    _sync();
+    protectTransfersOnRestore(state, _campaign);
     // Desfazer não mexe na música, nas playlists, nem no mapa-mundi.
     for (final k in const ['music', 'playlists', 'tracks', 'world']) {
       if (_campaign.containsKey(k)) {
@@ -2340,7 +2464,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       return;
     }
     // Assistente: habilidades, escolhas, talentos e aumentos de atributo.
-    final choices = await showLevelUpDialog(context, engine: _engine, character: c);
+    final choices = await showLevelUpDialog(context, engine: _engine, character: c, allowRestricted: _isDm);
     if (choices == null || !mounted) return;
     final classChoice = choices.classId;
     final result = _engine.levelUp(c, _mode, classId: _engine.allowsMulticlass ? classChoice : null);
@@ -2425,7 +2549,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// Painéis da barra lateral. No desktop abrem como janelas flutuantes
   /// sobre a mesa; no celular, como painel ao lado da mesa (sem nova página).
-  static const _panels = ['sheets', 'rules', 'dice', 'bestiary', 'itemc', 'help', 'settings', 'items', 'maps', 'map', 'world', 'music'];
+  static const _panels = ['sheets', 'rules', 'dice', 'bestiary', 'itemc', 'stash', 'help', 'settings', 'items', 'maps', 'map', 'world', 'music'];
   static const _dmPanels = {'items', 'maps', 'map', 'world', 'music'};
   final List<String> _openWindows = [];
   final Map<String, Rect> _windowRects = {};
@@ -2447,6 +2571,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         'music' => Icons.queue_music,
         'bestiary' => Icons.pest_control_outlined,
         'itemc' => Icons.inventory_2_outlined,
+        'stash' => Icons.inventory_outlined,
         'help' => Icons.help_outline,
         _ => Icons.circle,
       };
@@ -2455,7 +2580,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// No celular, fichas e listas abrem em retrato (tela cheia); a mesa, o
   /// editor de mapa e o mapa-mundi ficam em paisagem.
-  static const _portraitPanels = {'sheets', 'rules', 'dice', 'bestiary', 'itemc', 'help', 'items', 'maps', 'music', 'settings'};
+  static const _portraitPanels = {'sheets', 'rules', 'dice', 'bestiary', 'itemc', 'stash', 'help', 'items', 'maps', 'music', 'settings'};
 
   bool get _phone => Platform.isAndroid || Platform.isIOS;
   bool get _portraitPanel => _phone && _mobilePanel != null && _portraitPanels.contains(_mobilePanel);
@@ -2506,7 +2631,14 @@ class _CampaignScreenState extends State<CampaignScreen> {
       case 'dice':
         return _dicePanel();
       case 'items':
-        return ItemLibraryPanel(engine: _engine, library: _itemLibrary, characters: _characters, onChanged: _changed);
+        return ItemLibraryPanel(
+          engine: _engine,
+          library: _itemLibrary,
+          characters: _characters,
+          onChanged: _changed,
+          onLog: (line) => _log({'label': line, 'expr': '', 'total': '⚒', 'detail': ''}),
+          catalog: () async => (await ItemCatalog.load(widget.system.id)).items,
+        );
       case 'settings':
         return GameSettingsPanel(isDm: _isDm, systemId: widget.system.id);
       case 'maps':
@@ -2531,6 +2663,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
         return HelpPanel(isDm: _isDm);
       case 'itemc':
         return ItemCompendiumPanel(engine: _engine, isDm: _isDm, characters: _characters, onChanged: _changed);
+      case 'stash':
+        return StashPanel(shared: _shared, onChanged: _changed);
       case 'bestiary':
         return ListenableBuilder(
           listenable: _table,
@@ -2597,6 +2731,38 @@ class _CampaignScreenState extends State<CampaignScreen> {
   List<Character> get _visibleCharacters =>
       _isDm ? _characters : _characters.where((c) => c.owner == widget.playerName).toList();
 
+  // A mesa é a parte mais pesada da tela. A tela da campanha se reconstrói
+  // por muitos motivos que não mudam a mesa (painéis, log, magias da ficha,
+  // música); reaproveitando o mesmo widget, o Flutter pula a mesa inteira.
+  // Ela se atualiza sozinha pelo controlador (tokens, mapa, alvos) e aqui
+  // quando muda algo das fichas que aparece nela.
+  Widget? _tableCache;
+  String? _tableSig;
+  static const _tableIrrelevant = {'spells', 'slotsUsed', 'hotbar', 'notes', 'roleplay', 'portraitImage', 'money', 'xp', 'pendingMilestones'};
+
+  String _tableSignature(Character? c) {
+    final b = StringBuffer()
+      ..write('${_mode.name}|${c?.id}|$_isDm|${widget.playerName}|${widget.save.id}|${_table.editMode}|${_campaign['paused']}|')
+      ..write('${identityHashCode(_characters)}|${identityHashCode(_engine)}|${identityHashCode(_campaign)}|')
+      ..write(jsonEncode(_campaign['combat']));
+    for (final ch in _characters) {
+      final j = ch.toJson()..removeWhere((k, _) => _tableIrrelevant.contains(k));
+      b
+        ..write('|')
+        ..write(jsonEncode(j));
+    }
+    return b.toString();
+  }
+
+  Widget _tableViewCached(Character? c) {
+    final sig = _tableSignature(c);
+    if (_tableCache == null || sig != _tableSig) {
+      _tableSig = sig;
+      _tableCache = _tableView(c);
+    }
+    return _tableCache!;
+  }
+
   Widget _tableView(Character? c) => TableView(
         controller: _table,
         engine: _engine,
@@ -2628,6 +2794,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     CampaignItems.onChanged = _changed;
     InventoryGrid.spendEquip = _spendEquip;
     InventoryGrid.throwItem = _throwItem;
+    SharedInventory.current = _shared;
     final t = _lastSaved;
     final savedLabel = t == null ? '' : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
     final c = _selected;
@@ -2703,7 +2870,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
             selectedId: _worldSelected,
             onSelect: (id) => setState(() => _worldSelected = id),
           )
-        : _tableView(c);
+        : _tableViewCached(c);
 
     // Modo de edição: editor de mapas aberto. Tokens não respondem ao mestre
     // e o tempo da mesa para (para todos).
@@ -2712,7 +2879,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
       _table.editMode = editMode;
       _campaign['paused'] = editMode;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _broadcastSoon();
+        if (!mounted) return;
+        _broadcastSoon();
+        _table.floatsChanged(); // a mesa (reaproveitada) se redesenha no modo novo
       });
     }
     TurnClock.paused = _campaign['paused'] == true;
@@ -3112,6 +3281,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         if (ok != true) return;
       }
       final ch = r.character;
+      if (r.systemId == widget.system.id) _featText?.refresh(ch.feats);
       if (!_isDm) {
         ch.owner = widget.playerName;
         setState(() {
@@ -3186,520 +3356,5 @@ class _CampaignScreenState extends State<CampaignScreen> {
       ),
     );
     if (mounted) setState(() {});
-  }
-}
-
-/// Item da lista de fichas: imagem do token (se houver) e nome.
-class _SheetListTile extends StatelessWidget {
-  const _SheetListTile({
-    required this.character,
-    required this.selected,
-    required this.levelUp,
-    required this.onTap,
-    required this.onOpen,
-    required this.onExport,
-    this.onDelete,
-    this.onGive,
-  });
-
-  final Character character;
-  final bool selected;
-  final bool levelUp;
-  final VoidCallback onTap;
-  final VoidCallback onOpen;
-  final VoidCallback onExport;
-
-  /// Só o mestre apaga fichas.
-  final VoidCallback? onDelete;
-
-  /// Mestre com sala aberta: entrega a ficha a um jogador.
-  final VoidCallback? onGive;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = character;
-    final img = c.tokenImage;
-    final hasImg = img != null && File(img).existsSync();
-    return Card(
-      color: selected ? HubColors.panelLight : HubColors.panel,
-      child: GestureDetector(
-        onDoubleTap: onOpen,
-        child: ListTile(
-          dense: true,
-          onTap: onTap,
-          leading: CircleAvatar(
-            radius: 20,
-            backgroundColor: HubColors.goldDeep,
-            backgroundImage: hasImg ? FileImage(File(img)) : null,
-            child: hasImg
-                ? null
-                : Text(c.name.isEmpty ? '?' : c.name[0].toUpperCase(),
-                    style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800)),
-          ),
-          title: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: c.owner == 'DM' ? null : Text(c.owner, style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (levelUp) const Icon(Icons.upgrade, size: 18, color: HubColors.gold),
-            IconButton(
-              tooltip: context.tr('sheet.open'),
-              icon: const Icon(Icons.open_in_full, size: 18),
-              onPressed: onOpen,
-            ),
-            PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert, size: 18),
-              onSelected: (v) => switch (v) {
-                'export' => onExport(),
-                'give' => onGive?.call(),
-                _ => onDelete?.call(),
-              },
-              itemBuilder: (ctx) => [
-                if (onGive != null)
-                  PopupMenuItem(
-                    value: 'give',
-                    child: ListTile(dense: true, leading: const Icon(Icons.person_pin), title: Text(ctx.tr('sheet.giveTo'))),
-                  ),
-                PopupMenuItem(
-                  value: 'export',
-                  child: ListTile(dense: true, leading: const Icon(Icons.save_alt), title: Text(ctx.tr('sheet.export'))),
-                ),
-                if (onDelete != null)
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: ListTile(
-                      dense: true,
-                      leading: const Icon(Icons.delete_outline, color: HubColors.ember),
-                      title: Text(ctx.tr('sheet.delete'), style: const TextStyle(color: HubColors.ember)),
-                    ),
-                  ),
-              ],
-            ),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-class _ModeBar extends StatelessWidget {
-  const _ModeBar({required this.mode, required this.onChanged});
-  final TableMode mode;
-  final ValueChanged<TableMode> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.strings;
-    IconData icon(TableMode m) => switch (m) {
-          TableMode.exploration => Icons.explore,
-          TableMode.turns => Icons.hourglass_bottom,
-          TableMode.combat => Icons.sports_kabaddi,
-        };
-    return Row(children: [
-      Text(s.t('mode.title'), style: const TextStyle(color: HubColors.textMuted)),
-      const SizedBox(width: 12),
-      Flexible(
-        // Em telas estreitas encolhe em vez de estourar.
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: SegmentedButton<TableMode>(
-            showSelectedIcon: false,
-            segments: [
-              for (final m in TableMode.values)
-                ButtonSegment(value: m, icon: Icon(icon(m)), label: Text(s.t('mode.${m.name}'))),
-            ],
-            selected: {mode},
-            onSelectionChanged: (v) => onChanged(v.first),
-          ),
-        ),
-      ),
-    ]);
-  }
-}
-
-class _DicePanel extends StatelessWidget {
-  const _DicePanel({
-    required this.system,
-    required this.controller,
-    required this.log,
-    required this.onRoll,
-    required this.engine,
-    required this.onApplyEffect,
-    this.isDm = false,
-  });
-
-  final GameSystem system;
-  final TextEditingController controller;
-  final List<dynamic> log;
-  final ValueChanged<String> onRoll;
-  final RulesEngine engine;
-  final ValueChanged<Map> onApplyEffect;
-
-  /// O mestre pode arrastar os valores rolados para os tokens (dano/cura).
-  final bool isDm;
-
-  Widget _dragValue(Object? raw, Widget child) {
-    final v = raw is num ? raw.toInt() : int.tryParse('$raw');
-    if (!isDm || v == null || v <= 0) return child;
-    return Draggable<DiceValueDrag>(
-      data: DiceValueDrag(v),
-      dragAnchorStrategy: pointerDragAnchorStrategy,
-      feedback: Material(
-        color: Colors.transparent,
-        child: Transform.translate(
-          offset: const Offset(-22, -22),
-          child: CircleAvatar(
-            radius: 22,
-            backgroundColor: HubColors.gold,
-            child: Text('$v', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900)),
-          ),
-        ),
-      ),
-      child: MouseRegion(cursor: SystemMouseCursors.grab, child: child),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.strings;
-    final types = ((system.dice['types'] as List?) ??
-            const ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'])
-        .map((e) => e.toString())
-        .toList();
-    return Card(
-      margin: const EdgeInsets.only(top: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SectionTitle(s.t('campaign.dice')),
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final d in types)
-                ActionChip(
-                  avatar: const Icon(Icons.casino, size: 16),
-                  label: Text(d),
-                  onPressed: () => onRoll('1$d'),
-                ),
-            ]),
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9dDkKhHlL+\-% ]')),
-                  ],
-                  decoration: InputDecoration(isDense: true, hintText: s.t('campaign.rollHint')),
-                  onSubmitted: onRoll,
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilledButton(onPressed: () => onRoll(controller.text), child: Text(s.t('campaign.roll'))),
-            ]),
-            const SizedBox(height: 12),
-            Expanded(
-              child: ListView.builder(
-                itemCount: log.length,
-                itemBuilder: (_, i) {
-                  final e = log[i] as Map;
-                  final crit = e['crit'];
-                  final color = crit == 'nat20'
-                      ? HubColors.gold
-                      : crit == 'nat1'
-                          ? HubColors.ember
-                          : HubColors.text;
-                  return Opacity(
-                    opacity: max(0.4, 1 - i * 0.07),
-                    child: ListTile(
-                      dense: true,
-                      leading: _dragValue(
-                        e['total'],
-                        SizedBox(
-                          width: 44,
-                          child: Text('${e['total']}',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: color)),
-                        ),
-                      ),
-                      title: Text(e['label'] as String? ?? '${e['expr']}'),
-                      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text([
-                          if (e['label'] != null) '${e['expr']}',
-                          if ('${e['detail']}'.isNotEmpty) '${e['detail']}',
-                        ].join('  ')),
-                        if (e['damage'] != null)
-                          _dragValue(
-                            e['damage'],
-                            Text(
-                              '${s.t('atk.damage')}: ${e['damage']}${crit == 'nat20' ? ' (${s.t('atk.crit')})' : ''}  ·  ${e['damageDetail']}',
-                              style: const TextStyle(color: HubColors.ember, fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                        for (final h in ((e['onHit'] as List?) ?? const []).whereType<Map>())
-                          Builder(builder: (context) {
-                            final cond = engine.conditionDef('${h['condition']}');
-                            final save = h['save'] as Map?;
-                            final saveDef = engine.saves.where((sv) => sv['id'] == save?['attribute']).firstOrNull;
-                            final name = s.pick(cond?['name'] ?? h['condition']);
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: ActionChip(
-                                avatar: const Icon(Icons.flash_on, size: 16, color: HubColors.ember),
-                                label: Text([
-                                  s.t('atk.apply', {'cond': '$name${(h['value'] ?? 1) != 1 ? ' ${h['value']}' : ''}'}),
-                                  if (save != null)
-                                    s.t('atk.saveDc', {'save': s.pick(saveDef?['name'] ?? save['attribute']), 'dc': '${save['dc'] ?? '?'}'}),
-                                ].join(' · ')),
-                                onPressed: () => onApplyEffect(h),
-                              ),
-                            );
-                          }),
-                      ]),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _HostDialog extends StatefulWidget {
-  const _HostDialog({required this.code, required this.session, required this.onStart, required this.onStop});
-  final String code;
-  final HostSession? session;
-  final Future<HostSession> Function(String password) onStart;
-  final Future<void> Function() onStop;
-
-  @override
-  State<_HostDialog> createState() => _HostDialogState();
-}
-
-class _HostDialogState extends State<_HostDialog> {
-  final _password = TextEditingController();
-  late HostSession? _session = widget.session;
-  List<String> _ips = const [];
-  List<String> _ipv6 = const [];
-  bool _busy = false;
-  bool _showPassword = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _password.text = widget.session?.password ?? '';
-    HostSession.localAddresses().then((v) {
-      if (mounted) setState(() => _ips = v);
-    });
-    HostSession.globalIPv6().then((v) {
-      if (mounted) setState(() => _ipv6 = v);
-    });
-  }
-
-  Widget _internet(AppStrings s) => ValueListenableBuilder<String>(
-        valueListenable: _session!.routerStatus,
-        builder: (context, status, _) => ValueListenableBuilder<String?>(
-          valueListenable: _session!.publicIp,
-          builder: (context, ip, _) {
-            final addr = ip == null ? null : '$ip:${_session!.port}';
-            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (addr != null && status == 'ok')
-                Row(children: [
-                  SelectableText(addr, style: const TextStyle(fontFamily: 'monospace', color: HubColors.gold)),
-                  IconButton(
-                    icon: const Icon(Icons.copy, size: 18),
-                    onPressed: () => Clipboard.setData(ClipboardData(text: addr)),
-                  ),
-                ]),
-              ValueListenableBuilder<String>(
-                valueListenable: _session!.p2pStatus,
-                builder: (context, p2p, _) => Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Row(children: [
-                    Icon(
-                      p2p == 'ready' ? Icons.check_circle : (p2p == 'starting' ? Icons.hourglass_top : Icons.error_outline),
-                      size: 16,
-                      color: p2p == 'ready' ? const Color(0xFF4CAF50) : (p2p == 'starting' ? HubColors.textMuted : HubColors.ember),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(child: Text(s.t('net.p2p.$p2p'), style: const TextStyle(fontSize: 12))),
-                  ]),
-                ),
-              ),
-              if (_ipv6.isNotEmpty) ...[
-                Text(s.t('net.ipv6'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
-                SelectableText(
-                  _ipv6.map((a) => '[$a]:${_session!.port}').join('\n'),
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-                ),
-              ],
-              Text(
-                s.t('net.router.$status', {'port': '${_session!.port}'}),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: status == 'ok' ? const Color(0xFF4CAF50) : (status == 'trying' ? HubColors.textMuted : HubColors.ember),
-                ),
-              ),
-            ]);
-          },
-        ),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.strings;
-    final running = _session?.running ?? false;
-    return AlertDialog(
-      title: Text(s.t('host.title')),
-      content: SizedBox(
-        width: 480,
-        child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            // ---------- Quem está na sala: o mestre primeiro, depois os jogadores
-            if (running) ...[
-              Text(s.t('net.roster'), style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
-              const SizedBox(height: 4),
-              ValueListenableBuilder<List<String>>(
-                valueListenable: _session!.players,
-                builder: (context, players, _) => ValueListenableBuilder<Map<String, int>>(
-                  valueListenable: _session!.pings,
-                  builder: (context, pings, _) => RosterList(
-                    entries: [
-                      (name: s.t('net.dmYou'), ping: null, dm: true),
-                      for (final pl in players) (name: pl, ping: pings[pl], dm: false),
-                    ],
-                    onKick: (name) => _session!.kick(name),
-                  ),
-                ),
-              ),
-              const Divider(height: 24),
-            ],
-            // ---------- Configurações da sala
-            Text(s.t('net.settings'), style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
-            const SizedBox(height: 6),
-            Text(s.t('host.code'), style: const TextStyle(color: HubColors.textMuted)),
-            Row(children: [
-              SelectableText(widget.code,
-                  style: const TextStyle(fontFamily: headingFont, fontSize: 34, letterSpacing: 6, color: HubColors.gold)),
-              IconButton(
-                icon: const Icon(Icons.copy),
-                onPressed: () => Clipboard.setData(ClipboardData(text: widget.code)),
-              ),
-            ]),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _password,
-              obscureText: !_showPassword,
-              readOnly: running,
-              decoration: InputDecoration(
-                labelText: s.t('host.password'),
-                suffixIcon: IconButton(
-                  icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility),
-                  onPressed: () => setState(() => _showPassword = !_showPassword),
-                ),
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
-            if (running) ...[
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: !_session!.locked,
-                title: Text(s.t(_session!.locked ? 'net.roomClosed' : 'net.roomOpen')),
-                subtitle: Text(s.t('net.roomHint'), style: const TextStyle(fontSize: 11)),
-                onChanged: (v) => setState(() => _session!.locked = !v),
-              ),
-              Text(s.t('net.addresses'), style: const TextStyle(color: HubColors.textMuted)),
-              SelectableText(
-                [for (final ip in _ips) '$ip:${_session!.port}', '127.0.0.1:${_session!.port}'].join('\n'),
-                style: const TextStyle(fontFamily: 'monospace'),
-              ),
-              const SizedBox(height: 8),
-              Text(s.t('net.internet'), style: const TextStyle(color: HubColors.textMuted)),
-              _internet(s),
-            ],
-            const SizedBox(height: 12),
-            Text(s.t('net.hostNote'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
-          ]),
-        ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(s.t('common.close'))),
-        if (running)
-          TextButton(
-            onPressed: () async {
-              await widget.onStop();
-              if (mounted) setState(() => _session = null);
-            },
-            child: Text(s.t('net.stop'), style: const TextStyle(color: HubColors.ember)),
-          )
-        else
-          FilledButton(
-            onPressed: _password.text.length >= 4 && !_busy
-                ? () async {
-                    setState(() => _busy = true);
-                    try {
-                      final session = await widget.onStart(_password.text);
-                      if (mounted) setState(() => _session = session);
-                    } catch (e) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
-                      }
-                    } finally {
-                      if (mounted) setState(() => _busy = false);
-                    }
-                  }
-                : null,
-            child: Text(s.t('host.start')),
-          ),
-      ],
-    );
-  }
-}
-
-/// Lista da sala: mestre primeiro, jogadores abaixo, com o ping de cada um.
-class RosterList extends StatelessWidget {
-  const RosterList({super.key, required this.entries, this.onKick});
-  final List<({String name, int? ping, bool dm})> entries;
-  final void Function(String name)? onKick;
-
-  static Color pingColor(int? ms) => ms == null
-      ? HubColors.textMuted
-      : ms < 80
-          ? const Color(0xFF4CAF50)
-          : ms < 200
-              ? const Color(0xFFFFC107)
-              : HubColors.ember;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.strings;
-    return Column(children: [
-      for (final e in entries)
-        ListTile(
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(e.dm ? Icons.shield_moon : Icons.person, color: e.dm ? HubColors.gold : HubColors.text),
-          title: Text(e.name, style: TextStyle(fontWeight: e.dm ? FontWeight.w700 : FontWeight.w500)),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.network_cell, size: 16, color: pingColor(e.ping)),
-            const SizedBox(width: 4),
-            Text(e.ping == null ? (e.dm ? s.t('net.host') : '…') : s.t('net.ping', {'n': '${e.ping}'}),
-                style: TextStyle(fontSize: 12, color: pingColor(e.ping))),
-            if (!e.dm && onKick != null)
-              IconButton(
-                tooltip: s.t('net.kick'),
-                icon: const Icon(Icons.person_remove, size: 18),
-                onPressed: () => onKick!(e.name),
-              ),
-          ]),
-        ),
-      if (entries.length == 1)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Text(s.t('net.noPlayers'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
-        ),
-    ]);
   }
 }

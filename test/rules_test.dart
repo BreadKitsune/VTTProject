@@ -389,9 +389,9 @@ void main() {
       free: ['dex', 'int', 'con', 'cha'],
     );
     expect(mods, {'str': 1, 'dex': 3, 'con': 0, 'int': 3, 'wis': 1, 'cha': 1});
-    expect(e.keyAttributes('fighter'), ['str', 'dex']);
+    expect(e.keyAttributes('fighter'), unorderedEquals(['str', 'dex']));
     final sf = RulesEngine(loadSystem('sf2e'));
-    expect(sf.keyAttributes('witchwarper'), ['int', 'cha']);
+    expect(sf.keyAttributes('witchwarper'), unorderedEquals(['int', 'cha']));
     expect(sf.boostedModifiers(ancestryId: 'vesk')['wis'], -1);
   });
 

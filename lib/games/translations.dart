@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import 'catalog_translation.dart';
+
 /// Traduções dos sistemas de jogo. Cada sistema guarda as regras no original
 /// (inglês) e as traduções à parte, em `games/<id>/translations/<idioma>.json`,
 /// que só trocam nomes e descrições.
@@ -23,7 +25,10 @@ class GameTranslations {
   /// Pastas extras (sistemas do usuário): id → pasta do sistema.
   static final Map<String, String> userFolders = {};
 
-  static void clearCache() => _cache.clear();
+  static void clearCache() {
+    _cache.clear();
+    CatalogTranslation.clearCache();
+  }
 
   /// Idiomas disponíveis para o sistema [systemId] (ex.: ['pt']).
   static Future<List<({String code, String name})>> available(String systemId, {AssetBundle? bundle}) async {
@@ -43,7 +48,8 @@ class GameTranslations {
       final manifest = await AssetManifest.loadFromAssetBundle(bundle ?? rootBundle);
       for (final a in manifest.listAssets()) {
         final prefix = 'games/$systemId/translations/';
-        if (a.startsWith(prefix) && a.endsWith('.json')) {
+        // Subpastas (catalog/, imported/) são camadas do mesmo idioma.
+        if (a.startsWith(prefix) && a.endsWith('.json') && !a.substring(prefix.length).contains('/')) {
           await addFrom(a.substring(prefix.length, a.length - 5), await (bundle ?? rootBundle).loadString(a));
         }
       }
@@ -80,7 +86,27 @@ class GameTranslations {
     } catch (_) {
       t = null;
     }
+    // Camada importada (catálogos gerados): só completa o que a manual não tem.
+    final importedFile = folder == null ? null : File('$folder${Platform.pathSeparator}translations${Platform.pathSeparator}imported${Platform.pathSeparator}$code.json');
+    try {
+      final imported = importedFile != null && importedFile.existsSync()
+          ? importedFile.readAsStringSync()
+          : await (bundle ?? rootBundle).loadString('games/$systemId/translations/imported/$code.json');
+      t = mergeLayers(t, jsonDecode(imported) as Map<String, dynamic>);
+    } catch (_) {}
     return _cache[key] = t;
+  }
+
+  /// Junta a tradução manual [manual] com a camada [imported]: por seção, as
+  /// chaves manuais vencem; metadados da camada (meta, catalogImport) ficam de fora.
+  static Map<String, dynamic> mergeLayers(Map<String, dynamic>? manual, Map<String, dynamic> imported) {
+    final out = <String, dynamic>{...?manual};
+    for (final MapEntry(:key, :value) in imported.entries) {
+      if (key == 'meta' || key == 'catalogImport' || value is! Map) continue;
+      final m = out[key];
+      out[key] = <String, dynamic>{...value.cast<String, dynamic>(), if (m is Map) ...m.cast<String, dynamic>()};
+    }
+    return out;
   }
 
   /// Aplica a seção [section] da tradução em [data] (no lugar).
@@ -89,6 +115,18 @@ class GameTranslations {
     final s = t?[section];
     if (s is Map && s.isNotEmpty) apply(data, Map<String, dynamic>.from(s));
     return data;
+  }
+
+  /// Traduz um sistema inteiro: regras, ações e os talentos dos catálogos
+  /// (que usam a mesma tabela de `_feats.json`, por ID).
+  static Future<void> localizeSystem(String systemId, Map<String, dynamic> data, {AssetBundle? bundle}) async {
+    await localize(systemId, 'system', data, bundle: bundle);
+    await localize(systemId, 'actions', data, bundle: bundle);
+    if (data['catalogFeats'] is List) await localize(systemId, 'feats', {'feats': data['catalogFeats']}, bundle: bundle);
+    // Catálogos (_ancestries/_classes/_backgrounds): memória por linha, depois
+    // das traduções por caminho (o que já virou {en, tr} fica como está).
+    final code = language;
+    if (code != null) await CatalogTranslation.localize(systemId, data, code, bundle: bundle, userFolder: userFolders[systemId]);
   }
 
   static String _seg(Object? item, int index) {
@@ -100,33 +138,51 @@ class GameTranslations {
   }
 
   /// Troca cada texto cujo caminho está em [table] por {en, tr}.
-  static void apply(Object? node, Map<String, dynamic> table, [String path = '']) {
+  static void apply(Object? node, Map<String, dynamic> table, [String path = '']) => _apply(node, table, path);
+
+  /// Devolve o nó, ou uma cópia não tipada quando ele não aceita {en, tr}
+  /// (ex.: `{'text': '...'}` montado em código vira `Map<String, String>`).
+  static Object? _apply(Object? node, Map<String, dynamic> table, String path) {
     if (node is Map) {
+      var m = node;
       for (final k in node.keys.toList()) {
-        final v = node[k];
+        final v = m[k];
         final p = path.isEmpty ? '$k' : '$path/$k';
-        if (v is String) {
-          final t = table[p];
-          if (t is String) node[k] = {'en': v, 'tr': t};
-        } else {
-          apply(v, table, p);
+        final t = v is String ? table[p] : null;
+        final nv = v is String ? (t is String ? {'en': v, 'tr': t} : null) : _apply(v, table, p);
+        if (nv == null || identical(nv, v)) continue;
+        try {
+          m[k] = nv;
+        } on TypeError {
+          m = Map<String, dynamic>.from(m)..[k] = nv;
         }
       }
+      return m;
     } else if (node is List) {
+      var l = node;
       for (var i = 0; i < node.length; i++) {
-        final item = node[i];
+        final item = l[i];
+        Object? nv;
         if (item is String) {
           final t = table['$path/$i'];
-          if (t is String) node[i] = {'en': item, 'tr': t};
+          if (t is String) nv = {'en': item, 'tr': t};
         } else {
           final seg = _seg(item, i);
-          apply(item, table, '$path/$seg');
+          nv = _apply(item, table, '$path/$seg');
           // Item que ganhou "id" depois: as traduções antigas pelo índice
           // continuam valendo (só troca o que ainda não foi traduzido).
-          if (seg != '$i') apply(item, table, '$path/$i');
+          if (seg != '$i') nv = _apply(nv, table, '$path/$i');
+        }
+        if (nv == null || identical(nv, item)) continue;
+        try {
+          l[i] = nv;
+        } on TypeError {
+          l = List<dynamic>.from(l)..[i] = nv;
         }
       }
+      return l;
     }
+    return node;
   }
 
   /// Cópia profunda de JSON (o original fica intacto para o multiplayer).

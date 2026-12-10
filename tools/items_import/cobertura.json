@@ -1,0 +1,26 @@
+{
+ "pf2e": {
+  "itens": 6177,
+  "nomesPt": 6177,
+  "resumosPt": 6177,
+  "descricoes": 5806,
+  "descricoesComunitarias": 282,
+  "segmentosOcorrencias": 26013,
+  "segmentosUnicos": 15407,
+  "segmentosNaMemoria": 15407,
+  "segmentosPendentes": 0,
+  "palavrasPendentes": 0
+ },
+ "sf2e": {
+  "itens": 1438,
+  "nomesPt": 1438,
+  "resumosPt": 1438,
+  "descricoes": 1152,
+  "descricoesComunitarias": 11,
+  "segmentosOcorrencias": 3393,
+  "segmentosUnicos": 1875,
+  "segmentosNaMemoria": 1875,
+  "segmentosPendentes": 0,
+  "palavrasPendentes": 0
+ }
+}

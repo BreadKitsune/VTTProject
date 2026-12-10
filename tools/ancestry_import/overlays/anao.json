@@ -1,0 +1,1021 @@
+{
+  "_doc": "Camada do importador para a planilha anao.xlsx: nomes e textos originais em inglês (ORC, palavras próprias) e a mecânica estruturada de cada registro, pelo ID da planilha. Ver tools/ancestry_import/README.md.",
+  "system": "pf2e",
+  "ancestry": {
+    "name": "Dwarf",
+    "aliases": [
+      "dwarf"
+    ],
+    "size": "medium",
+    "languages": [
+      "Common",
+      "Dwarven"
+    ],
+    "description": "Dwarves are a short, stocky people who are often stubborn, fierce, and devoted. They have a well-earned reputation as stoic and stern, but also show boundless enthusiasm and a deep love of craftsmanship. Outsiders may find them suspicious and clannish, yet they are warm and caring with friends and kin. Earning a dwarf's trust is hard, but once earned it is as solid as iron. Pick a dwarf if you want a character as tough as steel, a determined adventurer who pairs endurance with deep wisdom.",
+    "senseNames": {
+      "darkvision": {
+        "en": "Darkvision",
+        "pt": "Visão no escuro"
+      }
+    },
+    "namePt": "Anão",
+    "physical": "Dwarves are short and stocky, standing about a foot shorter than most humans. They have wide, compact bodies and burly frames. Dwarves of all genders pride themselves on the length of their hair and beards, which they often braid into intricate patterns, some of which represent specific clans. A long beard is a sign of maturity and honor among many dwarf clans. Dwarves typically reach physical adulthood around the age of 25, though their traditionalist culture places more value on completing coming-of-age ceremonies unique to each clan than reaching a certain age. A typical dwarf can live to around 350 years old."
+  },
+  "heritages": {
+    "anao_sangue_ancestral": {
+      "name": "Ancient-Blooded Dwarf",
+      "aliases": [
+        "ancient_blooded_dwarf"
+      ],
+      "summary": "Dwarven heroes of old could shrug off their enemies' magic, and some of that resistance manifests in you. You gain the Call on Ancient Blood reaction."
+    },
+    "anao_guardiao_dos_mortos": {
+      "name": "Death Warden Dwarf",
+      "aliases": [
+        "death_warden_dwarf"
+      ],
+      "summary": "Your ancestors were tomb guardians, and their power to ward off death passed on to you. If you roll a success on a saving throw against a void effect or an effect created by an undead creature, you get a critical success instead."
+    },
+    "anao_da_forja": {
+      "name": "Forge Dwarf",
+      "aliases": [
+        "forge_dwarf"
+      ],
+      "summary": "You have a remarkable adaptation to hot environments. You gain fire resistance equal to half your level (minimum 1), and you treat environmental heat effects as if they were one step less extreme."
+    },
+    "anao_da_rocha": {
+      "name": "Rock Dwarf",
+      "aliases": [
+        "rock_dwarf"
+      ],
+      "summary": "Your ancestors lived and worked among the ancient stones of the mountains or the depths of the earth, making you solid as a rock when you plant your feet. You gain a +2 circumstance bonus to your Fortitude or Reflex DC against attempts to Reposition, Shove, or Trip you. This bonus also applies to saving throws against spells or effects that attempt to knock you prone or move you. If an effect would force you to move 10 feet or more, you move only half the distance."
+    },
+    "anao_sangue_forte": {
+      "name": "Strong-Blooded Dwarf",
+      "aliases": [
+        "strong_blooded_dwarf"
+      ],
+      "summary": "Your blood runs hearty and strong, and you can shake off toxins. You gain poison resistance equal to half your level (minimum 1). Each successful saving throw against a poison affliction reduces its stage by 2, or by 1 for a virulent poison. Each critical success against an ongoing poison reduces its stage by 3, or by 2 for a virulent poison."
+    }
+  },
+  "abilities": {
+    "invocar_sangue_ancestral": {
+      "name": "Call on Ancient Blood",
+      "trigger": "You attempt a saving throw against a magical effect, but you haven't rolled yet.",
+      "text": "Your ancestors' innate resistance to magic surges before slowly ebbing. You gain a +1 circumstance bonus until the end of this turn, including to the triggering saving throw.",
+      "grantedActions": [
+        {
+          "id": "invocar_sangue_ancestral",
+          "cost": "reaction",
+          "effects": {
+            "modifiers": [
+              {
+                "to": [
+                  "saves"
+                ],
+                "amount": 1,
+                "type": "circumstance"
+              }
+            ]
+          },
+          "until": "endOfTurn"
+        }
+      ]
+    },
+    "protecao_contra_a_morte": {
+      "name": "Death's Ward",
+      "text": "If you roll a success on a saving throw against an effect with the void trait or created by an undead creature, you get a critical success instead.",
+      "situational": [
+        {
+          "id": "protecao_contra_a_morte",
+          "to": [
+            "saves"
+          ],
+          "upgrade": "success",
+          "condition": {
+            "en": "Against a void effect or an effect created by an undead creature",
+            "pt": "Contra efeito de vácuo ou criado por morto-vivo"
+          }
+        }
+      ]
+    },
+    "adaptacao_ao_calor": {
+      "name": "Heat Adaptation",
+      "text": "You gain fire resistance equal to half your level (minimum 1). You treat environmental heat effects as if they were one step less extreme.",
+      "grants": [
+        {
+          "type": "resistance",
+          "damage": "fire",
+          "value": "max(1, floor(level / 2))"
+        },
+        {
+          "type": "note",
+          "text": {
+            "en": "Environmental heat is one step less extreme for you.",
+            "pt": "Calor ambiental conta como um grau menos extremo."
+          }
+        }
+      ]
+    },
+    "firme_como_rocha": {
+      "name": "Rock Steady",
+      "text": "You gain a +2 circumstance bonus to your Fortitude or Reflex DC against attempts to Reposition, Shove, or Trip you. The bonus also applies to saving throws against spells or effects that attempt to move you or knock you prone. If you are forced to move 10 feet or more, you move only half the distance.",
+      "situational": [
+        {
+          "id": "firme_como_rocha",
+          "to": [
+            "saves",
+            "dcs"
+          ],
+          "attributes": [
+            "con",
+            "dex"
+          ],
+          "bonus": 2,
+          "type": "circumstance",
+          "condition": {
+            "en": "Against Reposition, Shove, Trip or an effect that would move you or knock you prone",
+            "pt": "Contra Reposicionar, Empurrar, Derrubar ou efeito que o desloque ou derrube"
+          }
+        }
+      ],
+      "grants": [
+        {
+          "type": "forcedMovement",
+          "factor": 0.5,
+          "minDistance": 3
+        }
+      ]
+    },
+    "resistencia_a_venenos": {
+      "name": "Poison Fortitude",
+      "text": "You gain poison resistance equal to half your level (minimum 1). Successes against poison afflictions reduce the stage by 2, or 1 for virulent poisons. Critical successes reduce the stage by 3, or 2 for virulent poisons.",
+      "grants": [
+        {
+          "type": "resistance",
+          "damage": "poison",
+          "value": "max(1, floor(level / 2))"
+        },
+        {
+          "type": "afflictionStages",
+          "affliction": "poison",
+          "success": 2,
+          "criticalSuccess": 3,
+          "virulentPenalty": 1
+        }
+      ]
+    },
+    "adaga_de_cla": {
+      "name": "Clan Dagger",
+      "text": "You get one clan dagger for free, as it was given to you at birth. Selling this clan dagger is a terrible taboo and earns you the disdain of other dwarves.",
+      "grants": [
+        {
+          "type": "item",
+          "key": "clan_dagger",
+          "weapon": "clan_dagger"
+        }
+      ]
+    }
+  },
+  "feats": {
+    "visao_adaptativa": {
+      "name": "Adaptive Vision",
+      "access": "You are from Dongun Hold or Alkenstar.",
+      "text": "After years of using black powder weapons in dim places, you've grown used to blinding flashes and sudden changes in lighting. You gain a +1 circumstance bonus to saving throws against visual effects. If you roll a success on a saving throw against a visual effect, you get a critical success instead.",
+      "situational": [
+        {
+          "id": "visao_adaptativa",
+          "to": [
+            "saves"
+          ],
+          "bonus": 1,
+          "type": "circumstance",
+          "upgrade": "success",
+          "condition": {
+            "en": "Against a visual effect",
+            "pt": "Contra efeito visual"
+          }
+        }
+      ]
+    },
+    "pistola_de_cla": {
+      "name": "Clan Pistol",
+      "access": "You are from Dongun Hold or Alkenstar.",
+      "text": "Raised in the ancient halls of Dongun Hold or the lands around it, you bear a clan pistol instead of a clan dagger. You get a clan pistol for free, given to you at birth; it replaces your clan dagger. Selling it is a terrible taboo and earns you the disdain of other dwarves. You are trained with your clan pistol. While your clan pistol is visible, you gain a +1 circumstance bonus to checks to Gather Information or Make an Impression with citizens of Alkenstar, Dongun Hold, or their allies.",
+      "grants": [
+        {
+          "type": "item",
+          "key": "clan_pistol",
+          "weapon": "clan_pistol",
+          "replaces": "clan_dagger"
+        },
+        {
+          "type": "weaponTraining",
+          "weapons": [
+            "clan_pistol"
+          ],
+          "rank": 1
+        }
+      ],
+      "situational": [
+        {
+          "id": "pistola_de_cla",
+          "to": [
+            "checks"
+          ],
+          "skills": [
+            "diplomacy"
+          ],
+          "bonus": 1,
+          "type": "circumstance",
+          "condition": {
+            "en": "Gather Information or Make an Impression with people of Alkenstar, Dongun Hold or their allies, pistol visible",
+            "pt": "Obter Informações ou Causar Impressão com gente de Alkenstar, Dongun Hold ou aliados, com a pistola à vista"
+          }
+        }
+      ]
+    },
+    "educacao_de_dongun": {
+      "name": "Dongun Education",
+      "access": "You are from Dongun Hold or Alkenstar.",
+      "text": "You know the crafts important to your people's survival and trade. Choose two of the following Lore skills: Engineering Lore, Explosives Lore, or Firearms Lore. You become trained in them. At 2nd level you become an expert in these skills, at 7th a master, and at 15th legendary.",
+      "choices": [
+        {
+          "group": "lores",
+          "count": 2,
+          "label": {
+            "en": "Lore skills",
+            "pt": "Perícias de Saber"
+          },
+          "options": [
+            {
+              "id": "engineering_lore",
+              "label": {
+                "en": "Engineering Lore",
+                "pt": "Saber de Engenharia"
+              },
+              "grants": [
+                {
+                  "type": "lore",
+                  "name": {
+                    "en": "Engineering Lore",
+                    "pt": "Saber de Engenharia"
+                  },
+                  "ranks": {
+                    "1": 1,
+                    "2": 2,
+                    "7": 3,
+                    "15": 4
+                  }
+                }
+              ]
+            },
+            {
+              "id": "explosives_lore",
+              "label": {
+                "en": "Explosives Lore",
+                "pt": "Saber de Explosivos"
+              },
+              "grants": [
+                {
+                  "type": "lore",
+                  "name": {
+                    "en": "Explosives Lore",
+                    "pt": "Saber de Explosivos"
+                  },
+                  "ranks": {
+                    "1": 1,
+                    "2": 2,
+                    "7": 3,
+                    "15": 4
+                  }
+                }
+              ]
+            },
+            {
+              "id": "firearms_lore",
+              "label": {
+                "en": "Firearms Lore",
+                "pt": "Saber de Armas de Fogo"
+              },
+              "grants": [
+                {
+                  "type": "lore",
+                  "name": {
+                    "en": "Firearms Lore",
+                    "pt": "Saber de Armas de Fogo"
+                  },
+                  "ranks": {
+                    "1": 1,
+                    "2": 2,
+                    "7": 3,
+                    "15": 4
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "bravura_ana": {
+      "name": "Dwarven Doughtiness",
+      "aliases": [
+        "dwarven_doughtiness"
+      ],
+      "text": "You are naturally calm and collected in the face of imminent danger. At the end of your turn, reduce your frightened condition by 2 instead of 1.",
+      "grants": [
+        {
+          "type": "conditionDecay",
+          "condition": "frightened",
+          "amount": 2
+        }
+      ]
+    },
+    "saber_anao": {
+      "name": "Dwarven Lore",
+      "aliases": [
+        "dwarven_lore"
+      ],
+      "text": "You eagerly absorbed the old stories and traditions of your ancestors, your gods, and your people. You become trained in Crafting and Religion. If you would automatically become trained in one of those skills (from your background or class, for example), you instead become trained in a skill of your choice. You also gain the Additional Lore general feat for Dwarven Lore.",
+      "grants": [
+        {
+          "type": "skill",
+          "skill": "crafting",
+          "rank": 1,
+          "fallback": "choice"
+        },
+        {
+          "type": "skill",
+          "skill": "religion",
+          "rank": 1,
+          "fallback": "choice"
+        },
+        {
+          "type": "feat",
+          "feat": "additional_lore",
+          "note": {
+            "en": "Dwarven Lore",
+            "pt": "Saber Anão"
+          }
+        },
+        {
+          "type": "lore",
+          "name": {
+            "en": "Dwarven Lore",
+            "pt": "Saber Anão"
+          },
+          "ranks": {
+            "1": 1,
+            "3": 2,
+            "7": 3,
+            "15": 4
+          },
+          "via": "additional_lore"
+        }
+      ]
+    },
+    "familiaridade_com_armas_anas": {
+      "name": "Dwarven Weapon Familiarity",
+      "aliases": [
+        "dwarven_weapon_familiarity"
+      ],
+      "text": "Your kin have instilled in you an affinity for hard-hitting weapons, and you prefer these to more elegant arms. You gain access to all uncommon weapons with the dwarf trait. You have familiarity with weapons with the dwarf trait plus the battle axe, pick, and warhammer: for the purpose of proficiency, you treat any of these that are martial weapons as simple weapons and any that are advanced weapons as martial weapons. At 5th level, whenever you get a critical hit with one of these weapons, you get its critical specialization effect.",
+      "grants": [
+        {
+          "type": "weaponFamiliarity",
+          "traits": [
+            "dwarf"
+          ],
+          "weapons": [
+            "battle_axe",
+            "pick",
+            "warhammer"
+          ],
+          "shift": {
+            "martial": "simple",
+            "advanced": "martial"
+          },
+          "critSpecLevel": 5,
+          "access": [
+            "dwarf"
+          ]
+        }
+      ]
+    },
+    "especialista_em_explosivos": {
+      "name": "Explosive Savant",
+      "access": "You are from Dongun Hold or Alkenstar.",
+      "text": "You've spent your life using firearms and explosive ammunition. You are familiar with bombs and firearms: for the purpose of proficiency, you treat bombs and martial firearms as simple weapons and advanced firearms as martial weapons.",
+      "grants": [
+        {
+          "type": "weaponFamiliarity",
+          "groups": [
+            "firearm",
+            "bomb"
+          ],
+          "shift": {
+            "martial": "simple",
+            "advanced": "martial"
+          }
+        }
+      ]
+    },
+    "familiaridade_com_o_fogo": {
+      "name": "Fire Savvy",
+      "access": "You are from Dongun Hold or Alkenstar.",
+      "text": "You grew up near a forge and are used to smoke and flame. The DC of your flat check to end persistent fire damage is 10 instead of 15, reduced to 5 with particularly appropriate help. If you roll a success on a saving throw against suffocation or choking caused by smoke or ash, you get a critical success instead.",
+      "grants": [
+        {
+          "type": "persistentDamageDc",
+          "damage": "fire",
+          "dc": 10,
+          "assistedDc": 5
+        }
+      ],
+      "situational": [
+        {
+          "id": "familiaridade_com_o_fogo",
+          "to": [
+            "saves"
+          ],
+          "upgrade": "success",
+          "condition": {
+            "en": "Against suffocating or choking from smoke or ash",
+            "pt": "Contra sufocamento ou asfixia por fumaça ou cinzas"
+          }
+        }
+      ]
+    },
+    "estrategia_das_montanhas": {
+      "name": "Mountain Strategy",
+      "aliases": [
+        "mountain_strategy"
+      ],
+      "text": "Dwarves have a long history of fighting common foes, and you've mastered the ancient tactics to face them. You gain a +1 circumstance bonus to damage with weapons and unarmed attacks against creatures with the giant, goblin, hryngar, or orc trait. If your attack deals more than one weapon damage die, the bonus equals the number of weapon damage dice. In addition, if any creature critically succeeds at an attack against you and deals damage, you gain this bonus against it for 1 minute regardless of its traits. Special: your GM can add appropriate creature traits to the ancestral foes list if your character comes from a community that fights other types of enemies.",
+      "grants": [
+        {
+          "type": "damageSituational",
+          "amount": "weaponDice",
+          "bonusType": "circumstance",
+          "targetTraits": [
+            "giant",
+            "goblin",
+            "hryngar",
+            "orc"
+          ],
+          "condition": {
+            "en": "Against giant, goblin, hryngar or orc (or a creature that critically hit you this minute)",
+            "pt": "Contra gigante, goblin, hryngar ou orc (ou criatura que lhe acertou um crítico neste minuto)"
+          }
+        }
+      ]
+    },
+    "ferro_sem_fardos": {
+      "name": "Unburdened Iron",
+      "aliases": [
+        "unburdened_iron"
+      ],
+      "text": "You've learned techniques first devised by your ancestors during their ancient wars, allowing you to comfortably wear massive suits of armor. Ignore the reduction to your Speed from any armor you wear. In addition, any time you're taking a penalty to your Speed from some other reason (such as from the encumbered condition or from a spell), deduct 5 feet from the penalty. If you're taking multiple penalties to your Speed, pick only one penalty to reduce.",
+      "grants": [
+        {
+          "type": "armorSpeedPenalty",
+          "ignore": true
+        },
+        {
+          "type": "speedPenaltyReduction",
+          "value": 1.5
+        }
+      ]
+    },
+    "olho_de_pedreiro": {
+      "name": "Stonemason's Eye",
+      "aliases": [
+        "stonemason_s_eye"
+      ],
+      "text": "You understand the intricacies of stonework. You become trained in Crafting; if you were already trained in Crafting, you instead gain the Specialty Crafting skill feat for stonemasonry. You gain a +2 circumstance bonus to Perception checks to notice unusual stonework, which applies to checks to discover mechanical traps made of stone or hidden in stone. Even if you aren't Seeking or searching, the GM automatically rolls a secret check for you to notice unusual stonework; this check doesn't gain the circumstance bonus.",
+      "grants": [
+        {
+          "type": "skill",
+          "skill": "crafting",
+          "rank": 1,
+          "fallback": {
+            "feat": "specialty_crafting",
+            "note": {
+              "en": "Stonemasonry",
+              "pt": "Cantaria"
+            }
+          }
+        }
+      ],
+      "situational": [
+        {
+          "id": "olho_de_pedreiro",
+          "to": [
+            "checks"
+          ],
+          "skills": [
+            "perception"
+          ],
+          "bonus": 2,
+          "type": "circumstance",
+          "condition": {
+            "en": "To notice unusual stonework or stone traps",
+            "pt": "Para notar trabalho incomum em pedra ou armadilhas de pedra"
+          }
+        }
+      ]
+    },
+    "corredor_das_rochas": {
+      "name": "Rock Runner",
+      "aliases": [
+        "rock_runner"
+      ],
+      "text": "Your innate connection to stone makes you adept at moving across uneven surfaces. You can ignore difficult terrain caused by rubble and uneven ground made of stone and earth. In addition, when you use Acrobatics to Balance on narrow surfaces or uneven ground made of stone or earth, you aren't off-guard, and when you roll a success at one of these Acrobatics checks, you get a critical success instead.",
+      "grants": [
+        {
+          "type": "terrain",
+          "ignoreDifficult": [
+            "stone",
+            "earth",
+            "rubble"
+          ]
+        }
+      ],
+      "situational": [
+        {
+          "id": "corredor_das_rochas",
+          "to": [
+            "checks"
+          ],
+          "skills": [
+            "acrobatics"
+          ],
+          "upgrade": "success",
+          "condition": {
+            "en": "Balance on a narrow surface or uneven ground of stone or earth (you aren't off-guard)",
+            "pt": "Equilibrar-se em superfície estreita ou terreno irregular de pedra ou terra (não fica desprevenido)"
+          }
+        }
+      ]
+    },
+    "resistencia_a_explosoes": {
+      "name": "Blast Resistance",
+      "access": "You are from Dongun Hold or Alkenstar.",
+      "text": "You're used to the clang of steel, the crack of gunfire, and the deafening roar of explosions. You gain resistance 3 to fire and sonic damage. If you roll a success on a saving throw against an effect that would make you dazzled or deafened, you get a critical success instead.",
+      "grants": [
+        {
+          "type": "resistance",
+          "damage": "fire",
+          "value": 3
+        },
+        {
+          "type": "resistance",
+          "damage": "sonic",
+          "value": 3
+        }
+      ],
+      "situational": [
+        {
+          "id": "resistencia_a_explosoes",
+          "to": [
+            "saves"
+          ],
+          "upgrade": "success",
+          "condition": {
+            "en": "Against an effect that would make you dazzled or deafened",
+            "pt": "Contra efeito que o deixaria ofuscado ou surdo"
+          }
+        }
+      ]
+    },
+    "rolamento_de_pedregulho": {
+      "name": "Boulder Roll",
+      "aliases": [
+        "boulder_roll"
+      ],
+      "prereq": "Rock Runner",
+      "prereqs": {
+        "feat": "corredor_das_rochas"
+      },
+      "text": "Your dwarven build allows you to push foes around, just like a mighty boulder tumbles through a subterranean cavern. Take a Step into the square of a foe that is your size or smaller, and the foe must move into the empty space directly behind it, even if that puts it in harm's way. The foe can attempt a Fortitude saving throw against your Athletics DC to block your Step. If the foe attempts this saving throw, unless it critically succeeds, it takes bludgeoning damage equal to your level plus your Strength modifier. If the foe can't move into an empty space (if it is surrounded by solid objects or other creatures, for example), your Boulder Roll has no effect.",
+      "grantedActions": [
+        {
+          "id": "rolamento_de_pedregulho",
+          "cost": 2,
+          "info": {
+            "dc": {
+              "skill": "athletics"
+            },
+            "save": "fortitude",
+            "damage": "{level}+{str}",
+            "damageType": "bludgeoning"
+          }
+        }
+      ]
+    },
+    "desafiar_a_escuridao": {
+      "name": "Defy the Darkness",
+      "aliases": [
+        "defy_the_darkness"
+      ],
+      "prereq": "Darkvision",
+      "prereqs": {
+        "sense": "darkvision"
+      },
+      "text": "Using ancient dwarven methods developed to fight enemies wielding magical darkness, you've honed your darkvision and sworn not to use such magic. You gain greater darkvision, which can see through magical darkness even when it would normally foil darkvision (such as a 4th-rank darkness spell). You can't cast spells with the darkness trait, use item activations with the darkness trait, or use any other abilities with the darkness trait.",
+      "grants": [
+        {
+          "type": "sense",
+          "sense": "greater_darkvision",
+          "precision": "precise"
+        },
+        {
+          "type": "forbidTrait",
+          "trait": "darkness"
+        }
+      ]
+    },
+    "reforco_anao": {
+      "name": "Dwarven Reinforcement",
+      "aliases": [
+        "dwarven_reinforcement"
+      ],
+      "prereq": "Expert in Crafting",
+      "prereqs": {
+        "skill": "crafting",
+        "rank": 2
+      },
+      "text": "You can use your knowledge of engineering and metalwork to temporarily strengthen thick objects and structures. You can spend 1 hour working on an item to give it a +1 circumstance bonus to its Hardness for 24 hours. If you're a master in Crafting, the bonus is +2, and if you're legendary, it's +3. You can reinforce part of a structure, though 1 hour is typically only enough to reinforce a door, a few windows, or another section that fits in a 10-foot cube.",
+      "grantedActions": [
+        {
+          "id": "reforco_anao",
+          "cost": "activity",
+          "duration": {
+            "en": "1 hour",
+            "pt": "1 hora"
+          },
+          "explorationOnly": true,
+          "info": {
+            "byRank": {
+              "skill": "crafting",
+              "values": {
+                "2": 1,
+                "3": 2,
+                "4": 3
+              },
+              "label": {
+                "en": "Hardness bonus",
+                "pt": "Bônus de Dureza"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "punho_flamejante": {
+      "name": "Spark Fist",
+      "prereq": "Expert in Crafting",
+      "prereqs": {
+        "skill": "crafting",
+        "rank": 2
+      },
+      "access": "You are from Dongun Hold or Alkenstar.",
+      "text": "You dust your fist or gauntlet with black powder before attacking so it ignites when it hits a foe. The small explosions of flame burn both you and your enemy. Until the end of your next turn, your fist loses the nonlethal trait and deals 1 additional fire damage on a successful Strike. Whenever you succeed at a Strike with your fist, you take 1 fire damage. If your fist deals more than one weapon damage die, the fire damage on a successful Strike, both to you and your foe, equals the number of weapon damage dice.",
+      "grantedActions": [
+        {
+          "id": "punho_flamejante",
+          "cost": 1,
+          "frequency": {
+            "times": 1,
+            "per": "minute"
+          },
+          "effects": {
+            "unarmedExtra": {
+              "amount": "weaponDice",
+              "type": "fire",
+              "removeTraits": [
+                "nonlethal"
+              ],
+              "selfDamage": "weaponDice"
+            }
+          },
+          "until": "nextTurnEnd"
+        }
+      ]
+    },
+    "demolidor": {
+      "name": "Demolitionist",
+      "access": "You are from Dongun Hold or Alkenstar.",
+      "text": "You know how to bring down objects with a well-placed blast. Whenever you hit with a Strike with a bomb against a trap or unattended object, you ignore the first 5 points of the object's Hardness.",
+      "grants": [
+        {
+          "type": "ignoreHardness",
+          "value": 5,
+          "weaponGroups": [
+            "bomb"
+          ],
+          "condition": {
+            "en": "Bomb Strike against a trap or unattended object",
+            "pt": "Golpe com bomba contra armadilha ou objeto desacompanhado"
+          }
+        }
+      ]
+    },
+    "robustez_da_montanha": {
+      "name": "Mountain's Stoutness",
+      "aliases": [
+        "mountain_s_stoutness"
+      ],
+      "text": "Your hardiness lets you withstand more punishment than most. Increase your maximum Hit Points by your level. When you have the dying condition, the DC of your recovery checks is equal to 9 + your dying value (instead of 10 + your dying value). If you also have the Toughness feat, the Hit Points gained from it and this feat are cumulative, and the DC of your recovery checks is equal to 6 + your dying value.",
+      "grants": [
+        {
+          "type": "hp",
+          "value": "level"
+        },
+        {
+          "type": "recoveryDc",
+          "base": 9
+        },
+        {
+          "type": "recoveryDc",
+          "base": 6,
+          "when": {
+            "feat": "toughness"
+          }
+        }
+      ]
+    },
+    "visao_atraves_da_fumaca": {
+      "name": "Smoke Sight",
+      "access": "You are from Dongun Hold or Alkenstar.",
+      "text": "You're used to fighting and hiding amid smoke and flame. You automatically succeed at the DC 5 flat check to target a concealed creature if that creature is concealed only by smoke. When you are concealed or hidden by smoke, the flat check to target you is DC 6 if you're concealed or DC 12 if you're hidden.",
+      "grants": [
+        {
+          "type": "flatCheck",
+          "smoke": true,
+          "autoSucceedConcealed": true,
+          "concealedDc": 6,
+          "hiddenDc": 12
+        }
+      ]
+    },
+    "ossos_de_pedra": {
+      "name": "Stone Bones",
+      "aliases": [
+        "stone_bones"
+      ],
+      "trigger": "You are critically hit by an attack that deals physical damage.",
+      "text": "Your intractable nature can help you shrug off even the most grievous injuries. Attempt a DC 17 flat check. If you are successful, the attack becomes a normal hit.",
+      "grantedActions": [
+        {
+          "id": "ossos_de_pedra",
+          "cost": "reaction",
+          "flatCheck": 17,
+          "onSuccess": {
+            "en": "The critical hit becomes a normal hit.",
+            "pt": "O acerto crítico vira um acerto normal."
+          }
+        }
+      ]
+    },
+    "ecos_na_pedra": {
+      "name": "Echoes in Stone",
+      "aliases": [
+        "echoes_in_stone"
+      ],
+      "requirements": "You are standing on a stone or earthen surface.",
+      "text": "You pause a moment to attune your senses to the stone around you. Until the start of your next turn, you gain imprecise tremorsense with a range of 20 feet.",
+      "grantedActions": [
+        {
+          "id": "ecos_na_pedra",
+          "cost": 1,
+          "effects": {
+            "senses": [
+              {
+                "sense": "tremorsense",
+                "precision": "imprecise",
+                "range": 6
+              }
+            ]
+          },
+          "until": "nextTurn"
+        }
+      ]
+    },
+    "caminhante_das_pedras": {
+      "name": "Stonewalker",
+      "aliases": [
+        "stonewalker"
+      ],
+      "text": "You have a deep reverence for and connection to stone. You can cast one with stone as a 3rd-rank divine innate spell once per day. If you have the Stonemason's Eye feat, you can attempt to find unusual stonework and traps that require legendary proficiency in Perception. If you have both Stonemason's Eye and legendary proficiency in Perception, when you're not Seeking and the GM rolls a secret check for you to notice unusual stonework, you keep the bonus from Stonemason's Eye.",
+      "grants": [
+        {
+          "type": "innateSpell",
+          "spell": "one_with_stone",
+          "tradition": "divine",
+          "rank": 3,
+          "uses": 1,
+          "per": "day"
+        },
+        {
+          "type": "note",
+          "when": {
+            "feat": "olho_de_pedreiro"
+          },
+          "text": {
+            "en": "With Stonemason's Eye: you can find stonework and stone traps that require legendary Perception; with legendary Perception you keep the Stonemason's Eye bonus on the GM's secret check.",
+            "pt": "Com Olho de Pedreiro: encontra trabalhos e armadilhas de pedra que exigem Percepção lendária; com Percepção lendária, mantém o bônus de Olho de Pedreiro no teste secreto do mestre."
+          }
+        }
+      ]
+    },
+    "instinto_do_artesao": {
+      "name": "Crafter's Instinct",
+      "prereq": "Master in Crafting",
+      "prereqs": {
+        "skill": "crafting",
+        "rank": 3
+      },
+      "access": "You are from Dongun Hold or Alkenstar.",
+      "trigger": "Your firearm misfires or you fail a ranged Strike.",
+      "text": "You notice a slight imperfection in your weapon as you fire and quickly adjust your aim to compensate. If the triggering Strike misfired, it's a normal failure instead. If the Strike was a failure, it becomes a glancing blow that deals the Strike's minimum damage: add bonuses as normal, but treat every damage die that would be rolled on a success as a 1. The glancing blow doesn't apply any other effects that would happen only on a hit.",
+      "grantedActions": [
+        {
+          "id": "instinto_do_artesao",
+          "cost": "reaction",
+          "frequency": {
+            "times": 1,
+            "per": "day"
+          }
+        }
+      ]
+    },
+    "perito_em_explosivos": {
+      "name": "Explosive Expert",
+      "prereq": "Explosive Savant",
+      "prereqs": {
+        "feat": "especialista_em_explosivos"
+      },
+      "access": "You are from Dongun Hold or Alkenstar.",
+      "text": "You've continued to train with volatile weapons and understand them deeply. Whenever you gain a class feature that grants you expert or greater proficiency in certain weapons, you also gain that proficiency rank in simple and martial bombs and firearms.",
+      "grants": [
+        {
+          "type": "weaponTraining",
+          "groups": [
+            "firearm",
+            "bomb"
+          ],
+          "categories": [
+            "simple",
+            "martial"
+          ],
+          "rank": "classWeapons"
+        }
+      ]
+    },
+    "marcha_pelas_minas": {
+      "name": "March the Mines",
+      "aliases": [
+        "march_the_mines"
+      ],
+      "text": "You march through the earth and lead an ally along. You gain a burrow Speed of 15 feet if you don't already have one, then Stride twice or Burrow twice. You can choose a willing adjacent ally at the start of your movement to come along; it ends its movement one square behind you.",
+      "grantedActions": [
+        {
+          "id": "marcha_pelas_minas",
+          "cost": 2,
+          "move": {
+            "mode": "burrow",
+            "speed": 4.5,
+            "strides": 2,
+            "modes": [
+              "walk",
+              "burrow"
+            ]
+          }
+        }
+      ]
+    },
+    "olhar_perscrutador": {
+      "name": "Scrutinizing Gaze",
+      "access": "You are from Dongun Hold or Alkenstar.",
+      "text": "Your family's traditions of guarding against the undead of Geb have given you a sixth sense for spirits, haunts, and other restless dead, whatever form or strength they take. You gain a +2 circumstance bonus to Perception checks to Sense Motive when determining whether a creature is possessed or under an effect that would make it controlled, a +2 circumstance bonus to Perception checks to see through disguises worn by undead, and a +2 circumstance bonus when Seeking to find hidden or undetected haunts or undead within 30 feet. Even if you aren't Seeking or searching, the GM automatically rolls a secret check for you to notice haunts or undead within 30 feet; this check doesn't gain the usual +2 bonus and instead takes a -2 circumstance penalty.",
+      "situational": [
+        {
+          "id": "olhar_perscrutador",
+          "to": [
+            "checks"
+          ],
+          "skills": [
+            "perception"
+          ],
+          "bonus": 2,
+          "type": "circumstance",
+          "condition": {
+            "en": "Sense possession/control, see through undead disguises, or Seek haunts/undead within 30 ft.",
+            "pt": "Perceber possessão/controle, ver através de disfarce de morto-vivo ou Procurar assombrações/mortos-vivos a até 9 m"
+          }
+        }
+      ]
+    },
+    "poder_telurico": {
+      "name": "Telluric Power",
+      "aliases": [
+        "telluric_power"
+      ],
+      "text": "You channel strength from the earth beneath your feet to pummel your enemies. When you make a melee Strike against a target standing on the same earth or stone surface as you, you gain a circumstance bonus to the damage roll equal to the number of weapon damage dice.",
+      "grants": [
+        {
+          "type": "damageSituational",
+          "amount": "weaponDice",
+          "bonusType": "circumstance",
+          "melee": true,
+          "condition": {
+            "en": "Melee Strike against a target on the same earth or stone surface",
+            "pt": "Golpe corpo a corpo contra alvo sobre a mesma superfície de terra ou pedra"
+          }
+        }
+      ]
+    },
+    "disparo_abencoado_pela_forja": {
+      "name": "Blessed Shot",
+      "prereq": "Worshipper of Torag or Angradd",
+      "prereqs": {
+        "deity": [
+          "torag",
+          "angradd"
+        ]
+      },
+      "access": "You are from Dongun Hold or Alkenstar.",
+      "trigger": "You attempt a ranged Strike.",
+      "text": "You murmur a prayer to the dwarven deities Torag or Angradd, asking a higher power to guide your aim in the heat of battle. On your next ranged weapon Strike before the end of your turn, you gain a +2 circumstance bonus to the attack roll and ignore the target's concealed condition as well as lesser, standard, or greater cover.",
+      "grantedActions": [
+        {
+          "id": "disparo_abencoado_pela_forja",
+          "cost": "free",
+          "frequency": {
+            "times": 1,
+            "per": "day"
+          },
+          "effects": {
+            "modifiers": [
+              {
+                "to": [
+                  "attacks"
+                ],
+                "amount": 2,
+                "type": "circumstance"
+              }
+            ]
+          },
+          "until": "nextRoll"
+        }
+      ]
+    },
+    "portal_de_pedra": {
+      "name": "Stonegate",
+      "aliases": [
+        "stonegate"
+      ],
+      "prereq": "Stonewalker",
+      "prereqs": {
+        "feat": "caminhante_das_pedras"
+      },
+      "text": "Earthen barriers no longer impede your progress. You can cast magic passage as a 7th-rank divine innate spell once per day. Unlike the normal spell, you can use it only to make passages through earth or stone barriers.",
+      "grants": [
+        {
+          "type": "innateSpell",
+          "spell": "magic_passage",
+          "tradition": "divine",
+          "rank": 7,
+          "uses": 1,
+          "per": "day",
+          "restriction": {
+            "en": "Only through earth or stone.",
+            "pt": "Só através de terra ou pedra."
+          }
+        }
+      ]
+    },
+    "muralha_de_pedra": {
+      "name": "Stonewall",
+      "aliases": [
+        "stonewall"
+      ],
+      "trigger": "You would be hit by an enemy or hazard effect, or you fail a Fortitude save against one.",
+      "text": "The strength of stone overcomes you so strongly that it replaces your stout body. You become petrified until the end of the current turn. You don't take any damage from the triggering effect, nor any other harmful effects that couldn't affect a stone.",
+      "grantedActions": [
+        {
+          "id": "muralha_de_pedra",
+          "cost": "reaction",
+          "frequency": {
+            "times": 1,
+            "per": "day"
+          },
+          "applyCondition": "petrified",
+          "until": "endOfTurn"
+        }
+      ]
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import '../rules/ancestry_rules.dart';
 import '../rules/character.dart';
 import '../rules/rules_engine.dart';
 import '../table/table_map.dart';
@@ -128,7 +129,11 @@ Map<String, int> characterMoveSquares(RulesEngine e, Character c, int walkSquare
   }
 
   final anc = e.ancestryOf(c);
-  if (anc != null) {
+  // Ancestralidade estruturada: deslocamentos vêm das concessões (em
+  // metros), não do texto (o texto de Alçar Voo, por exemplo, fala de um
+  // voo que só vale durante a ação).
+  final structured = e.isStructuredAncestry(anc);
+  if (anc != null && !structured) {
     add(anc['description']);
     add(anc['traits']);
     final her = ((anc['heritages'] as List?) ?? const []).whereType<Map>().where((h) => h['id'] == c.heritageId).firstOrNull;
@@ -141,9 +146,19 @@ Map<String, int> characterMoveSquares(RulesEngine e, Character c, int walkSquare
     }
   }
   for (final f in c.feats) {
-    add(f['description']);
+    if (!structured || e.featDef(f['id']) == null) add(f['description']);
   }
   final feet = parseSpeeds(texts.toString())..remove('walk');
+  if (structured) {
+    final grid = (e.system.raw['movement'] as Map?)?['gridSquare'] as num? ?? 1.5;
+    final gridFt = (e.system.raw['movement'] as Map?)?['gridSquareFeet'] as num? ?? 5;
+    e.speedsOf(c).forEach((mode, meters) {
+      if (moveModes.contains(mode) && meters > 0) {
+        final ft = (meters / grid * gridFt).round();
+        if (ft > (feet[mode] ?? 0)) feet[mode] = ft;
+      }
+    });
+  }
   for (final fx in c.activeEffects) {
     if (fx['pending'] == true) continue;
     final sp = (fx['effects'] as Map?)?['speeds'];

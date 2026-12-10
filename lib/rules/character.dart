@@ -51,6 +51,15 @@ class Character {
 
   /// Sub-raça (5e) ou herança (PF2e/SF2e).
   String? heritageId;
+
+  /// Antecedente (catálogo do compêndio, por ID).
+  String? backgroundId;
+
+  /// Decisões da criação e da evolução (catálogos do compêndio): cada
+  /// escolha por ID, a origem de cada ajuste e as decisões manuais do
+  /// mestre. A ficha é recalculada a partir daqui; nada de definições
+  /// copiadas (só IDs), para a ficha continuar pequena na rede.
+  final Map<String, dynamic> build = {};
   int level;
   int xp;
 
@@ -77,6 +86,11 @@ class Character {
   /// Inventário: cada item é um mapa livre com ao menos `id`, `name` e `qty`
   /// (opcionais: `weight`, `slot`, `acBonus`, `invested`, `notes`).
   final List<Map<String, dynamic>> inventory = [];
+
+  /// Revisão do inventário (itens, equipados e dinheiro): o mestre aumenta
+  /// a cada transferência confirmada. Ficha de jogador com revisão antiga não
+  /// sobrescreve itens movidos depois (ver `shared_stash.dart`).
+  int invRev = 0;
 
   /// Espaço de equipamento (id em `inventory.slots` do JSON) → id do item.
   final Map<String, String> equipped = {};
@@ -119,6 +133,17 @@ class Character {
   /// pending}`. `pending` = esperando o mestre aprovar (ainda não vale).
   final List<Map<String, dynamic>> activeEffects = [];
 
+  /// Escolhas feitas na ancestralidade, herança e habilidades (tamanho,
+  /// variante, ataque natural, perícia substituta...): chave da origem e do
+  /// grupo → opções escolhidas. As escolhas de talentos ficam no próprio
+  /// talento (`feats[i]['choices']`), então somem junto com ele.
+  final Map<String, List<String>> choices = {};
+
+  /// Concessões únicas já aplicadas (itens dados, perícias treinadas): chave
+  /// da concessão → o que foi feito, para não repetir ao recarregar a ficha e
+  /// para desfazer ao remover o talento ou trocar a herança.
+  final Map<String, Map<String, dynamic>> grantLedger = {};
+
   /// Aba "Custom" da hotbar: chaves dos atalhos que o jogador arrastou para
   /// lá (ex.: `attack:main`, `spell:fireball`, `basic:stride`, `feat:Nome`).
   final List<String> hotbar = [];
@@ -154,6 +179,8 @@ class Character {
         'classId': classId,
         'ancestryId': ancestryId,
         'heritageId': heritageId,
+        if (backgroundId != null) 'backgroundId': backgroundId,
+        if (build.isNotEmpty) 'build': build,
         'level': level,
         'xp': xp,
         'pendingMilestones': pendingMilestones,
@@ -166,6 +193,7 @@ class Character {
         'actionsUsed': actionsUsed,
         'inventory': inventory,
         'equipped': equipped,
+        if (invRev > 0) 'invRev': invRev,
         'tags': tags.toList(),
         'tokenImage': tokenImage,
         'portraitImage': portraitImage,
@@ -179,6 +207,8 @@ class Character {
         'slotsUsed': slotsUsed,
         'activeEffects': activeEffects,
         if (hotbar.isNotEmpty) 'hotbar': hotbar,
+        if (choices.isNotEmpty) 'choices': choices,
+        if (grantLedger.isNotEmpty) 'grantLedger': grantLedger,
         'hp': hp,
         'tempHp': tempHp,
         'conditions': conditions.map((c) => c.toJson()).toList(),
@@ -219,6 +249,8 @@ class Character {
       notes: j['notes'] as String? ?? '',
     );
     c.heritageId = j['heritageId'] as String?;
+    c.backgroundId = j['backgroundId'] as String?;
+    if (j['build'] is Map) c.build.addAll(Map<String, dynamic>.from(j['build'] as Map));
     c.roleplay.addAll({for (final e in ((j['roleplay'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'});
     c.deathSuccesses = (j['deathSuccesses'] as num?)?.toInt() ?? 0;
     c.deathFailures = (j['deathFailures'] as num?)?.toInt() ?? 0;
@@ -226,6 +258,7 @@ class Character {
     c.inventory.addAll(((j['inventory'] as List?) ?? const [])
         .whereType<Map>()
         .map((m) => Map<String, dynamic>.from(m)));
+    c.invRev = (j['invRev'] as num?)?.toInt() ?? 0;
     c.tags.addAll(((j['tags'] as List?) ?? const []).map((e) => '$e'));
     c.tokenImage = j['tokenImage'] as String?;
     c.portraitImage = j['portraitImage'] as String?;
@@ -241,6 +274,12 @@ class Character {
     c.slotsUsed.addAll(ints(j['slotsUsed']));
     c.activeEffects.addAll(maps(j['activeEffects']));
     c.hotbar.addAll(((j['hotbar'] as List?) ?? const []).map((e) => '$e'));
+    ((j['choices'] as Map?) ?? const {}).forEach((k, v) {
+      if (v is List) c.choices['$k'] = [for (final x in v) '$x'];
+    });
+    ((j['grantLedger'] as Map?) ?? const {}).forEach((k, v) {
+      if (v is Map) c.grantLedger['$k'] = Map<String, dynamic>.from(v);
+    });
     ((j['equipped'] as Map?) ?? const {})
         .forEach((k, v) => c.equipped[k.toString()] = v.toString());
     return c;

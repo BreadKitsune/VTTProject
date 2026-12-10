@@ -11,6 +11,7 @@ import '../../core/dice.dart';
 import '../../core/l10n.dart';
 import '../../core/settings.dart';
 import '../../games/translations.dart';
+import '../../rules/ancestry_rules.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
 import '../items/item_editor.dart' show costLabel, itemIcon;
@@ -357,7 +358,8 @@ class _ActionBarState extends State<ActionBar> {
 
   bool _spendRaw(Object? cost) {
     _lastPoint ??= _undoPoint();
-    if (!widget.myTurn) {
+    // Reações e ações livres com gatilho podem ser usadas fora do turno.
+    if (!widget.myTurn && cost != 'reaction' && cost != 'free') {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.strings.t('turn.notYours'))));
       return false;
     }
@@ -486,7 +488,9 @@ class _ActionBarState extends State<ActionBar> {
       return i != null && i['kind'] == 'weapon' && e.weaponBase(i['baseId']) != null ? i : null;
     }
 
-    final unarmed = e.weaponBases.where((w) => w['category'] == 'unarmed').firstOrNull;
+    // Ataques naturais da ancestralidade substituem o punho.
+    final naturals = e.unarmedAttacks(c) ?? [?e.weaponBases.where((w) => w['category'] == 'unarmed').firstOrNull];
+    final unarmed = naturals.firstOrNull;
     final main = weaponIn('mainHand') ??
         (unarmed == null ? null : {'kind': 'weapon', 'baseId': unarmed['id'], 'name': s.pick(unarmed['name'])});
     final off = weaponIn('offHand');
@@ -535,10 +539,12 @@ class _ActionBarState extends State<ActionBar> {
     ];
 
     // Desarmado sempre aparece nos ataques (mesmo com arma na mão).
-    final unarmedSlot = unarmed == null || main?['baseId'] == unarmed['id']
-        ? null
-        : _hk('attack:unarmed', s.t('bar.unarmed'), _attackSlot(context, {'kind': 'weapon', 'baseId': unarmed['id'], 'name': s.pick(unarmed['name'])},
-            s.t('bar.unarmed'), attackCost));
+    final unarmedSlots = [
+      for (final (i, u) in naturals.indexed)
+        if (main?['baseId'] != u['id'])
+          _hk(i == 0 ? 'attack:unarmed' : 'attack:unarmed:${u['id']}', s.pick(u['name']),
+              _attackSlot(context, {'kind': 'weapon', 'baseId': u['id'], 'name': s.pick(u['name'])}, s.t('bar.unarmed'), attackCost)),
+    ];
 
     // Ações concedidas pelas habilidades da ficha (classe, talentos,
     // ancestralidade). Habilidade sem ação fica só na ficha, para consulta.
@@ -561,6 +567,10 @@ class _ActionBarState extends State<ActionBar> {
       byLevel.putIfAbsent(key, () => []).add(_hk('spell:${sp['id']}', s.pick(sp['name']),
           _spellSlot(context, Map<String, dynamic>.from(sp), prepared: k['prepared'] == true)));
     }
+    // Magias inatas da ancestralidade (usos próprios, sem espaço de magia).
+    for (final sp in e.innateSpellsOf(c)) {
+      byLevel.putIfAbsent(98, () => []).add(_hk('innate:${sp['id']}', s.pick(sp['name']), _spellSlot(context, sp)));
+    }
     final slots = e.spellSlots(c);
     final pact = e.pactSlots(c);
     String levelTitle(int l) {
@@ -571,6 +581,7 @@ class _ActionBarState extends State<ActionBar> {
         return '${label == null ? s.t('spell.focus') : s.pick(label)} · $left/$max';
       }
       if (l == 0) return s.t('spell.cantrips');
+      if (l == 98) return s.t('anc.innateSpells');
       final total = l <= slots.length ? slots[l - 1] : 0;
       final left = total - (c.slotsUsed['$l'] ?? 0);
       final name = s.t(e.spellCfg['model'] == 'ranks' ? 'spell.rankN' : 'spell.levelN', {'n': '$l'});
@@ -600,7 +611,7 @@ class _ActionBarState extends State<ActionBar> {
         if (granted.isNotEmpty) _TwoRows(children: granted),
       ],
       if (_tab == 'attacks') ...[
-        _TwoRows(children: [...attacks, ?unarmedSlot]),
+        _TwoRows(children: [...attacks, ...unarmedSlots]),
         if (aggressiveFeats.isNotEmpty) titled(s.t('bar.aggressive'), aggressiveFeats),
       ],
       if (_tab == 'class') ...[
@@ -845,6 +856,7 @@ class _ActionBarState extends State<ActionBar> {
     final active = c.activeEffects.where((x) => x['abilityId'] == ga.key).firstOrNull;
     if (active != null) {
       c.activeEffects.remove(active);
+      if (active['condition'] is String) e.setConditionValue(c, active['condition'] as String, 0);
       _logUse(name, null, s.t('feat.ended'));
       widget.onChanged();
       return;
@@ -860,8 +872,21 @@ class _ActionBarState extends State<ActionBar> {
       widget.onChanged();
       return;
     }
+    // Frequência (1/rodada, 1/dia...) e mãos livres exigidas.
+    if (e.frequencyLeft(c, a, ga.key) <= 0) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.t('anc.usedUp'))));
+      return;
+    }
+    final freeHands = 2 - [c.equipped['mainHand'], c.equipped['offHand']].where((x) => x != null).toSet().length;
+    final needHands = (a['requiresFreeHands'] as num?)?.toInt() ?? 0;
+    if (freeHands < needHands) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.t('anc.needHands', {'n': '$needHands'}))));
+      return;
+    }
     if (!_spend(ga.cost)) return;
+    e.useFrequency(c, a, ga.key);
     final detail = <String>[];
+    _ancestryActionDetails(s, ga, freeHands, detail);
     final heal = a['selfHeal'];
     if (heal is String) {
       final r = DiceRoller().roll(heal.replaceAll('{level}', '${c.level}'));
@@ -893,8 +918,81 @@ class _ActionBarState extends State<ActionBar> {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.t('feat.askedDm'))));
       }
     }
-    _logUse(name, ga.cost, detail.isEmpty ? _abilityText(s, ga) : detail.join(' · '));
+    final line = _rollFor(a['roll'] as Map?);
+    if (line != null) {
+      widget.onRoll(name, line);
+    } else {
+      _logUse(name, ga.cost, detail.isEmpty ? _abilityText(s, ga) : detail.join(' · '));
+    }
     widget.onChanged();
+  }
+
+  /// Partes das ações vindas dos dados de ancestralidade: movimento
+  /// (modo, deslocamento fixo, passadas, bônus), teste simples, condição em
+  /// si mesmo, valores informativos (CD, dano, bônus por grau) e notas.
+  void _ancestryActionDetails(AppStrings s, GrantedAction ga, int freeHands, List<String> detail) {
+    final e = widget.engine;
+    final c = widget.character;
+    final a = ga.action;
+    final grid = (e.system.mapOf('movement')['gridSquare'] as num?) ?? 1.5;
+    final move = a['move'];
+    if (move is Map) {
+      final mode = move['mode'] as String?;
+      if (mode != null) setCharacterMoveMode(c, mode == 'land' ? null : mode);
+      final own = _moveSquares[characterMoveMode(c) ?? 'walk'];
+      var squares = own ?? _speedSquares;
+      if (move['speed'] is num) {
+        final fixed = ((move['speed'] as num) / grid).floor();
+        squares = move['useOwnSpeed'] == true && own != null && mode != null && own > fixed ? own : fixed;
+      }
+      final bonus = (freeHands >= 2 ? move['bonusTwoHands'] : null) ?? move['bonus'];
+      if (bonus is num) squares += (bonus / grid).floor();
+      final total = squares * ((move['strides'] as num?) ?? 1).toInt();
+      c.actionsUsed['moveLeft'] = (c.actionsUsed['moveLeft'] ?? 0) + total;
+      c.actionsUsed.remove('disengaged');
+      detail.add(s.t('move.squares', {'n': '${c.actionsUsed['moveLeft']}'}));
+      if (move['fallAtEnd'] == true) detail.add(s.t('anc.fallAtEnd'));
+    }
+    final flat = a['flatCheck'];
+    if (flat is num) {
+      final r = DiceRoller().roll('1d20');
+      final ok = r.total >= flat;
+      detail.add(s.t('anc.flatCheck', {'n': '$flat', 'r': '${r.total} (${s.t(ok ? 'anc.success' : 'anc.failure')})'}));
+      if (ok && a['onSuccess'] != null) detail.add(s.pick(a['onSuccess']));
+    }
+    final cond = a['applyCondition'];
+    if (cond is String) {
+      e.addCondition(c, cond);
+      c.activeEffects.add({
+        'id': '${DateTime.now().microsecondsSinceEpoch}',
+        'name': s.pick(ga.name),
+        'abilityId': ga.key,
+        'effects': const <String, dynamic>{},
+        'condition': cond,
+        'until': ?a['until'],
+      });
+      detail.add(s.pick(e.conditionDef(cond)?['name'] ?? cond));
+    }
+    final info = a['info'];
+    if (info is Map) {
+      final dcSkill = (info['dc'] as Map?)?['skill'];
+      final sk = e.system.skills.where((x) => x['id'] == dcSkill).firstOrNull;
+      if (sk != null) detail.add('${s.t('anc.dc')} ${10 + e.skill(c, sk).total}${info['save'] != null ? ' (${info['save']})' : ''}');
+      if (info['damage'] is String) {
+        final dmg = (info['damage'] as String)
+            .replaceAll('{level}', '${c.level}')
+            .replaceAll('{str}', '${e.modifier(c, 'str')}');
+        detail.add('$dmg ${info['damageType'] ?? ''}'.trim());
+      }
+      final byRank = info['byRank'];
+      if (byRank is Map) {
+        final v = e.valueByRank(c, byRank);
+        if (v != null) detail.add('${s.pick(byRank['label'])} +$v');
+      }
+    }
+    if (a['explorationOnly'] == true) detail.add(s.t('anc.explorationOnly'));
+    if (a['duration'] != null) detail.add(s.pick(a['duration']));
+    if (a['note'] != null) detail.add(s.pick(a['note']));
   }
 
   /// Texto da habilidade que concede a ação (descrição, texto ou resumo).
@@ -915,6 +1013,7 @@ class _ActionBarState extends State<ActionBar> {
       cost: ga.cost,
       runeModel: e.runeModel,
       hot: c.activeEffects.any((x) => x['abilityId'] == ga.key),
+      dim: e.frequencyLeft(c, ga.action, ga.key) <= 0,
       tooltip: '$name · ${costLabel(s, e, ga.cost)}\n${_abilityText(s, ga)}',
       onTap: () => _useAbility(context, ga),
     );
@@ -1103,11 +1202,16 @@ class _ActionBarState extends State<ActionBar> {
     final s = context.strings;
     final e = widget.engine;
     final c = widget.character;
-    final level = (sp['level'] as num?)?.toInt() ?? 0;
+    final innate = sp['innate'] == true;
+    final level = innate && !e.isCantrip(sp)
+        ? (sp['innateRank'] as num?)?.toInt() ?? 1
+        : (sp['level'] as num?)?.toInt() ?? 0;
     final cost = _spellCost(sp);
     final prepares = e.casterClasses(c).any((x) => (x.$1['spellcasting'] as Map)['prepared'] == true);
-    final dim = fromItem == null && level > 0 && prepares && !prepared ||
-        (grant != null && grant['uses'] != null && _usesLeft(fromItem!, grant) <= 0);
+    final dim = innate
+        ? e.innateUsesLeft(c, sp) <= 0
+        : fromItem == null && level > 0 && prepares && !prepared ||
+            (grant != null && grant['uses'] != null && _usesLeft(fromItem!, grant) <= 0);
     return _Slot(
       spec: iconFor(sp, kind: ActionKind.spell),
       kind: dim ? ActionKind.unavailable : ActionKind.spell,
@@ -1123,11 +1227,12 @@ class _ActionBarState extends State<ActionBar> {
         '${level == 0 ? s.t('spell.cantrip') : s.t(e.spellCfg['model'] == 'ranks' ? 'spell.castRank' : 'spell.castLevel', {'n': '$level'})} · ${costLabel(s, e, cost)}',
         s.pick(sp['description']),
         if (fromItem != null) '(${fromItem['name']})',
+        if (innate) '(${s.t('anc.innate')}${sp['uses'] != null && sp['atWill'] != true ? ' · ${e.innateUsesLeft(c, sp)}/${sp['uses']}' : ''})',
       ].where((t) => t.isNotEmpty).join('\n'),
       onTap: () {
         final messenger = ScaffoldMessenger.maybeOf(context);
         if (dim) {
-          messenger?.showSnackBar(SnackBar(content: Text(s.t(fromItem != null ? 'bar.noUses' : 'spell.notPrepared'))));
+          messenger?.showSnackBar(SnackBar(content: Text(s.t(fromItem != null || innate ? 'bar.noUses' : 'spell.notPrepared'))));
           return;
         }
         int? used;
@@ -1136,7 +1241,9 @@ class _ActionBarState extends State<ActionBar> {
           return;
         }
         final refund = _undoPoint(fromItem);
-        if (fromItem == null && level > 0) {
+        if (innate) {
+          used = level;
+        } else if (fromItem == null && level > 0) {
           used = e.useSlot(c, level);
           if (used == null) {
             messenger?.showSnackBar(SnackBar(content: Text(s.t('spell.noSlots'))));
@@ -1148,6 +1255,10 @@ class _ActionBarState extends State<ActionBar> {
           return;
         }
         if (grant != null) _consumeUse(fromItem!, grant);
+        if (innate && sp['atWill'] != true && sp['uses'] != null) {
+          final k = '${sp['innateKey']}';
+          c.slotsUsed[k] = (c.slotsUsed[k] ?? 0) + 1;
+        }
         if (widget.onCastSpell?.call(sp, used, refund) == true) {
           widget.onChanged();
           return;

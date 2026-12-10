@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -7,21 +8,29 @@ import '../../core/image_store.dart';
 import '../../core/l10n.dart';
 import '../../games/translations.dart';
 import '../../core/name_generator.dart';
+import '../../rules/ancestry_rules.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
 import '../items/item_compendium.dart';
 import '../widgets/hub_widgets.dart';
 import 'character_sheet.dart' show signed;
+import 'ancestry_panel.dart';
 import 'level_up_dialog.dart' show showFeatPicker;
 import 'proficiency_view.dart';
+import '../../rules/catalog_build.dart';
+
+part 'new_character_catalog.dart';
 
 /// Criação de personagem: nome, classe, ancestralidade, jogador e,
 /// se o sistema definir `abilityGeneration`, o método de atributos
 /// (compra de pontos, 4d6, arranjo padrão ou manual) com bônus +2/+1.
 class NewCharacterDialog extends StatefulWidget {
-  const NewCharacterDialog({super.key, required this.engine, this.owner, this.lockOwner = false});
+  const NewCharacterDialog({super.key, required this.engine, this.owner, this.lockOwner = false, this.allowRestricted = true});
   final RulesEngine engine;
+
+  /// Mestre: mostra ancestralidades e talentos incomuns/raros.
+  final bool allowRestricted;
 
   /// Jogador já definido (ex.: jogador criando a própria ficha).
   final String? owner;
@@ -35,6 +44,15 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
   final _name = TextEditingController();
   late final _owner = TextEditingController(text: widget.owner ?? 'DM');
   final _roller = DiceRoller();
+
+  /// Sistema com catálogos do compêndio (SF2e): assistente por rascunho.
+  late final bool _cat = e.usesCatalogBuild;
+  final Map<String, dynamic> _b = {'ancestryMode': 'standard'};
+  Character? _bc;
+  Character get _built => _bc ??= e.materializeBuild(_b, name: _name.text, owner: _ownerName);
+  final Map<String, String> _queries = {};
+  void _set(VoidCallback f) => setState(f);
+  String get _ownerName => _owner.text.trim().isEmpty ? 'DM' : _owner.text.trim();
   String? _classId;
   String? _ancestryId;
   late String _method;
@@ -245,6 +263,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
   }
 
   Map<String, int> get _finalScores {
+    if (_cat) return {for (final id in _attrIds) id: _built.scores[id] ?? 0};
     final base = Map.of(_baseScores);
     if (_usesBonuses) {
       for (var i = 0; i < _bonusTargets.length; i++) {
@@ -279,6 +298,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
     // Conclui só com todas as etapas completas, na ordem.
     if (!_steps.every(_stepValid)) return false;
     if (_name.text.trim().isEmpty) return false;
+    if (_cat) return !(_usesShop && _bought == null);
     if (_method == 'pointBuy' && _spent > _budget) return false;
     if (_usesPool && _assign.values.any((v) => v == null)) return false;
     if (_method == 'boosts') {
@@ -293,6 +313,28 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
 
   void _create() {
     if (!_valid) return;
+    final c = _cat
+        ? e.materializeBuild(_b, name: _name.text.trim(), owner: _ownerName)
+        : _legacyCharacter();
+    c.tokenImage = _tokenImage;
+    c.portraitImage = _portraitImage;
+    for (final id in [..._cantrips, ..._firstSpells]) {
+      c.spells.add({'id': id, 'prepared': true});
+    }
+    for (final id in _focus) {
+      c.spells.add({'id': id, 'prepared': true, 'focus': true});
+    }
+    final s = context.strings;
+    if (!_cat) {
+      e.applyClassProficiencyRanks(c);
+      // Concessões únicas da ancestralidade e dos talentos (perícias, Adaga de Clã...).
+      e.syncGrants(c, itemName: (b) => s.pick(b['name']));
+    }
+    _finish(c, s);
+  }
+
+  /// Ficha do assistente clássico (sem catálogos).
+  Character _legacyCharacter() {
     final c = e.createCharacter(
       name: _name.text.trim(),
       owner: _owner.text.trim().isEmpty ? 'DM' : _owner.text.trim(),
@@ -300,19 +342,12 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       ancestryId: _ancestryId,
     );
     c.scores.addAll(_finalScores);
-    c.tokenImage = _tokenImage;
     c.keyAttribute = _classKey ?? e.keyAttributes(_classId).firstOrNull;
-    c.portraitImage = _portraitImage;
     c.heritageId = _heritageId;
+    c.choices.addAll({for (final x in _ancDraft.choices.entries) x.key: [...x.value]});
     if (_subclassId != null) {
       e.ensureClassLevels(c);
       if (c.classLevels.isNotEmpty) c.classLevels.first['subclassId'] = _subclassId;
-    }
-    for (final id in [..._cantrips, ..._firstSpells]) {
-      c.spells.add({'id': id, 'prepared': true});
-    }
-    for (final id in _focus) {
-      c.spells.add({'id': id, 'prepared': true, 'focus': true});
     }
     for (final entry in _feats.entries) {
       if (entry.value != null) c.feats.add({...entry.value!, 'type': entry.key, 'level': 1});
@@ -320,8 +355,11 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
     for (final id in {..._fixedSkills, ..._skills}) {
       c.skillRanks[id] = (c.skillRanks[id] ?? 0) < 1 ? 1 : c.skillRanks[id]!;
     }
-    e.applyClassProficiencyRanks(c);
-    final s = context.strings;
+    return c;
+  }
+
+  /// Comum aos dois assistentes: inventário inicial, suprimentos, troco e PV.
+  void _finish(Character c, AppStrings s) {
     c.inventory.addAll(_startingItems(s));
     // Todo personagem novo ganha um pacote de suprimentos (para os descansos);
     // na 5e, também um pergaminho de Revivificar.
@@ -399,9 +437,41 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       ];
 
   /// Personagem provisório (para filtrar talentos pela classe e ancestralidade).
-  Character get _draft => Character(id: 'draft', name: _name.text, classId: _classId, ancestryId: _ancestryId);
+  /// Guarda também as escolhas da ancestralidade/herança e os talentos
+  /// escolhidos (com as escolhas deles) até a ficha ser criada.
+  final Character _ancDraft = Character(id: 'draft', name: '');
+  Character get _draft => _cat ? _built : _ancDraft
+    ..name = _name.text
+    ..classId = _classId
+    ..ancestryId = _ancestryId
+    ..heritageId = _heritageId
+    ..feats.clear()
+    ..feats.addAll([for (final e in _feats.entries) if (e.value != null) {...?e.value, 'type': e.key, 'level': 1}]);
 
-  List<String> get _steps => [
+  /// Escolhas obrigatórias da ancestralidade (tamanho, variante, ataque).
+  bool get _ancestryChoicesDone {
+    final d = _draft;
+    if (!e.isStructuredAncestry(_ancestry)) return true;
+    if (((_ancestry?['heritages'] as List?) ?? const []).isNotEmpty && _heritageId == null) return false;
+    return e.grantChoices(d).every((ch) => ch.def['required'] != true || ch.done);
+  }
+
+  static const _buildStages = {'ancestry', 'background', 'class', 'attributes', 'skills', 'feats'};
+
+  List<String> get _steps => _cat
+      ? [
+          'name',
+          'ancestry',
+          'background',
+          'class',
+          'attributes',
+          'skills',
+          'feats',
+          if (_hasSpellStep) 'spells',
+          'equipment',
+          'summary',
+        ]
+      : [
         'name',
         if (e.ancestries.isNotEmpty) 'ancestry',
         if (e.classes.isNotEmpty) 'class',
@@ -443,8 +513,11 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
     return all;
   }
 
-  bool _stepValid(String step) => switch (step) {
+  bool _stepValid(String step) => _cat && _buildStages.contains(step)
+      ? e.buildIssues(_b, step, draft: _built, allowRestricted: widget.allowRestricted).isEmpty
+      : switch (step) {
         'name' => _name.text.trim().isNotEmpty,
+        'ancestry' => _ancestryChoicesDone,
         'attributes' => !(_method == 'pointBuy' && _spent > _budget) &&
             !(_usesPool && _assign.values.any((v) => v == null)) &&
             !(_method == 'boosts' &&
@@ -475,6 +548,13 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
 
     final body = switch (step) {
       'name' => _nameStep(s),
+      'ancestry' when _cat => _catAncestryStep(s, wide),
+      'background' => _catBackgroundStep(s, wide),
+      'class' when _cat => _catClassStep(s, wide),
+      'attributes' when _cat => _catAttributesStep(s),
+      'skills' when _cat => _catSkillsStep(s),
+      'feats' when _cat => _catFeatsStep(s),
+      'summary' => _catSummaryStep(s),
       'ancestry' => _ancestryStep(s, wide),
       'class' => _classStep(s, wide),
       'attributes' => _generation(s),
@@ -625,7 +705,10 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
               ChoiceChip(
                 label: Text(s.pick(x['name'])),
                 selected: x['id'] == _heritageId,
-                onSelected: (on) => setState(() => _heritageId = on ? '${x['id']}' : null),
+                onSelected: (on) => setState(() {
+                  _heritageId = on ? '${x['id']}' : null;
+                  _ancDraft.choices.removeWhere((k, _) => k.startsWith('heritage:') || k.startsWith('confirm:heritage:'));
+                }),
               ),
           ]),
           if (h != null) ...[
@@ -634,14 +717,26 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
             _para(s.pick(h['summary']), muted: true),
           ],
         ],
+        if (e.isStructuredAncestry(a)) ...[
+          SectionTitle(s.t('anc.choices')),
+          AncestryChoicesEditor(
+            engine: e,
+            character: _draft,
+            kinds: const {'ancestry', 'heritage', 'ability', 'fallback'},
+            onChanged: () => setState(() {}),
+          ),
+          AncestrySummary(engine: e, character: _draft),
+        ],
       ],
     ];
     return [
       _sideBySide(
         wide,
-        _pickList(e.ancestries, _ancestryId, (v) => setState(() {
+        _pickList([for (final x in e.ancestries) if (widget.allowRestricted || !e.restricted(x)) x], _ancestryId,
+            (v) => setState(() {
               _ancestryId = v;
               _heritageId = null;
+              _ancDraft.choices.clear();
               _feats.remove('ancestry');
               _syncBoostSlots();
             }), s),
@@ -793,20 +888,40 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
               ),
               trailing: const Icon(Icons.search),
               onTap: () async {
-                final f = await showFeatPicker(context, engine: e, character: _draft, type: type, level: 1);
+                final f = await showFeatPicker(context,
+                    engine: e, character: _draft, type: type, level: 1, allowRestricted: widget.allowRestricted);
                 if (f != null) setState(() => _feats[type] = f);
               },
             ),
           ),
+        // Escolhas dos talentos (ex.: sentido de Sentidos Naturais): ficam
+        // gravadas no próprio talento.
+        AncestryChoicesEditor(
+          engine: e,
+          character: _draft,
+          kinds: const {'feat'},
+          onChanged: () => setState(() {
+            for (final f in _ancDraft.feats) {
+              _feats[f['type']]?['choices'] = f['choices'];
+            }
+          }),
+        ),
       ];
 
   // ---- Magias iniciais (conjuradores)
+  String? _spellsCacheKey;
+  List<Map<String, dynamic>>? _spellsCache;
+
   List<Widget> _spellsStep(AppStrings s) {
     final draft = _draft;
     final q = _spellQuery.toLowerCase();
     bool match(Map<String, dynamic> sp) =>
         q.isEmpty || '${originalText(sp['name'])} ${translatedText(sp['name']) ?? ''}'.toLowerCase().contains(q);
-    final available = e.spellsAvailable(draft);
+    // A lista do sistema (centenas de magias) só é refiltrada quando muda
+    // algo que a afeta, não a cada toque ou letra digitada.
+    final key = '${draft.classId}|${draft.ancestryId}|${draft.heritageId}|${draft.backgroundId}|${jsonEncode(draft.choices)}';
+    final available = _spellsCacheKey == key ? _spellsCache! : (_spellsCache = e.spellsAvailable(draft));
+    _spellsCacheKey = key;
     final cantrips = available.where(e.isCantrip).where(match).toList();
     final first = available.where((sp) => !e.isCantrip(sp) && ((sp['level'] as num?) ?? 1) == 1).where(match).toList();
     final focus = e.focusSpells(_classId).where((sp) => ((sp['level'] as num?) ?? 1) <= 1).where(match).toList();
@@ -816,7 +931,8 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
           children: [
             SectionTitle('$title (${chosen.length}/$max)'),
             if (hint.isNotEmpty) _para(hint, muted: true),
-            Wrap(spacing: 6, runSpacing: 6, children: [
+            RepaintBoundary(
+              child: Wrap(spacing: 6, runSpacing: 6, children: [
               for (final sp in list)
                 Tooltip(
                   message: s.pick(sp['description'] ?? ''),
@@ -830,7 +946,8 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
                     }),
                   ),
                 ),
-            ]),
+              ]),
+            ),
           ],
         );
 

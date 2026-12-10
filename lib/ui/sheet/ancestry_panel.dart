@@ -1,0 +1,230 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/l10n.dart';
+import '../../rules/ancestry_rules.dart';
+import '../../rules/character.dart';
+import '../../rules/rules_engine.dart';
+import '../theme.dart';
+
+/// Nome de um sentido/modo/tamanho com tradução (cai no próprio ID).
+String ancestryTerm(AppStrings s, String group, String id) {
+  final key = 'anc.$group.$id';
+  final v = s.t(key);
+  return v == key ? id.replaceAll('_', ' ') : v;
+}
+
+/// Metros formatados (1.5 → "1,5 m" em PT).
+String meters(AppStrings s, num m) {
+  final txt = m == m.roundToDouble() ? '${m.toInt()}' : m.toStringAsFixed(1);
+  return '${s.language == AppLanguage.pt ? txt.replaceAll('.', ',') : txt} m';
+}
+
+/// Escolhas da ancestralidade, herança e talentos (tamanho, variante,
+/// ataque natural, sentidos, perícia substituta...) e os "sim" que algumas
+/// concessões pedem. Cada mudança reaplica as concessões únicas.
+class AncestryChoicesEditor extends StatelessWidget {
+  const AncestryChoicesEditor(
+      {super.key, required this.engine, required this.character, required this.onChanged, this.enabled = true, this.kinds});
+  final RulesEngine engine;
+  final Character character;
+  final VoidCallback onChanged;
+  final bool enabled;
+
+  /// Só as escolhas destas origens ('ancestry', 'heritage', 'ability',
+  /// 'feat', 'fallback'); null = todas.
+  final Set<String>? kinds;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final e = engine;
+    final c = character;
+    bool want(GrantSource src) =>
+        kinds == null || kinds!.contains(src.kind != 'option' ? src.kind : (src.feat != null ? 'feat' : 'heritage'));
+    final choices = [for (final ch in e.grantChoices(c)) if (want(ch.source)) ch];
+    final confirms = [for (final x in e.confirmableGrants(c)) if (want(x.$1)) x];
+    if (choices.isEmpty && confirms.isEmpty) return const SizedBox.shrink();
+
+    void changed() {
+      e.syncGrants(c, itemName: (b) => s.pick(b['name']));
+      onChanged();
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (final ch in choices) _choice(s, ch, changed),
+      for (final (src, g, on) in confirms)
+        SwitchListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text('${s.pick(src.record['label'] ?? src.record['name'])}: ${_grantLabel(s, g)}', style: const TextStyle(fontSize: 13)),
+          subtitle: Text(s.pick(g['confirm']), style: const TextStyle(fontSize: 11)),
+          value: on,
+          onChanged: !enabled
+              ? null
+              : (v) {
+                  final key = 'confirm:${g['_key']}';
+                  if (v) {
+                    c.choices[key] = ['yes'];
+                  } else {
+                    c.choices.remove(key);
+                  }
+                  changed();
+                },
+        ),
+    ]);
+  }
+
+  String _grantLabel(AppStrings s, Map g) => switch (g['type']) {
+        'speed' => '${ancestryTerm(s, 'speed', '${g['mode']}')} ${meters(s, g['value'] as num)}',
+        _ => '${g['type']}',
+      };
+
+  Widget _choice(AppStrings s, GrantChoice ch, VoidCallback changed) {
+    final e = engine;
+    final c = character;
+    final title = [
+      s.pick(ch.def['label'] ?? ch.group),
+      if (ch.source.kind == 'feat' || ch.source.kind == 'fallback') s.pick(ch.source.record['name']),
+      if (ch.count > 1) '${ch.chosen.length}/${ch.count}',
+    ].join(' · ');
+    void pick(String id, bool on) {
+      var next = [...ch.chosen];
+      if (on) {
+        next = ch.count <= 1 ? [id] : (next.length < ch.count ? [...next, id] : next);
+      } else {
+        next.remove(id);
+      }
+      if (ch.source.kind == 'fallback') {
+        e.chooseFallbackSkill(c, ch.source.id, next.firstOrNull);
+      } else {
+        e.setChoice(c, ch.source, ch.group, next);
+      }
+      changed();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          if (!ch.done) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.error_outline, size: 16, color: HubColors.ember)),
+          Flexible(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
+        ]),
+        if (ch.def['note'] != null) Text(s.pick(ch.def['note']), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+        const SizedBox(height: 4),
+        Wrap(spacing: 6, runSpacing: 4, children: [
+          for (final o in ch.options)
+            FilterChip(
+              visualDensity: VisualDensity.compact,
+              showCheckmark: ch.count > 1,
+              label: Text(
+                [s.pick(o['label'] ?? o['name'] ?? o['id']), if (o['detail'] != null) '(${o['detail']})'].join(' '),
+                style: const TextStyle(fontSize: 12),
+              ),
+              selected: ch.chosen.contains(o['id']),
+              onSelected: enabled ? (on) => pick('${o['id']}', on) : null,
+            ),
+        ]),
+      ]),
+    );
+  }
+}
+
+/// Resumo do que a ancestralidade dá à ficha: tamanho, deslocamentos,
+/// sentidos, resistências, traços, Saberes, magias inatas, talentos
+/// concedidos e notas que o VTT não automatiza.
+class AncestrySummary extends StatelessWidget {
+  const AncestrySummary({super.key, required this.engine, required this.character});
+  final RulesEngine engine;
+  final Character character;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final e = engine;
+    final c = character;
+    Widget chip(String text, {IconData? icon}) => Chip(
+          visualDensity: VisualDensity.compact,
+          avatar: icon == null ? null : Icon(icon, size: 14, color: HubColors.gold),
+          label: Text(text, style: const TextStyle(fontSize: 11)),
+        );
+    final size = e.sizeOf(c);
+    final speeds = e.speedsOf(c);
+    final notes = e.grantNotes(c);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Wrap(spacing: 6, runSpacing: 4, children: [
+        if (size != null) chip('${s.t('anc.size')}: ${ancestryTerm(s, 'size', size)}', icon: Icons.straighten),
+        for (final m in speeds.entries) chip('${ancestryTerm(s, 'speed', m.key)} ${meters(s, m.value)}', icon: Icons.directions_run),
+        for (final sn in e.sensesOf(c))
+          chip(
+            [
+              ancestryTerm(s, 'sense', '${sn['sense']}'),
+              if (sn['precision'] != 'precise') s.t('anc.imprecise'),
+              if (sn['range'] != null) meters(s, sn['range'] as num),
+            ].join(' '),
+            icon: Icons.visibility,
+          ),
+        for (final r in e.resistancesOf(c).entries) chip('${s.t('anc.resist')} ${ancestryTerm(s, 'dmg', r.key)} ${r.value}', icon: Icons.shield),
+        for (final t in e.creatureTraitsOf(c)) chip(t, icon: Icons.label_outline),
+        for (final l in e.loresOf(c)) chip('${s.pick(l['name'])} ${l['bonus'] >= 0 ? '+' : ''}${l['bonus']}', icon: Icons.menu_book),
+        for (final sp in e.innateSpellsOf(c))
+          chip('${s.pick(sp['name'])} (${s.t('anc.innate')}${sp['uses'] != null && sp['atWill'] != true ? ' ${e.innateUsesLeft(c, sp)}/${sp['uses']}' : ''})',
+              icon: Icons.auto_awesome),
+        for (final (id, _, from) in e.grantedFeats(c))
+          chip('${s.featName(e.featDef(id) ?? {'name': id})} · ${s.pick(from)}', icon: Icons.stars),
+      ]),
+      for (final (src, g) in notes)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            '• ${s.pick(src.record['label'] ?? src.record['name'])}: ${g['type'] == 'breath' ? _breath(s, g) : s.pick(g['text'] ?? g['note'])}',
+            style: const TextStyle(fontSize: 12, color: HubColors.textMuted),
+          ),
+        ),
+    ]);
+  }
+
+  String _breath(AppStrings s, Map g) => [
+        if (g['water'] == true) s.t('anc.breathWater'),
+        if (g['air'] == false) s.t('anc.noAir'),
+        if (g['holdWater'] != null) s.t('anc.holdBreath', {'n': '${g['holdWater']}'}),
+        if (g['holdAir'] != null) s.t('anc.holdAir', {'n': '${g['holdAir']}'}),
+      ].join(' · ');
+}
+
+/// Frequência legível ("1/rodada").
+String frequencyText(AppStrings s, Object? f) =>
+    f is Map ? '${f['times'] ?? 1}/${ancestryTerm(s, 'per', '${f['per']}')}' : s.pick(f);
+
+/// Pré-requisito, requisitos, gatilho e frequência de um talento ou
+/// habilidade (o que se precisa para pegar × para usar).
+class AncestryRecordInfo extends StatelessWidget {
+  const AncestryRecordInfo({super.key, required this.record, this.padding = const EdgeInsets.fromLTRB(16, 0, 16, 6)});
+  final Map<String, dynamic> record;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final r = record;
+    final rows = [
+      if ('${r['prereq'] ?? ''}'.isNotEmpty) (s.t('lvl.prereq'), s.pick(r['prereq'])),
+      if ('${r['requirements'] ?? ''}'.isNotEmpty) (s.t('anc.requirements'), s.pick(r['requirements'])),
+      if ('${r['trigger'] ?? ''}'.isNotEmpty) (s.t('anc.trigger'), s.pick(r['trigger'])),
+      if (r['frequency'] != null) (s.t('anc.frequency'), frequencyText(s, r['frequency'])),
+    ];
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: padding,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final (k, v) in rows)
+          Text.rich(
+            TextSpan(children: [
+              TextSpan(text: '$k: ', style: const TextStyle(fontWeight: FontWeight.w700)),
+              TextSpan(text: v),
+            ]),
+            style: const TextStyle(fontSize: 12),
+          ),
+      ]),
+    );
+  }
+}

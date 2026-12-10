@@ -5,10 +5,11 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show AssetManifest, rootBundle;
 import 'package:path/path.dart' as p;
 
 import '../core/app_version.dart';
+import '../games/game_repository.dart';
 import 'client_cache.dart';
 import 'dht.dart';
 import 'link.dart';
@@ -837,11 +838,18 @@ class ClientSession {
     try {
       final text = await rootBundle.loadString('games/$id/system.json');
       final raw = jsonDecode(text) as Map<String, dynamic>;
-      try {
-        final actions = jsonDecode(await rootBundle.loadString('games/$id/_actions.json')) as Map<String, dynamic>
-          ..remove('id');
-        raw.addAll(actions);
-      } catch (_) {}
+      // Mesma montagem do carregador (ações, ancestralidades, catálogos).
+      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+      await GameRepository.composeSystem(raw, sibling: (name) async {
+        try {
+          return await rootBundle.loadString('games/$id/$name');
+        } catch (_) {
+          return null;
+        }
+      }, ancestryFiles: () async => [
+            for (final a in manifest.listAssets().where((a) => a.startsWith('games/$id/ancestries/') && a.endsWith('.json')).toList()..sort())
+              await rootBundle.loadString(a),
+          ]);
       return fingerprint(jsonEncode(raw)) == hash ? raw : null;
     } catch (_) {
       return null;

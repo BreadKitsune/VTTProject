@@ -2,10 +2,13 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n.dart';
+import '../../games/translations.dart';
 import '../../rules/character.dart';
+import '../../rules/crafting.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
 import '../widgets/hub_widgets.dart';
+import 'craft_dialog.dart';
 
 const itemKinds = ['weapon', 'armor', 'shield', 'wondrous', 'consumable', 'gear', 'reading'];
 
@@ -252,10 +255,22 @@ IconData _kindIcon(String? kind) => switch (kind) {
     };
 
 /// Editor de item customizado.
+/// Contexto do editor quando o mestre cria uma definição de campanha:
+/// catálogo do sistema (para os comparáveis) e o item de origem.
+class ItemCreationContext {
+  const ItemCreationContext({required this.catalog, this.reference});
+  final List<Map<String, dynamic>> catalog;
+  final Map<String, dynamic>? reference;
+}
+
 class ItemEditorDialog extends StatefulWidget {
-  const ItemEditorDialog({super.key, required this.engine, this.initial});
+  const ItemEditorDialog({super.key, required this.engine, this.initial, this.creation});
   final RulesEngine engine;
   final Map<String, dynamic>? initial;
+
+  /// Não nulo: criação de definição (prévia bilíngue, comparáveis e campos
+  /// sem referência sinalizados).
+  final ItemCreationContext? creation;
 
   @override
   State<ItemEditorDialog> createState() => _ItemEditorDialogState();
@@ -267,7 +282,8 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
     'qty': 1,
     ...?widget.initial?.map((k, v) => MapEntry(k, v is List ? List.of(v) : v)),
   };
-  late final _name = TextEditingController(text: _item['name'] as String? ?? '');
+  late final _name = TextEditingController(text: (_item['nameEn'] ?? _item['name']) as String? ?? '');
+  late final _namePt = TextEditingController(text: _item['namePt'] as String? ?? '');
   late final _notes = TextEditingController(text: _item['notes'] as String? ?? '');
 
   /// Item de leitura (nota, carta, livro): só nome e páginas de texto livre.
@@ -278,6 +294,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
 
   @override
   void dispose() {
+    _namePt.dispose();
     for (final p in _pages) {
       p.dispose();
     }
@@ -397,6 +414,70 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
     ]);
   }
 
+  /// Criação de definição: nomes EN/PT com prévia, preço/raridade/nível,
+  /// ações, usos, recarga e efeito, dois comparáveis e o que falta decidir.
+  List<Widget> _creationSection(AppStrings s) {
+    final c = widget.creation!;
+    final probe = {..._item, 'kind': kind};
+    final comps = comparableItems(c.catalog, probe);
+    final missing = unreferencedFields({..._item, if (_notes.text.trim().isNotEmpty) 'notes': _notes.text});
+    final pt = GameTranslations.language != null;
+    Widget text(String key, String label, {int lines = 1}) => TextFormField(
+          initialValue: '${_item[key] ?? ''}',
+          minLines: lines,
+          maxLines: lines == 1 ? 1 : lines + 3,
+          decoration: InputDecoration(labelText: label, isDense: true),
+          onChanged: (v) => setState(() => v.trim().isEmpty ? _item.remove(key) : _item[key] = v),
+        );
+    return [
+      SectionTitle(s.t('create.section')),
+      Text(s.t(e.system.id == 'sf2e' ? 'create.guideSf2e' : 'create.guidePf2e'),
+          style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+      TextField(
+        controller: _namePt,
+        decoration: InputDecoration(labelText: s.t('create.namePt'), isDense: true),
+        onChanged: (_) => setState(() {}),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Text(s.t('create.preview', {'en': _name.text.trim(), 'pt': _namePt.text.trim().isEmpty ? '—' : _namePt.text.trim()}),
+            style: const TextStyle(color: HubColors.gold)),
+      ),
+      if (c.reference != null)
+        Text(s.t('create.derived', {'item': originalText(c.reference!['name'])}),
+            style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+      Wrap(spacing: 12, runSpacing: 12, children: [
+        _num('price', s.t('create.price', {'unit': s.pick(e.currencyUnits.firstOrNull?['abbr'])}), width: 150),
+        _num('per', s.t('create.per'), width: 90),
+        SizedBox(width: 160, child: text('actions', s.t('create.actions'))),
+        SizedBox(width: 120, child: text('uses', s.t('create.uses'))),
+        SizedBox(width: 160, child: text('recharge', s.t('create.recharge'))),
+      ]),
+      const SizedBox(height: 8),
+      text('effect', s.t('create.effect'), lines: 2),
+      const SizedBox(height: 8),
+      Text(s.t('create.comparables'), style: const TextStyle(fontWeight: FontWeight.w700)),
+      if (comps.isEmpty)
+        Text(s.t('create.noComparables'), style: const TextStyle(fontSize: 12, color: HubColors.ember))
+      else
+        for (final i in comps)
+          Text(
+            '• ${translatedText(i['name']) ?? originalText(i['name'])} · ${s.t('item.levelN', {'n': '${i['level'] ?? 0}'})} · '
+            '${e.formatMoney((i['price'] as num).toInt(), s.pick)}${(i['per'] as num? ?? 1) > 1 ? (pt ? ' por ${i['per']}' : ' per ${i['per']}') : ''}'
+            ' · ${i['rarity'] ?? 'common'}',
+            style: const TextStyle(fontSize: 12),
+          ),
+      if (missing.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(s.t('create.missing', {'list': missing.map((k) => s.t('create.field.$k')).join(', ')}),
+              style: const TextStyle(fontSize: 12, color: HubColors.ember)),
+        ),
+      const SizedBox(height: 4),
+      Text(s.t('create.noGrant'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
@@ -482,6 +563,8 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
                   style: const TextStyle(color: HubColors.textMuted),
                 ),
               ),
+
+            if (widget.creation != null) ..._creationSection(s),
 
             // ---------- Magia / nível ----------
             SectionTitle(s.t('item.magic')),
@@ -790,10 +873,13 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
           onPressed: _name.text.trim().isEmpty || (kind == 'weapon' && weapon == null && e.weaponBases.isNotEmpty)
               ? null
               : () {
+                  final pt = _namePt.text.trim();
                   final out = {
                     ..._item,
                     'id': _item['id'] ?? Character.newId(),
-                    'name': _name.text.trim(),
+                    'name': widget.creation != null && pt.isNotEmpty && s.language == AppLanguage.pt ? pt : _name.text.trim(),
+                    if (widget.creation != null) 'nameEn': _name.text.trim(),
+                    if (widget.creation != null && pt.isNotEmpty) 'namePt': pt,
                     if (_notes.text.trim().isNotEmpty) 'notes': _notes.text.trim(),
                   };
                   if (_notes.text.trim().isEmpty) out.remove('notes');
@@ -932,12 +1018,20 @@ class ItemLibraryPanel extends StatefulWidget {
     required this.library,
     required this.characters,
     required this.onChanged,
+    this.onLog,
+    this.catalog,
   });
 
   final RulesEngine engine;
   final List<Map<String, dynamic>> library;
   final List<Character> characters;
   final VoidCallback onChanged;
+
+  /// Registro na mesa (fabricação: decisão do mestre e materiais gastos).
+  final void Function(String line)? onLog;
+
+  /// Catálogo do sistema (comparáveis da criação), carregado pela mesa.
+  final Future<List<Map<String, dynamic>>> Function()? catalog;
 
   @override
   State<ItemLibraryPanel> createState() => _ItemLibraryPanelState();
@@ -947,9 +1041,15 @@ class _ItemLibraryPanelState extends State<ItemLibraryPanel> {
   String _filter = '';
 
   Future<void> _edit([Map<String, dynamic>? item, Map<String, dynamic>? template]) async {
+    final cat = await widget.catalog?.call();
+    if (!mounted) return;
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (_) => ItemEditorDialog(engine: widget.engine, initial: item ?? template),
+      builder: (_) => ItemEditorDialog(
+        engine: widget.engine,
+        initial: item ?? template,
+        creation: cat == null ? null : ItemCreationContext(catalog: cat),
+      ),
     );
     if (result == null) return;
     if (item == null) {
@@ -1045,6 +1145,19 @@ class _ItemLibraryPanelState extends State<ItemLibraryPanel> {
                           tooltip: s.t('item.give'),
                           icon: const Icon(Icons.card_giftcard),
                           onPressed: () => _give(item),
+                        ),
+                        IconButton(
+                          tooltip: s.t('craft.button'),
+                          icon: const Icon(Icons.handyman_outlined),
+                          onPressed: widget.characters.isEmpty
+                              ? null
+                              : () async {
+                                  final line = await showCraftDialog(context,
+                                      engine: widget.engine, definition: item, characters: widget.characters);
+                                  if (line == null) return;
+                                  widget.onLog?.call(line);
+                                  widget.onChanged();
+                                },
                         ),
                         IconButton(
                           tooltip: s.t('saves.delete'),

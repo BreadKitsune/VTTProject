@@ -47,6 +47,7 @@ import 'dice/dice3d.dart';
 import 'bestiary_panel.dart';
 import 'help_panel.dart';
 import 'items/item_compendium.dart';
+import 'items/chest_ui.dart';
 import 'items/stash_ui.dart';
 import '../rules/shared_stash.dart';
 import 'music_panel.dart';
@@ -628,7 +629,24 @@ class _CampaignScreenState extends State<CampaignScreen> {
     campaign: () => _campaign,
     submit: _submitStashOp,
     engine: _engine,
+    chest: _chestById,
+    reach: _reachesChest,
   );
+
+  /// Baú do mapa pelo id (null = foi apagado).
+  ChestObj? _chestById(String mapId, String chestId) =>
+      _table.maps.where((m) => m.id == mapId).firstOrNull?.chests.where((c) => c.id == chestId).firstOrNull;
+
+  /// Algum token de ficha de [by] está corpo a corpo com o baú?
+  bool _reachesChest(String by, String mapId, String chestId) {
+    final map = _table.maps.where((m) => m.id == mapId).firstOrNull;
+    final chest = map?.chests.where((c) => c.id == chestId).firstOrNull;
+    if (map == null || chest == null) return false;
+    return map.tokens.any((t) {
+      final c = _characters.where((c) => c.id == t.characterId).firstOrNull;
+      return c != null && c.owner == by && map.nearChest(chest, t);
+    });
+  }
 
   /// Jogador: operações enviadas esperando a confirmação do mestre.
   final Map<String, Completer<String?>> _stashWaits = {};
@@ -649,9 +667,16 @@ class _CampaignScreenState extends State<CampaignScreen> {
         },
         moneyTotal: _engine.moneyTotal,
         setMoneyTotal: _engine.setMoneyTotal,
+        chest: _chestById,
+        reach: _reachesChest,
       ),
       op,
     );
+    // Baús vivem nos mapas: grava o mapa (e já retransmite).
+    if (r.ok && !r.duplicate && r.touched.contains('chest')) {
+      _table.save();
+      broadcast = false;
+    }
     final stash = stashOf(_campaign);
     if (!r.ok) {
       final res = Map<String, dynamic>.from((stash['results'] as Map?) ?? const {});
@@ -2779,6 +2804,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         onApplyValue: _applyDroppedValue,
         isDm: _isDm,
         playerName: widget.playerName,
+        onOpenChest: (c) => showChestDialog(context, shared: _shared, table: _table, mapId: _table.activeId, chestId: c.id),
       );
 
   @override

@@ -7,7 +7,7 @@ import '../../rules/rules_engine.dart';
 import '../../rules/shared_stash.dart';
 import '../theme.dart';
 import 'item_editor.dart' show itemIcon, describeItem;
-import 'reward_dialog.dart';
+import 'item_slot.dart';
 
 /// Ligação da mesa com o inventário compartilhado (a tela da campanha
 /// preenche). Quem pede monta a operação; o mestre aplica (no próprio
@@ -21,6 +21,8 @@ class SharedInventory {
     required this.campaign,
     required this.submit,
     required this.engine,
+    this.chest,
+    this.reach,
   });
 
   /// Nome de quem está usando ('DM' ou o jogador).
@@ -34,6 +36,10 @@ class SharedInventory {
   final Future<String?> Function(Map<String, dynamic> op) submit;
   final RulesEngine engine;
 
+  /// Baús do mapa (a mesa resolve pelo id) e o alcance corpo a corpo.
+  final ItemContainer? Function(String mapId, String chestId)? chest;
+  final bool Function(String by, String mapId, String chestId)? reach;
+
   static SharedInventory? current;
 
   bool get exploring => mode() == TableMode.exploration;
@@ -45,6 +51,8 @@ class SharedInventory {
         mode: mode().name,
         isEquippable: engine.isEquippable,
         unequip: (c, id) {},
+        chest: chest,
+        reach: reach,
       );
 }
 
@@ -268,9 +276,10 @@ Future<void> runItemTransfer(
   if (context.mounted) showStashResult(context, err, s.t('stash.done'));
 }
 
-/// Baú comunitário ("Baú do viajante"): itens, moeda e histórico. Jogadores
-/// retiram para uma ficha própria; o mestre também distribui ao grupo e gera
-/// recompensas.
+/// Baú comunitário ("Baú do viajante"): o inventário compartilhado do grupo,
+/// em espaços como a mochila, com moeda e histórico. Jogadores retiram para
+/// uma ficha própria; o mestre também distribui ao grupo. Itens novos entram
+/// pelas fichas (o mestre não gera itens aqui).
 class StashPanel extends StatefulWidget {
   const StashPanel({super.key, required this.shared, required this.onChanged});
   final SharedInventory shared;
@@ -282,6 +291,9 @@ class StashPanel extends StatefulWidget {
 
 class _StashPanelState extends State<StashPanel> {
   bool _history = false;
+  String? _selectedId;
+
+  static const double _cell = 54;
 
   SharedInventory get sh => widget.shared;
 
@@ -321,58 +333,36 @@ class _StashPanelState extends State<StashPanel> {
   }
 
   /// Moeda: depositar de uma ficha própria ou retirar para ela.
-  Future<void> _money(bool deposit) async {
+  Future<void> _money(bool deposit) => runMoneyTransfer(context, shared: sh, box: const StashPlace.stash(), boxLabel: context.strings.t('stash.name'), deposit: deposit);
+
+  /// Menu do item (um clique, como na mochila).
+  Future<void> _menu(BuildContext cellContext, Map<String, dynamic> item) async {
     final s = context.strings;
-    final e = sh.engine;
-    if (!sh.exploring) return showModeBlocked(context);
-    final own = sh.characters().where(sh.controlsChar).toList();
-    if (own.isEmpty) return showStashResult(context, 'stash.err.target', '');
-    final ctrl = TextEditingController();
-    var who = own.first;
-    final from = deposit ? null : const StashPlace.stash();
-    final stashRev = currentRevs(sh.context(), const StashPlace.stash());
-    final mode = sh.mode().name;
-    final unit = e.currencyUnits.isEmpty ? '' : s.pick(e.currencyUnits.first['abbr']);
-    final amount = await showDialog<int>(
+    final open = sh.exploring;
+    final muted = open ? null : HubColors.textMuted;
+    final box = cellContext.findRenderObject() as RenderBox?;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final origin = box?.localToGlobal(Offset.zero, ancestor: overlay) ?? Offset.zero;
+    final pick = await showMenu<String>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, set) => AlertDialog(
-          title: Text(s.t(deposit ? 'stash.depositMoney' : 'stash.withdrawMoney')),
-          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            DropdownButton<Character>(
-              value: who,
-              isExpanded: true,
-              items: [for (final c in own) DropdownMenuItem(value: c, child: Text(c.name))],
-              onChanged: (v) => set(() => who = v!),
-            ),
-            Text('${s.t('stash.available')}: ${e.formatMoney(deposit ? e.moneyTotal(who) : sh.stash['money'] as int, s.pick)}'),
-            TextField(
-              controller: ctrl,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: InputDecoration(labelText: s.t('inv.amount'), suffixText: unit, helperText: s.t('stash.smallestUnit')),
-            ),
-          ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.cancel'))),
-            FilledButton(onPressed: () => Navigator.pop(ctx, int.tryParse(ctrl.text)), child: Text(s.t('common.confirm'))),
-          ],
-        ),
-      ),
+      position: RelativeRect.fromRect(origin & (box?.size ?? Size.zero), Offset.zero & overlay.size),
+      items: [
+        PopupMenuItem(enabled: false, child: Text('${item['name']}', style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold))),
+        PopupMenuItem(value: 'withdraw', child: ListTile(dense: true, leading: Icon(Icons.download_outlined, color: muted), title: Text(s.t('stash.withdraw'), style: TextStyle(color: muted)))),
+        if (sh.isDm)
+          PopupMenuItem(value: 'party', child: ListTile(dense: true, leading: Icon(Icons.groups_outlined, color: muted), title: Text(s.t('stash.distribute'), style: TextStyle(color: muted)))),
+        PopupMenuItem(value: 'info', child: ListTile(dense: true, leading: const Icon(Icons.info_outline), title: Text(s.t('inv.describe')))),
+      ],
     );
-    ctrl.dispose();
-    if (amount == null || amount <= 0 || !mounted) return;
-    final src = from ?? StashPlace.character(who.id);
-    final err = await sh.submit(buildOp(
-        opId: newOpId(),
-        kind: StashOpKind.money,
-        by: sh.actor,
-        from: src,
-        moves: [(deposit ? const StashPlace.stash() : StashPlace.character(who.id), amount)],
-        revs: deposit ? currentRevs(sh.context(), src) : stashRev,
-        mode: mode));
-    if (mounted) showStashResult(context, err, s.t('stash.done'));
+    if (!mounted) return;
+    switch (pick) {
+      case 'withdraw':
+        await _withdraw(item);
+      case 'party':
+        await _withdraw(item, party: true);
+      case 'info':
+        await showItemInfo(context, sh.engine, item);
+    }
   }
 
   @override
@@ -383,6 +373,7 @@ class _StashPanelState extends State<StashPanel> {
     final items = stash['items'] as List<Map<String, dynamic>>;
     final history = stash['history'] as List<Map<String, dynamic>>;
     final open = sh.exploring;
+    final top = items.where((i) => i['containerId'] == null).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
@@ -400,19 +391,11 @@ class _StashPanelState extends State<StashPanel> {
           Text(e.formatMoney(stash['money'] as int, s.pick)),
           TextButton(onPressed: open ? () => _money(true) : null, child: Text(s.t('stash.depositMoney'))),
           TextButton(onPressed: open ? () => _money(false) : null, child: Text(s.t('stash.withdrawMoney'))),
-          if (sh.isDm)
-            FilledButton.tonalIcon(
-              icon: const Icon(Icons.auto_awesome, size: 16),
-              label: Text(s.t('reward.title')),
-              onPressed: () => showRewardDialog(context, shared: sh).then((_) {
-                if (mounted) setState(() {});
-              }),
-            ),
         ]),
       ),
       SegmentedButton<bool>(
         segments: [
-          ButtonSegment(value: false, label: Text(s.t('stash.items', {'n': '${items.length}'}))),
+          ButtonSegment(value: false, label: Text(s.t('stash.items', {'n': '${top.length}'}))),
           ButtonSegment(value: true, label: Text(s.t('stash.history'))),
         ],
         selected: {_history},
@@ -430,48 +413,147 @@ class _StashPanelState extends State<StashPanel> {
                     subtitle: Text('${h['at'] ?? ''}'.replaceFirst('T', ' ').split('.').first),
                   ),
               ])
-            : items.isEmpty
-                ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(s.t('stash.empty'), textAlign: TextAlign.center)))
-                : ListView(padding: const EdgeInsets.all(8), children: [
-                    for (final it in items)
-                      Card(
-                        child: ListTile(
-                          dense: true,
-                          leading: Icon(itemIcon(it), color: HubColors.gold),
-                          title: Text('${qtyOf(it) > 1 ? '${qtyOf(it)}× ' : ''}${it['name']}'),
-                          subtitle: Text(describeItem(s, e, it), maxLines: 1, overflow: TextOverflow.ellipsis),
-                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                            IconButton(
-                              tooltip: s.t('stash.withdraw'),
-                              icon: const Icon(Icons.download_outlined),
-                              onPressed: open ? () => _withdraw(it) : null,
-                            ),
-                            if (sh.isDm)
-                              IconButton(
-                                tooltip: s.t('stash.distribute'),
-                                icon: const Icon(Icons.groups_outlined),
-                                onPressed: open ? () => _withdraw(it, party: true) : null,
-                              ),
-                          ]),
-                        ),
+            : LayoutBuilder(builder: (context, box) {
+                // Espaços como os da mochila: sempre algumas fileiras livres.
+                final cols = ((box.maxWidth - 16) / (_cell + 4)).floor().clamp(4, 12);
+                final rows = ((top.length + cols) / cols).ceil().clamp(4, 200);
+                final layout = slotLayout(top, cols * rows);
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.all(8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (top.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(s.t('stash.empty'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
                       ),
+                    Wrap(spacing: 4, runSpacing: 4, children: [
+                      for (var i = 0; i < cols * rows; i++)
+                        Builder(builder: (cellContext) {
+                          final it = layout[i];
+                          final slot = ItemSlot(engine: e, item: it, size: _cell, selected: it != null && it['id'] == _selectedId);
+                          if (it == null) return slot;
+                          return itemTooltip(
+                              s,
+                              e,
+                              it,
+                              GestureDetector(
+                                onTap: () {
+                                  setState(() => _selectedId = '${it['id']}');
+                                  _menu(cellContext, it);
+                                },
+                                child: slot,
+                              ));
+                        }),
+                    ]),
                   ]),
+                );
+              }),
       ),
     ]);
   }
 
-  String _historyLine(AppStrings s, RulesEngine e, Map<String, dynamic> h) {
-    final to = ((h['to'] as List?) ?? const []).whereType<Map>().map((t) {
-      final where = t['type'] == 'stash' ? s.t('stash.name') : '${t['name'] ?? '?'}';
-      return '${t['qty']}→$where';
-    }).join(', ');
-    final from = (h['from'] as Map?)?['type'] == 'stash' ? s.t('stash.name') : '${h['fromName'] ?? h['by']}';
-    if (h['kind'] == StashOpKind.reward) {
-      return s.t('stash.histReward', {'n': '${h['qty']}', 'money': e.formatMoney((h['money'] as num? ?? 0).toInt(), s.pick)});
-    }
-    if (h['kind'] == StashOpKind.money) {
-      return s.t('stash.histMoney', {'by': '${h['by']}', 'from': from, 'money': e.formatMoney((h['money'] as num? ?? 0).toInt(), s.pick), 'to': to});
-    }
-    return s.t('stash.histItem', {'by': '${h['by']}', 'from': from, 'item': '${h['item']}', 'to': to});
+  String _historyLine(AppStrings s, RulesEngine e, Map<String, dynamic> h) => stashHistoryLine(s, e, h);
+}
+
+/// Texto de uma linha do histórico (baú do viajante e baús do mapa).
+String stashHistoryLine(AppStrings s, RulesEngine e, Map<String, dynamic> h) {
+  String place(Map t, String? name) => switch (t['type']) {
+        'stash' => s.t('stash.name'),
+        'chest' => name ?? s.t('chest.title'),
+        _ => name ?? '?',
+      };
+  final to = ((h['to'] as List?) ?? const []).whereType<Map>().map((t) => '${t['qty']}→${place(t, t['name'] as String?)}').join(', ');
+  final fromMap = (h['from'] as Map?) ?? const {};
+  final from = fromMap['type'] == 'char' || fromMap.isEmpty ? '${h['fromName'] ?? h['by']}' : place(fromMap, h['fromName'] as String?);
+  if (h['kind'] == StashOpKind.reward) {
+    return s.t('stash.histReward', {'n': '${h['qty']}', 'money': e.formatMoney((h['money'] as num? ?? 0).toInt(), s.pick)});
   }
+  if (h['kind'] == StashOpKind.money) {
+    return s.t('stash.histMoney', {'by': '${h['by']}', 'from': from, 'money': e.formatMoney((h['money'] as num? ?? 0).toInt(), s.pick), 'to': to});
+  }
+  return s.t('stash.histItem', {'by': '${h['by']}', 'from': from, 'item': '${h['item']}', 'to': to});
+}
+
+/// Moeda entre uma ficha própria e um recipiente (baú do viajante ou do
+/// mapa): depositar ou retirar, na menor unidade do sistema.
+Future<void> runMoneyTransfer(BuildContext context,
+    {required SharedInventory shared, required StashPlace box, required String boxLabel, required bool deposit}) async {
+  final s = context.strings;
+  final e = shared.engine;
+  if (box.isStash && !shared.exploring) return showModeBlocked(context);
+  final own = shared.characters().where(shared.controlsChar).toList();
+  if (own.isEmpty) return showStashResult(context, 'stash.err.target', '');
+  final ctrl = TextEditingController();
+  var who = own.first;
+  final boxRev = currentRevs(shared.context(), box);
+  final mode = shared.mode().name;
+  final unit = e.currencyUnits.isEmpty ? '' : s.pick(e.currencyUnits.first['abbr']);
+  final have = shared.context().box(box)?.money ?? 0;
+  final amount = await showDialog<int>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => AlertDialog(
+        title: Text(s.t(deposit ? 'stash.depositMoney' : 'stash.withdrawMoney')),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(boxLabel, style: const TextStyle(color: HubColors.textMuted, fontSize: 12)),
+          DropdownButton<Character>(
+            value: who,
+            isExpanded: true,
+            items: [for (final c in own) DropdownMenuItem(value: c, child: Text(c.name))],
+            onChanged: (v) => set(() => who = v!),
+          ),
+          Text('${s.t('stash.available')}: ${e.formatMoney(deposit ? e.moneyTotal(who) : have, s.pick)}'),
+          TextField(
+            controller: ctrl,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: InputDecoration(labelText: s.t('inv.amount'), suffixText: unit, helperText: s.t('stash.smallestUnit')),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, int.tryParse(ctrl.text)), child: Text(s.t('common.confirm'))),
+        ],
+      ),
+    ),
+  );
+  ctrl.dispose();
+  if (amount == null || amount <= 0 || !context.mounted) return;
+  final src = deposit ? StashPlace.character(who.id) : box;
+  final err = await shared.submit(buildOp(
+      opId: newOpId(),
+      kind: StashOpKind.money,
+      by: shared.actor,
+      from: src,
+      moves: [(deposit ? box : StashPlace.character(who.id), amount)],
+      revs: deposit ? currentRevs(shared.context(), src) : boxRev,
+      mode: mode));
+  if (context.mounted) showStashResult(context, err, s.t('stash.done'));
+}
+
+/// Descrição de um item de inventário (nome, tipo, peso e notas).
+Future<void> showItemInfo(BuildContext context, RulesEngine e, Map<String, dynamic> item) {
+  final s = context.strings;
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Row(children: [
+        Icon(itemIcon(item), color: HubColors.gold),
+        const SizedBox(width: 8),
+        Expanded(child: Text('${qtyOf(item) > 1 ? '${qtyOf(item)}× ' : ''}${item['name']}')),
+      ]),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(describeItem(s, e, item), style: const TextStyle(color: HubColors.textMuted)),
+            if (item['weight'] != null) Text('${item['weight']} ${item['wUnit'] ?? ''}'),
+            if ((item['notes'] as String?)?.isNotEmpty ?? false) ...[const SizedBox(height: 8), Text('${item['notes']}')],
+          ]),
+        ),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close')))],
+    ),
+  );
 }

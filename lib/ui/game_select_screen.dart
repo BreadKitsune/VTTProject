@@ -31,7 +31,7 @@ class _GameSelectScreenState extends State<GameSelectScreen> {
   /// Tradução com que o catálogo foi carregado (troca ⇒ recarrega).
   String? _loadedTranslation = GameTranslations.language;
 
-  void _reload() => setState(() => _catalog = _games.loadAll());
+  void _reload() => setState(() => _catalog = _games.loadAll(force: true));
 
   IconData _iconFor(GameType t) => switch (t) {
         GameType.rpg => Icons.auto_stories,

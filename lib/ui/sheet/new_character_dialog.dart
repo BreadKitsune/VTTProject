@@ -440,7 +440,13 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
   /// Guarda também as escolhas da ancestralidade/herança e os talentos
   /// escolhidos (com as escolhas deles) até a ficha ser criada.
   final Character _ancDraft = Character(id: 'draft', name: '');
-  Character get _draft => _cat ? _built : _ancDraft
+
+  /// No assistente por catálogo a ficha provisória é [_built], montada do
+  /// rascunho: ela não pode ser alterada aqui (antes os campos do assistente
+  /// clássico, vazios, apagavam a herança e os talentos dela, e as etapas
+  /// seguintes ficavam travadas).
+  Character get _draft => _cat ? _built : _legacyDraft;
+  Character get _legacyDraft => _ancDraft
     ..name = _name.text
     ..classId = _classId
     ..ancestryId = _ancestryId
@@ -798,7 +804,9 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
               _firstSpells.clear();
               _focus.clear();
               _feats.remove('class');
-              _skills.removeWhere(_fixedSkills.contains);
+              // Perícias da classe anterior que não existem na nova contavam no
+              // limite sem aparecer (nenhuma outra podia ser marcada).
+              _skills.removeWhere((id) => _fixedSkills.contains(id) || !_skillPool.contains(id));
               _syncBoostSlots();
             }), s),
         detail,
@@ -812,6 +820,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
   // ---- 5. Perícias
   List<Widget> _skillsStep(AppStrings s) {
     final pool = _skillPool.where((id) => !_fixedSkills.contains(id)).toList();
+    _skills.retainWhere(pool.contains);
     final picks = _skillPicks;
     return [
       Text(s.t('wiz.skillsHint', {'n': '$picks'}), style: const TextStyle(fontSize: 13)),
@@ -924,7 +933,13 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
     _spellsCacheKey = key;
     final cantrips = available.where(e.isCantrip).where(match).toList();
     final first = available.where((sp) => !e.isCantrip(sp) && ((sp['level'] as num?) ?? 1) == 1).where(match).toList();
-    final focus = e.focusSpells(_classId).where((sp) => ((sp['level'] as num?) ?? 1) <= 1).where(match).toList();
+    final focusAll = e.focusSpells(_classId).where((sp) => ((sp['level'] as num?) ?? 1) <= 1).toList();
+    final focus = focusAll.where(match).toList();
+    // Escolhas que saíram da lista (trocou herança, eixo da classe...) não
+    // podem ocupar vaga escondidas.
+    _cantrips.retainWhere((id) => available.any((sp) => sp['id'] == id && e.isCantrip(sp)));
+    _firstSpells.retainWhere((id) => available.any((sp) => sp['id'] == id && !e.isCantrip(sp)));
+    _focus.retainWhere((id) => focusAll.any((sp) => sp['id'] == id));
 
     Widget group(String title, String hint, List<Map<String, dynamic>> list, Set<String> chosen, int max) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,

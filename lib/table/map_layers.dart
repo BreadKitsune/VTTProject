@@ -2,6 +2,8 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' show Offset, Rect;
 
+import '../rules/shared_stash.dart' show ItemContainer;
+
 // ============================================================================
 // Sistema de tiles com texturas (camadas chão, muros e portas)
 // ============================================================================
@@ -135,6 +137,96 @@ const tileCatalog = <TileDef>[
   TileDef('door/iron_bunker', 'Porta de bunker', 'Iron bunker door', 0xFF5A5C5E, gen: {'laboratorio', 'masmorra'}),
   TileDef('door/scifi', 'Porta sci-fi', 'Sci-fi door', 0xFF6A7682, gen: {'laboratorio'}),
 ];
+
+// ============================================================================
+// Objetos numa casa do mapa (baús)
+// ============================================================================
+//
+// Textura fechada em `assets/objects/<id>.png` e aberta em
+// `assets/objects/<id>_open.png`. Para um objeto novo: os dois PNGs e uma
+// linha aqui.
+
+class ObjectDef {
+  const ObjectDef(this.id, this.pt, this.en, {this.slots = 16});
+
+  /// `tipo/nome` (também é o caminho da textura).
+  final String id;
+  final String pt;
+  final String en;
+
+  /// Espaços de inventário (baús: 16).
+  final int slots;
+
+  String get asset => 'assets/objects/$id.png';
+  String get openAsset => 'assets/objects/${id}_open.png';
+  String name(bool pt) => pt ? this.pt : en;
+}
+
+const objectCatalog = <ObjectDef>[
+  ObjectDef('chest/scifi', 'Baú sci-fi', 'Sci-fi chest'),
+  ObjectDef('chest/scifi_weapons', 'Baú de armas sci-fi', 'Sci-fi weapons chest'),
+];
+
+ObjectDef? objectDef(String? id) => objectCatalog.where((o) => o.id == id).firstOrNull;
+
+/// Baú colocado numa casa: guarda itens (até [slots] pilhas) e moeda. O
+/// mestre mexe direto; jogadores pedem operações (só em alcance corpo a
+/// corpo), aplicadas pelo mestre como as do baú do viajante.
+class ChestObj implements ItemContainer {
+  ChestObj({
+    required this.id,
+    required this.tile,
+    required this.x,
+    required this.y,
+    List<Map<String, dynamic>>? items,
+    this.money = 0,
+    this.rev = 0,
+    this.name = '',
+  }) : items = items ?? [];
+
+  final String id;
+  String tile;
+  int x;
+  int y;
+
+  /// Nome dado pelo mestre (vazio = nome da textura).
+  String name;
+
+  @override
+  final List<Map<String, dynamic>> items;
+  @override
+  int money;
+  @override
+  int rev;
+
+  @override
+  int get slots => objectDef(tile)?.slots ?? 16;
+
+  @override
+  String label(bool pt) => name.isNotEmpty ? name : (objectDef(tile)?.name(pt) ?? tile);
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'tile': tile,
+        'x': x,
+        'y': y,
+        if (name.isNotEmpty) 'name': name,
+        if (items.isNotEmpty) 'items': items,
+        if (money != 0) 'money': money,
+        if (rev != 0) 'rev': rev,
+      };
+
+  factory ChestObj.fromJson(Map<String, dynamic> j) => ChestObj(
+        id: '${j['id']}',
+        tile: '${j['tile'] ?? objectCatalog.first.id}',
+        x: (j['x'] as num?)?.toInt() ?? 0,
+        y: (j['y'] as num?)?.toInt() ?? 0,
+        name: '${j['name'] ?? ''}',
+        items: ((j['items'] as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList(),
+        money: (j['money'] as num?)?.toInt() ?? 0,
+        rev: (j['rev'] as num?)?.toInt() ?? 0,
+      );
+}
 
 final Map<String, TileDef> _catalogById = {for (final t in tileCatalog) t.id: t};
 TileDef? tileDef(String? id) => id == null ? null : _catalogById[id];

@@ -197,6 +197,9 @@ class MapDrawSession extends ChangeNotifier {
   /// Mestre tocou numa porta no modo "selecionar".
   void Function(DoorObj d)? onEditDoor;
 
+  /// Mestre: abrir/configurar o baú tocado com "selecionar".
+  void Function(ChestObj c)? onEditChest;
+
   bool get busy => pts.isNotEmpty || stroke.isNotEmpty || dragA != null;
 
   /// Arrasto curto numa ferramenta de toques (linha, polígono, curva,
@@ -432,9 +435,14 @@ class MapDrawSession extends ChangeNotifier {
         }
       case 'door':
         _doorTap(raw);
+      case 'chest':
+        _placeChest(raw);
       case 'select':
         final d = map.doorAt(raw, tol: 16);
+        final cc = map.cellAt(raw);
+        final chest = d == null ? map.chestAt(cc.x, cc.y) : null;
         if (d != null) onEditDoor?.call(d);
+        if (chest != null) onEditChest?.call(chest);
     }
     notifyListeners();
   }
@@ -508,6 +516,14 @@ class MapDrawSession extends ChangeNotifier {
   }
 
   void _eraseAt(Offset p) {
+    final cc = map.cellAt(p);
+    final chest = ctl.layer == EditLayer.object ? map.chestAt(cc.x, cc.y) : null;
+    if (chest != null) {
+      ctl.pushUndo();
+      map.chests.remove(chest);
+      _changed();
+      return;
+    }
     final d = map.doorAt(p, tol: 16);
     if (d != null) {
       ctl.pushUndo();
@@ -529,6 +545,24 @@ class MapDrawSession extends ChangeNotifier {
     if (hit == null) return;
     ctl.pushUndo();
     map.walls.remove(hit);
+    _changed();
+  }
+
+  // ---------------------------------------------------------------- Baús
+
+  /// Baú: uma casa livre (sem token, sem outro baú, sem muro).
+  void _placeChest(Offset raw) {
+    final c = map.cellAt(raw);
+    if (!map.inside(c.x, c.y)) return;
+    final k = map.key(c.x, c.y);
+    if (map.chestAt(c.x, c.y) != null ||
+        map.tokens.any((t) => c.x >= t.x && c.y >= t.y && c.x < t.x + t.footprint && c.y < t.y + t.footprint) ||
+        ((map.walls.isNotEmpty || map.doors.isNotEmpty) && map.geo.solid[k] == 1)) {
+      onMessage?.call('chest.cellBusy');
+      return;
+    }
+    ctl.pushUndo();
+    map.chests.add(ChestObj(id: TableMap.newId(), tile: ctl.chestTile, x: c.x, y: c.y));
     _changed();
   }
 
@@ -781,6 +815,17 @@ class MapDrawOverlay extends CustomPainter {
         paintDoor(canvas, d, opacity: 0.8);
         _arrow(canvas, d.mid, d.mid + d.swingDir * 26);
       }
+    }
+
+    // Baú: a casa onde ele vai ficar.
+    if (s.tool == 'chest' && h != null) {
+      final c = map.cellAt(h);
+      if (map.inside(c.x, c.y)) {
+        final poly = Path()..addPolygon(map.polygon(c.x, c.y), true);
+        canvas.drawPath(poly, fill);
+        canvas.drawPath(poly, gold);
+      }
+      return;
     }
 
     // Mira com encaixe.

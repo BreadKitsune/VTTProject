@@ -19,7 +19,7 @@ const layerTools = {
   // "Relevo" agora é só das rampas; o nível vem junto com o chão.
   EditLayer.relief: ['ramp', 'erase'],
   EditLayer.wall: ['line', 'rect', 'circle', 'poly', 'curve', 'erase'],
-  EditLayer.object: ['door', 'select', 'erase'],
+  EditLayer.object: ['door', 'chest', 'select', 'erase'],
 };
 
 /// Estado compartilhado da mesa: mapas, mapa ativo e ferramentas do editor.
@@ -54,6 +54,7 @@ class TableController extends ChangeNotifier {
   String floorTile = 'floor/green_grass';
   String wallTile = 'wall/stone_brick';
   String doorTile = 'door/wooden';
+  String chestTile = objectCatalog.first.id;
   String liquidTile = 'liquid/shallow_water';
   String reliefTile = 'relief/rock';
 
@@ -117,6 +118,18 @@ class TableController extends ChangeNotifier {
     m.doors
       ..clear()
       ..addAll(old.doors);
+    // Baús voltam ao lugar/textura do passo desfeito; o conteúdo atual fica
+    // (itens já pegos não reaparecem).
+    final now = {for (final c in m.chests) c.id: c};
+    m.chests
+      ..clear()
+      ..addAll([
+        for (final c in old.chests)
+          if (now[c.id] case final cur?)
+            ChestObj(id: c.id, tile: c.tile, x: c.x, y: c.y, name: c.name, items: cur.items, money: cur.money, rev: cur.rev)
+          else
+            c,
+      ]);
     m.liquids
       ..clear()
       ..addAll(old.liquids);

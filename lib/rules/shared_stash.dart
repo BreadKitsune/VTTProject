@@ -40,29 +40,96 @@ abstract final class StashOpKind {
   static const reward = 'reward';
 }
 
-/// Onde a pilha está ou para onde vai.
+/// Onde a pilha está ou para onde vai: uma ficha, o baú do viajante ou um
+/// baú do mapa.
 class StashPlace {
-  const StashPlace.stash() : charId = null;
-  const StashPlace.character(String this.charId);
+  const StashPlace.stash()
+      : charId = null,
+        mapId = null,
+        chestId = null;
+  const StashPlace.character(String this.charId)
+      : mapId = null,
+        chestId = null;
+  const StashPlace.chest(String this.mapId, String this.chestId) : charId = null;
 
   final String? charId;
-  bool get isStash => charId == null;
+  final String? mapId;
+  final String? chestId;
 
-  Map<String, dynamic> toJson() => isStash ? {'type': 'stash'} : {'type': 'char', 'id': charId};
+  /// Baú do viajante (o comunitário).
+  bool get isStash => charId == null && chestId == null;
+
+  /// Baú colocado num mapa.
+  bool get isChest => chestId != null;
+
+  /// Ficha de personagem.
+  bool get isChar => charId != null;
+
+  /// Chave da revisão enviada junto (`stash`, id da ficha ou `chest:mapa:baú`).
+  String get revKey => isStash ? 'stash' : isChest ? 'chest:$mapId:$chestId' : charId!;
+
+  Map<String, dynamic> toJson() => isStash
+      ? {'type': 'stash'}
+      : isChest
+          ? {'type': 'chest', 'map': mapId, 'id': chestId}
+          : {'type': 'char', 'id': charId};
 
   static StashPlace? fromJson(Object? j) {
     if (j is! Map) return null;
     if (j['type'] == 'stash') return const StashPlace.stash();
     final id = j['id'];
+    if (j['type'] == 'chest') {
+      final map = j['map'];
+      return map is String && map.isNotEmpty && id is String && id.isNotEmpty ? StashPlace.chest(map, id) : null;
+    }
     return j['type'] == 'char' && id is String && id.isNotEmpty ? StashPlace.character(id) : null;
   }
 
   @override
-  bool operator ==(Object other) => other is StashPlace && other.charId == charId;
+  bool operator ==(Object other) => other is StashPlace && other.charId == charId && other.mapId == mapId && other.chestId == chestId;
 
   @override
-  int get hashCode => charId.hashCode;
+  int get hashCode => Object.hash(charId, mapId, chestId);
 }
+
+/// Recipiente de itens fora das fichas: o baú do viajante e os baús do mapa.
+abstract class ItemContainer {
+  List<Map<String, dynamic>> get items;
+  int get money;
+  set money(int v);
+  int get rev;
+  set rev(int v);
+
+  /// Pilhas que cabem (fora as que estão dentro de recipientes).
+  int get slots;
+
+  /// Nome para mostrar.
+  String label(bool pt);
+}
+
+/// O baú do viajante visto como recipiente (sem limite de espaços).
+class _StashBox implements ItemContainer {
+  _StashBox(this.stash);
+  final Map<String, dynamic> stash;
+
+  @override
+  List<Map<String, dynamic>> get items => stash['items'] as List<Map<String, dynamic>>;
+  @override
+  int get money => stash['money'] as int;
+  @override
+  set money(int v) => stash['money'] = v;
+  @override
+  int get rev => stash['rev'] as int;
+  @override
+  set rev(int v) => stash['rev'] = v;
+  @override
+  int get slots => 1 << 30;
+  @override
+  String label(bool pt) => pt ? 'Baú do viajante' : "Traveler's chest";
+}
+
+/// Pilhas que ocupam espaço no recipiente (as de dentro de bolsas não contam).
+int usedSlots(ItemContainer box) => box.items.where((i) => i['containerId'] == null).length;
 
 /// Resultado de uma operação aplicada (ou recusada) no mestre.
 class StashResult {
@@ -95,6 +162,8 @@ class StashContext {
     required this.unequip,
     this.moneyTotal,
     this.setMoneyTotal,
+    this.chest,
+    this.reach,
   });
 
   final List<Character> characters;
@@ -112,7 +181,23 @@ class StashContext {
   final int Function(Character c)? moneyTotal;
   final void Function(Character c, int total)? setMoneyTotal;
 
+  /// Baú do mapa pelo id (null = não existe mais).
+  final ItemContainer? Function(String mapId, String chestId)? chest;
+
+  /// O jogador [by] tem um token em alcance corpo a corpo do baú?
+  final bool Function(String by, String mapId, String chestId)? reach;
+
   Character? char(String? id) => characters.where((c) => c.id == id).firstOrNull;
+
+  /// Recipiente do lugar (baú do viajante ou do mapa); null para fichas.
+  ItemContainer? box(StashPlace p) => p.isStash
+      ? _StashBox(stashOf(campaign))
+      : p.isChest
+          ? chest?.call(p.mapId!, p.chestId!)
+          : null;
+
+  /// Quem pede alcança o baú do mapa? (mestre sempre)
+  bool reaches(String by, StashPlace p) => !p.isChest || by == 'DM' || (reach?.call(by, p.mapId!, p.chestId!) ?? false);
 }
 
 /// Campos que não identificam o item (posição, presente, quantidade...).
@@ -230,7 +315,7 @@ bool eligibleTarget(Character c) => true;
 
 /// Revisões atuais que o cliente manda junto (para o mestre conferir).
 Map<String, int> currentRevs(StashContext ctx, StashPlace from) => {
-      if (from.isStash) 'stash': (stashOf(ctx.campaign)['rev'] as int) else from.charId!: ctx.char(from.charId)?.invRev ?? 0,
+      from.revKey: from.isChar ? ctx.char(from.charId)?.invRev ?? 0 : ctx.box(from)?.rev ?? 0,
     };
 
 /// Monta uma operação (cliente ou mestre). [moves] = destino → quantidade.
@@ -272,10 +357,6 @@ StashResult applyStashOp(StashContext ctx, Map<String, dynamic> op) {
 
   if (kind == StashOpKind.reward) return _applyReward(ctx, stash, op, opId, by);
 
-  // Movimentação compartilhada só na exploração (o modo de quando o diálogo
-  // abriu também tem de ser exploração: trocou no meio = recusa).
-  if (ctx.mode != 'exploration' || op['mode'] != 'exploration') return StashResult.fail('stash.err.mode');
-
   final from = StashPlace.fromJson(op['from']);
   if (from == null) return StashResult.fail('stash.err.invalid');
   final moves = <(StashPlace, int)>[];
@@ -287,29 +368,42 @@ StashResult applyStashOp(StashContext ctx, Map<String, dynamic> op) {
   }
   if (moves.isEmpty) return StashResult.fail('stash.err.qty');
 
+  // Movimentação compartilhada só na exploração (o modo de quando o diálogo
+  // abriu também tem de ser exploração: trocou no meio = recusa). Baú do
+  // mapa é um objeto à mão: vale em qualquer modo, com alcance corpo a corpo.
+  final withChest = from.isChest || moves.any((m) => m.$1.isChest);
+  if (!withChest && (ctx.mode != 'exploration' || op['mode'] != 'exploration')) return StashResult.fail('stash.err.mode');
+
   // Origem e permissões.
-  final src = from.isStash ? null : ctx.char(from.charId);
-  if (!from.isStash && src == null) return StashResult.fail('stash.err.source');
+  final src = from.isChar ? ctx.char(from.charId) : null;
+  final srcBox = from.isChar ? null : ctx.box(from);
+  if (from.isChar ? src == null : srcBox == null) return StashResult.fail('stash.err.source');
   if (src != null && !controls(by, src)) return StashResult.fail('stash.err.control');
+  if (!ctx.reaches(by, from)) return StashResult.fail('chest.err.reach');
   for (final (to, _) in moves) {
-    if (to.isStash) continue;
+    if (!to.isChar) {
+      if (ctx.box(to) == null) return StashResult.fail('stash.err.target');
+      if (!ctx.reaches(by, to)) return StashResult.fail('chest.err.reach');
+      continue;
+    }
     final c = ctx.char(to.charId);
     if (c == null || !eligibleTarget(c)) return StashResult.fail('stash.err.target');
-    // Do baú, o jogador só retira para uma ficha que controla.
-    if (from.isStash && !controls(by, c)) return StashResult.fail('stash.err.control');
+    // De um baú, o jogador só retira para uma ficha que controla.
+    if (!from.isChar && !controls(by, c)) return StashResult.fail('stash.err.control');
   }
   if (kind == StashOpKind.split && moves.any((m) => m.$1 != from)) return StashResult.fail('stash.err.invalid');
   if (kind != StashOpKind.split && moves.any((m) => m.$1 == from)) return StashResult.fail('stash.err.target');
 
   // Revisão da origem: quem abriu o diálogo viu esta versão.
   final revs = (op['revs'] as Map?) ?? const {};
-  final curRev = from.isStash ? stash['rev'] as int : src!.invRev;
-  final sentRev = revs[from.isStash ? 'stash' : from.charId];
+  final curRev = srcBox?.rev ?? src!.invRev;
+  final sentRev = revs[from.revKey];
   if (sentRev is! int || sentRev != curRev) return StashResult.fail('stash.err.stale');
 
   final total = moves.fold<int>(0, (a, m) => a + m.$2);
   final touched = <String>{};
   final giftFor = <String>{};
+  final changedBoxes = <StashPlace>{};
   final history = <String, dynamic>{
     'at': DateTime.now().toIso8601String(),
     'opId': opId,
@@ -319,17 +413,20 @@ StashResult applyStashOp(StashContext ctx, Map<String, dynamic> op) {
   };
 
   if (kind == StashOpKind.money) {
-    final have = from.isStash ? stash['money'] as int : ctx.moneyTotal?.call(src!) ?? 0;
     if (ctx.moneyTotal == null || ctx.setMoneyTotal == null) return StashResult.fail('stash.err.invalid');
+    final have = srcBox?.money ?? ctx.moneyTotal!(src!);
     if (total > have) return StashResult.fail('stash.err.qty');
-    if (from.isStash) {
-      stash['money'] = have - total;
+    if (srcBox != null) {
+      srcBox.money = have - total;
+      changedBoxes.add(from);
     } else {
       ctx.setMoneyTotal!(src!, have - total);
     }
     for (final (to, q) in moves) {
-      if (to.isStash) {
-        stash['money'] = (stash['money'] as int) + q;
+      final box = ctx.box(to);
+      if (box != null) {
+        box.money += q;
+        changedBoxes.add(to);
       } else {
         final c = ctx.char(to.charId)!;
         ctx.setMoneyTotal!(c, ctx.moneyTotal!(c) + q);
@@ -338,7 +435,7 @@ StashResult applyStashOp(StashContext ctx, Map<String, dynamic> op) {
     }
     history['money'] = total;
   } else {
-    final list = from.isStash ? stash['items'] as List<Map<String, dynamic>> : src!.inventory;
+    final list = srcBox?.items ?? src!.inventory;
     final itemId = op['itemId'];
     final item = list.where((i) => i['id'] == itemId).firstOrNull;
     if (item == null) return StashResult.fail('stash.err.gone');
@@ -347,20 +444,36 @@ StashResult applyStashOp(StashContext ctx, Map<String, dynamic> op) {
     final inner = containedIn(list, '${item['id']}');
     // Recipiente com conteúdo vai inteiro, para um destino só.
     if (inner.isNotEmpty && (total != have || moves.length != 1)) return StashResult.fail('stash.err.container');
-    if (src != null && src.equipped.containsValue(item['id']) && total == have) ctx.unequip(src, '${item['id']}');
 
     final whole = total == have && moves.length == 1;
+    final base = _copy(item)..remove('cell');
+    for (final k in const ['gift', 'giftQty', 'giftOp']) {
+      base.remove(k);
+    }
+    base.remove('containerId'); // sai do recipiente de origem
+
+    // Espaços: baú do mapa tem limite de pilhas (confere antes de mudar algo).
+    final need = <StashPlace, int>{};
+    for (final (to, _) in moves) {
+      final box = ctx.box(to);
+      if (box == null) continue;
+      final merges = kind != StashOpKind.split && box.items.any((i) => !identical(i, item) && canMerge(i, base, ctx.isEquippable));
+      if (!merges) need[to] = (need[to] ?? 0) + 1;
+    }
+    for (final e in need.entries) {
+      final box = ctx.box(e.key)!;
+      final freed = e.key == from && total == have && item['containerId'] == null ? 1 : 0;
+      if (usedSlots(box) - freed + e.value > box.slots) return StashResult.fail('chest.err.full');
+    }
+
+    if (src != null && src.equipped.containsValue(item['id']) && total == have) ctx.unequip(src, '${item['id']}');
     if (total == have) {
       final ids = {item['id'], for (final i in inner) i['id']};
       list.removeWhere((i) => ids.contains(i['id']));
     } else {
       item['qty'] = have - total;
     }
-    final base = _copy(item)..remove('cell');
-    for (final k in const ['gift', 'giftQty', 'giftOp']) {
-      base.remove(k);
-    }
-    base.remove('containerId'); // sai do recipiente de origem
+    if (srcBox != null) changedBoxes.add(from);
     var n = 0;
     for (final (to, q) in moves) {
       n++;
@@ -368,8 +481,9 @@ StashResult applyStashOp(StashContext ctx, Map<String, dynamic> op) {
         ..['qty'] = q
         ..['id'] = whole ? base['id'] : '${Character.newId()}$n';
       if (piece['qty'] == 1 && ctx.isEquippable(piece)) piece.remove('qty');
-      final dest = to.isStash ? stash['items'] as List<Map<String, dynamic>> : ctx.char(to.charId)!.inventory;
-      if (!to.isStash && to != from) {
+      final box = ctx.box(to);
+      final dest = box?.items ?? ctx.char(to.charId)!.inventory;
+      if (to.isChar && to != from) {
         piece['gift'] = opId;
         piece['giftQty'] = q;
         giftFor.add(to.charId!);
@@ -381,28 +495,37 @@ StashResult applyStashOp(StashContext ctx, Map<String, dynamic> op) {
           dest.add(_copy(i)..remove('cell'));
         }
       }
-      if (!to.isStash) touched.add(to.charId!);
-      if (!identical(placed, piece)) placed.remove('cell');
+      if (box != null) {
+        changedBoxes.add(to);
+      } else {
+        touched.add(to.charId!);
+      }
+      if (!identical(placed, piece) && box == null) placed.remove('cell');
     }
     history['item'] = '${item['name'] ?? '?'}';
     history['qty'] = total;
   }
 
-  history['to'] = [for (final (to, q) in moves) {...to.toJson(), 'name': to.isStash ? null : ctx.char(to.charId)?.name, 'qty': q}];
+  String? nameOf(StashPlace p) => p.isChar ? ctx.char(p.charId)?.name : p.isChest ? ctx.box(p)?.label(true) : null;
+  history['to'] = [for (final (to, q) in moves) {...to.toJson(), 'name': nameOf(to), 'qty': q}];
   if (src != null) {
     history['fromName'] = src.name;
     touched.add(src.id);
+  } else if (from.isChest) {
+    history['fromName'] = nameOf(from);
   }
-  _commit(ctx, stash, opId, history, touched, moves.any((m) => m.$1.isStash) || from.isStash);
-  return StashResult._(true, null, touched: {...touched, if (from.isStash || moves.any((m) => m.$1.isStash)) ''}, giftFor: giftFor);
+  _commit(ctx, stash, opId, history, touched, changedBoxes);
+  return StashResult._(true, null, touched: {...touched, for (final b in changedBoxes) b.isStash ? '' : 'chest'}, giftFor: giftFor);
 }
 
-void _commit(StashContext ctx, Map<String, dynamic> stash, String opId, Map<String, dynamic> history, Set<String> touched, bool stashChanged) {
+void _commit(StashContext ctx, Map<String, dynamic> stash, String opId, Map<String, dynamic> history, Set<String> touched, Set<StashPlace> boxes) {
   for (final id in touched) {
     final c = ctx.char(id);
     if (c != null) c.invRev++;
   }
-  if (stashChanged) stash['rev'] = (stash['rev'] as int) + 1;
+  for (final b in boxes) {
+    ctx.box(b)?.rev++;
+  }
   final hist = stash['history'] as List<Map<String, dynamic>>;
   hist.insert(0, history);
   if (hist.length > 200) hist.removeRange(200, hist.length);
@@ -416,7 +539,9 @@ void _commit(StashContext ctx, Map<String, dynamic> stash, String opId, Map<Stri
   }
 }
 
-/// Recompensa: só o mestre; cria os exemplares uma única vez por rewardId.
+/// Recompensa / itens novos do mestre: cria os exemplares uma única vez por
+/// opId, numa ficha, no baú do viajante ou num baú do mapa (`cell` opcional
+/// escolhe o espaço do baú do mapa). Com `level`, entra no livro do tesouro.
 StashResult _applyReward(StashContext ctx, Map<String, dynamic> stash, Map<String, dynamic> op, String opId, String by) {
   if (by != 'DM') return StashResult.fail('stash.err.control');
   final grants = ((op['grants'] as List?) ?? const []).whereType<Map>().toList();
@@ -424,7 +549,7 @@ StashResult _applyReward(StashContext ctx, Map<String, dynamic> stash, Map<Strin
   // Valida tudo antes de mudar algo.
   for (final g in [...grants, ...money]) {
     final to = StashPlace.fromJson(g['to']);
-    if (to == null || (!to.isStash && ctx.char(to.charId) == null)) return StashResult.fail('stash.err.target');
+    if (to == null || (to.isChar ? ctx.char(to.charId) == null : ctx.box(to) == null)) return StashResult.fail('stash.err.target');
   }
   for (final g in grants) {
     final it = g['item'];
@@ -433,22 +558,40 @@ StashResult _applyReward(StashContext ctx, Map<String, dynamic> stash, Map<Strin
   for (final m in money) {
     final a = m['amount'];
     if (a is! int || a < 0) return StashResult.fail('stash.err.qty');
-    if (a > 0 && !StashPlace.fromJson(m['to'])!.isStash && (ctx.moneyTotal == null || ctx.setMoneyTotal == null)) {
+    if (a > 0 && StashPlace.fromJson(m['to'])!.isChar && (ctx.moneyTotal == null || ctx.setMoneyTotal == null)) {
       return StashResult.fail('stash.err.invalid');
     }
   }
+  // Espaços dos baús do mapa: cada item novo que não junta numa pilha ocupa um.
+  final need = <StashPlace, List<Map<String, dynamic>>>{};
+  for (final g in grants) {
+    final to = StashPlace.fromJson(g['to'])!;
+    if (!to.isChest) continue;
+    final box = ctx.box(to)!;
+    final it = Map<String, dynamic>.from(g['item'] as Map);
+    final pending = need[to] ??= [];
+    if (![...box.items, ...pending].any((i) => canMerge(i, it, ctx.isEquippable))) pending.add(it);
+  }
+  for (final e in need.entries) {
+    final box = ctx.box(e.key)!;
+    if (usedSlots(box) + e.value.length > box.slots) return StashResult.fail('chest.err.full');
+  }
+
   final touched = <String>{};
   final giftFor = <String>{};
-  var stashChanged = false;
+  final boxes = <StashPlace>{};
   var n = 0;
   for (final g in grants) {
     final to = StashPlace.fromJson(g['to'])!;
     final piece = _copy(Map<String, dynamic>.from(g['item'] as Map))
       ..['id'] = '${Character.newId()}r${n++}'
       ..remove('cell');
-    if (to.isStash) {
-      addStack(stash['items'] as List<Map<String, dynamic>>, piece, ctx.isEquippable);
-      stashChanged = true;
+    final box = ctx.box(to);
+    if (box != null) {
+      final cell = g['cell'];
+      if (to.isChest && cell is int && cell >= 0 && cell < box.slots && !box.items.any((i) => i['cell'] == cell)) piece['cell'] = cell;
+      addStack(box.items, piece, ctx.isEquippable);
+      boxes.add(to);
     } else {
       final c = ctx.char(to.charId)!;
       piece['gift'] = opId;
@@ -464,9 +607,10 @@ StashResult _applyReward(StashContext ctx, Map<String, dynamic> stash, Map<Strin
     final a = m['amount'] as int;
     if (a == 0) continue;
     coins += a;
-    if (to.isStash) {
-      stash['money'] = (stash['money'] as int) + a;
-      stashChanged = true;
+    final box = ctx.box(to);
+    if (box != null) {
+      box.money += a;
+      boxes.add(to);
     } else {
       final c = ctx.char(to.charId)!;
       ctx.setMoneyTotal!(c, ctx.moneyTotal!(c) + a);
@@ -487,8 +631,9 @@ StashResult _applyReward(StashContext ctx, Map<String, dynamic> stash, Map<Strin
     }
     row['rewards'] = [...((row['rewards'] as List?) ?? const []), op['rewardId'] ?? opId];
     t[level] = row;
-    stashChanged = true;
+    boxes.add(const StashPlace.stash());
   }
+  String? nameOf(StashPlace p) => p.isChar ? ctx.char(p.charId)?.name : p.isChest ? ctx.box(p)?.label(true) : null;
   final history = <String, dynamic>{
     'at': DateTime.now().toIso8601String(),
     'opId': opId,
@@ -499,11 +644,11 @@ StashResult _applyReward(StashContext ctx, Map<String, dynamic> stash, Map<Strin
     'money': coins,
     'to': [
       for (final g in grants)
-        {...(g['to'] as Map).cast<String, dynamic>(), 'name': ctx.char(StashPlace.fromJson(g['to'])!.charId)?.name, 'qty': qtyOf(g['item'] as Map), 'item': '${(g['item'] as Map)['name']}'},
+        {...(g['to'] as Map).cast<String, dynamic>(), 'name': nameOf(StashPlace.fromJson(g['to'])!), 'qty': qtyOf(g['item'] as Map), 'item': '${(g['item'] as Map)['name']}'},
     ],
   };
-  _commit(ctx, stash, opId, history, touched, stashChanged);
-  return StashResult._(true, null, touched: {...touched, if (stashChanged) ''}, giftFor: giftFor);
+  _commit(ctx, stash, opId, history, touched, boxes);
+  return StashResult._(true, null, touched: {...touched, for (final b in boxes) b.isStash ? '' : 'chest'}, giftFor: giftFor);
 }
 
 /// Mestre recebendo a ficha completa de um jogador: se a revisão do
@@ -555,4 +700,30 @@ void protectTransfersOnRestore(Map<String, dynamic> restored, Map<String, dynami
     list[i] = old;
   }
   restored['characters'] = list;
+  // Baús do mapa: o conteúdo atual vence o do instantâneo (o lugar e a
+  // textura voltam como estavam).
+  final curChests = <String, Map>{
+    for (final m in ((current['maps'] as List?) ?? const []).whereType<Map>())
+      for (final c in ((m['chests'] as List?) ?? const []).whereType<Map>()) '${m['id']}/${c['id']}': c,
+  };
+  final maps = ((restored['maps'] as List?) ?? const []).whereType<Map>().toList();
+  for (var i = 0; i < maps.length; i++) {
+    final chests = ((maps[i]['chests'] as List?) ?? const []).whereType<Map>().toList();
+    if (chests.isEmpty) continue;
+    final m = Map<String, dynamic>.from(maps[i]);
+    m['chests'] = [
+      for (final c in chests)
+        if (curChests['${m['id']}/${c['id']}'] case final cur?)
+          {
+            for (final e in c.entries)
+              if (!const {'items', 'money', 'rev'}.contains(e.key)) '${e.key}': e.value,
+            for (final k in const ['items', 'money', 'rev'])
+              if (cur[k] != null) k: jsonDecode(jsonEncode(cur[k])),
+          }
+        else
+          c,
+    ];
+    maps[i] = m;
+  }
+  if (maps.isNotEmpty) restored['maps'] = maps;
 }

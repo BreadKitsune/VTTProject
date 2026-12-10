@@ -8,6 +8,7 @@ import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
 import '../items/item_compendium.dart';
 import '../items/item_editor.dart';
+import '../items/item_slot.dart';
 import '../items/stash_ui.dart';
 import '../theme.dart';
 import '../widgets/action_icon.dart';
@@ -346,30 +347,12 @@ class _InventoryGridState extends State<InventoryGrid> {
       onWillAcceptWithDetails: (_) => true,
       onAcceptWithDetails: (d) => _toCell(d.data, index, items),
       builder: (context, candidates, _) {
-        final box = Container(
-          width: cell,
-          height: cell,
-          decoration: BoxDecoration(
-            color: candidates.isNotEmpty
-                ? HubColors.gold.withValues(alpha: 0.2)
-                : (item != null && item['id'] == _selectedId ? HubColors.gold.withValues(alpha: 0.18) : Colors.black26),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: HubColors.gold.withValues(alpha: item != null ? 0.45 : 0.12)),
-          ),
-          child: item == null
-              ? null
-              : Stack(alignment: Alignment.center, children: [
-                  Icon(itemIcon(item), color: HubColors.gold, size: 26),
-                  if (((item['qty'] as num?) ?? 1) > 1)
-                    Positioned(
-                      right: 3,
-                      bottom: 1,
-                      child: Text('${item['qty']}',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: HubColors.text)),
-                    ),
-                  if (e.magicBonus(item) != 0 || item['rarity'] != null)
-                    const Positioned(top: 2, left: 3, child: Icon(Icons.auto_awesome, size: 10, color: Color(0xFF9B7BFF))),
-                ]),
+        final box = ItemSlot(
+          engine: e,
+          item: item,
+          size: cell,
+          selected: item != null && item['id'] == _selectedId,
+          highlight: candidates.isNotEmpty,
         );
         if (item == null) return box;
         return _draggable(
@@ -542,86 +525,12 @@ class _InventoryGridState extends State<InventoryGrid> {
   /// Mestre: item do sistema, item customizado salvo ou um novo (que fica
   /// salvo na aba de itens customizados para reutilizar).
   Future<void> _add() async {
-    final s = context.strings;
     if (!widget.isDm) return;
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(s.t('inv.addTitle')),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, 'system'),
-            child: ListTile(leading: const Icon(Icons.inventory_2_outlined), title: Text(s.t('inv.fromSystem'))),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, 'saved'),
-            child: ListTile(
-              leading: const Icon(Icons.bookmark_outline),
-              title: Text(s.t('inv.fromSaved')),
-              subtitle: Text(s.t('inv.savedCount', {'n': '${CampaignItems.library.length}'})),
-            ),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, 'new'),
-            child: ListTile(leading: const Icon(Icons.auto_fix_high), title: Text(s.t('inv.createNew'))),
-          ),
-        ],
-      ),
-    );
-    if (choice == null || !mounted) return;
-    Map<String, dynamic>? item;
-    switch (choice) {
-      case 'system':
-        item = await pickCatalogItem(context, engine: e);
-      case 'saved':
-        item = await _pickSaved();
-      case 'new':
-        final created = await showDialog<Map<String, dynamic>>(context: context, builder: (_) => ItemEditorDialog(engine: e));
-        if (created != null) {
-          CampaignItems.library.add({...created, 'id': Character.newId()});
-          CampaignItems.onChanged();
-          item = created;
-        }
-    }
-    if (item == null) return;
+    final item = await pickItemToAdd(context, e);
+    if (item == null || !mounted) return;
     c.inventory.add({...item, 'id': Character.newId(), 'gift': Character.newId()});
     widget.onChanged();
     setState(() {});
-  }
-
-  /// Itens customizados salvos, agrupados por classificação.
-  Future<Map<String, dynamic>?> _pickSaved() {
-    final s = context.strings;
-    final lib = CampaignItems.library;
-    return showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(s.t('inv.fromSaved')),
-        content: SizedBox(
-          width: 460,
-          height: 480,
-          child: lib.isEmpty
-              ? Center(child: Text(s.t('item.none'), textAlign: TextAlign.center))
-              : ListView(children: [
-                  for (final kind in itemKinds.where((k) => lib.any((i) => (i['kind'] ?? 'gear') == k))) ...[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 8, 4, 2),
-                      child: Text(s.t('item.kind.$kind'), style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
-                    ),
-                    for (final it in lib.where((i) => (i['kind'] ?? 'gear') == kind))
-                      ListTile(
-                        dense: true,
-                        leading: Icon(itemIcon(it), color: HubColors.gold),
-                        title: Text('${it['name']}'),
-                        subtitle: Text(describeItem(s, e, it), maxLines: 1, overflow: TextOverflow.ellipsis),
-                        onTap: () => Navigator.pop(ctx, it),
-                      ),
-                  ],
-                ]),
-        ),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.cancel')))],
-      ),
-    );
   }
 
   // ---------------------------------------------------------------- Menu do item

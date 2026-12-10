@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -7,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../core/platform.dart';
 import 'ancestry_data.dart';
+import 'catalog_translation.dart';
 import 'foundry_catalog.dart';
 import 'game_system.dart';
 import 'translations.dart';
@@ -42,86 +44,112 @@ class GameCatalog {
 class GameRepository {
   static const userFolderName = 'HubAugusto';
 
-  Future<GameCatalog> loadAll({AssetBundle? bundle}) async {
-    final systems = <String, GameSystem>{};
-    final errors = <GameLoadError>[];
+  /// Última lista montada, por idioma das traduções: voltar para a tela de
+  /// jogos não monta tudo de novo (o botão Recarregar força).
+  static GameCatalog? _cached;
+  static String? _cachedLang;
 
-    Future<void> add(String origin, String text, GameSource source,
-        {Future<String?> Function(String name)? sibling, Future<List<String>> Function()? ancestryFiles, String? folder}) async {
-      try {
-        final decoded = jsonDecode(text);
-        if (decoded is! Map<String, dynamic>) {
-          throw GameSystemFormatException(origin, 'o JSON deve ser um objeto');
-        }
-        await composeSystem(decoded, sibling: sibling, ancestryFiles: ancestryFiles, onError: (m) => errors.add(GameLoadError(origin, m)));
-        final id = '${decoded['id']}';
-        if (folder != null) GameTranslations.userFolders[id] = folder;
-        final original = GameTranslations.deepCopy(decoded);
-        await GameTranslations.localizeSystem(id, decoded, bundle: bundle);
-        final system =
-            GameSystem.fromJson(decoded, source: source, origin: origin)..original = original;
-        systems[system.id] = system;
-      } on FormatException catch (e) {
-        errors.add(GameLoadError(origin, 'JSON inválido: ${e.message}'));
-      } on GameSystemFormatException catch (e) {
-        errors.add(GameLoadError(origin, e.message));
-      }
-    }
+  /// Arquivos irmãos do `system.json` que entram na montagem.
+  static const _siblingNames = ['_actions.json', ...foundryCatalogFiles];
+
+  /// Lê os arquivos (rápido) e monta os sistemas num isolate: decodificar os
+  /// catálogos (dezenas de MB), aplicar as traduções e copiar o original
+  /// travavam a interface por alguns segundos ao abrir a lista de jogos.
+  Future<GameCatalog> loadAll({AssetBundle? bundle, bool force = false}) async {
+    final lang = GameTranslations.language;
+    if (!force && bundle == null && _cached != null && _cachedLang == lang) return _cached!;
+    final inputs = <_SystemInput>[];
+    final errors = <GameLoadError>[];
 
     // 1. Sistemas embutidos.
     final assetBundle = bundle ?? rootBundle;
     final manifest = await AssetManifest.loadFromAssetBundle(assetBundle);
-    final assets = manifest
-        .listAssets()
-        .where((a) => a.startsWith('games/') && _isSystemFile(a))
-        .toList()
-      ..sort();
-    for (final asset in assets) {
-      final dir = p.posix.dirname(asset);
-      await add(asset, await assetBundle.loadString(asset), GameSource.bundled, sibling: (name) async {
-        try {
-          return await assetBundle.loadString('$dir/$name');
-        } catch (_) {
-          return null;
-        }
-      }, ancestryFiles: () async => [
-            for (final a in manifest.listAssets().where((a) => a.startsWith('$dir/ancestries/') && a.endsWith('.json')).toList()..sort())
-              await assetBundle.loadString(a),
-          ]);
+    final all = manifest.listAssets();
+    Future<String?> asset(String path) async {
+      try {
+        return await assetBundle.loadString(path, cache: false);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    for (final a in all.where((a) => a.startsWith('games/') && _isSystemFile(a)).toList()..sort()) {
+      final dir = p.posix.dirname(a);
+      inputs.add(_SystemInput(
+        origin: a,
+        text: (await asset(a))!,
+        source: GameSource.bundled,
+        siblings: {for (final n in _siblingNames) n: ?await asset('$dir/$n')},
+        ancestries: [
+          for (final f in all.where((x) => x.startsWith('$dir/ancestries/') && x.endsWith('.json')).toList()..sort()) ?await asset(f),
+        ],
+      ));
     }
 
     // 2 e 3. Pastas externas.
     final userFolder = await userGamesFolder();
     final folders = <Directory>[
       ?userFolder,
-      if (isDesktop)
-        Directory(p.join(p.dirname(Platform.resolvedExecutable), 'games')),
+      if (isDesktop) Directory(p.join(p.dirname(Platform.resolvedExecutable), 'games')),
     ];
     for (final dir in folders) {
       if (!await dir.exists()) continue;
-      final files = await dir
-          .list(recursive: true)
-          .where((e) => e is File && _isSystemFile(e.path))
-          .cast<File>()
-          .toList();
+      final files = await dir.list(recursive: true).where((e) => e is File && _isSystemFile(e.path)).cast<File>().toList();
       files.sort((a, b) => a.path.compareTo(b.path));
       for (final f in files) {
         try {
-          final dir = p.dirname(f.path);
-          await add(f.path, await f.readAsString(), GameSource.userFolder, folder: dir, sibling: (name) async {
-            final s = File(p.join(dir, name));
+          final folder = p.dirname(f.path);
+          Future<String?> read(String path) async {
+            final s = File(path);
             return await s.exists() ? s.readAsString() : null;
-          }, ancestryFiles: () async {
-            final d = Directory(p.join(dir, 'ancestries'));
-            if (!await d.exists()) return const [];
-            final files = await d.list().where((e) => e is File && e.path.endsWith('.json')).cast<File>().toList()
-              ..sort((a, b) => a.path.compareTo(b.path));
-            return [for (final f in files) await f.readAsString()];
-          });
+          }
+
+          final ancDir = Directory(p.join(folder, 'ancestries'));
+          final ancFiles = await ancDir.exists()
+              ? (await ancDir.list().where((e) => e is File && e.path.endsWith('.json')).cast<File>().toList()
+                ..sort((a, b) => a.path.compareTo(b.path)))
+              : const <File>[];
+          inputs.add(_SystemInput(
+            origin: f.path,
+            text: await f.readAsString(),
+            source: GameSource.userFolder,
+            folder: folder,
+            siblings: {for (final n in _siblingNames) n: ?await read(p.join(folder, n))},
+            ancestries: [for (final a in ancFiles) await a.readAsString()],
+          ));
         } on FileSystemException catch (e) {
           errors.add(GameLoadError(f.path, e.message));
         }
       }
+    }
+
+    // Traduções do idioma escolhido (o id vem do JSON; lido por cima, sem decodificar tudo).
+    if (lang != null) {
+      for (final i in inputs) {
+        final id = _peekId(i.text);
+        if (id == null) continue;
+        if (i.folder != null) GameTranslations.userFolders[id] = i.folder!;
+        final (manual, imported) = await GameTranslations.layerTexts(id, lang, bundle: bundle);
+        i
+          ..manualTr = manual
+          ..importedTr = imported
+          ..catalogTr = await CatalogTranslation.memoryText(id, lang, bundle: bundle, userFolder: GameTranslations.userFolders[id]);
+      }
+    }
+
+    final built = await _buildInIsolate(inputs);
+    errors.addAll([for (final (o, m) in built.errors) GameLoadError(o, m)]);
+    final systems = <String, GameSystem>{};
+    for (final sys in built.systems) {
+      final input = inputs.firstWhere((i) => i.origin == sys.origin);
+      if (input.folder != null) GameTranslations.userFolders[sys.id] = input.folder!;
+      if (lang != null) {
+        GameTranslations.seed(sys.id, lang, built.tables[sys.origin]);
+        if (built.memories.containsKey(sys.origin)) {
+          CatalogTranslation.seed(sys.id, lang, GameTranslations.userFolders[sys.id], built.memories[sys.origin]);
+        }
+      }
+      systems[sys.id] = sys; // pasta do usuário (depois) vence a empacotada
     }
 
     final list = systems.values.toList()
@@ -129,8 +157,18 @@ class GameRepository {
         final t = a.type.index.compareTo(b.type.index);
         return t != 0 ? t : a.shortName.compareTo(b.shortName);
       });
-    return GameCatalog(list, errors, userFolder?.path);
+    final catalog = GameCatalog(list, errors, userFolder?.path);
+    if (bundle == null) {
+      _cached = catalog;
+      _cachedLang = lang;
+    }
+    return catalog;
   }
+
+  static final _idPattern = RegExp(r'"id"\s*:\s*"([^"]+)"');
+
+  /// Primeiro "id" do JSON (o do sistema vem antes das listas no arquivo).
+  static String? _peekId(String text) => _idPattern.firstMatch(text.length > 4096 ? text.substring(0, 4096) : text)?.group(1);
 
   /// Monta o sistema completo a partir do `system.json` já lido: ações
   /// (`_actions.json`), ancestralidades das planilhas (`ancestries/*.json`)
@@ -196,4 +234,71 @@ class GameRepository {
     if (isAncestryFile(path)) return false;
     return name.toLowerCase().endsWith('.json') && !name.startsWith('_');
   }
+}
+
+/// Arquivos já lidos de um sistema (vai para o isolate).
+class _SystemInput {
+  _SystemInput({
+    required this.origin,
+    required this.text,
+    required this.source,
+    required this.siblings,
+    required this.ancestries,
+    this.folder,
+  });
+
+  final String origin;
+  final String text;
+  final GameSource source;
+  final String? folder;
+  final Map<String, String> siblings;
+  final List<String> ancestries;
+  String? manualTr;
+  String? importedTr;
+  String? catalogTr;
+}
+
+class _BuiltSystems {
+  _BuiltSystems(this.systems, this.errors, this.tables, this.memories);
+  final List<GameSystem> systems;
+  final List<(String, String)> errors;
+
+  /// Por origem: tabela de tradução e memória dos catálogos montadas.
+  final Map<String, Map<String, dynamic>?> tables;
+  final Map<String, Map<String, String>?> memories;
+}
+
+/// Fora de qualquer método: a função enviada ao isolate não pode levar junto
+/// o contexto do loadAll (que tem o AssetBundle).
+Future<_BuiltSystems> _buildInIsolate(List<_SystemInput> inputs) => Isolate.run(() => _buildSystems(inputs));
+
+/// Monta os sistemas (roda no isolate; só Dart puro).
+Future<_BuiltSystems> _buildSystems(List<_SystemInput> inputs) async {
+  final systems = <GameSystem>[];
+  final errors = <(String, String)>[];
+  final tables = <String, Map<String, dynamic>?>{};
+  final memories = <String, Map<String, String>?>{};
+  for (final i in inputs) {
+    try {
+      final decoded = jsonDecode(i.text);
+      if (decoded is! Map<String, dynamic>) {
+        throw GameSystemFormatException(i.origin, 'o JSON deve ser um objeto');
+      }
+      await GameRepository.composeSystem(decoded,
+          sibling: (name) async => i.siblings[name], ancestryFiles: () async => i.ancestries, onError: (m) => errors.add((i.origin, m)));
+      final original = GameTranslations.deepCopy(decoded);
+      if (i.manualTr != null || i.importedTr != null || i.catalogTr != null) {
+        final table = tables[i.origin] = GameTranslations.tableFrom(i.manualTr, i.importedTr);
+        final hasCatalogs = CatalogTranslation.sections.any((s) => decoded[s] is List && (decoded[s] as List).isNotEmpty);
+        final memory = hasCatalogs ? (memories[i.origin] = CatalogTranslation.memoryFrom(i.catalogTr)) : null;
+        GameTranslations.localizeSystemWith(decoded, table, memory);
+      }
+      systems.add(GameSystem.fromJson(decoded, source: i.source, origin: i.origin)..original = original);
+    } on FormatException catch (e) {
+      errors.add((i.origin, 'JSON inválido: ${e.message}'));
+    } on GameSystemFormatException catch (e) {
+      errors.add((i.origin, e.message));
+    }
+  }
+  return _BuiltSystems(systems, errors, tables, memories);
 }

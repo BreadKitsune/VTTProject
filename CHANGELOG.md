@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.10.1.0
+
+### Principais adições
+- **Baús no mapa:** no editor, a camada Objetos agora tem, além das portas, os baús sci-fi (comum e de armas). Na mesa, o baú selecionado ganha contorno branco e abre um inventário de até 16 espaços.
+  - O mestre abre qualquer baú a qualquer momento; jogadores só com um token seu corpo a corpo (vale também em combate).
+  - Mestre: arrastar itens do compêndio para um espaço, escolher item manualmente, mover entre espaços, renomear, ajustar dinheiro e gerar conteúdo por recompensa de nível, valor médio, compra a partir de um valor ou totalmente aleatório.
+  - Jogadores: guardar e retirar itens e dinheiro, arrastando da própria mochila. Tudo passa pelo mestre uma vez só, como no baú do grupo.
+- **Baú do viajante em espaços**, no mesmo visual do inventário. O mestre não gera mais itens dentro dele: é o inventário compartilhado dos jogadores.
+
+### Correções
+- Criação de ficha: opções que ficavam travadas (herança, talentos, perícias e magias) depois de voltar etapas ou trocar classe/ancestralidade agora podem ser escolhidas de novo.
+- Seleção de jogos abre sem travar: os sistemas são montados em segundo plano e ficam em cache; a lista de campanhas também é lida fora da tela.
+
 ## 1.10.0.0
 
 ### Principais adições

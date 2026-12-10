@@ -54,25 +54,34 @@ class CatalogTranslation {
   static Future<Map<String, String>?> memory(String systemId, String lang, {AssetBundle? bundle, String? userFolder}) async {
     final key = '$systemId|$lang|${userFolder ?? ''}';
     if (_cache.containsKey(key)) return _cache[key];
-    String? text;
+    return _cache[key] = memoryFrom(await memoryText(systemId, lang, bundle: bundle, userFolder: userFolder));
+  }
+
+  /// Texto da memória do idioma (pasta do usuário primeiro).
+  static Future<String?> memoryText(String systemId, String lang, {AssetBundle? bundle, String? userFolder}) async {
     final sep = Platform.pathSeparator;
     final file = userFolder == null ? null : File('$userFolder${sep}translations${sep}catalog$sep$lang.json');
     try {
-      text = file != null && file.existsSync() ? file.readAsStringSync() : await (bundle ?? rootBundle).loadString('games/$systemId/translations/catalog/$lang.json');
+      return file != null && file.existsSync() ? file.readAsStringSync() : await (bundle ?? rootBundle).loadString('games/$systemId/translations/catalog/$lang.json');
     } catch (_) {
-      text = null;
+      return null;
     }
-    Map<String, String>? out;
-    if (text != null) {
-      try {
-        final segs = (jsonDecode(text) as Map)['segments'] as Map?;
-        if (segs != null) out = {for (final e in segs.entries) if (e.value is String) '${e.key}': e.value as String};
-      } catch (_) {
-        out = null;
-      }
-    }
-    return _cache[key] = out;
   }
+
+  /// Memória a partir do texto do arquivo (Dart puro: roda num isolate).
+  static Map<String, String>? memoryFrom(String? text) {
+    if (text == null) return null;
+    try {
+      final segs = (jsonDecode(text) as Map)['segments'] as Map?;
+      return segs == null ? null : {for (final e in segs.entries) if (e.value is String) '${e.key}': e.value as String};
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Guarda uma memória já montada (ex.: no isolate da lista de jogos).
+  static void seed(String systemId, String lang, String? userFolder, Map<String, String>? memory) =>
+      _cache['$systemId|$lang|${userFolder ?? ''}'] = memory;
 
   /// Traduz as seções de catálogo de [data] (no lugar). Retorna as contagens
   /// de linhas: traduzidas e sem tradução.

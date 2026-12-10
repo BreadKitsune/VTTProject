@@ -52,6 +52,7 @@ class TableView extends StatefulWidget {
     required this.onLog,
     this.onSelectToken,
     this.onApplyValue,
+    this.onOpenChest,
     this.isDm = true,
     this.playerName = 'DM',
   });
@@ -69,6 +70,10 @@ class TableView extends StatefulWidget {
   /// Mestre: valor de dado arrastado da barra lateral para um token
   /// (dano ou cura de efeitos que a engine não cuida, como armadilhas).
   final void Function(MapToken token, int damage, int heal)? onApplyValue;
+
+  /// Abre a interface de um baú do mapa (a tela da campanha monta). A mesa
+  /// deixa o baú selecionado (contorno branco) até a janela fechar.
+  final Future<void> Function(ChestObj chest)? onOpenChest;
 
   /// Token selecionado mudou (a hotbar do mestre segue o token).
   final ValueChanged<String?>? onSelectToken;
@@ -149,6 +154,9 @@ class _TableViewState extends State<TableView> {
         can = widget.isDm ||
             map.tokens.any((t) => _characterOf(t)?.owner == widget.playerName && map.nearDoor(door, t.x, t.y));
       }
+      final cc = map.cellAt(local);
+      final chest = door == null ? map.chestAt(cc.x, cc.y) : null;
+      if (chest != null) can = widget.isDm || _reachesChest(chest);
     }
     _interactPos.value = can ? local : null;
     if (can != _canInteract) setState(() => _canInteract = can);
@@ -169,7 +177,8 @@ class _TableViewState extends State<TableView> {
   /// Rascunho do editor de mapas por camadas (paleta).
   late final MapDrawSession _draw = MapDrawSession(ctl)
     ..onMessage = ((key) => _snack(context.tr(key)))
-    ..onEditDoor = _editDoor;
+    ..onEditDoor = _editDoor
+    ..onEditChest = _openChest;
   final Map<String, bool> _imageExists = {};
 
   TableController get ctl => widget.controller;
@@ -533,6 +542,8 @@ class _TableViewState extends State<TableView> {
     if (!_editing) {
       final door = map.doorAt(local, tol: 16);
       if (door != null && _useDoor(door)) return;
+      final chest = map.chestAt(c.x, c.y);
+      if (chest != null && _useChest(chest)) return;
       setState(() {
         _selectedToken = null;
         _multi.clear();
@@ -596,6 +607,74 @@ class _TableViewState extends State<TableView> {
       ctl.toggleDoor(d);
     }
     return true;
+  }
+
+  /// Baú selecionado (contorno branco) enquanto a janela dele está aberta.
+  String? _selectedChest;
+
+  /// Algum token do jogador está em alcance corpo a corpo do baú?
+  bool _reachesChest(ChestObj c) =>
+      map.tokens.any((t) => _characterOf(t)?.owner == widget.playerName && map.nearChest(c, t));
+
+  /// Toque num baú fora do editor: mestre abre qualquer um; jogador só em
+  /// alcance corpo a corpo de um token seu (e se o baú está à vista).
+  bool _useChest(ChestObj c) {
+    if (!widget.isDm) {
+      final vis = _visCache;
+      if (vis != null && !vis.contains(map.key(c.x, c.y)) && !map.explored.contains(map.key(c.x, c.y))) return false;
+      if (!_reachesChest(c)) {
+        _snack(context.tr('chest.tooFar'));
+        return true;
+      }
+    }
+    _openChest(c);
+    return true;
+  }
+
+  Future<void> _openChest(ChestObj c) async {
+    if (widget.onOpenChest == null) return;
+    setState(() => _selectedChest = c.id);
+    await widget.onOpenChest!(c);
+    if (mounted) setState(() => _selectedChest = null);
+  }
+
+  /// Baús desenhados acima do chão e abaixo dos tokens. Jogador: só os que
+  /// estão à vista ou em casas já exploradas (estas, apagados).
+  List<Widget> _chests(TableMap m, Set<int>? visible) {
+    if (m.chests.isEmpty) return const [];
+    const size = TableMap.cell;
+    final out = <Widget>[];
+    for (final c in m.chests) {
+      final k = m.key(c.x, c.y);
+      final seen = !_playerView || visible == null || visible.contains(k);
+      if (!seen && !m.explored.contains(k)) continue;
+      final def = objectDef(c.tile);
+      final asset = def == null ? null : (_selectedChest == c.id ? def.openAsset : def.asset);
+      final center = m.center(c.x, c.y);
+      Widget img(Color? tint) => asset == null
+          ? Icon(Icons.inventory_2, size: size * 0.8, color: tint ?? HubColors.gold)
+          : Image.asset(asset, width: size, height: size, filterQuality: FilterQuality.medium, color: tint, colorBlendMode: tint == null ? null : BlendMode.srcIn);
+      final selected = _selectedChest == c.id;
+      out.add(Positioned(
+        left: center.dx - size / 2,
+        top: center.dy - size / 2,
+        width: size,
+        height: size,
+        child: IgnorePointer(
+          child: Opacity(
+            opacity: seen ? 1 : 0.55,
+            child: Stack(clipBehavior: Clip.none, children: [
+              // Contorno branco: a silhueta em branco deslocada em volta.
+              if (selected)
+                for (final o in const [Offset(-2, 0), Offset(2, 0), Offset(0, -2), Offset(0, 2), Offset(-1.5, -1.5), Offset(1.5, 1.5), Offset(-1.5, 1.5), Offset(1.5, -1.5)])
+                  Positioned(left: o.dx, top: o.dy, width: size, height: size, child: img(Colors.white)),
+              Positioned.fill(child: img(null)),
+            ]),
+          ),
+        ),
+      ));
+    }
+    return out;
   }
 
   /// Mestre (camada de objetos, "selecionar"): editar a porta.
@@ -2215,6 +2294,7 @@ class _TableViewState extends State<TableView> {
                                     ),
                                   ),
                                 ),
+                              ..._chests(m, visible),
                               for (final t in m.tokens)
                                 if (_tokenShown(t, visible) && _tokenOnScreen(t, screen)) _token(t),
                               if (ctl.targeting != null && _targetPick != null)

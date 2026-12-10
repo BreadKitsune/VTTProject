@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 
 import 'package:path/path.dart' as p;
@@ -96,21 +97,9 @@ class SaveRepository {
     return _folder = dir;
   }
 
-  Future<List<SaveGame>> list() async {
-    final dir = await folder();
-    final saves = <SaveGame>[];
-    await for (final e in dir.list()) {
-      if (e is! File || !e.path.endsWith('.json')) continue;
-      try {
-        saves.add(SaveGame.fromJson(
-            jsonDecode(await e.readAsString()) as Map<String, dynamic>));
-      } catch (_) {
-        // Save corrompido: ignorado na lista (o arquivo continua no disco).
-      }
-    }
-    saves.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-    return saves;
-  }
+  /// Lê e decodifica os saves num isolate (cada um guarda o sistema inteiro,
+  /// alguns MB): a lista abre sem travar a tela.
+  Future<List<SaveGame>> list() async => _listIn((await folder()).path);
 
   /// Grava de forma segura: escreve num .tmp e depois renomeia,
   /// para não corromper o save se o app fechar no meio.
@@ -132,6 +121,20 @@ class SaveRepository {
     if (await f.exists()) await f.delete();
   }
 }
+
+Future<List<SaveGame>> _listIn(String path) => Isolate.run(() {
+      final saves = <SaveGame>[];
+      for (final e in Directory(path).listSync()) {
+        if (e is! File || !e.path.endsWith('.json')) continue;
+        try {
+          saves.add(SaveGame.fromJson(jsonDecode(e.readAsStringSync()) as Map<String, dynamic>));
+        } catch (_) {
+          // Save corrompido: ignorado na lista (o arquivo continua no disco).
+        }
+      }
+      saves.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      return saves;
+    });
 
 /// Salva o jogo automaticamente a cada [interval] (padrão: 5 minutos).
 class Autosave {

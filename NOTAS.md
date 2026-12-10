@@ -2,7 +2,7 @@
 
 Hub bizarro de Tabuleiros Virtuais de Augusto: um VTT em Flutter para RPGs (D&D 5e, Pathfinder 2e, Starfinder 2e) e, depois, wargames. Este arquivo resume o que já está pronto, as decisões de design do José e o que está pendente. Ele é atualizado a cada mudança relevante.
 
-Versão atual: **1.10.0.0** (catálogos de itens, baú do grupo e recompensas; a 1.9.0.0 não chegou a ser publicada sozinha). Antes: **1.9.0.0** (José decidiu em 2026-12-08 que as habilidades x ações e as áreas entram na 1.8.1.0, não numa 1.9). A 1.8.0.0 está publicada.
+Versão atual: **1.10.1.0** (baús no mapa, baú do viajante em espaços, correções da criação de ficha e da seleção de jogos). Antes: **1.10.0.0** (catálogos de itens, baú do grupo e recompensas; a 1.9.0.0 não chegou a ser publicada sozinha). Antes: **1.9.0.0** (José decidiu em 2026-12-08 que as habilidades x ações e as áreas entram na 1.8.1.0, não numa 1.9). A 1.8.0.0 está publicada.
 
 ## Funcionalidades prontas
 
@@ -128,6 +128,16 @@ Versão atual: **1.10.0.0** (catálogos de itens, baú do grupo e recompensas; a
 - Criação: "Criar a partir deste item" / "Criar em branco" com prévia bilíngue, dois comparáveis e campos sem referência marcados; salvar o modelo não dá o item. Manufatura (`lib/rules/crafting.dart`, `craft_dialog.dart`): talentos exigidos por sistema, CD, materiais e decisão do mestre visíveis; comando separado para fabricar uma unidade.
 - Recompensas (`lib/rules/treasure.dart`, `reward_dialog.dart`): linha do sistema/nível com semente, cotas restantes por nível (`stash['treasure']`), raridades permitidas, prévia editável, confirmação única para o baú ou uma ficha.
 
+### Baús no mapa e baú do viajante em espaços (10/12, 1.10.1.0)
+- Objetos do mapa: `objectCatalog` em `lib/table/map_layers.dart` (`chest/scifi`, `chest/scifi_weapons`; texturas em `assets/objects/chest/`, com `_open` mostrada enquanto o baú está aberto). Novos objetos: só imagem + `ObjectDef`. O baú (`ChestObj`) fica em `TableMap.chests`, ocupa a casa (bloqueia passagem, exceto voo) e guarda itens, dinheiro, revisão e nome.
+- Editor: camada Objetos com ferramenta "Objeto" e amostras; Editar abre o baú; Apagar remove.
+- Mesa: mestre abre qualquer baú; jogador só com token seu corpo a corpo (qualquer casa de um token grande), também em combate. Contorno branco no selecionado. Interface: `lib/ui/items/chest_ui.dart` (16 espaços, 4 colunas).
+- Operações dos baús usam o mesmo motor do baú do grupo (`StashPlace.chest`, opId idempotente, revisão por baú, conferência de alcance e de espaços no mestre). O mestre grava o mapa quando um baú muda (`touched` contém `chest`).
+- Geradores do mestre: recompensa por nível (o diálogo de recompensa com destino fixo no baú, cortado nos espaços livres) e `lib/rules/chest_loot.dart` (valor médio 60–140%, compra até o orçamento, aleatório), todos com semente e prévia.
+- Baú do viajante: grade de espaços como o inventário (`lib/ui/items/item_slot.dart` compartilhado); o mestre não gera mais itens nele, só distribui.
+- Criação de ficha: o rascunho do modo catálogo não é mais apagado ao validar a etapa de magias; perícias/magias/escolhas que deixaram de existir saem da seleção ao trocar classe/ancestralidade.
+- Seleção de jogos: `GameRepository.loadAll` lê os arquivos na tela, monta os sistemas num isolate e guarda cache por idioma (recarregar força); lista de campanhas lida num isolate.
+
 ## Decisões de design do José
 - **Conhecimento único (José, 09/12):** Saber/Lore não se separa por especialidade. Toda origem de Saber (antecedente, talento, Saber à escolha, divindade) treina a perícia única **Conhecimento** (`lore`), com o maior grau entre as origens; não há mais campo de nome de Saber no assistente. Vale para PF2e e SF2e.
 - **Versionamento X.Y.W.Z:** X é uma adição extrema (sistema ou jogo novo), Y uma adição grande, W uma adição notável e Z correção ou mudança pequena.
@@ -173,10 +183,13 @@ Versão atual: **1.10.0.0** (catálogos de itens, baú do grupo e recompensas; a
 
 - Itens (09/12, interpretações minhas a confirmar): baú se chama "Baú do grupo" (alternativa "Baú do viajante" nos textos); investido continua marcado ao transferir; sobrecarga avisa e não bloqueia; grupo menor que 4 reduz o dinheiro pela coluna de PJ extra; redução de dias extras da Manufatura é digitada pelo mestre; grau Paragon do SF2e continua "Paragão" (o pacote usa "Exemplar").
 
+- Baús do mapa (10/12, pedido do José): mestre abre a qualquer momento, jogador só corpo a corpo; máximo 16 espaços; o mestre põe itens arrastando do compêndio ou escolhendo, e gera por nível, valor médio, compra a partir de um valor ou aleatório. O baú do viajante é o inventário compartilhado dos jogadores: o mestre não gera itens nele.
+
 ## Pendências
+- **Builds iOS:** precisam de um Mac com Xcode; o PC de desenvolvimento é Windows (Linux e Android saem do container, Windows no PC).
 - **Relevo em grade hexagonal:** ainda não desenha (só grade quadrada).
 - **Pegar cobertura para criaturas do mestre:** por enquanto só na hotbar das fichas.
-- **Objetos (baús, mesas):** vão contar como cobertura completa quando existirem.
+- **Objetos (baús, mesas):** baús já existem, mas ainda não contam como cobertura.
 - **Voo por magias:** os modos vêm dos textos da ficha e de `effects.speeds`; falta as magias (ex.: Voo) criarem esse efeito sozinhas.
 - **Editor de ações e habilidades:** a base (`action_template.dart`, `abilities.dart`) está pronta; falta a tela do editor e os gatilhos além do início de combate e da saída de alcance.
 - **Ataque de oportunidade de criaturas no PF2e:** depende do texto "Reactive Strike/Attack of Opportunity" nas habilidades do bestiário.

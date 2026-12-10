@@ -64,6 +64,7 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
     'line': Icons.timeline,
     'curve': Icons.gesture,
     'door': Icons.door_front_door_outlined,
+    'chest': Icons.inventory_2_outlined,
     'select': Icons.ads_click,
     'river': Icons.water,
     'ramp': Icons.stairs_outlined,
@@ -241,7 +242,7 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
               ),
             ),
           ),
-        if (layer == EditLayer.wall || layer == EditLayer.object)
+        if (layer == EditLayer.wall || (layer == EditLayer.object && ctl.shapeTool != 'chest'))
           Row(children: [
             Text(s.t('editor.thickness')),
             Expanded(
@@ -268,7 +269,7 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
             ctl.touch();
           },
         ),
-        if (layer == EditLayer.object) ...[
+        if (layer == EditLayer.object && ctl.shapeTool != 'chest') ...[
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             dense: true,
@@ -373,6 +374,40 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
               ),
             ),
         ]),
+        // Objetos de uma casa (baús): o mestre abre a qualquer momento; jogadores
+        // só em alcance corpo a corpo.
+        if (layer == EditLayer.object) ...[
+          SectionTitle(s.t('editor.objects')),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final o in objectCatalog)
+              Tooltip(
+                message: o.name(pt),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () {
+                    ctl.chestTile = o.id;
+                    ctl.setShapeTool('chest');
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: drawing && ctl.shapeTool == 'chest' && ctl.chestTile == o.id ? HubColors.gold : Colors.transparent, width: 2),
+                    ),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Image.asset(o.asset, width: 52, height: 52, filterQuality: FilterQuality.medium),
+                      SizedBox(
+                        width: 56,
+                        child: Text(o.name(pt),
+                            maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10)),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+          ]),
+          Text(s.t('editor.objectsHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+        ],
         // Tonalidade da textura escolhida (vale para o mapa todo).
         if (selectedTile.isNotEmpty && selectedTile != spaceTile)
           Padding(
@@ -637,6 +672,7 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
         m.walls.clear();
       case EditLayer.object:
         m.doors.clear();
+        m.chests.clear();
     }
     m.layersChanged();
     ctl.save();

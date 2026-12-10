@@ -13,13 +13,16 @@ import 'item_compendium.dart';
 import 'stash_ui.dart';
 
 /// Mestre: gera a recompensa do nível (prévia editável e descartável) e
-/// confirma uma única vez no baú ou numa ficha.
-Future<void> showRewardDialog(BuildContext context, {required SharedInventory shared}) =>
-    showDialog<void>(context: context, builder: (_) => _RewardDialog(shared: shared));
+/// confirma uma única vez. Com [dest] (ex.: um baú do mapa) o destino é fixo
+/// e só entram até [maxLines] itens (os espaços livres do baú).
+Future<bool?> showRewardDialog(BuildContext context, {required SharedInventory shared, StashPlace? dest, int? maxLines}) =>
+    showDialog<bool>(context: context, builder: (_) => _RewardDialog(shared: shared, fixedDest: dest, maxLines: maxLines));
 
 class _RewardDialog extends StatefulWidget {
-  const _RewardDialog({required this.shared});
+  const _RewardDialog({required this.shared, this.fixedDest, this.maxLines});
   final SharedInventory shared;
+  final StashPlace? fixedDest;
+  final int? maxLines;
 
   @override
   State<_RewardDialog> createState() => _RewardDialogState();
@@ -40,7 +43,7 @@ class _RewardDialogState extends State<_RewardDialog> {
   /// Linhas descartadas da prévia (as cotas ficam para depois).
   final Set<int> _removed = {};
   bool _includeMoney = true;
-  StashPlace _dest = const StashPlace.stash();
+  late StashPlace _dest = widget.fixedDest ?? const StashPlace.stash();
   bool _busy = false;
   late final _seedCtrl = TextEditingController(text: '$_seed');
 
@@ -84,6 +87,13 @@ class _RewardDialogState extends State<_RewardDialog> {
             granted: _granted,
             rarities: _rarities,
           );
+    // Baú do mapa: o que não cabe fica de fora (as cotas ficam para depois).
+    final max = widget.maxLines;
+    if (max != null) {
+      for (var i = max; i < (_preview?.lines.length ?? 0); i++) {
+        _removed.add(i);
+      }
+    }
   }
 
   List<RewardLine> get _lines => [
@@ -125,7 +135,7 @@ class _RewardDialogState extends State<_RewardDialog> {
     if (!mounted) return;
     setState(() => _busy = false);
     showStashResult(context, err, s.t('reward.done'));
-    if (err == null) Navigator.pop(context);
+    if (err == null) Navigator.pop(context, true);
   }
 
   @override
@@ -256,15 +266,18 @@ class _RewardDialogState extends State<_RewardDialog> {
                     return Text(s.t('reward.total', {'v': money(v), 'left': money(p.budget - p.alreadyGranted - v)}),
                         style: const TextStyle(fontWeight: FontWeight.w700));
                   }),
-                  DropdownButtonFormField<String?>(
-                    initialValue: _dest.charId,
-                    decoration: InputDecoration(labelText: s.t('reward.dest'), isDense: true),
-                    items: [
-                      DropdownMenuItem(value: null, child: Text(s.t('stash.name'))),
-                      for (final c in sh.characters()) DropdownMenuItem(value: c.id, child: Text(c.name)),
-                    ],
-                    onChanged: (v) => setState(() => _dest = v == null ? const StashPlace.stash() : StashPlace.character(v)),
-                  ),
+                  if (widget.maxLines != null && p.lines.length > widget.maxLines!)
+                    Text(s.t('chest.rewardCut', {'n': '${widget.maxLines}'}), style: const TextStyle(fontSize: 12, color: HubColors.ember)),
+                  if (widget.fixedDest == null)
+                    DropdownButtonFormField<String?>(
+                      initialValue: _dest.charId,
+                      decoration: InputDecoration(labelText: s.t('reward.dest'), isDense: true),
+                      items: [
+                        DropdownMenuItem(value: null, child: Text(s.t('stash.name'))),
+                        for (final c in sh.characters()) DropdownMenuItem(value: c.id, child: Text(c.name)),
+                      ],
+                      onChanged: (v) => setState(() => _dest = v == null ? const StashPlace.stash() : StashPlace.character(v)),
+                    ),
                 ],
               ]),
       ),

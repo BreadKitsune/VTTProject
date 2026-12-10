@@ -88,7 +88,10 @@ class AncestryChoicesEditor extends StatelessWidget {
       if (ch.count > 1) '${ch.chosen.length}/${ch.count}',
     ].join(' · ');
     void pick(String id, bool on) {
-      var next = [...ch.chosen];
+      // Só conta o que ainda é opção: uma escolha antiga que deixou de valer
+      // não aparece e não pode travar a vaga.
+      final valid = {for (final o in ch.options) '${o['id']}'};
+      var next = [for (final x in ch.chosen) if (valid.contains(x)) x];
       if (on) {
         next = ch.count <= 1 ? [id] : (next.length < ch.count ? [...next, id] : next);
       } else {

@@ -282,6 +282,7 @@ class TableMap {
     List<FloorShape>? floors,
     List<WallLine>? walls,
     List<DoorObj>? doors,
+    List<ChestObj>? chests,
     List<LiquidBody>? liquids,
     this.elev,
     Map<int, String>? cliffTiles,
@@ -297,6 +298,7 @@ class TableMap {
         floors = floors ?? [],
         walls = walls ?? [],
         doors = doors ?? [],
+        chests = chests ?? [],
         tiles = tiles ?? {},
         tokens = tokens ?? [],
         lights = lights ?? [],
@@ -314,6 +316,9 @@ class TableMap {
   final List<FloorShape> floors;
   final List<WallLine> walls;
   final List<DoorObj> doors;
+
+  /// Baús (objetos de uma casa, com inventário).
+  final List<ChestObj> chests;
 
   /// Líquidos (sempre acima do chão, animados).
   final List<LiquidBody> liquids;
@@ -572,6 +577,19 @@ class TableMap {
     return false;
   }
 
+  /// Baú na casa (x, y).
+  ChestObj? chestAt(int x, int y) => chests.where((c) => c.x == x && c.y == y).firstOrNull;
+
+  /// O token alcança o baú corpo a corpo (alguma casa dele vizinha ao baú)?
+  bool nearChest(ChestObj c, MapToken t, {int reach = 1}) {
+    for (var y = t.y; y < t.y + t.footprint; y++) {
+      for (var x = t.x; x < t.x + t.footprint; x++) {
+        if (distance(x, y, c.x, c.y) <= reach) return true;
+      }
+    }
+    return false;
+  }
+
   /// Porta mais perto de [p] (até [tol] pixels da linha da porta).
   DoorObj? doorAt(Offset p, {double tol = 14}) {
     DoorObj? best;
@@ -725,6 +743,8 @@ class TableMap {
     // Intransitável em terra: só quem voa passa.
     if (t != null && t.impassable && !fly) return false;
     if (floors.isNotEmpty && spaceCells.contains(key(x, y))) return false;
+    // Baú ocupa a casa (fica ao lado para abrir).
+    if (chests.isNotEmpty && chestAt(x, y) != null && !fly) return false;
     if (translucent) return true;
     if (walls.isNotEmpty || doors.isNotEmpty) {
       if (!geo.passable(key(x, y), size)) return false;
@@ -842,6 +862,7 @@ class TableMap {
         if (floors.isNotEmpty) 'floors': floors.map((f) => f.toJson()).toList(),
         if (walls.isNotEmpty) 'walls': walls.map((w) => w.toJson()).toList(),
         if (doors.isNotEmpty) 'doors': doors.map((d) => d.toJson()).toList(),
+        if (chests.isNotEmpty) 'chests': chests.map((c) => c.toJson()).toList(),
         if (liquids.isNotEmpty) 'liquids': liquids.map((l) => l.toJson()).toList(),
         if (hasRelief || cliffTiles.isNotEmpty || bridges.isNotEmpty) 'relief': _reliefJson(),
         if (tints.isNotEmpty) 'tints': tints,
@@ -900,6 +921,10 @@ class TableMap {
         doors: ((j['doors'] as List?) ?? const [])
             .whereType<Map>()
             .map((m) => DoorObj.fromJson(Map<String, dynamic>.from(m)))
+            .toList(),
+        chests: ((j['chests'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((m) => ChestObj.fromJson(Map<String, dynamic>.from(m)))
             .toList(),
         liquids: ((j['liquids'] as List?) ?? const [])
             .whereType<Map>()

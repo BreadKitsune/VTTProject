@@ -73,29 +73,45 @@ class GameTranslations {
     if (code == null) return null;
     final key = '$systemId|$code';
     if (_cache.containsKey(key)) return _cache[key];
-    Map<String, dynamic>? t;
+    final (manual, imported) = await layerTexts(systemId, code, bundle: bundle);
+    return _cache[key] = tableFrom(manual, imported);
+  }
+
+  /// Textos das duas camadas do idioma [code]: a manual (`<code>.json`) e a
+  /// importada (`imported/<code>.json`). A pasta do usuário vence a empacotada.
+  static Future<(String?, String?)> layerTexts(String systemId, String code, {AssetBundle? bundle}) async {
     final folder = userFolders[systemId];
-    final userFile = folder == null ? null : File('$folder${Platform.pathSeparator}translations${Platform.pathSeparator}$code.json');
-    try {
-      if (userFile != null && userFile.existsSync()) {
-        t = jsonDecode(userFile.readAsStringSync()) as Map<String, dynamic>;
-      } else {
-        t = jsonDecode(await (bundle ?? rootBundle).loadString('games/$systemId/translations/$code.json'))
-            as Map<String, dynamic>;
+    final sep = Platform.pathSeparator;
+    Future<String?> read(String rel) async {
+      final f = folder == null ? null : File('$folder${sep}translations$sep${rel.replaceAll('/', sep)}');
+      try {
+        if (f != null && f.existsSync()) return f.readAsStringSync();
+        return await (bundle ?? rootBundle).loadString('games/$systemId/translations/$rel');
+      } catch (_) {
+        return null;
       }
+    }
+
+    return (await read('$code.json'), await read('imported/$code.json'));
+  }
+
+  /// Tabela pronta a partir dos textos das camadas (Dart puro: roda num
+  /// isolate). A camada importada só completa o que a manual não tem.
+  static Map<String, dynamic>? tableFrom(String? manual, String? imported) {
+    Map<String, dynamic>? t;
+    try {
+      if (manual != null) t = jsonDecode(manual) as Map<String, dynamic>;
     } catch (_) {
       t = null;
     }
-    // Camada importada (catálogos gerados): só completa o que a manual não tem.
-    final importedFile = folder == null ? null : File('$folder${Platform.pathSeparator}translations${Platform.pathSeparator}imported${Platform.pathSeparator}$code.json');
     try {
-      final imported = importedFile != null && importedFile.existsSync()
-          ? importedFile.readAsStringSync()
-          : await (bundle ?? rootBundle).loadString('games/$systemId/translations/imported/$code.json');
-      t = mergeLayers(t, jsonDecode(imported) as Map<String, dynamic>);
+      if (imported != null) t = mergeLayers(t, jsonDecode(imported) as Map<String, dynamic>);
     } catch (_) {}
-    return _cache[key] = t;
+    return t;
   }
+
+  /// Guarda uma tabela já montada (ex.: no isolate da lista de jogos).
+  static void seed(String systemId, String code, Map<String, dynamic>? table) => _cache['$systemId|$code'] = table;
 
   /// Junta a tradução manual [manual] com a camada [imported]: por seção, as
   /// chaves manuais vencem; metadados da camada (meta, catalogImport) ficam de fora.
@@ -120,13 +136,29 @@ class GameTranslations {
   /// Traduz um sistema inteiro: regras, ações e os talentos dos catálogos
   /// (que usam a mesma tabela de `_feats.json`, por ID).
   static Future<void> localizeSystem(String systemId, Map<String, dynamic> data, {AssetBundle? bundle}) async {
-    await localize(systemId, 'system', data, bundle: bundle);
-    await localize(systemId, 'actions', data, bundle: bundle);
-    if (data['catalogFeats'] is List) await localize(systemId, 'feats', {'feats': data['catalogFeats']}, bundle: bundle);
+    final code = language;
+    if (code == null) return;
+    final hasCatalogs = CatalogTranslation.sections.any((s) => data[s] is List && (data[s] as List).isNotEmpty);
+    localizeSystemWith(data, await table(systemId, bundle: bundle),
+        hasCatalogs ? await CatalogTranslation.memory(systemId, code, bundle: bundle, userFolder: userFolders[systemId]) : null);
+  }
+
+  /// [localizeSystem] com a tabela e a memória dos catálogos já carregadas
+  /// (Dart puro: roda num isolate).
+  static void localizeSystemWith(Map<String, dynamic> data, Map<String, dynamic>? table, Map<String, String>? memory) {
+    void section(String name, Object node) {
+      final s = table?[name];
+      if (s is Map && s.isNotEmpty) apply(node, Map<String, dynamic>.from(s));
+    }
+
+    section('system', data);
+    section('actions', data);
+    if (data['catalogFeats'] is List) section('feats', {'feats': data['catalogFeats']});
     // Catálogos (_ancestries/_classes/_backgrounds): memória por linha, depois
     // das traduções por caminho (o que já virou {en, tr} fica como está).
-    final code = language;
-    if (code != null) await CatalogTranslation.localize(systemId, data, code, bundle: bundle, userFolder: userFolders[systemId]);
+    if (memory != null && memory.isNotEmpty && CatalogTranslation.sections.any((s) => data[s] is List && (data[s] as List).isNotEmpty)) {
+      CatalogTranslation.apply(data, memory);
+    }
   }
 
   static String _seg(Object? item, int index) {

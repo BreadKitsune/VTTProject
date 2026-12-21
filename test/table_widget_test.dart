@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -19,9 +18,9 @@ void main() {
       SharedPreferences.setMockInitialValues({'language': 'pt', 'dice3d': false});
       final settings = await AppSettings.load();
       final system = GameSystem.fromJson(
-        gameJson('dnd5e', 'system.json') as Map<String, dynamic>,
+        gameJson('pf2e', 'system.json'),
         source: GameSource.bundled,
-        origin: 'dnd5e',
+        origin: 'pf2e',
       );
       final dir = Directory.systemTemp.createTempSync('table_test');
       addTearDown(() {

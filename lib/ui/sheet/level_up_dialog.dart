@@ -79,12 +79,7 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
   /// Tipo de talento → talento escolhido (Paizo).
   final Map<String, Map<String, dynamic>?> _featSlots = {};
 
-  /// 5e: trocou o aumento de atributo por um talento.
-  bool _asiAsFeat = false;
-  Map<String, dynamic>? _asiFeat;
-
   Map<String, dynamic> get _cfg => e.system.mapOf('levelUp');
-  bool get _paizo => e.runeModel;
   int get _newLevel => c.level + 1;
 
   /// Nível que a classe escolhida terá depois de subir.
@@ -108,7 +103,7 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
     return _newClassLevel >= ((cls['subclassLevel'] as num?)?.toInt() ?? 3);
   }
 
-  /// Tipos de talento ganhos neste nível (Paizo).
+  /// Tipos de talento ganhos neste nível.
   /// Catálogos (SF2e): os níveis vêm da classe (Mystic e Technomancer têm
   /// talento de classe só a partir do 2º nível, por exemplo).
   List<String> get _featTypes => [
@@ -122,16 +117,9 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
 
   /// Aumentos de atributo neste nível: (quantidade, máximo por atributo).
   (int, int)? get _boosts {
-    if (_paizo) {
-      final b = _cfg['attributeBoosts'] as Map?;
-      if (b == null || !((b['levels'] as List?) ?? const []).contains(_newLevel)) return null;
-      return ((b['count'] as num?)?.toInt() ?? 4, (b['maxPerAttribute'] as num?)?.toInt() ?? 1);
-    }
-    final asi = _cfg['asi'] as Map?;
-    if (asi == null) return null;
-    final levels = ((asi['byClass'] as Map?)?[_ch.classId] as List?) ?? (asi['classLevels'] as List?) ?? const [];
-    if (!levels.contains(_newClassLevel)) return null;
-    return ((asi['points'] as num?)?.toInt() ?? 2, (asi['points'] as num?)?.toInt() ?? 2);
+    final b = _cfg['attributeBoosts'] as Map?;
+    if (b == null || !((b['levels'] as List?) ?? const []).contains(_newLevel)) return null;
+    return ((b['count'] as num?)?.toInt() ?? 4, (b['maxPerAttribute'] as num?)?.toInt() ?? 1);
   }
 
   int get _spent => _ch.attributeDelta.values.fold(0, (a, b) => a + b);
@@ -156,8 +144,7 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
     if (cantrips == 0 && spells == 0) return (0, 0, 0);
     final after = _after;
     final slots = e.spellSlots(after).length;
-    final pact = e.pactSlots(after)?.$2 ?? 0;
-    return (cantrips, spells, slots > pact ? slots : pact);
+    return (cantrips, spells, slots);
   }
 
   final Set<String> _newCantrips = {};
@@ -197,7 +184,7 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
         if (e.allowsMulticlass && e.classes.isNotEmpty) 'class',
         'features',
         if (_needsSubclass) 'subclass',
-        if (_paizo && _featTypes.isNotEmpty) 'feats',
+        if (_featTypes.isNotEmpty) 'feats',
         if (_boosts != null) 'boosts',
         if (_spellPicks.$1 > 0 || _spellPicks.$2 > 0) 'spells',
       ];
@@ -211,9 +198,7 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
       case 'feats':
         return _featTypes.every((t) => _featSlots[t] != null);
       case 'boosts':
-        final b = _boosts!;
-        if (!_paizo && _asiAsFeat) return _asiFeat != null;
-        return _spent == b.$1;
+        return _spent == _boosts!.$1;
       case 'spells':
         return _newCantrips.length == _need(true) && _newSpells.length == _need(false);
     }
@@ -278,7 +263,6 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
                       ..addAll([
                         for (final e in _featSlots.entries)
                           if (e.value != null) {...e.value!, 'type': e.key, 'level': _newLevel},
-                        if (_asiFeat != null) {..._asiFeat!, 'type': 'asi', 'level': _newLevel},
                       ]);
                     _ch.spells
                       ..clear()
@@ -370,26 +354,11 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
   List<Widget> _boostsStep(AppStrings s) {
     final boosts = _boosts!;
     return [
-      SectionTitle(s.t(_paizo ? 'lvl.boostsPaizo' : 'lvl.asi', {'n': '${boosts.$1}'})),
-      if (!_paizo && _cfg['asi']?['featAlternative'] == true)
-        SwitchListTile(
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          title: Text(s.t('lvl.asiAsFeat')),
-          value: _asiAsFeat,
-          onChanged: (v) => setState(() {
-            _asiAsFeat = v;
-            _ch.attributeDelta.clear();
-          }),
-        ),
-      if (!_paizo && _asiAsFeat)
-        _featRow('any', _asiFeat, (f) => setState(() => _asiFeat = f))
-      else ...[
-        Text(s.t('lvl.pointsLeft', {'n': '${boosts.$1 - _spent}'}),
-            style: TextStyle(color: boosts.$1 - _spent == 0 ? HubColors.textMuted : HubColors.gold)),
-        const SizedBox(height: 6),
-        for (final a in e.system.attributes) _attrRow(a, boosts),
-      ],
+      SectionTitle(s.t('lvl.boostsPaizo', {'n': '${boosts.$1}'})),
+      Text(s.t('lvl.pointsLeft', {'n': '${boosts.$1 - _spent}'}),
+          style: TextStyle(color: boosts.$1 - _spent == 0 ? HubColors.textMuted : HubColors.gold)),
+      const SizedBox(height: 6),
+      for (final a in e.system.attributes) _attrRow(a, boosts),
     ];
   }
 
@@ -402,7 +371,6 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
       ..sort((a, b) => ((a['level'] as num?) ?? 0).compareTo((b['level'] as num?) ?? 0));
     final cantrips = pool.where(e.isCantrip).toList();
     final spells = pool.where((sp) => !e.isCantrip(sp) && ((sp['level'] as num?) ?? 1) <= maxLevel).toList();
-    final ranks = e.spellCfg['model'] == 'ranks';
 
     Widget group(String title, List<Map<String, dynamic>> list, Set<String> chosen, int max) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -429,7 +397,7 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
         );
 
     return [
-      Text(s.t('lvl.spellsHint', {'n': '$maxLevel', 'kind': s.t(ranks ? 'spell.rank' : 'spell.level')}),
+      Text(s.t('lvl.spellsHint', {'n': '$maxLevel', 'kind': s.t('spell.rank')}),
           style: const TextStyle(fontSize: 13)),
       const SizedBox(height: 6),
       TextField(
@@ -469,10 +437,9 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
     final s = context.strings;
     final id = a['id'] as String;
     final delta = _ch.attributeDelta[id] ?? 0;
-    final current = _paizo ? e.modifier(c, id) : (c.scores[id] ?? e.scoreDefault);
-    final max = _paizo ? 99 : ((_cfg['asi']?['maxScore'] as num?)?.toInt() ?? 20);
-    final canAdd = _spent < boosts.$1 && delta < boosts.$2 && current + delta < max;
-    final partial = _paizo && current >= ((_cfg['attributeBoosts']?['partialAbove'] as num?) ?? 4);
+    final current = e.modifier(c, id);
+    final canAdd = _spent < boosts.$1 && delta < boosts.$2;
+    final partial = current >= ((_cfg['attributeBoosts']?['partialAbove'] as num?) ?? 4);
     return Row(children: [
       SizedBox(width: 140, child: Text(s.pick(a['name']))),
       IconButton(
@@ -482,7 +449,7 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
       SizedBox(
         width: 90,
         child: Text(
-          _paizo ? '${signed(current)}${delta > 0 ? ' → ${signed(current + (partial ? 0 : delta))}' : ''}' : '$current${delta > 0 ? ' → ${current + delta}' : ''}',
+          '${signed(current)}${delta > 0 ? ' → ${signed(current + (partial ? 0 : delta))}' : ''}',
           textAlign: TextAlign.center,
           style: TextStyle(fontWeight: FontWeight.w800, color: delta > 0 ? HubColors.gold : HubColors.text),
         ),
@@ -514,24 +481,20 @@ void applyLevelUpChoices(RulesEngine e, Character c, LevelUpChoices ch) {
   }
   for (final entry in e.usesCatalogBuild ? const <MapEntry<String, int>>[] : ch.attributeDelta.entries) {
     if (entry.value <= 0) continue;
-    if (e.runeModel) {
-      // Paizo: acima de +4 cada aumento vale meio (dois aumentos = +1).
-      var v = c.scores[entry.key] ?? 0;
-      for (var i = 0; i < entry.value; i++) {
-        if (v >= partialAbove) {
-          if (c.partialBoosts.remove(entry.key)) {
-            v++;
-          } else {
-            c.partialBoosts.add(entry.key);
-          }
-        } else {
+    // Acima de +4 cada aumento vale meio (dois aumentos = +1).
+    var v = c.scores[entry.key] ?? 0;
+    for (var i = 0; i < entry.value; i++) {
+      if (v >= partialAbove) {
+        if (c.partialBoosts.remove(entry.key)) {
           v++;
+        } else {
+          c.partialBoosts.add(entry.key);
         }
+      } else {
+        v++;
       }
-      c.scores[entry.key] = v;
-    } else {
-      c.scores[entry.key] = (c.scores[entry.key] ?? e.scoreDefault) + entry.value;
     }
+    c.scores[entry.key] = v;
   }
   c.feats.addAll(ch.feats);
   for (final id in ch.spells) {

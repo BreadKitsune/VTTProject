@@ -16,24 +16,19 @@ const _attrs = {
   'charisma': 'cha',
 };
 
-/// Custo da habilidade: 'action', 'bonus', 'reaction', 'free', um número de
-/// ações (Paizo) ou null quando o texto não diz (habilidade passiva).
-Object? featureCost(Map f, String text, {required bool paizo}) {
+/// Custo da habilidade: 'reaction', 'free', um número de ações ou null
+/// quando o texto não diz (habilidade passiva).
+Object? featureCost(Map f, String text) {
   final forced = f['cost'];
   if (forced != null) return forced;
   final t = text.toLowerCase();
   if (RegExp(r'as a reaction|use your reaction|you can use your reaction|\[reaction\]|reaction\s*trigger').hasMatch(t)) {
     return 'reaction';
   }
-  if (!paizo && RegExp(r'as a bonus action|use a bonus action|bonus action to').hasMatch(t)) return 'bonus';
-  if (RegExp(r'as a free action|\[free-action\]|free action').hasMatch(t)) return paizo ? 'free' : null;
-  if (paizo) {
-    if (RegExp(r'\[three-actions\]|three actions').hasMatch(t)) return 3;
-    if (RegExp(r'\[two-actions\]|two actions|2 actions').hasMatch(t)) return 2;
-    if (RegExp(r'\[one-action\]|single action|1 action|you gain the \w+(?: \w+)? action').hasMatch(t)) return 1;
-    return null;
-  }
-  if (RegExp(r'as an action|use your action|take the \w+ action|magic action|as a magic action').hasMatch(t)) return 'action';
+  if (RegExp(r'as a free action|\[free-action\]|free action').hasMatch(t)) return 'free';
+  if (RegExp(r'\[three-actions\]|three actions').hasMatch(t)) return 3;
+  if (RegExp(r'\[two-actions\]|two actions|2 actions').hasMatch(t)) return 2;
+  if (RegExp(r'\[one-action\]|single action|1 action|you gain the \w+(?: \w+)? action').hasMatch(t)) return 1;
   return null;
 }
 
@@ -89,7 +84,7 @@ Map<String, dynamic>? featureEffects(Map f, String text) {
       if (m[2] != null) 'type': m[2],
     });
   }
-  // "you gain a +2 bonus to the damage roll" (Fúria da 5e)
+  // "you gain a +2 bonus to the damage roll"
   final dm = RegExp(r'\+(\d+) bonus to the damage roll').firstMatch(t);
   if (dm != null) damage ??= int.parse(dm[1]!);
 

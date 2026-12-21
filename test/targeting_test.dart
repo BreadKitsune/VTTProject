@@ -30,13 +30,6 @@ void main() {
     expect(i.needsTarget, isTrue);
   });
 
-  test('criatura 5e usa o atributo como salvaguarda', () {
-    final c = CreatureCombatant('t', {'ac': 12, 'hp': 10, 'saves': {}, 'attrs': {'dex': 3}}, paizo: false);
-    expect(c.saveBonus('dex'), 3);
-    final r = CombatResolver(paizo: false).attack(c, bonus: -2, damage: '1d4', apply: false);
-    expect(r.total, inInclusiveRange(-1, 18));
-  });
-
   test('vantagem e desvantagem mudam a chance', () {
     expect(withRollMode(0.5, 1), closeTo(0.75, 1e-9));
     expect(withRollMode(0.5, -1), closeTo(0.25, 1e-9));
@@ -46,7 +39,7 @@ void main() {
   test('desprevenido tira 2 da CA no Paizo', () {
     final c = CreatureCombatant('t', {'ac': 18, 'hp': 10, 'conditions': {'off_guard': 1}});
     expect(c.ac, 16);
-    final r = CombatResolver(paizo: true).attack(c, bonus: 5, damage: '1d6', apply: false, rollMode: 1);
+    final r = CombatResolver().attack(c, bonus: 5, damage: '1d6', apply: false, rollMode: 1);
     expect(r.roll.groups.first.rolls.length, 2);
   });
 }

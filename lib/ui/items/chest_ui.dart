@@ -304,7 +304,7 @@ class _ChestDialogState extends State<ChestDialog> {
       context: context,
       position: RelativeRect.fromRect(origin & (box?.size ?? Size.zero), Offset.zero & overlay.size),
       items: [
-        PopupMenuItem(enabled: false, child: Text('${item['name']}', style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold))),
+        PopupMenuItem(enabled: false, child: Text(shownItemName(context.strings, item), style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold))),
         for (final (v, icon, label) in entries) PopupMenuItem(value: v, child: ListTile(dense: true, leading: Icon(icon), title: Text(label))),
       ],
     );
@@ -446,7 +446,7 @@ class _ChestDialogState extends State<ChestDialog> {
               ListTile(
                 dense: true,
                 leading: Icon(Icons.drag_indicator, color: HubColors.gold.withValues(alpha: 0.7)),
-                title: Text(itemName(s, it), maxLines: 1, overflow: TextOverflow.ellipsis),
+                title: Text(shownItemName(s, it), maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text('${s.t('item.levelN', {'n': '${it['level'] ?? 0}'})} · $price', style: const TextStyle(fontSize: 11)),
                 trailing: IconButton(
                   tooltip: s.t('chest.add'),
@@ -541,7 +541,7 @@ class _ChestDialogState extends State<ChestDialog> {
   }
 }
 
-/// Moeda principal para digitar valores (po no D&D/PF2e, créditos no SF2e):
+/// Moeda principal para digitar valores (po no PF2e, créditos no SF2e):
 /// (valor na menor unidade, abreviação).
 (int, String) mainCurrency(RulesEngine e, AppStrings s) {
   final units = e.currencyUnits.where((u) => u['id'] != 'ep' && u['id'] != 'pp').toList();
@@ -679,7 +679,7 @@ class _LootDialogState extends State<_LootDialog> {
                             ListTile(
                               dense: true,
                               leading: Icon(isConsumableEntry(p.item) ? Icons.local_drink_outlined : Icons.shield_outlined, color: HubColors.gold),
-                              title: Text('${p.qty > 1 ? '${p.qty}× ' : ''}${itemName(s, p.item)}'),
+                              title: Text('${p.qty > 1 ? '${p.qty}× ' : ''}${shownItemName(s, p.item)}'),
                               subtitle: Text([
                                 s.t('item.levelN', {'n': '${p.item['level'] ?? 0}'}),
                                 lotPrice(money(p.item['price'] as num), p.per > 1 ? p.per : null, pt: pt),

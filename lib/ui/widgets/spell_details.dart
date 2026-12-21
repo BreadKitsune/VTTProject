@@ -47,7 +47,7 @@ Future<void> showSpellDetails(BuildContext context, RulesEngine e, Map<String, d
                   ? s.t('spell.cantrip')
                   : (sp['focus'] == true
                       ? s.t('spell.focus')
-                      : s.t(e.spellCfg['model'] == 'ranks' ? 'spell.castRank' : 'spell.castLevel', {'n': '$level'})),
+                      : s.t('spell.castRank', {'n': '$level'})),
               style: const TextStyle(fontSize: 12, color: HubColors.textMuted),
             ),
           ]),
@@ -72,7 +72,7 @@ Future<void> showSpellDetails(BuildContext context, RulesEngine e, Map<String, d
             if (info.isAttack) row(s.t('spell.d.roll'), s.t('spell.d.attackRoll')),
             if (info.saveId != null)
               row(s.t('spell.d.roll'),
-                  '${s.t('spell.d.saveRoll')}: ${saveName(info.saveId!)}${info.halfOnSave ? ' · ${s.t(e.runeModel ? 'spell.d.basic' : 'spell.d.half')}' : ''}'),
+                  '${s.t('spell.d.saveRoll')}: ${saveName(info.saveId!)}${info.halfOnSave ? ' · ${s.t('spell.d.basic')}' : ''}'),
             if (info.damageDice != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),

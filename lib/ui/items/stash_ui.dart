@@ -3,10 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n.dart';
 import '../../rules/character.dart';
+import '../../rules/item_tier.dart';
 import '../../rules/rules_engine.dart';
 import '../../rules/shared_stash.dart';
 import '../theme.dart';
-import 'item_editor.dart' show itemIcon, describeItem;
+import 'item_editor.dart' show describeItem;
 import 'item_slot.dart';
 
 /// Ligação da mesa com o inventário compartilhado (a tela da campanha
@@ -170,8 +171,8 @@ class _TransferDialogState extends State<_TransferDialog> {
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
-              leading: Icon(itemIcon(widget.item), color: HubColors.gold),
-              title: Text('${widget.item['name']}'),
+              leading: itemIconWidget(widget.item),
+              title: Text(shownItemName(s, widget.item)),
               subtitle: Text('${s.t('stash.source')}: ${widget.sourceLabel} · ${s.t('stash.available')}: ${widget.available}'),
             ),
             const Divider(),
@@ -292,8 +293,26 @@ class StashPanel extends StatefulWidget {
 class _StashPanelState extends State<StashPanel> {
   bool _history = false;
   String? _selectedId;
+  int _page = 0;
 
   static const double _cell = 54;
+
+  /// Fileiras por página do baú (as páginas crescem sem limite).
+  static const int _rowsPerPage = 6;
+
+  bool get _locked => isStashLocked(sh.stash);
+
+  /// Mestre: tranca ou destranca (vale para todos na hora seguinte).
+  void _toggleLock() {
+    final stash = sh.stash;
+    if (_locked) {
+      stash.remove('locked');
+    } else {
+      stash['locked'] = true;
+    }
+    widget.onChanged();
+    setState(() {});
+  }
 
   SharedInventory get sh => widget.shared;
 
@@ -305,6 +324,7 @@ class _StashPanelState extends State<StashPanel> {
   Future<void> _withdraw(Map<String, dynamic> item, {bool party = false}) async {
     final s = context.strings;
     if (!sh.exploring) return showModeBlocked(context);
+    if (_locked && !sh.isDm) return showStashResult(context, 'stash.err.locked', '');
     final revs = currentRevs(sh.context(), const StashPlace.stash());
     final mode = sh.mode().name;
     final targets = party
@@ -338,7 +358,7 @@ class _StashPanelState extends State<StashPanel> {
   /// Menu do item (um clique, como na mochila).
   Future<void> _menu(BuildContext cellContext, Map<String, dynamic> item) async {
     final s = context.strings;
-    final open = sh.exploring;
+    final open = sh.exploring && (sh.isDm || !_locked);
     final muted = open ? null : HubColors.textMuted;
     final box = cellContext.findRenderObject() as RenderBox?;
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
@@ -347,7 +367,7 @@ class _StashPanelState extends State<StashPanel> {
       context: context,
       position: RelativeRect.fromRect(origin & (box?.size ?? Size.zero), Offset.zero & overlay.size),
       items: [
-        PopupMenuItem(enabled: false, child: Text('${item['name']}', style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold))),
+        PopupMenuItem(enabled: false, child: Text(shownItemName(s, item), style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold))),
         PopupMenuItem(value: 'withdraw', child: ListTile(dense: true, leading: Icon(Icons.download_outlined, color: muted), title: Text(s.t('stash.withdraw'), style: TextStyle(color: muted)))),
         if (sh.isDm)
           PopupMenuItem(value: 'party', child: ListTile(dense: true, leading: Icon(Icons.groups_outlined, color: muted), title: Text(s.t('stash.distribute'), style: TextStyle(color: muted)))),
@@ -384,13 +404,32 @@ class _StashPanelState extends State<StashPanel> {
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
           child: Text(s.t('stash.err.mode'), style: const TextStyle(color: HubColors.ember)),
         ),
+      if (_locked || sh.isDm)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+          child: Row(children: [
+            Icon(_locked ? Icons.lock : Icons.lock_open, size: 18, color: _locked ? HubColors.ember : HubColors.textMuted),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(s.t(_locked ? 'stash.lockedHint' : 'stash.unlockedHint'),
+                  style: TextStyle(fontSize: 12, color: _locked ? HubColors.ember : HubColors.textMuted)),
+            ),
+            if (sh.isDm)
+              TextButton.icon(
+                key: const ValueKey('stash-lock'),
+                onPressed: _toggleLock,
+                icon: Icon(_locked ? Icons.lock_open : Icons.lock, size: 16),
+                label: Text(s.t(_locked ? 'stash.unlock' : 'stash.lock')),
+              ),
+          ]),
+        ),
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
         child: Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
           const Icon(Icons.payments_outlined, size: 18, color: HubColors.gold),
           Text(e.formatMoney(stash['money'] as int, s.pick)),
           TextButton(onPressed: open ? () => _money(true) : null, child: Text(s.t('stash.depositMoney'))),
-          TextButton(onPressed: open ? () => _money(false) : null, child: Text(s.t('stash.withdrawMoney'))),
+          TextButton(onPressed: open && (sh.isDm || !_locked) ? () => _money(false) : null, child: Text(s.t('stash.withdrawMoney'))),
         ]),
       ),
       SegmentedButton<bool>(
@@ -414,10 +453,17 @@ class _StashPanelState extends State<StashPanel> {
                   ),
               ])
             : LayoutBuilder(builder: (context, box) {
-                // Espaços como os da mochila: sempre algumas fileiras livres.
+                // Espaços como os da mochila, em páginas: encheu, abre outra
+                // (sempre sobra pelo menos um espaço livre na última).
                 final cols = ((box.maxWidth - 16) / (_cell + 4)).floor().clamp(4, 12);
-                final rows = ((top.length + cols) / cols).ceil().clamp(4, 200);
-                final layout = slotLayout(top, cols * rows);
+                final perPage = cols * _rowsPerPage;
+                final pages = top.length ~/ perPage + 1;
+                final page = _page.clamp(0, pages - 1);
+                final all = slotLayout(top, pages * perPage);
+                final layout = {
+                  for (final e in all.entries)
+                    if (e.key >= page * perPage && e.key < (page + 1) * perPage) e.key - page * perPage: e.value,
+                };
                 return SingleChildScrollView(
                   padding: const EdgeInsets.all(8),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -426,8 +472,27 @@ class _StashPanelState extends State<StashPanel> {
                         padding: const EdgeInsets.only(bottom: 8),
                         child: Text(s.t('stash.empty'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
                       ),
+                    if (pages > 1)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          IconButton(
+                            key: const ValueKey('stash-prev'),
+                            tooltip: s.t('cond.prev'),
+                            onPressed: page > 0 ? () => setState(() => _page = page - 1) : null,
+                            icon: const Icon(Icons.chevron_left),
+                          ),
+                          Text(s.t('stash.page', {'n': '${page + 1}', 'total': '$pages'})),
+                          IconButton(
+                            key: const ValueKey('stash-next'),
+                            tooltip: s.t('cond.next'),
+                            onPressed: page < pages - 1 ? () => setState(() => _page = page + 1) : null,
+                            icon: const Icon(Icons.chevron_right),
+                          ),
+                        ]),
+                      ),
                     Wrap(spacing: 4, runSpacing: 4, children: [
-                      for (var i = 0; i < cols * rows; i++)
+                      for (var i = 0; i < perPage; i++)
                         Builder(builder: (cellContext) {
                           final it = layout[i];
                           final slot = ItemSlot(engine: e, item: it, size: _cell, selected: it != null && it['id'] == _selectedId);
@@ -539,17 +604,17 @@ Future<void> showItemInfo(BuildContext context, RulesEngine e, Map<String, dynam
     context: context,
     builder: (ctx) => AlertDialog(
       title: Row(children: [
-        Icon(itemIcon(item), color: HubColors.gold),
+        itemIconWidget(item),
         const SizedBox(width: 8),
-        Expanded(child: Text('${qtyOf(item) > 1 ? '${qtyOf(item)}× ' : ''}${item['name']}')),
+        Expanded(child: Text('${qtyOf(item) > 1 ? '${qtyOf(item)}× ' : ''}${shownItemName(s, item)}')),
       ]),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(describeItem(s, e, item), style: const TextStyle(color: HubColors.textMuted)),
+            Text(itemDetailsFor(s, item, () => describeItem(s, e, item)), style: const TextStyle(color: HubColors.textMuted)),
             if (item['weight'] != null) Text('${item['weight']} ${item['wUnit'] ?? ''}'),
-            if ((item['notes'] as String?)?.isNotEmpty ?? false) ...[const SizedBox(height: 8), Text('${item['notes']}')],
+            if (!hiddenFor(item, isDm: ItemView.isDm) && ((item['notes'] as String?)?.isNotEmpty ?? false)) ...[const SizedBox(height: 8), Text('${item['notes']}')],
           ]),
         ),
       ),

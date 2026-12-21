@@ -49,7 +49,7 @@ class Character {
   String? classId;
   String? ancestryId;
 
-  /// Sub-raça (5e) ou herança (PF2e/SF2e).
+  /// Herança.
   String? heritageId;
 
   /// Antecedente (catálogo do compêndio, por ID).
@@ -66,7 +66,7 @@ class Character {
   /// Níveis concedidos por marco pelo DM e ainda não aplicados.
   int pendingMilestones;
 
-  /// Valor de cada atributo (5e: 1–30; PF2e/SF2e: o próprio modificador).
+  /// Valor de cada atributo (o próprio modificador).
   final Map<String, int> scores;
 
   /// Grau de proficiência por perícia/salvaguarda (índice em `proficiency.ranks`).
@@ -147,6 +147,10 @@ class Character {
   /// Aba "Custom" da hotbar: chaves dos atalhos que o jogador arrastou para
   /// lá (ex.: `attack:main`, `spell:fireball`, `basic:stride`, `feat:Nome`).
   final List<String> hotbar = [];
+
+  /// Estado da hotbar nova: alternáveis ligados (`toggles`), configuração
+  /// das reações (`reactions`: ask/auto/off), trava e região recolhida.
+  final Map<String, dynamic> hotbarState = {};
   int hp;
   int tempHp;
   final List<ActiveCondition> conditions;
@@ -155,15 +159,14 @@ class Character {
   /// Roleplay: motivations, family, backstory, personality, flaws, appearance.
   final Map<String, String> roleplay = {};
 
-  /// D&D 5e: testes de resistência contra a morte (0–3 cada).
-  int deathSuccesses = 0;
-  int deathFailures = 0;
-
   static String newId() =>
       '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${Random().nextInt(1 << 16).toRadixString(36)}';
 
   Map<String, dynamic>? item(String? id) =>
       id == null ? null : inventory.where((i) => i['id'] == id).firstOrNull;
+
+  /// Tem uma tocha equipada (na mão)?
+  bool get holdsTorchItem => equippedItems.any(isTorchItem);
 
   /// Itens equipados em algum espaço.
   Iterable<Map<String, dynamic>> get equippedItems =>
@@ -207,6 +210,7 @@ class Character {
         'slotsUsed': slotsUsed,
         'activeEffects': activeEffects,
         if (hotbar.isNotEmpty) 'hotbar': hotbar,
+        if (hotbarState.isNotEmpty) 'hotbarState': hotbarState,
         if (choices.isNotEmpty) 'choices': choices,
         if (grantLedger.isNotEmpty) 'grantLedger': grantLedger,
         'hp': hp,
@@ -214,8 +218,6 @@ class Character {
         'conditions': conditions.map((c) => c.toJson()).toList(),
         'notes': notes,
         'roleplay': roleplay,
-        'deathSuccesses': deathSuccesses,
-        'deathFailures': deathFailures,
       };
 
   factory Character.fromJson(Map<String, dynamic> j) {
@@ -252,8 +254,6 @@ class Character {
     c.backgroundId = j['backgroundId'] as String?;
     if (j['build'] is Map) c.build.addAll(Map<String, dynamic>.from(j['build'] as Map));
     c.roleplay.addAll({for (final e in ((j['roleplay'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'});
-    c.deathSuccesses = (j['deathSuccesses'] as num?)?.toInt() ?? 0;
-    c.deathFailures = (j['deathFailures'] as num?)?.toInt() ?? 0;
     c.actionsUsed.addAll(ints(j['actionsUsed']));
     c.inventory.addAll(((j['inventory'] as List?) ?? const [])
         .whereType<Map>()
@@ -274,6 +274,7 @@ class Character {
     c.slotsUsed.addAll(ints(j['slotsUsed']));
     c.activeEffects.addAll(maps(j['activeEffects']));
     c.hotbar.addAll(((j['hotbar'] as List?) ?? const []).map((e) => '$e'));
+    if (j['hotbarState'] is Map) c.hotbarState.addAll(Map<String, dynamic>.from(j['hotbarState'] as Map));
     ((j['choices'] as Map?) ?? const {}).forEach((k, v) {
       if (v is List) c.choices['$k'] = [for (final x in v) '$x'];
     });
@@ -285,3 +286,18 @@ class Character {
     return c;
   }
 }
+
+/// Item é uma tocha (pelo nome ou pela etiqueta `torch`).
+bool isTorchItem(Map item) {
+  final tags = ((item['tags'] as List?) ?? const []).map((e) => '$e'.toLowerCase());
+  if (tags.contains('torch')) return true;
+  final name = '${item['name'] ?? ''} ${item['baseId'] ?? ''}'.toLowerCase();
+  return RegExp(r'\b(torch|tocha)\b').hasMatch(name);
+}
+
+/// Personagem com tocha equipada (acende a luz do token).
+bool holdsTorch(Character c) => c.holdsTorchItem;
+
+/// Criatura do compêndio de tipo humanoide (pode levar tocha).
+bool isHumanoid(Map? creature) =>
+    ((creature?['traits'] as List?) ?? const []).any((t) => '$t'.toLowerCase() == 'humanoid' || '$t'.toLowerCase() == 'humanoide');

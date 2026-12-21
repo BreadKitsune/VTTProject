@@ -41,7 +41,7 @@ void main() {
       p2p: false,
       code: 'ABCD2345',
       password: 'segredo',
-      welcome: () => {'system': {'id': 'dnd5e'}, 'campaign': campaign, 'campaignName': 'Teste', 'campaignId': 'camp1'},
+      welcome: () => {'system': {'id': 'pf2e'}, 'campaign': campaign, 'campaignName': 'Teste', 'campaignId': 'camp1'},
       onAction: (_, _) {},
     );
     await host.start();
@@ -100,7 +100,7 @@ void main() {
       p2p: false,
       code: 'ABCD2345',
       password: 'segredo',
-      welcome: () => {'system': {'id': 'dnd5e'}, 'campaign': campaign, 'campaignName': 'Teste', 'campaignId': 'camp2'},
+      welcome: () => {'system': {'id': 'pf2e'}, 'campaign': campaign, 'campaignName': 'Teste', 'campaignId': 'camp2'},
       onAction: (player, msg) {
         // Igual à mesa do mestre: grava o envio e põe o caminho dele na ficha.
         final up = (msg['uploads'] as Map?) ?? const {};

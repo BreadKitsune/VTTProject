@@ -155,6 +155,16 @@ def category_of(system, tipo, traits, so):
     return 'Adventuring Gear'
 
 
+# Categorias fora do compêndio (pedido do José, 14/12): só o que pesa no
+# combate fica (armas, armaduras, consumíveis, melhorias...). Equipamento de
+# aventura, serviços e afins saem; no SF2e também segurança, itens virtuais e
+# peças de nave (as naves terão um sistema próprio no futuro).
+DROPPED_CATEGORIES = {
+    'pf2e': {'Adventuring Gear', 'Services', 'Structures', 'Materials', 'Assistive Items'},
+    'sf2e': {'Adventuring Gear', 'Services', 'Security Systems', 'Virtual Items', 'Precious Materials', 'Starship Upgrades',
+             'Battle Stations', 'Expansion Bays', 'Starship Drones', 'Starship Frames', 'Starship Weapons'},
+}
+
 NEW_CATEGORIES = {
     'Ammunition': ('Ammunition', 'Munição', 'Ammunition sold in lots; the price covers the whole lot.', 'Munição vendida em lotes; o preço vale para o lote inteiro.'),
     'Treasure': ('Treasure', 'Tesouros', 'Gems, art objects and coins; count as currency in rewards.', 'Gemas, obras de arte e moedas; contam como moeda nas recompensas.'),
@@ -269,7 +279,10 @@ def main():
             used[uuid] = nid
             out.append(enrich(system, item, uuid, v, report, tr_items, new=True))
 
-        cats = local['categories']
+        out = [i for i in out if i.get('category') not in DROPPED_CATEGORIES[system]]
+        kept = {i.get('uuid') for i in out}
+        cats = [c for c in local['categories'] if c['id'] not in DROPPED_CATEGORIES[system]]
+        local['categories'] = cats
         have = {c['id'] for c in cats}
         for i in out:
             c = i.get('category')
@@ -286,6 +299,8 @@ def main():
 
         detail = {}
         for uuid in sorted(foundry):
+            if uuid not in kept:
+                continue
             v = foundry[uuid]
             so = dict(v['sistemaOriginal'])
             desc = (so.pop('description', None) or {}).get('value')

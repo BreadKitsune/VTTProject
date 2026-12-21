@@ -6,7 +6,11 @@ import '../../rules/rules_engine.dart';
 import '../theme.dart';
 import '../../rules/character.dart';
 import 'item_compendium.dart' show pickCatalogItem;
+import '../../rules/item_tier.dart';
+import 'item_aura.dart';
 import 'item_editor.dart' show itemIcon, describeItem, itemKinds, CampaignItems, ItemEditorDialog;
+
+export 'item_aura.dart';
 
 /// Quadrado de inventário (mochila, baú do viajante, baús do mapa): ícone do
 /// item, quantidade e marca de item mágico/raro. Vazio = espaço livre.
@@ -45,15 +49,17 @@ class ItemSlot extends StatelessWidget {
       child: it == null
           ? null
           : Stack(alignment: Alignment.center, children: [
-              Icon(itemIcon(it), color: HubColors.gold, size: size * 0.48),
+              ItemAura(item: it, size: size - 2),
+              customItemIcon(it, size * 0.62) ?? Icon(itemIcon(it), color: HubColors.gold, size: size * 0.48),
               if (qty > 1)
                 Positioned(
                   right: 3,
                   bottom: 1,
                   child: Text('$qty', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: HubColors.text)),
                 ),
-              if (engine.magicBonus(it) != 0 || it['rarity'] != null)
-                const Positioned(top: 2, left: 3, child: Icon(Icons.auto_awesome, size: 10, color: Color(0xFF9B7BFF))),
+              // Mestre: marca dos itens que os jogadores ainda não identificaram.
+              if (ItemView.isDm && isUnidentified(it))
+                const Positioned(top: 1, left: 3, child: Icon(Icons.help_outline, size: 11, color: HubColors.textMuted)),
             ]),
     );
   }
@@ -64,8 +70,8 @@ Widget itemTooltip(AppStrings s, RulesEngine e, Map<String, dynamic> item, Widge
       triggerMode: isMobile ? TooltipTriggerMode.manual : null,
       waitDuration: const Duration(milliseconds: 350),
       richMessage: TextSpan(children: [
-        TextSpan(text: '${item['name']}\n', style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
-        TextSpan(text: [describeItem(s, e, item), if ((item['notes'] as String?)?.isNotEmpty ?? false) '${item['notes']}'].join('\n')),
+        TextSpan(text: '${shownItemName(s, item)}\n', style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
+        TextSpan(text: itemDetailsFor(s, item, () => [describeItem(s, e, item), if ((item['notes'] as String?)?.isNotEmpty ?? false) '${item['notes']}'].join('\n'))),
       ]),
       child: child,
     );
@@ -159,7 +165,7 @@ Future<Map<String, dynamic>?> _pickSaved(BuildContext context, RulesEngine e) {
                   for (final it in lib.where((i) => (i['kind'] ?? 'gear') == kind))
                     ListTile(
                       dense: true,
-                      leading: Icon(itemIcon(it), color: HubColors.gold),
+                      leading: itemIconWidget(it),
                       title: Text('${it['name']}'),
                       subtitle: Text(describeItem(s, e, it), maxLines: 1, overflow: TextOverflow.ellipsis),
                       onTap: () => Navigator.pop(ctx, it),

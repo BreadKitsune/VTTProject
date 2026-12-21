@@ -46,3 +46,11 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Pacotes de build ficam em ../builds/<versão>/
+*.zip
+*.apk
+*.tar.gz
+
+# Cópia de teste local da build (os pacotes oficiais ficam em ../builds)
+/builds/

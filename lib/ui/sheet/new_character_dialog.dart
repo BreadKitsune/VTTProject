@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/dice.dart';
 import '../../core/image_store.dart';
 import '../../core/l10n.dart';
 import '../../games/translations.dart';
@@ -22,9 +22,8 @@ import '../../rules/catalog_build.dart';
 
 part 'new_character_catalog.dart';
 
-/// Criação de personagem: nome, classe, ancestralidade, jogador e,
-/// se o sistema definir `abilityGeneration`, o método de atributos
-/// (compra de pontos, 4d6, arranjo padrão ou manual) com bônus +2/+1.
+/// Criação de personagem: nome, ancestralidade, classe, atributos (aumentos
+/// ou valores manuais), perícias, talentos, magias e equipamento.
 class NewCharacterDialog extends StatefulWidget {
   const NewCharacterDialog({super.key, required this.engine, this.owner, this.lockOwner = false, this.allowRestricted = true});
   final RulesEngine engine;
@@ -43,7 +42,6 @@ class NewCharacterDialog extends StatefulWidget {
 class _NewCharacterDialogState extends State<NewCharacterDialog> {
   final _name = TextEditingController();
   late final _owner = TextEditingController(text: widget.owner ?? 'DM');
-  final _roller = DiceRoller();
 
   /// Sistema com catálogos do compêndio (SF2e): assistente por rascunho.
   late final bool _cat = e.usesCatalogBuild;
@@ -57,18 +55,10 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
   String? _ancestryId;
   late String _method;
 
-  /// Compra de pontos e manual: valor direto por atributo.
+  /// Manual: valor direto por atributo.
   late Map<String, int> _scores;
 
-  /// Arranjo/4d6: valores disponíveis e qual índice foi para cada atributo.
-  List<int> _pool = [];
-  List<String> _rollDetails = [];
-  Map<String, int?> _assign = {};
-
-  /// Bônus +2/+1: atributo escolhido para cada bônus.
-  List<String?> _bonusTargets = [];
-
-  /// Aumentos (Paizo): livres da ancestralidade, antecedente, chave e livres.
+  /// Aumentos: livres da ancestralidade, antecedente, chave e livres.
   List<String?> _ancFree = [];
   final List<String?> _bgBoosts = [null, null];
   String? _classKey;
@@ -78,151 +68,35 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
   String? _tokenImage;
   String? _portraitImage;
 
-  /// Equipamento inicial: compras (PF/SF, com dinheiro inicial) ou kit (5e).
-  ItemCatalog? _catalog;
+  /// Equipamento inicial: compras com o dinheiro inicial.
   List<Map<String, dynamic>>? _bought;
   int _change = 0;
-  String? _packId;
-
-  /// 5e: opção escolhida em cada escolha do kit e itens escolhidos nas
-  /// categorias ("uma arma marcial"): chave "escolha:opção:pick:n".
-  final Map<int, int> _kitChoice = {};
-  final Map<String, String> _kitPicks = {};
-
-  List<Map<String, dynamic>> get _kitOptions => (((e.system.raw['startingEquipment'] as Map?)?[_classId] as Map?)?['options'] as List? ?? const [])
-      .whereType<Map>()
-      .map((m) => Map<String, dynamic>.from(m))
-      .toList();
 
   bool get _usesShop => e.startingMoney != null;
 
   /// Itens iniciais: por padrão só os que a classe sabe usar.
   bool _showAllItems = false;
 
-  /// Opções de uma escolha do kit ("uma arma marcial"), filtradas pela
-  /// proficiência da classe (se o filtro esvaziar, mostra todas).
-  List<String> _pickFrom(Map pick) {
-    final from = ((pick['from'] as List?) ?? const []).map((x) => '$x').toList();
-    final cat = _catalog;
-    if (_showAllItems || cat == null) return from;
-    final ok = from.where((id) {
-      final it = cat.byId(id);
-      return it == null || e.classCanUse(_class, it);
-    }).toList();
-    return ok.isEmpty ? from : ok;
-  }
-
-  String? _pickValue(String key, List<String> from) {
-    final v = _kitPicks[key];
-    return v != null && from.contains(v) ? v : from.firstOrNull;
-  }
-  bool get _usesKits => e.system.raw['startingEquipment'] is Map;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_catalog == null && (_usesKits || _usesShop)) {
-      ItemCatalog.load(e.system.id).then((c) {
-        if (mounted) setState(() => _catalog = c);
-      });
-    }
-  }
-
-  /// Pacotes de equipamento da 5e (itens do compêndio com conteúdo).
-  List<Map<String, dynamic>> get _packs =>
-      (_catalog?.items ?? const []).where((i) => ((i['contents'] as List?) ?? const []).isNotEmpty).toList();
-
   /// Itens que entram no inventário na criação.
-  List<Map<String, dynamic>> _startingItems(AppStrings s) {
-    final cat = _catalog;
-    if (_usesShop) return _bought ?? const [];
-    if (!_usesKits || cat == null) return const [];
-    final out = <Map<String, dynamic>>[];
-    final start = (e.system.raw['startingEquipment'] as Map)[_classId] as Map?;
-    void add(String id, int qty) {
-      final it = cat.byId(id);
-      if (it == null) return;
-      final contents = ((it['contents'] as List?) ?? const []).whereType<Map>().toList();
-      if (contents.isNotEmpty) {
-        // Pacote (de explorador, de aventureiro...): entra o conteúdo.
-        for (final x in contents) {
-          add('${x['id']}', ((x['qty'] as num?)?.toInt() ?? 1) * qty);
-        }
-        return;
-      }
-      out.add(compendiumToInventory(e, s, it, qty: qty));
-    }
-
-    for (final x in ((start?['fixed'] as List?) ?? const []).whereType<Map>()) {
-      add('${x['id']}', (x['qty'] as num?)?.toInt() ?? 1);
-    }
-    final options = _kitOptions;
-    for (var ci = 0; ci < options.length; ci++) {
-      final opts = ((options[ci]['options'] as List?) ?? const []).whereType<Map>().toList();
-      if (opts.isEmpty) continue;
-      final oi = (_kitChoice[ci] ?? 0).clamp(0, opts.length - 1);
-      final opt = opts[oi];
-      for (final x in ((opt['items'] as List?) ?? const []).whereType<Map>()) {
-        add('${x['id']}', (x['qty'] as num?)?.toInt() ?? 1);
-      }
-      final picks = ((opt['picks'] as List?) ?? const []).whereType<Map>().toList();
-      for (var pi = 0; pi < picks.length; pi++) {
-        final from = _pickFrom(picks[pi]);
-        for (var n = 0; n < ((picks[pi]['count'] as num?)?.toInt() ?? 1); n++) {
-          final id = _pickValue('$ci:$oi:$pi:$n', from);
-          if (id != null) add(id, 1);
-        }
-      }
-    }
-    final pack = cat.byId(_packId ?? '');
-    for (final x in ((pack?['contents'] as List?) ?? const []).whereType<Map>()) {
-      final it = cat.byId('${x['id']}');
-      if (it != null) out.add(compendiumToInventory(e, s, it, qty: (x['qty'] as num?)?.toInt() ?? 1));
-    }
-    return out;
-  }
+  List<Map<String, dynamic>> _startingItems(AppStrings s) => _usesShop ? (_bought ?? const []) : const [];
 
   RulesEngine get e => widget.engine;
   List<String> get _attrIds => [for (final a in e.system.attributes) a['id'] as String];
 
+  /// Métodos de atributos do sistema: aumentos (padrão) ou valores manuais.
+  List<String> get _methods => [
+        for (final m in ((e.generationCfg['methods'] as List?) ?? const ['boosts']))
+          if (m == 'boosts' || m == 'manual') '$m',
+      ];
+
   @override
   void initState() {
     super.initState();
-    _method = e.generationMethods.isEmpty ? 'manual' : e.generationMethods.first;
-    _bonusTargets = List.filled(e.generationBonuses.length, null);
+    _method = _methods.firstOrNull ?? 'boosts';
     _resetMethod();
   }
 
-  void _resetMethod() {
-    _rollDetails = [];
-    switch (_method) {
-      case 'pointBuy':
-        final min = (e.pointBuyCfg['min'] as num?)?.toInt() ?? 8;
-        _scores = {for (final id in _attrIds) id: min};
-      case 'standardArray':
-        _setPool(e.standardArray);
-      case 'random':
-        _rollAll();
-      default:
-        _scores = {for (final id in _attrIds) id: e.scoreDefault};
-    }
-  }
-
-  void _setPool(List<int> values) {
-    _pool = values;
-    _assign = {
-      for (var i = 0; i < _attrIds.length; i++) _attrIds[i]: i < values.length ? i : null,
-    };
-  }
-
-  void _rollAll() {
-    final results = List.generate(_attrIds.length, (_) => _roller.roll(e.randomRoll));
-    _rollDetails = [for (final r in results) r.breakdown];
-    _setPool([for (final r in results) r.total]);
-  }
-
-  bool get _usesPool => _method == 'standardArray' || _method == 'random';
-  bool get _usesBonuses => _method != 'manual' && _method != 'boosts' && e.generationBonuses.isNotEmpty;
+  void _resetMethod() => _scores = {for (final id in _attrIds) id: e.scoreDefault};
 
   Map<String, dynamic>? get _ancestry => e.ancestries.where((a) => a['id'] == _ancestryId).firstOrNull;
   List<String> get _ancFixed =>
@@ -241,37 +115,17 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
     if (!keys.contains(_classKey)) _classKey = keys.firstOrNull;
   }
 
-  int get _budget => (e.pointBuyCfg['budget'] as num?)?.toInt() ?? 27;
-  int get _spent => e.pointBuyCost(_scores) ?? 999;
-
-  /// Valores finais (antes do bônus) de cada atributo.
-  Map<String, int> get _baseScores {
-    if (_method == 'boosts') {
-      return e.boostedModifiers(
-        ancestryId: _ancestryId,
-        ancestryFree: _ancFree,
-        background: _bgBoosts,
-        classKey: _classKey,
-        free: _freeBoosts,
-      );
-    }
-    if (!_usesPool) return _scores;
-    return {
-      for (final id in _attrIds)
-        id: _assign[id] == null ? e.scoreDefault : _pool[_assign[id]!],
-    };
-  }
-
+  /// Valores finais de cada atributo.
   Map<String, int> get _finalScores {
     if (_cat) return {for (final id in _attrIds) id: _built.scores[id] ?? 0};
-    final base = Map.of(_baseScores);
-    if (_usesBonuses) {
-      for (var i = 0; i < _bonusTargets.length; i++) {
-        final t = _bonusTargets[i];
-        if (t != null) base[t] = (base[t]! + e.generationBonuses[i]).clamp(e.scoreMin, e.scoreMax);
-      }
-    }
-    return base;
+    if (_method != 'boosts') return _scores;
+    return e.boostedModifiers(
+      ancestryId: _ancestryId,
+      ancestryFree: _ancFree,
+      background: _bgBoosts,
+      classKey: _classKey,
+      free: _freeBoosts,
+    );
   }
 
   /// Perícias a escolher: as da classe, limitadas ao que sobra para escolher.
@@ -299,8 +153,6 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
     if (!_steps.every(_stepValid)) return false;
     if (_name.text.trim().isEmpty) return false;
     if (_cat) return !(_usesShop && _bought == null);
-    if (_method == 'pointBuy' && _spent > _budget) return false;
-    if (_usesPool && _assign.values.any((v) => v == null)) return false;
     if (_method == 'boosts') {
       if (_ancFree.any((x) => x == null) || _bgBoosts.any((x) => x == null)) return false;
       if (_freeBoosts.length != _freeCount) return false;
@@ -361,8 +213,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
   /// Comum aos dois assistentes: inventário inicial, suprimentos, troco e PV.
   void _finish(Character c, AppStrings s) {
     c.inventory.addAll(_startingItems(s));
-    // Todo personagem novo ganha um pacote de suprimentos (para os descansos);
-    // na 5e, também um pergaminho de Revivificar.
+    // Todo personagem novo ganha um pacote de suprimentos (para os descansos).
     c.inventory.add({
       'id': Character.newId(),
       'name': s.t('wiz.supplies'),
@@ -371,16 +222,6 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       'qty': 1,
       'notes': s.t('wiz.suppliesNotes'),
     });
-    if (e.system.id == 'dnd5e') {
-      c.inventory.add({
-        'id': Character.newId(),
-        'name': s.t('wiz.revivify'),
-        'kind': 'consumable',
-        'tags': ['scroll', 'revive'],
-        'qty': 1,
-        'notes': s.t('wiz.revivifyNotes'),
-      });
-    }
     if (_usesShop) e.setMoneyTotal(c, _change);
     _autoEquip(c);
     c.hp = e.maxHp(c);
@@ -390,6 +231,9 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
   // ---------------------------------------------------------------- Etapas
 
   int _step = 0;
+
+  /// Etapa mais adiantada já aberta: só dá para voltar ou seguir em ordem.
+  int _reached = 0;
   String? _heritageId;
   String? _subclassId;
   final Set<String> _skills = {};
@@ -482,7 +326,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         if (e.ancestries.isNotEmpty) 'ancestry',
         if (e.classes.isNotEmpty) 'class',
         if (_subclassAt1) 'subclass',
-        if (e.generationMethods.isNotEmpty) 'attributes',
+        if (_methods.isNotEmpty) 'attributes',
         if (e.system.skills.isNotEmpty) 'skills',
         if (_featTypes.isNotEmpty) 'feats',
         if (_hasSpellStep) 'spells',
@@ -493,7 +337,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
   Map<String, dynamic> get _skillCfg => Map<String, dynamic>.from((_class?['skillChoices'] as Map?) ?? const {});
   List<String> get _fixedSkills => ((_skillCfg['fixed'] as List?) ?? const []).map((x) => '$x').toList();
 
-  /// Atributos principais da classe (Paizo: atributo-chave; 5e: primários).
+  /// Atributos principais da classe (atributo-chave).
   List<String> get _primary {
     final keys = e.keyAttributes(_classId);
     if (keys.isNotEmpty) return keys;
@@ -524,9 +368,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       : switch (step) {
         'name' => _name.text.trim().isNotEmpty,
         'ancestry' => _ancestryChoicesDone,
-        'attributes' => !(_method == 'pointBuy' && _spent > _budget) &&
-            !(_usesPool && _assign.values.any((v) => v == null)) &&
-            !(_method == 'boosts' &&
+        'attributes' => !(_method == 'boosts' &&
                 (_ancFree.any((x) => x == null) ||
                     _bgBoosts.any((x) => x == null) ||
                     _freeBoosts.length != _freeCount ||
@@ -575,14 +417,14 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(s.t('sheet.new')),
         const SizedBox(height: 8),
-        // Etapas: as já vistas podem ser reabertas com um clique.
+        // Etapas: as já vistas podem ser reabertas; nenhuma é pulada.
         Wrap(spacing: 4, runSpacing: 4, children: [
           for (var k = 0; k < steps.length; k++)
             ChoiceChip(
               visualDensity: VisualDensity.compact,
               label: Text('${k + 1}. ${s.t('wiz.${steps[k]}')}', style: const TextStyle(fontSize: 12)),
               selected: k == _step,
-              onSelected: k <= _step || steps.take(k).every(_stepValid) ? (_) => setState(() => _step = k) : null,
+              onSelected: k <= _reached ? (_) => setState(() => _step = k) : null,
             ),
         ]),
       ]),
@@ -598,7 +440,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         if (_step > 0) TextButton(onPressed: () => setState(() => _step--), child: Text(s.t('wiz.back'))),
         if (!last)
           FilledButton(
-            onPressed: _stepValid(step) ? () => setState(() => _step++) : null,
+            onPressed: _stepValid(step) ? () => setState(() => _reached = math.max(_reached, ++_step)) : null,
             child: Text(s.t('wiz.next')),
           )
         else
@@ -986,12 +828,10 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
 
   // ---- 6. Equipamento
   List<Widget> _equipmentStep(AppStrings s) => [
-        if (_usesShop || _usesKits) ..._equipment(s) else _para(s.t('wiz.noEquipment'), muted: true),
+        if (_usesShop) ..._equipment(s) else _para(s.t('wiz.noEquipment'), muted: true),
         SectionTitle(s.t('wiz.freebies')),
         Wrap(spacing: 6, runSpacing: 6, children: [
           Chip(avatar: const Icon(Icons.backpack, size: 16), label: Text(s.t('wiz.supplies'))),
-          if (e.system.id == 'dnd5e')
-            Chip(avatar: const Icon(Icons.auto_fix_high, size: 16), label: Text(s.t('wiz.revivify'))),
         ]),
         _para(s.t('wiz.freebiesHint'), muted: true),
       ];
@@ -1033,26 +873,6 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
                 style: const TextStyle(color: HubColors.gold)),
           ),
       ],
-      if (_usesKits && _kitOptions.isNotEmpty) ...[
-        Text(s.t('gen.kitChoicesHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
-        if (_catalog == null) const LinearProgressIndicator() else ..._kitChoices(s),
-      ],
-      if (_usesKits && _kitOptions.isEmpty) ...[
-        Text(s.t('gen.kitsHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
-        if (_catalog == null)
-          const LinearProgressIndicator()
-        else
-          DropdownButtonFormField<String?>(
-            initialValue: _packId,
-            isExpanded: true,
-            decoration: InputDecoration(labelText: s.t('gen.pack')),
-            items: [
-              DropdownMenuItem(value: null, child: Text(s.t('gen.noPack'))),
-              for (final p in _packs) DropdownMenuItem(value: '${p['id']}', child: Text(itemName(s, p))),
-            ],
-            onChanged: (v) => setState(() => _packId = v),
-          ),
-      ],
       if (items.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 6),
@@ -1064,68 +884,6 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
               ),
           ]),
         ),
-    ];
-  }
-
-  /// 5e: uma linha por escolha do kit da classe ("(a) cota de malha ou (b)...").
-  List<Widget> _kitChoices(AppStrings s) {
-    final cat = _catalog!;
-    String nameOf(String id) {
-      final it = cat.byId(id);
-      return it == null ? id : itemName(s, it);
-    }
-
-    String optLabel(Map opt) {
-      final parts = [
-        for (final x in ((opt['items'] as List?) ?? const []).whereType<Map>())
-          '${(x['qty'] as num? ?? 1) > 1 ? '${x['qty']}× ' : ''}${nameOf('${x['id']}')}',
-        for (final pk in ((opt['picks'] as List?) ?? const []).whereType<Map>()) s.t('gen.kitPick', {'n': '${pk['count'] ?? 1}'}),
-      ];
-      return parts.join(' + ');
-    }
-
-    final options = _kitOptions;
-    return [
-      for (var ci = 0; ci < options.length; ci++)
-        Builder(builder: (context) {
-          final opts = ((options[ci]['options'] as List?) ?? const []).whereType<Map>().toList();
-          final oi = (_kitChoice[ci] ?? 0).clamp(0, opts.isEmpty ? 0 : opts.length - 1);
-          final picks = opts.isEmpty ? const <Map>[] : ((opts[oi]['picks'] as List?) ?? const []).whereType<Map>().toList();
-          return Card(
-            margin: const EdgeInsets.only(top: 6),
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Wrap(spacing: 6, runSpacing: 6, children: [
-                  for (var k = 0; k < opts.length; k++)
-                    ChoiceChip(
-                      label: Text(optLabel(opts[k]), style: const TextStyle(fontSize: 12)),
-                      selected: k == oi,
-                      onSelected: (_) => setState(() => _kitChoice[ci] = k),
-                    ),
-                ]),
-                for (var pi = 0; pi < picks.length; pi++)
-                  for (var n = 0; n < ((picks[pi]['count'] as num?)?.toInt() ?? 1); n++)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: DropdownButtonFormField<String>(
-                        key: ValueKey('pick-$ci-$oi-$pi-$n-$_showAllItems'),
-                        initialValue: _pickValue('$ci:$oi:$pi:$n', _pickFrom(picks[pi])),
-                        isExpanded: true,
-                        decoration: InputDecoration(isDense: true, labelText: '${picks[pi]['label'] ?? ''}'),
-                        items: [
-                          for (final id in _pickFrom(picks[pi]))
-                            DropdownMenuItem(value: id, child: Text(nameOf(id), overflow: TextOverflow.ellipsis)),
-                        ],
-                        onChanged: (v) => setState(() {
-                          if (v != null) _kitPicks['$ci:$oi:$pi:$n'] = v;
-                        }),
-                      ),
-                    ),
-              ]),
-            ),
-          );
-        }),
     ];
   }
 
@@ -1315,7 +1073,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
           ]),
         ),
       Wrap(spacing: 6, runSpacing: 6, children: [
-        for (final m in e.generationMethods)
+        for (final m in _methods)
           ChoiceChip(
             label: Text(s.t('gen.$m')),
             selected: _method == m,
@@ -1330,66 +1088,6 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
           style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
       const SizedBox(height: 8),
       if (_method == 'boosts') ..._boostsSection(s, attrName, finals),
-      if (_method == 'pointBuy') ...[
-        Text(
-          s.t('gen.points', {'left': '${_budget - _spent}', 'total': '$_budget'}),
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            color: _spent > _budget ? HubColors.ember : HubColors.gold,
-          ),
-        ),
-        for (final id in _attrIds)
-          scoreRow(
-            id,
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.remove_circle_outline),
-                onPressed: _scores[id]! > ((e.pointBuyCfg['min'] as num?) ?? 8)
-                    ? () => setState(() => _scores[id] = _scores[id]! - 1)
-                    : null,
-              ),
-              Text('${_scores[id]}'),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.add_circle_outline),
-                onPressed: _scores[id]! < ((e.pointBuyCfg['max'] as num?) ?? 15) &&
-                        (e.pointBuyCost({..._scores, id: _scores[id]! + 1}) ?? 999) <= _budget
-                    ? () => setState(() => _scores[id] = _scores[id]! + 1)
-                    : null,
-              ),
-            ]),
-          ),
-      ],
-      if (_usesPool) ...[
-        if (_method == 'random')
-          Row(children: [
-            Expanded(
-              child: Text(_rollDetails.join('  '),
-                  style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
-            ),
-            TextButton.icon(
-              icon: const Icon(Icons.casino),
-              label: Text(s.t('gen.reroll')),
-              onPressed: () => setState(_rollAll),
-            ),
-          ]),
-        for (final id in _attrIds)
-          scoreRow(
-            id,
-            DropdownButton<int?>(
-              value: _assign[id],
-              isExpanded: true,
-              items: [
-                const DropdownMenuItem(value: null, child: Text('—')),
-                for (var i = 0; i < _pool.length; i++)
-                  if (_assign[id] == i || !_assign.values.contains(i))
-                    DropdownMenuItem(value: i, child: Text('${_pool[i]}')),
-              ],
-              onChanged: (v) => setState(() => _assign[id] = v),
-            ),
-          ),
-      ],
       if (_method == 'manual')
         for (final id in _attrIds)
           scoreRow(
@@ -1408,28 +1106,6 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
               ),
             ]),
           ),
-      if (_usesBonuses) ...[
-        const SizedBox(height: 8),
-        Text(s.t('gen.bonuses'), style: const TextStyle(color: HubColors.textMuted)),
-        Wrap(spacing: 12, children: [
-          for (var i = 0; i < e.generationBonuses.length; i++)
-            SizedBox(
-              width: 160,
-              child: DropdownButtonFormField<String?>(
-                initialValue: _bonusTargets[i],
-                isExpanded: true,
-                decoration: InputDecoration(labelText: '+${e.generationBonuses[i]}', isDense: true),
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('—')),
-                  for (final id in _attrIds)
-                    if (_bonusTargets[i] == id || !_bonusTargets.contains(id))
-                      DropdownMenuItem(value: id, child: Text(attrName(id))),
-                ],
-                onChanged: (v) => setState(() => _bonusTargets[i] = v),
-              ),
-            ),
-        ]),
-      ],
     ];
   }
 }

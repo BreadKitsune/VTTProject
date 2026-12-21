@@ -102,7 +102,8 @@ class TurnClock extends StatelessWidget {
                   ? Icon(_paused ? Icons.pause : Icons.explore, color: HubColors.gold, size: size * 0.3)
                   : Padding(
                       padding: EdgeInsets.all(size * 0.2),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      // Nome longo em relógio pequeno (hotbar): encolhe em vez de vazar.
+                      child: FittedBox(fit: BoxFit.scaleDown, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: size * 0.6), child: Column(mainAxisSize: MainAxisSize.min, children: [
                         Text(s.t('clock.round', {'n': '$round'}),
                             style: TextStyle(fontSize: small ? 9 : 11, color: HubColors.textMuted)),
                         Text(mine ? s.t('clock.yourTurn') : '${current?['name'] ?? '—'}',
@@ -113,7 +114,7 @@ class TurnClock extends StatelessWidget {
                                 fontSize: small ? 10 : 12,
                                 fontWeight: FontWeight.w800,
                                 color: mine ? const Color(0xFF4CD964) : null)),
-                      ]),
+                      ]))),
                     ),
             ),
           ),

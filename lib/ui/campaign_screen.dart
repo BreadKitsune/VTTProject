@@ -12,6 +12,7 @@ import '../rules/sheet_file.dart';
 import '../audio/sfx.dart';
 import '../combat/feature_effects.dart';
 import '../combat/ability_actions.dart';
+import '../combat/capability.dart' show reactionMode, opportunityKey;
 import '../combat/action_template.dart' show ActionCheck, ActionShape;
 import '../combat/movement_modes.dart';
 import '../combat/combat.dart';
@@ -34,12 +35,11 @@ import '../rules/catalog_build.dart';
 import '../rules/character.dart';
 import '../rules/rules_engine.dart';
 import '../saves/save_repository.dart';
+import '../table/jump.dart' show fallDamage;
 import '../table/table_map.dart';
 import 'items/item_editor.dart';
 import 'join_game_screen.dart' show AssetLoadingScreen, ConnectionErrorScreen;
-import 'sheet/action_bar.dart';
 import 'sheet/character_sheet.dart';
-import 'sheet/creature_bar.dart';
 import 'sheet/inventory_grid.dart';
 import 'sheet/level_up_dialog.dart';
 import 'sheet/new_character_dialog.dart';
@@ -49,9 +49,12 @@ import 'help_panel.dart';
 import 'items/item_compendium.dart';
 import 'items/chest_ui.dart';
 import 'items/stash_ui.dart';
+import 'items/item_aura.dart' show ItemView, itemIconWidget;
+import 'hotbar/game_hotbar.dart';
 import '../rules/shared_stash.dart';
 import 'music_panel.dart';
 import 'table/maps_list_panel.dart';
+import 'world/star_extras.dart' show addSectorPoint, resolveSectorOverlap, sectorAnchor;
 import 'world/world_map.dart';
 import 'world/world_panel.dart';
 import 'game_settings_panel.dart';
@@ -137,6 +140,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     ..beforeTurn = (() => _snapshot(turn: true))
     ..onPing = _sendPing
     ..onLeaveReach = _onLeaveReach
+    ..onFall = ((t, n) => unawaited(_onCheatFall(t, n)))
     ..onCombatStart = _passivesOnCombatStart;
 
   Map<String, dynamic> get _campaign => widget.save.campaign;
@@ -189,6 +193,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
     _lastSaved = widget.save.updatedAt;
     // A música do Hub fica só no Hub (mestre e jogadores).
     MenuMusic.instance?.suspend();
+    // Itens: o mestre vê tudo; o jogador vê os não identificados escondidos.
+    ItemView.isDm = widget.isDm;
+    ItemView.system = widget.system.id;
     if (widget.isDm) _autosave.start();
     final client = widget.client;
     if (client != null) {
@@ -226,6 +233,22 @@ class _CampaignScreenState extends State<CampaignScreen> {
   bool _dmWorldView = false;
   String? _worldSelected;
   String? _drawingRegion;
+
+  /// Liga/desliga o desenho de um contorno. Ao terminar um setor, confere se
+  /// ele invadiu outro (o mestre escolhe quem corta quem).
+  Future<void> _setDrawingRegion(String? id) async {
+    final prev = _drawingRegion;
+    sectorAnchor.value = null;
+    setState(() => _drawingRegion = id);
+    if (prev == null || prev == id) return;
+    final sec = _world.sectors.where((x) => x['id'] == prev).firstOrNull;
+    if (sec == null) return;
+    if (await resolveSectorOverlap(context, _world, sec)) {
+      if (!_world.sectors.contains(sec) && _worldSelected == prev) _worldSelected = null;
+      setState(() {});
+    }
+    _changed();
+  }
 
   late final MusicEngine _engine3 = MusicEngine(onComplete: _onTrackComplete, onNearEnd: _onTrackNearEnd)..init();
   bool? _musicConsent; // jogador: null = ainda não perguntado
@@ -598,7 +621,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
                 for (final (c, it) in fresh)
                   ListTile(
                     dense: true,
-                    leading: Icon(itemIcon(it), color: HubColors.gold),
+                    leading: itemIconWidget(it),
                     title: Text('${(it['giftQty'] ?? it['qty'] ?? 1) as num > 1 ? '${it['giftQty'] ?? it['qty']}× ' : ''}${it['name']}'),
                     subtitle: several ? Text(s.t('gift.for', {'name': c.name})) : null,
                   ),
@@ -800,6 +823,20 @@ class _CampaignScreenState extends State<CampaignScreen> {
       incoming.tokenImage = mapImage(incoming.tokenImage, _characters[i].tokenImage);
       incoming.portraitImage = mapImage(incoming.portraitImage, _characters[i].portraitImage);
       _applyEffectDecisions(incoming);
+      // Mudança recente do mestre pelo anel ainda não chegou ao jogador:
+      // a cópia dele não desfaz PV, condições, bônus do mestre e movimento.
+      if (_table.dmOwns(incoming.id)) {
+        final cur = _characters[i];
+        incoming.hp = cur.hp;
+        incoming.conditions
+          ..clear()
+          ..addAll(cur.conditions);
+        incoming.activeEffects
+          ..removeWhere((x) => x['gm'] == true)
+          ..addAll(cur.activeEffects.where((x) => x['gm'] == true));
+        final move = cur.actionsUsed['moveLeft'];
+        if (move != null) incoming.actionsUsed['moveLeft'] = move;
+      }
       final rev = _revealedAt[incoming.id];
       if (rev != null && DateTime.now().difference(rev).inSeconds < 10) incoming.tags.remove('hiding');
       _characters[i] = incoming;
@@ -899,7 +936,6 @@ class _CampaignScreenState extends State<CampaignScreen> {
     final host = _host;
     if (host == null || !host.running) return;
     _broadcastTimer?.cancel();
-    _engine3.dispose();
     _broadcastTimer = Timer(const Duration(milliseconds: 120), () => host.broadcastState(_campaign));
   }
 
@@ -1123,6 +1159,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
     }
     _autosave.stop();
     _broadcastTimer?.cancel();
+    // Antes ficava em _broadcastSoon: a cada envio do mestre com a sala
+    // aberta o motor era descartado e só o mestre ficava sem música.
+    _engine3.dispose();
     _clientSub?.cancel();
     widget.client?.close();
     _host?.stop();
@@ -1253,7 +1292,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     if (line.situational.isNotEmpty && line.autoFail == null) {
       final chosen = await _askSituational(who, line.situational);
       if (chosen == null || !mounted) return;
-      if (chosen.isNotEmpty) line = line.withSituational(chosen, prof: _engine.profBonus(c));
+      if (chosen.isNotEmpty) line = line.withSituational(chosen);
     }
     // Benefício "até o próximo teste" usado nesta rolagem acaba aqui.
     if (line.consumes.isNotEmpty) {
@@ -1319,8 +1358,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     );
   }
 
-  /// Ataque com arma: rola acerto e dano juntos (crítico natural da 5e dobra
-  /// os dados) e registra os efeitos ao acertar para o mestre aplicar no alvo.
+  /// Ataque com arma: rola acerto e dano juntos e registra os efeitos ao acertar para o mestre aplicar no alvo.
   void _rollAttack(Character c, Attack atk, String label) {
     final s = context.strings;
     final expr = atk.line.rollExpression(_engine.checkDice);
@@ -1333,11 +1371,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         ? r.groups.first.kept.first
         : null;
     final crit = natural == 20;
-    var dmgExpr = atk.damage;
-    if (crit && !_engine.runeModel) {
-      dmgExpr = dmgExpr.replaceAllMapped(
-          RegExp(r'(\d+)d(\d+)'), (m) => '${int.parse(m[1]!) * 2}d${m[2]}');
-    }
+    final dmgExpr = atk.damage;
     final dmg = _roller.roll(dmgExpr);
     final types = (_engine.system.raw['damageTypes'] as Map?) ?? const {};
     _log({
@@ -1593,6 +1627,70 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   MapToken? _tokenOf(Character c) => _table.map.tokens.where((t) => t.characterId == c.id).firstOrNull;
 
+  // ---------------------------------------------------------------- Salto e queda
+
+  static String _lv(int v) => v > 0 ? '+$v' : '$v';
+
+  /// Saltar pela hotbar: a mesa acende onde o token pode cair e o arco.
+  /// False sem token no mapa ativo (aí vale o deslocamento do Saltar).
+  bool _startJump(MapToken? tok, String label, int reach, int height, VoidCallback refund) {
+    if (tok == null || !_table.map.tokens.contains(tok)) return false;
+    _table.startTargeting(TargetRequest(
+      actorTokenId: tok.id,
+      label: label,
+      rangeSquares: reach,
+      onConfirm: (_) {},
+      onCancel: refund,
+      jump: JumpSpec(
+        reach: reach,
+        height: height,
+        onLand: (l) {
+          _log({'label': tok.name, 'expr': context.tr('jump.landed', {'from': _lv(l.from), 'to': _lv(l.level)}), 'total': '↷', 'detail': ''});
+          if (l.damage > 0) _applyFall(tok, l.fall);
+          _table.save();
+          _changed();
+        },
+      ),
+    ));
+    return true;
+  }
+
+  /// Dano de queda (metade da queda em pés) e Caído, com texto e registro.
+  void _applyFall(MapToken t, int levels) {
+    final cb = _combatantOf(t);
+    final dmg = fallDamage(levels);
+    if (cb == null || dmg <= 0) return;
+    _applyToTarget(t, cb, damage: dmg, condition: 'prone');
+    _log({'label': t.name, 'expr': context.tr('jump.fall', {'n': '$levels'}), 'total': '$dmg', 'detail': context.tr('jump.fallDetail')});
+  }
+
+  /// Trapaça do mestre derrubou um token 4+ níveis: pergunta (ou não, se
+  /// desligado nas configurações; aí o dano fica manual).
+  Future<void> _onCheatFall(MapToken t, int levels) async {
+    final st = AppSettingsScope.of(context);
+    if (!st.askFall || fallDamage(levels) <= 0) return;
+    final s = context.strings;
+    final r = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.t('fall.askTitle')),
+        content: Text(s.t('fall.askBody', {'name': t.name, 'n': '$levels', 'd': '${fallDamage(levels)}'})),
+        actions: [
+          TextButton(key: const ValueKey('fall-never'), onPressed: () => Navigator.pop(ctx, 'never'), child: Text(s.t('fall.never'))),
+          TextButton(key: const ValueKey('fall-skip'), onPressed: () => Navigator.pop(ctx, 'skip'), child: Text(s.t('fall.skip'))),
+          FilledButton(key: const ValueKey('fall-apply'), onPressed: () => Navigator.pop(ctx, 'apply'), child: Text(s.t('fall.apply'))),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (r == 'never') st.askFall = false;
+    if (r == 'apply') {
+      _applyFall(t, levels);
+      _table.save();
+      _changed();
+    }
+  }
+
   // ---------------------------------------------------------------- Relevo e cobertura
 
   /// Corpo a corpo só no mesmo nível de relevo (quem voa alcança).
@@ -1614,12 +1712,10 @@ class _CampaignScreenState extends State<CampaignScreen> {
     return ch?.tags.contains('taking_cover') ?? (t.creature?['takingCover'] == true);
   }
 
-  /// CA a mais do alvo contra um tiro: na 5e, +2 com criatura do tamanho
-  /// de quem atira no caminho; no PF2e/SF2e, só pegando cobertura (+2
-  /// parcial, +4 completa).
+  /// CA a mais do alvo contra um tiro: só pegando cobertura (+2 parcial,
+  /// +4 completa).
   int _coverAc(MapToken a, MapToken t) {
     final m = _table.map;
-    if (!_engine.runeModel) return creatureInTheWay(m, a, t) ? 2 : 0;
     if (!_takingCover(t)) return 0;
     return switch (coverBetween(m, a, t)) { Cover.full => 4, Cover.partial => 2, Cover.none => 0 };
   }
@@ -1645,7 +1741,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
   Combatant? _combatantOf(MapToken t) {
     final ch = _characters.where((c) => c.id == t.characterId).firstOrNull;
     if (ch != null) return CharacterCombatant(_engine, ch);
-    if (t.creature != null) return CreatureCombatant(t.id, t.creature!, paizo: _engine.runeModel);
+    if (t.creature != null) return CreatureCombatant(t.id, t.creature!);
     return null;
   }
 
@@ -1682,15 +1778,16 @@ class _CampaignScreenState extends State<CampaignScreen> {
   /// Dano aplicado pela última chamada de [_applyToTarget].
   int _lastDealt = 0;
 
-  void _applyToTarget(MapToken t, Combatant cb, {int damage = 0, int heal = 0}) {
+  void _applyToTarget(MapToken t, Combatant cb, {int damage = 0, int heal = 0, String? condition}) {
     if (damage > 0) _lastDealt = damage;
     if (_isDm) {
       if (damage > 0) cb.takeDamage(damage);
       if (heal > 0) cb.heal(heal);
+      if (condition != null) cb.addCondition(condition);
       _table.save();
       _changed();
     } else {
-      _pendingCombat.add({'tokenId': t.id, if (damage > 0) 'damage': damage, if (heal > 0) 'heal': heal});
+      _pendingCombat.add({'tokenId': t.id, if (damage > 0) 'damage': damage, if (heal > 0) 'heal': heal, 'condition': ?condition});
     }
   }
 
@@ -1855,8 +1952,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       ];
       for (final f in feats) {
         final name = s.pick(f['name']);
-        final ab = Ability.fromFeature(f, name, '${originalText(f['name'])}. ${originalText(f['description'])}',
-            paizo: _engine.runeModel);
+        final ab = Ability.fromFeature(f, name, '${originalText(f['name'])}. ${originalText(f['description'])}');
         if (ab.kind != AbilityKind.passive || ab.trigger != AbilityTrigger.combatStart) continue;
         final fx = ab.effects == null ? const <String>[] : describeEffects(ab.effects!, pt: pt);
         final what = fx.isNotEmpty ? fx.join(', ') : _firstSentence(s.pick(f['description']));
@@ -1931,8 +2027,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
     return ((def?['perTurn'] as num?) ?? 1).toInt();
   }
 
-  Map? _meleeStrikeOf(MapToken t) =>
-      ((t.creature?['strikes'] as List?) ?? const []).whereType<Map>().where((st) => st['kind'] != 'ranged').firstOrNull;
+  Map? _meleeStrikeOf(MapToken t) => creatureStrikes(t.creature ?? const {}, unarmedName: context.strings.t('bar.unarmed'))
+      .where((st) => st['kind'] != 'ranged')
+      .firstOrNull;
 
   /// [r] pode fazer um ataque de oportunidade agora (tem a reação do turno
   /// e, no PF2e/SF2e, a habilidade que permite).
@@ -1940,7 +2037,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
     final c = _charOfTok(r);
     if (c != null) {
       if ((c.actionsUsed['reaction'] ?? 0) >= _reactionsPerTurn) return false;
-      if (!_engine.runeModel) return true;
+      // Reação configurada na hotbar como "nunca usar".
+      if (reactionMode(c.hotbarState, opportunityKey) == 'off') return false;
       final text = StringBuffer();
       for (final f in c.feats) {
         text.write('${f['name']} ');
@@ -1954,8 +2052,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
     }
     final cr = r.creature;
     if (cr == null || _meleeStrikeOf(r) == null) return false;
+    if (reactionMode(cr['hotbarState'] as Map?, opportunityKey) == 'off') return false;
     if ((((cr['actionsUsed'] as Map?)?['reaction'] as num?) ?? 0) >= _reactionsPerTurn) return false;
-    return !_engine.runeModel || _reactiveWords.hasMatch('${cr['abilities'] ?? ''}');
+    return _reactiveWords.hasMatch('${cr['abilities'] ?? ''}');
   }
 
   /// [mover] saiu do alcance de [reactors] sem se desengajar: quem pode
@@ -2023,11 +2122,13 @@ class _CampaignScreenState extends State<CampaignScreen> {
   /// Ataque de oportunidade de um personagem: arma da mão principal (ou
   /// desarmado) contra quem saiu do alcance; gasta a reação.
   Future<void> _askPlayerReaction(Character c, MapToken r, MapToken mover) async {
-    if (!await _askReaction(c.name, mover.name) || !mounted || !_canReact(r)) return;
+    // "Sempre usar" na hotbar: ataca sem perguntar.
+    final auto = reactionMode(c.hotbarState, opportunityKey) == 'auto';
+    if (!auto && !await _askReaction(c.name, mover.name) || !mounted || !_canReact(r)) return;
     final s = context.strings;
     var w = c.item(c.equipped['mainHand']);
     if (w == null || w['kind'] != 'weapon' || _engine.weaponBase(w['baseId']) == null) {
-      final unarmed = _engine.weaponBases.where((b) => b['category'] == 'unarmed').firstOrNull;
+      final unarmed = _engine.fistBase;
       if (unarmed == null) return;
       w = {'kind': 'weapon', 'baseId': unarmed['id'], 'name': s.pick(unarmed['name'])};
     }
@@ -2038,7 +2139,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// Mestre: a criatura [r] pode atacar [mover] que saiu do alcance dela.
   Future<void> _askCreatureReaction(MapToken r, MapToken mover) async {
-    if (!await _askReaction(r.name, mover.name) || !mounted) return;
+    final auto = reactionMode(r.creature?['hotbarState'] as Map?, opportunityKey) == 'auto';
+    if (!auto && !await _askReaction(r.name, mover.name) || !mounted) return;
     final st = _meleeStrikeOf(r);
     if (st == null || !_canReact(r)) return;
     final used = (r.creature!['actionsUsed'] as Map?) ?? (r.creature!['actionsUsed'] = <String, dynamic>{});
@@ -2076,6 +2178,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
   /// Rola o golpe da criatura [tok] contra [t] e aplica (alvo já escolhido).
   void _resolveCreatureStrike(MapToken tok, Map st, int bonus, String label, MapToken t) {
         final s = context.strings;
+        // Bônus do mestre para o próximo teste (anel do token).
+        if (tok.creature != null) bonus += creatureGmBonus(tok.creature!, 'roll', consume: true);
         final raw = '${st['damage'] ?? ''}';
         final m = RegExp(r'(\d+(?:d\d+)?(?:\s*[+-]\s*\d+)?)\s*([a-zA-Z]+)?').firstMatch(raw);
         final dice = (m?[1] ?? '0').replaceAll(' ', '');
@@ -2084,7 +2188,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         final cb = _combatantOf(t);
         if (cb == null) return;
         final cover = ranged ? _coverAc(tok, t) : 0;
-        final res = CombatResolver(paizo: _engine.runeModel, roller: _roller).attack(cb,
+        final res = CombatResolver(roller: _roller).attack(cb,
             bonus: bonus,
             damage: dice,
             damageType: type,
@@ -2166,7 +2270,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         if (cb == null) return;
         if (atk.line.consumes.isNotEmpty) _engine.consumeRoll(c, atk.line);
         final cover = ranged ? _coverAc(tok, t) : 0;
-        final res = CombatResolver(paizo: _engine.runeModel, roller: _roller).attack(cb,
+        final res = CombatResolver(roller: _roller).attack(cb,
             bonus: bonus,
             damage: atk.damage,
             damageType: atk.damageType,
@@ -2213,7 +2317,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     final name = s.pick(sp['name']);
     final dc = _engine.spellDc(c) ?? 10;
     final atkBonus = _engine.spellAttack(c) ?? 0;
-    final resolver = CombatResolver(paizo: _engine.runeModel, roller: _roller);
+    final resolver = CombatResolver(roller: _roller);
     final squares = (info.rangeFeet / 5).floor();
     final area = info.areaSquares;
     // Magia de toque (alcance de 1 casa) segue as regras do corpo a corpo.
@@ -2296,7 +2400,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
           'label': '${c.name} · $name',
           'expr': slotLevel == null || slotLevel == 0
               ? (info.isAttack ? s.t('spell.d.attackRoll') : (info.saveId != null ? '${s.t('combat.dc')} $dc' : s.t('spell.cantrips')))
-              : s.t(_engine.spellCfg['model'] == 'ranks' ? 'spell.castRank' : 'spell.castLevel', {'n': '$slotLevel'}),
+              : s.t('spell.castRank', {'n': '$slotLevel'}),
           'total': '✦',
           'detail': lines.isEmpty ? s.t('combat.noTargets') : lines.join('\n'),
         });
@@ -2328,7 +2432,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     };
     final fromSelf = tpl.shape == ActionShape.self || tpl.shape == ActionShape.aura;
     final area = tpl.shape == ActionShape.single ? 0 : tpl.size.clamp(1, 60);
-    final resolver = CombatResolver(paizo: _engine.runeModel, roller: _roller);
+    final resolver = CombatResolver(roller: _roller);
     final saveDef = [..._engine.saves, ..._engine.otherChecks].where((d) => d['id'] == saveId).firstOrNull;
     final saveName = saveDef == null ? saveId.toUpperCase() : s.pick(saveDef['abbr'] ?? saveDef['name']);
     final onFail = [for (final x in ((ga.action['onFail'] as List?) ?? const []).whereType<Map>()) '${x['condition']}'];
@@ -2361,7 +2465,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
           final res = resolver.save(cb, saveId: saveId, dc: dc, apply: false);
           var dmg = 0;
           for (final (p, r) in rolls) {
-            dmg += cb.adjustDamage(saveDamage(r.total, res.degree, paizo: _engine.runeModel, halfOnSave: tpl.halfOnSave), p.type);
+            dmg += cb.adjustDamage(saveDamage(r.total, res.degree, halfOnSave: tpl.halfOnSave), p.type);
           }
           _lastDealt = 0;
           if (dmg > 0) {
@@ -2677,7 +2781,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
           selectedId: _worldSelected,
           onSelect: (id) => setState(() => _worldSelected = id),
           drawingRegion: _drawingRegion,
-          onDraw: (id) => setState(() => _drawingRegion = id),
+          onDraw: _setDrawingRegion,
           onChanged: _changed,
         );
       case 'music':
@@ -2763,7 +2867,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
   // quando muda algo das fichas que aparece nela.
   Widget? _tableCache;
   String? _tableSig;
-  static const _tableIrrelevant = {'spells', 'slotsUsed', 'hotbar', 'notes', 'roleplay', 'portraitImage', 'money', 'xp', 'pendingMilestones'};
+  static const _tableIrrelevant = {'spells', 'slotsUsed', 'hotbar', 'hotbarState', 'notes', 'roleplay', 'portraitImage', 'money', 'xp', 'pendingMilestones'};
 
   String _tableSignature(Character? c) {
     final b = StringBuffer()
@@ -2802,6 +2906,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
           if (_dmTokenId != id) setState(() => _dmTokenId = id);
         },
         onApplyValue: _applyDroppedValue,
+        onOpenSheet: _openSheet,
+        onRollLine: _rollLine,
         isDm: _isDm,
         playerName: widget.playerName,
         onOpenChest: (c) => showChestDialog(context, shared: _shared, table: _table, mapId: _table.activeId, chestId: c.id),
@@ -2825,56 +2931,76 @@ class _CampaignScreenState extends State<CampaignScreen> {
     final savedLabel = t == null ? '' : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
     final c = _selected;
 
-    // Mestre: a hotbar é a do token selecionado (personagem ou criatura);
-    // sem token selecionado, sem hotbar. Jogadores: o próprio personagem.
+    // Hotbar do jogo: a do token selecionado (personagem ou criatura). Mestre
+    // sem token selecionado: sem hotbar. Jogadores: o próprio personagem.
     final dmToken = _isDm ? _table.map.tokens.where((t) => t.id == _dmTokenId).firstOrNull : null;
     final barChar = _isDm ? _characters.where((x) => x.id == dmToken?.characterId).firstOrNull : c;
-    final bar = _isDm && dmToken?.creature != null && barChar == null
-        ? CreatureBar(
-            key: ValueKey('cbar-${dmToken!.id}'),
-            engine: _engine,
-            token: dmToken,
-            mode: _mode,
-            onRoll: (label, expr) => _roll(expr, label: label),
-            onLog: _log,
-            onChanged: () => _table.save(),
-            collapsible: !desktop,
-            myTurn: _creatureActive(dmToken),
-            onEndTurn: _mode == TableMode.exploration ? null : () => _table.requestNextTurn?.call(),
-            onStrike: (st, bonus, label, refund) => _creatureStrike(dmToken, st, bonus, label, refund),
-            speedSquares: _creatureSpeed(dmToken),
-            onBeforeAction: _snapshot,
-            canChangeMove: (mode) => _canChangeMove(dmToken, null, mode),
-            onAbility: (ga, refund) => _abilityArea(dmToken, dmToken.name, ga,
-                ((ga.action['dc'] as num?) ?? 10).toInt(), refund, creature: dmToken.creature),
-          )
-        : barChar == null
-        ? const SizedBox.shrink()
-        : ActionBar(
-            key: ValueKey('bar-${barChar.id}'),
-            engine: _engine,
-            character: barChar,
-            mode: _mode,
-            onRoll: (label, line) => _rollLine(barChar, label, line),
-            onChanged: _changed,
-            collapsible: !desktop,
-            onAttack: (atk, label, refund, [then]) => _attackWithTarget(barChar, atk, label, refund, then),
-            onOpenSheet: () => _openSheet(barChar),
-            onLog: _log,
-            combat: _campaign['combat'] as Map<String, dynamic>?,
-            myTurn: _isMyTurn(barChar),
-            onEndTurn: () => _endTurn(barChar),
-            onCastSpell: (sp, lvl, refund) => _castSpell(barChar, sp, lvl, refund),
-            isDm: _isDm,
-            onBeforeAction: _isDm ? _snapshot : null,
-            currentEntry: _isCurrentEntry(barChar),
-            canTakeCover: () => _canTakeCover(barChar),
-            canChangeMove: (mode) => _canChangeMove(_tokenOf(barChar), barChar, mode),
-            onAbilityAction: (ga, refund) {
-              final tok = _tokenOf(barChar);
-              return tok != null && _abilityArea(tok, barChar.name, ga, _engine.actionDc(barChar, ga.action), refund);
-            },
-          );
+    final Widget bar;
+    if (_isDm && dmToken?.creature != null && barChar == null) {
+      final tok = dmToken!;
+      bar = GameHotbar(
+        key: ValueKey('hb-${tok.id}'),
+        engine: _engine,
+        token: tok,
+        mode: _mode,
+        isDm: true,
+        combat: _combatState,
+        collapsible: !desktop,
+        myTurn: _creatureActive(tok),
+        speedSquares: _creatureSpeed(tok),
+        onChanged: () => _table.save(),
+        onLog: _log,
+        onRollExpr: (label, expr) => _roll(expr, label: label),
+        onStrike: (st, bonus, label, refund) => _creatureStrike(tok, st, bonus, label, refund),
+        onAbilityArea: (ga, refund) =>
+            _abilityArea(tok, tok.name, ga, ((ga.action['dc'] as num?) ?? 10).toInt(), refund, creature: tok.creature),
+        onEndTurn: _mode == TableMode.exploration ? null : () => _table.requestNextTurn?.call(),
+        onBeforeAction: _snapshot,
+        canChangeMove: (mode) => _canChangeMove(tok, null, mode),
+        onJump: (label, reach, height, refund) => _startJump(tok, label, reach, height, refund),
+        onCancelSelection: () {
+          if (_table.targeting == null) return false;
+          _table.cancelTargeting();
+          return true;
+        },
+      );
+    } else if (barChar != null) {
+      final ch = barChar;
+      bar = GameHotbar(
+        key: ValueKey('hb-${ch.id}'),
+        engine: _engine,
+        character: ch,
+        mode: _mode,
+        isDm: _isDm,
+        combat: _combatState,
+        collapsible: !desktop,
+        myTurn: _isMyTurn(ch),
+        currentEntry: _isCurrentEntry(ch),
+        onChanged: _changed,
+        onLog: _log,
+        onRoll: (label, line) => _rollLine(ch, label, line),
+        onAttack: (atk, label, refund, [then]) => _attackWithTarget(ch, atk, label, refund, then),
+        onCastSpell: (sp, lvl, refund) => _castSpell(ch, sp, lvl, refund),
+        onAbilityArea: (ga, refund) {
+          final tok = _tokenOf(ch);
+          return tok != null && _abilityArea(tok, ch.name, ga, _engine.actionDc(ch, ga.action), refund);
+        },
+        onThrow: (atk, label, consume) => _throwItem(ch, atk, label, consume),
+        onEndTurn: () => _endTurn(ch),
+        onOpenSheet: () => _openSheet(ch),
+        onBeforeAction: _isDm ? _snapshot : null,
+        canTakeCover: () => _canTakeCover(ch),
+        canChangeMove: (mode) => _canChangeMove(_tokenOf(ch), ch, mode),
+        onJump: (label, reach, height, refund) => _startJump(_tokenOf(ch), label, reach, height, refund),
+        onCancelSelection: () {
+          if (_table.targeting == null) return false;
+          _table.cancelTargeting();
+          return true;
+        },
+      );
+    } else {
+      bar = const SizedBox.shrink();
+    }
 
     final showWorld = _isDm ? _dmWorldView : _world.shown;
     final table = showWorld
@@ -2887,6 +3013,16 @@ class _CampaignScreenState extends State<CampaignScreen> {
             resolve: widget.client?.localAsset,
             drawingRegion: _isDm ? _drawingRegion : null,
             onRegionPoint: (pt) {
+              final sec = _world.sectors.where((x) => x['id'] == _drawingRegion).firstOrNull;
+              if (sec != null) {
+                // Setor: formas, ímã nos vizinhos; forma de 2 cliques fecha sozinha.
+                if (addSectorPoint(_world, sec, pt)) {
+                  _setDrawingRegion(null);
+                } else {
+                  _changed();
+                }
+                return;
+              }
               final r = _world.regions.where((x) => x['id'] == _drawingRegion).firstOrNull;
               if (r == null) return;
               final pts = ((r['points'] as List?) ?? const []).toList()..add([pt.dx, pt.dy]);
@@ -2900,10 +3036,24 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
     // Modo de edição: editor de mapas aberto. Tokens não respondem ao mestre
     // e o tempo da mesa para (para todos).
+    // O editor de mapas não tem mais janela: o ícone liga o modo de edição e
+    // tudo fica na hotbar de desenho, embaixo da mesa.
     final editMode = _isDm && (desktop ? _openWindows.contains('map') : _mobilePanel == 'map');
+    _table.onDoorAction = (t) {
+      final c = _characters.where((c) => c.id == t.characterId).firstOrNull;
+      return c == null || _spendAction(c, 'door.actionSpent');
+    };
+    _table.onExitEditor = () => setState(() {
+          _openWindows.remove('map');
+          if (_mobilePanel == 'map') _mobilePanel = null;
+        });
     if (_table.editMode != editMode) {
       _table.editMode = editMode;
+      if (editMode && _table.tool == TableTool.move) _table.tool = TableTool.draw;
       _campaign['paused'] = editMode;
+      // Fechar o editor por qualquer caminho (X, barra lateral, janela) volta
+      // direto à interação da mesa, sem clique extra para mover tokens.
+      if (!editMode) _table.tool = TableTool.move;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _broadcastSoon();
@@ -3016,6 +3166,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         return Stack(children: [
           Positioned.fill(child: table),
           for (final id in _openWindows)
+            if (id != 'map')
             FloatingWindow(
               key: ValueKey('win-$id'),
               title: _panelTitle(s, id),
@@ -3038,7 +3189,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       final full = _portraitPanel;
       final panelWidth = full ? size.width : (size.width * 0.55).clamp(300.0, 560.0);
       main = Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (_mobilePanel != null)
+        if (_mobilePanel != null && _mobilePanel != 'map')
           Container(
             width: full ? null : panelWidth,
             margin: const EdgeInsets.only(right: 8),
@@ -3209,7 +3360,6 @@ class _CampaignScreenState extends State<CampaignScreen> {
                   onTap: () => setState(() {
                     _openWindows.remove('map');
                     if (_mobilePanel == 'map') _mobilePanel = null;
-                    _table.setTool(TableTool.move);
                   }),
                   child: const Padding(padding: EdgeInsets.all(5), child: Icon(Icons.close, size: 20, color: Colors.white)),
                 ),

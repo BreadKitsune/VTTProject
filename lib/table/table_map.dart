@@ -124,6 +124,7 @@ class MapToken {
     this.forceCombat = false,
     this.elev,
     this.fly = false,
+    this.torch = false,
   }) : path = path ?? [];
 
   /// Nível de relevo em que o token está (importa nas pontes). Null = o da casa.
@@ -147,6 +148,16 @@ class MapToken {
   /// Luz carregada (tocha etc.) e visão no escuro, em quadrados.
   int lightRadius;
   int darkvision;
+
+  /// Tocha acesa: NPC humanoide (mestre, pelo anel) ou personagem com uma
+  /// tocha equipada.
+  bool torch;
+
+  /// Raio da tocha: luz plena em 6 m (4 quadrados).
+  static const torchRadius = 4;
+
+  /// Luz efetiva do token (a maior entre a configurada e a da tocha).
+  int get light => max(lightRadius, torch ? torchRadius : 0);
 
   /// Escondido dos jogadores (só o mestre vê).
   bool hidden;
@@ -216,6 +227,7 @@ class MapToken {
         if (forceCombat) 'forceCombat': true,
         'elev': ?elev,
         if (fly) 'fly': true,
+        if (torch) 'torch': true,
       };
 
   factory MapToken.fromJson(Map<String, dynamic> j) => MapToken(
@@ -241,6 +253,7 @@ class MapToken {
         forceCombat: j['forceCombat'] == true,
         elev: (j['elev'] as num?)?.toInt(),
         fly: j['fly'] == true,
+        torch: j['torch'] == true,
       );
 }
 
@@ -288,12 +301,18 @@ class TableMap {
     Map<int, String>? cliffTiles,
     Set<int>? bridges,
     List<Ramp>? ramps,
+    List<ReliefShape>? reliefShapes,
+    List<DrawLayer>? drawLayers,
     Map<String, int>? tints,
+    this.background,
+    this.gridAlpha = defaultGridAlpha,
   })  : customTiles = customTiles ?? [],
         liquids = liquids ?? [],
         cliffTiles = cliffTiles ?? {},
         bridges = bridges ?? {},
         ramps = ramps ?? [],
+        reliefShapes = reliefShapes ?? [],
+        drawLayers = drawLayers ?? [],
         tints = tints ?? {},
         floors = floors ?? [],
         walls = walls ?? [],
@@ -323,8 +342,14 @@ class TableMap {
   /// Líquidos (sempre acima do chão, animados).
   final List<LiquidBody> liquids;
 
-  /// Relevo por casa: -3 a +3, e -4 = abismo. Null = tudo no nível 0.
+  /// Relevo por casa: [minLevel] a [maxLevel], e [abyssLevel] = abismo.
+  /// Null = tudo no nível 0. Um nível = um bloco (1 casa de altura).
   Int8List? elev;
+
+  static const minLevel = -10, maxLevel = 50, abyssLevel = -11;
+
+  /// Pincel de relevo que faz ponte sobre casas negativas.
+  static const bridgeBrush = 100;
 
   /// Textura da parede de relevo de cada casa elevada/rebaixada.
   final Map<int, String> cliffTiles;
@@ -333,8 +358,38 @@ class TableMap {
   final Set<int> bridges;
   final List<Ramp> ramps;
 
+  /// Formas de relevo como foram desenhadas (o desenho segue a forma; as
+  /// casas continuam valendo para as regras).
+  final List<ReliefShape> reliefShapes;
+
+  /// Camadas de desenho acima da "Base" (id ''), de baixo para cima.
+  final List<DrawLayer> drawLayers;
+
+  /// Ordem de desenho das camadas: Base e depois as outras.
+  List<String> get layerOrder => ['', for (final l in drawLayers) l.id];
+
+  bool layerVisible(String id) => drawLayers.where((l) => l.id == id).firstOrNull?.visible ?? true;
+
+  /// Chão agrupado por camada visível, na ordem de desenho (camada sumida
+  /// conta como Base).
+  List<List<FloorShape>> get floorsByLayer {
+    final known = {for (final l in drawLayers) l.id};
+    final groups = {for (final id in layerOrder) id: <FloorShape>[]};
+    for (final f in floors) {
+      groups[known.contains(f.layer) ? f.layer : '']!.add(f);
+    }
+    return [for (final id in layerOrder) if (layerVisible(id)) groups[id]!];
+  }
+
   /// Tonalidade escolhida pelo mestre para cada textura (ARGB; o alfa é a força).
   final Map<String, int> tints;
+
+  /// Imagem importada por baixo do mapa (mapa pronto), ajustável à grade.
+  MapBackground? background;
+
+  /// Força das linhas da grade (0 = sem grade).
+  double gridAlpha;
+  static const defaultGridAlpha = 0.07;
 
   WallGeometry? _geo;
   String? _geoSig;
@@ -368,7 +423,7 @@ class TableMap {
 
   void setElev(int k, int v) {
     final e = elev ??= Int8List(width * height);
-    if (k >= 0 && k < e.length) e[k] = v.clamp(-4, 3);
+    if (k >= 0 && k < e.length) e[k] = v.clamp(abyssLevel, maxLevel);
   }
 
   bool get hasRelief => ramps.isNotEmpty || (elev?.any((v) => v != 0) ?? false);
@@ -458,9 +513,10 @@ class TableMap {
   }
 
   /// Pinta relevo nas casas cobertas pela forma (centro dentro dela ou um
-  /// ponto da pincelada na casa). +3 sobre casa negativa vira ponte. A
+  /// ponto da pincelada na casa). [bridgeBrush] sobre casa negativa vira ponte. A
   /// borracha volta as casas ao nível 0 e tira as rampas que passam ali.
-  void applyRelief(FloorShape f, {required int level, required String tile, bool erase = false}) {
+  /// Casas que a forma pega (centro dentro, ou pontos do pincel).
+  Set<int> cellsUnder(FloorShape f) {
     final hit = <int>{};
     final b = f.bounds;
     for (var y = 0; y < height; y++) {
@@ -475,14 +531,21 @@ class TableMap {
         if (inside(c.x, c.y)) hit.add(key(c.x, c.y));
       }
     }
+    return hit;
+  }
+
+  void applyRelief(FloorShape f, {required int level, required String tile, bool erase = false}) {
+    final hit = cellsUnder(f);
     for (final k in hit) {
       if (erase) {
         setElev(k, 0);
         cliffTiles.remove(k);
         bridges.remove(k);
-      } else if (level == 3 && (elev?[k] ?? 0) < 0) {
-        bridges.add(k);
-        cliffTiles[k] = tile;
+      } else if (level == bridgeBrush) {
+        if ((elev?[k] ?? 0) < 0) {
+          bridges.add(k);
+          cliffTiles[k] = tile;
+        }
       } else {
         setElev(k, level);
         bridges.remove(k);
@@ -496,6 +559,8 @@ class TableMap {
     if (erase) {
       ramps.removeWhere((r) => r.cells.any((c) => inside(c.$1, c.$2) && hit.contains(key(c.$1, c.$2))));
     }
+    // A forma fica guardada para o desenho seguir o contorno (pontes são por casa).
+    if (level != bridgeBrush && !hex) reliefShapes.add(ReliefShape(f, erase ? 0 : level, tile));
     if (elev != null && !elev!.any((v) => v != 0)) elev = null;
   }
 
@@ -510,7 +575,7 @@ class TableMap {
 
   /// Tile da casa com a propriedade "morte" (ou abismo): quem é empurrado
   /// para cá cai e morre.
-  bool deadlyAt(int x, int y) => elevAt(x, y) <= -4 || (tileAt(x, y)?.deadly ?? false);
+  bool deadlyAt(int x, int y) => elevAt(x, y) <= abyssLevel || (tileAt(x, y)?.deadly ?? false);
 
   /// Assinatura de tudo que é desenhado fixo no mapa (tiles, chão, muros,
   /// portas, grade, tamanho). Mapas iguais (ex.: recarregados a cada
@@ -530,6 +595,9 @@ class TableMap {
       liquids.map((l) => l.toJson()).toList(),
       _reliefJson(),
       tints,
+      background?.toJson(),
+      gridAlpha,
+      [for (final l in drawLayers) l.toJson()],
     ]);
     return _sig = '${raw.length}:${raw.hashCode}';
   }
@@ -678,7 +746,7 @@ class TableMap {
 
   static (int, int) _toAxial(int x, int y) => (x - (y - (y & 1)) ~/ 2, y);
 
-  /// Distância em casas. Quadrados: diagonal 5e (standard) ou PF2e (5-10).
+  /// Distância em casas. Quadrados: diagonal simples (standard) ou 5-10.
   int distance(int x1, int y1, int x2, int y2, {String diagonal = 'standard'}) {
     if (!hex) return squaresBetween(x1, y1, x2, y2, diagonal: diagonal);
     final (q1, r1) = _toAxial(x1, y1);
@@ -864,23 +932,35 @@ class TableMap {
         if (doors.isNotEmpty) 'doors': doors.map((d) => d.toJson()).toList(),
         if (chests.isNotEmpty) 'chests': chests.map((c) => c.toJson()).toList(),
         if (liquids.isNotEmpty) 'liquids': liquids.map((l) => l.toJson()).toList(),
-        if (hasRelief || cliffTiles.isNotEmpty || bridges.isNotEmpty) 'relief': _reliefJson(),
+        if (hasRelief || cliffTiles.isNotEmpty || bridges.isNotEmpty || reliefShapes.isNotEmpty) 'relief': _reliefJson(),
         if (tints.isNotEmpty) 'tints': tints,
+        if (drawLayers.isNotEmpty) 'drawLayers': [for (final l in drawLayers) l.toJson()],
+        if (background != null) 'bg': background!.toJson(),
+        if (gridAlpha != defaultGridAlpha) 'gridAlpha': gridAlpha,
       };
 
   Map<String, dynamic> _reliefJson() => {
-        // Um caractere por casa: '0' = -4 (abismo) ... '4' = 0 ... '7' = +3.
-        if (elev != null) 'e': String.fromCharCodes([for (final v in elev!) 0x30 + v + 4]),
+        // Um caractere por casa: '0' = abismo, '1' = -10 ... ';' = 0 ... 'm' = +50.
+        if (elev != null) 'e2': String.fromCharCodes([for (final v in elev!) 0x30 + v - abyssLevel]),
         if (cliffTiles.isNotEmpty) 'c': {for (final e in cliffTiles.entries) '${e.key}': e.value},
         if (bridges.isNotEmpty) 'b': bridges.toList(),
         if (ramps.isNotEmpty) 'r': [for (final r in ramps) r.toJson()],
+        if (reliefShapes.isNotEmpty) 's': [for (final r in reliefShapes) r.toJson()],
       };
 
-  static Int8List? _elevFrom(Object? raw, int n) {
+  /// Relevo salvo: 'e2' (faixa nova) ou 'e' (antigo, -4 = abismo a +3).
+  static Int8List? _elevFrom(Map? relief, int n) {
+    final now = relief?['e2'], old = relief?['e'];
+    final raw = now ?? old;
     if (raw is! String || raw.length != n) return null;
     final out = Int8List(n);
     for (var i = 0; i < n; i++) {
-      out[i] = (raw.codeUnitAt(i) - 0x30 - 4).clamp(-4, 3);
+      if (now != null) {
+        out[i] = (raw.codeUnitAt(i) - 0x30 + abyssLevel).clamp(abyssLevel, maxLevel);
+      } else {
+        final v = (raw.codeUnitAt(i) - 0x30 - 4).clamp(-4, 3);
+        out[i] = v <= -4 ? abyssLevel : v;
+      }
     }
     return out;
   }
@@ -930,24 +1010,171 @@ class TableMap {
             .whereType<Map>()
             .map((m) => LiquidBody.fromJson(Map<String, dynamic>.from(m)))
             .toList(),
-        elev: _elevFrom((j['relief'] as Map?)?['e'],
+        elev: _elevFrom(j['relief'] as Map?,
             ((j['width'] as num?)?.toInt() ?? 30) * ((j['height'] as num?)?.toInt() ?? 20)),
         cliffTiles: {
           for (final e in (((j['relief'] as Map?)?['c'] as Map?) ?? const {}).entries) int.parse('${e.key}'): '${e.value}',
         },
         bridges: {for (final b in (((j['relief'] as Map?)?['b'] as List?) ?? const [])) (b as num).toInt()},
+        reliefShapes: [
+          for (final r in (((j['relief'] as Map?)?['s'] as List?) ?? const [])) ?ReliefShape.fromJson(r),
+        ],
         ramps: [
           for (final r in (((j['relief'] as Map?)?['r'] as List?) ?? const [])) ?Ramp.fromJson(r),
         ],
         tints: {for (final e in ((j['tints'] as Map?) ?? const {}).entries) '${e.key}': (e.value as num).toInt()},
+        background: MapBackground.fromJson(j['bg']),
+        drawLayers: [for (final l in ((j['drawLayers'] as List?) ?? const [])) ?DrawLayer.fromJson(l)],
+        gridAlpha: (j['gridAlpha'] as num?)?.toDouble() ?? defaultGridAlpha,
       );
+
+  // ---------- Imagem de fundo
+
+  /// Mapa de imagem (importada): só zonas, muros invisíveis e objetos.
+  bool get imageMode => background != null;
+
+  /// Algo de tileset normal desenhado (chão, líquido, relevo, muro visível,
+  /// tiles por casa)?
+  bool get hasTileContent =>
+      floors.any((f) => f.tile.isNotEmpty && !(tileDef(f.tile)?.hidden ?? false)) ||
+      liquids.isNotEmpty ||
+      hasRelief ||
+      bridges.isNotEmpty ||
+      reliefShapes.isNotEmpty ||
+      tiles.isNotEmpty ||
+      walls.any((w) => !(tileDef(w.tile)?.hidden ?? false));
+
+  /// Tira tudo do tileset normal (fica o "vazio"): zonas e muros invisíveis,
+  /// portas, baús, luzes e tokens continuam.
+  void clearTileContent() {
+    floors.removeWhere((f) => !(tileDef(f.tile)?.hidden ?? false));
+    liquids.clear();
+    elev = null;
+    reliefShapes.clear();
+    cliffTiles.clear();
+    bridges.clear();
+    ramps.clear();
+    tiles.clear();
+    walls.removeWhere((w) => !(tileDef(w.tile)?.hidden ?? false));
+    layersChanged();
+  }
+
+  /// A grade cresce/encolhe para cobrir a imagem inteira.
+  void fitGridToBackground() {
+    final b = background;
+    if (b == null || b.imgW == 0) return;
+    final right = b.x + b.w, bottom = b.y + b.h;
+    final w = hex ? (right / cell - 0.5).ceil() : (right / cell).ceil();
+    final h = hex ? ((bottom / _r - 2) / 1.5 + 1).ceil() : (bottom / cell).ceil();
+    resize(w.clamp(1, 400), h.clamp(1, 400));
+  }
+
+  /// A imagem estica (ou, com [keepAspect], cresce sem deformar e centraliza)
+  /// para caber na grade.
+  void fitBackgroundToGrid({bool keepAspect = false}) {
+    final b = background;
+    if (b == null || b.imgW == 0 || b.imgH == 0) return;
+    final t = pixelSize;
+    if (keepAspect) {
+      final s = min(t.width / b.imgW, t.height / b.imgH);
+      b.sx = b.sy = s;
+      b.x = (t.width - b.w) / 2;
+      b.y = (t.height - b.h) / 2;
+    } else {
+      b.sx = t.width / b.imgW;
+      b.sy = t.height / b.imgH;
+      b.x = b.y = 0;
+    }
+  }
+
+  /// Um quadrado da grade = [px] (× [py]) pixels da imagem.
+  void setPxPerSquare(double px, [double? py]) {
+    final b = background;
+    if (b == null || px <= 0) return;
+    final vy = py ?? px;
+    b.sx = cell / px;
+    b.sy = cell / (vy <= 0 ? px : vy);
+  }
+
+  /// Calibra pela caixa [box] (px do mapa) desenhada sobre UM quadrado da
+  /// imagem: a escala faz esse quadrado virar uma casa e o canto dele cai
+  /// num canto da grade.
+  void calibrateBackground(Rect box) {
+    final b = background;
+    if (b == null || box.width < 4 || box.height < 4) return;
+    final u = (box.left - b.x) / b.sx, v = (box.top - b.y) / b.sy;
+    b.sx = b.sx * cell / box.width;
+    b.sy = b.sy * cell / box.height;
+    b.x = (box.left / cell).round() * cell - u * b.sx;
+    b.y = (box.top / cell).round() * cell - v * b.sy;
+  }
+}
+
+/// Forma de relevo desenhada: [level] dentro de [shape], com a parede [tile].
+class ReliefShape {
+  ReliefShape(this.shape, this.level, this.tile);
+  final FloorShape shape;
+  final int level;
+  final String tile;
+
+  Map<String, dynamic> toJson() => {'f': shape.toJson(), 'l': level, 't': tile};
+
+  static ReliefShape? fromJson(Object? j) {
+    if (j is! Map || j['f'] is! Map) return null;
+    return ReliefShape(FloorShape.fromJson(Map<String, dynamic>.from(j['f'] as Map)), (j['l'] as num?)?.toInt() ?? 0, '${j['t'] ?? 'relief/rock'}');
+  }
+}
+
+/// Imagem do mapa por baixo da grade. [x],[y] em px do mapa; [sx],[sy] =
+/// px do mapa por px da imagem (esticar em cada eixo).
+class MapBackground {
+  MapBackground({required this.path, this.x = 0, this.y = 0, this.sx = 1, this.sy = 1, this.opacity = 1, this.imgW = 0, this.imgH = 0});
+  String path;
+  double x, y, sx, sy, opacity;
+
+  /// Tamanho original da imagem (px), lido ao importar.
+  int imgW, imgH;
+
+  double get w => imgW * sx;
+  double get h => imgH * sy;
+  Rect get rect => Rect.fromLTWH(x, y, w, h);
+
+  /// Pixels da imagem por quadrado da grade.
+  double get pxPerSquareX => TableMap.cell / sx;
+  double get pxPerSquareY => TableMap.cell / sy;
+
+  Map<String, dynamic> toJson() => {
+        'path': path,
+        'x': x,
+        'y': y,
+        'sx': sx,
+        'sy': sy,
+        if (opacity != 1) 'opacity': opacity,
+        'w': imgW,
+        'h': imgH,
+      };
+
+  static MapBackground? fromJson(Object? j) {
+    if (j is! Map || j['path'] is! String) return null;
+    double d(String k, double def) => (j[k] as num?)?.toDouble() ?? def;
+    return MapBackground(
+      path: j['path'] as String,
+      x: d('x', 0),
+      y: d('y', 0),
+      sx: d('sx', 1),
+      sy: d('sy', 1),
+      opacity: d('opacity', 1),
+      imgW: (j['w'] as num?)?.toInt() ?? 0,
+      imgH: (j['h'] as num?)?.toInt() ?? 0,
+    );
+  }
 }
 
 // ---------------------------------------------------------------- Distância
 
 /// Distância percorrida em quadrados entre dois pontos.
-/// `standard` (5e): cada diagonal vale 1 quadrado.
-/// `alternate5-10` (PF2e): diagonais alternam 1 e 2 quadrados.
+/// `standard`: cada diagonal vale 1 quadrado (alcance e adjacência).
+/// `alternate5-10` (movimento PF2e/SF2e): diagonais alternam 1 e 2 quadrados.
 int squaresBetween(int x1, int y1, int x2, int y2, {String diagonal = 'standard'}) {
   final dx = (x2 - x1).abs(), dy = (y2 - y1).abs();
   final diag = min(dx, dy), straight = max(dx, dy) - diag;
@@ -1010,16 +1237,6 @@ List<Point<int>> _shotCells(TableMap map, MapToken a, MapToken t) {
   final path = map.line(a.x, a.y, t.x, t.y);
   bool own(MapToken o, Point<int> p) => p.x >= o.x && p.y >= o.y && p.x < o.x + o.footprint && p.y < o.y + o.footprint;
   return [for (final p in path) if (!own(a, p) && !own(t, p)) p];
-}
-
-/// D&D 5e: criatura do tamanho de quem atira (ou maior) no caminho, amiga
-/// ou não, fantasma ou não, dá cobertura parcial (+2 na CA).
-bool creatureInTheWay(TableMap map, MapToken a, MapToken t) {
-  final rank = _sizeRank[a.sizeCategory] ?? 2;
-  for (final p in _shotCells(map, a, t)) {
-    if (_tokensAt(map, p.x, p.y, a, t).any((o) => (_sizeRank[o.sizeCategory] ?? 2) >= rank)) return true;
-  }
-  return false;
 }
 
 Cover coverBetween(TableMap map, MapToken a, MapToken t) {
@@ -1105,7 +1322,7 @@ Uint8List lightLevels(TableMap map) {
     seed(l.x, l.y, l.radius);
   }
   for (final t in map.tokens) {
-    if (t.lightRadius > 0) seed(t.x, t.y, t.lightRadius);
+    if (t.light > 0) seed(t.x, t.y, t.light);
   }
   for (final e in map.tiles.entries) {
     final lv = tileById(e.value, map.customTiles)?.light ?? 0;
@@ -1177,14 +1394,24 @@ class CellInfo {
     final liquidTile = List<String?>.filled(n, null);
     final glow = Uint8List(n);
     if (m.floors.isNotEmpty) {
+      // De cima para baixo: a forma mais alta da camada decide; borracha
+      // abre só a própria camada (passa para a de baixo).
+      final layers = m.floorsByLayer.reversed.toList();
       for (var y = 0; y < m.height; y++) {
         for (var x = 0; x < m.width; x++) {
           final c = m.center(x, y);
-          for (final f in m.floors.reversed) {
-            if (!f.bounds.contains(c) || !f.contains(c)) continue;
-            if (f.tile == spaceTile) space.add(m.key(x, y));
-            if (tileDef(f.tile)?.difficult ?? false) hard.add(m.key(x, y));
-            break;
+          var done = false;
+          for (final layer in layers) {
+            for (final f in layer.reversed) {
+              if (!f.bounds.contains(c) || !f.contains(c)) continue;
+              if (f.tile.isEmpty) break; // borracha: olha a camada de baixo
+              final def = tileDef(f.tile);
+              if (f.tile == spaceTile || (def?.blocks ?? false)) space.add(m.key(x, y));
+              if (def?.difficult ?? false) hard.add(m.key(x, y));
+              done = true;
+              break;
+            }
+            if (done) break;
           }
         }
       }
@@ -1252,7 +1479,7 @@ Set<int> litCells(TableMap map) {
     light(l.x, l.y, l.radius);
   }
   for (final t in map.tokens) {
-    if (t.lightRadius > 0) light(t.x, t.y, t.lightRadius);
+    if (t.light > 0) light(t.x, t.y, t.light);
   }
   return lit;
 }

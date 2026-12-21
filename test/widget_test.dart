@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
@@ -49,10 +48,9 @@ void main() {
   });
 
   group('Sistemas JSON embutidos', () {
-    for (final id in ['dnd5e', 'pf2e', 'sf2e']) {
+    for (final id in ['pf2e', 'sf2e']) {
       test('$id carrega e valida', () {
-        final json = gameJson('$id', 'system.json')
-            as Map<String, dynamic>;
+        final json = gameJson(id, 'system.json');
         final s = GameSystem.fromJson(json,
             source: GameSource.bundled, origin: id);
         expect(s.id, id);
@@ -66,13 +64,6 @@ void main() {
         }
       });
     }
-
-    test('5e tem as condições extras de BG3', () {
-      final json = gameJson('dnd5e', 'system.json')
-          as Map<String, dynamic>;
-      final ids = (json['conditions'] as List).map((c) => c['id']).toSet();
-      expect(ids, containsAll(['reverberation', 'burning', 'bleeding', 'wet']));
-    });
 
     test('erros de validação são legíveis', () {
       expect(
@@ -94,17 +85,16 @@ void main() {
     final catalog = await tester.runAsync(() => GameRepository().loadAll());
     expect(catalog!.errors, isEmpty);
     expect(catalog.systems.map((s) => s.id),
-        containsAll(['dnd5e', 'pf2e', 'sf2e']));
+        containsAll(['pf2e', 'sf2e']));
   });
 
   test('salvar e carregar campanha', () async {
     final dir = await Directory.systemTemp.createTemp('hub_saves');
     addTearDown(() => dir.delete(recursive: true));
     final repo = SaveRepository(folder: dir);
-    final json = gameJson('dnd5e', 'system.json')
-        as Map<String, dynamic>;
+    final json = gameJson('pf2e', 'system.json');
     final system =
-        GameSystem.fromJson(json, source: GameSource.bundled, origin: 'dnd5e');
+        GameSystem.fromJson(json, source: GameSource.bundled, origin: 'pf2e');
     final save = SaveGame.create(system, 'Teste');
     (save.campaign['customEnemies'] as List).add({'name': 'Goblin chefe'});
     await repo.save(save);
@@ -114,6 +104,6 @@ void main() {
     expect(loaded.single.campaign['customEnemies'], [
       {'name': 'Goblin chefe'}
     ]);
-    expect(loaded.single.snapshotSystem().id, 'dnd5e');
+    expect(loaded.single.snapshotSystem().id, 'pf2e');
   });
 }

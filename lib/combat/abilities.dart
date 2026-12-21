@@ -111,8 +111,8 @@ class Ability {
 
   /// Classifica uma habilidade de classe/talento dos dados do sistema pelo
   /// texto original (o campo `abilityKind` no JSON sempre vence).
-  static Ability fromFeature(Map f, String name, String text, {required bool paizo}) {
-    final cost = featureCost(f, text, paizo: paizo);
+  static Ability fromFeature(Map f, String name, String text) {
+    final cost = featureCost(f, text);
     final forced = AbilityKind.values.where((k) => k.name == f['abilityKind']).firstOrNull;
     final kind = forced ??
         switch (cost) {

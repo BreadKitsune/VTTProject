@@ -1,5 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hub_augusto_vtt/games/game_system.dart';
@@ -8,7 +6,7 @@ import 'game_data.dart';
 
 void main() {
   final e = RulesEngine(GameSystem.fromJson(
-    gameJson('sf2e', 'system.json') as Map<String, dynamic>,
+    gameJson('sf2e', 'system.json'),
     source: GameSource.bundled,
     origin: 'sf2e',
   ));

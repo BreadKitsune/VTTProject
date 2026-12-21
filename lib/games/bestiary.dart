@@ -6,16 +6,12 @@ import '../combat/ability_actions.dart';
 
 /// Compêndio de monstros de um sistema (`games/<id>/_bestiary.json`).
 ///
-/// SF2e e PF2e vêm do Archive of Nethys (só as estatísticas, licença ORC);
-/// D&D 5e vem do SRD 5.1 (CC-BY). Carregado só quando o painel abre.
+/// SF2e e PF2e vêm do Archive of Nethys (só as estatísticas, licença ORC).
+/// Carregado só quando o painel abre.
 class Bestiary {
-  Bestiary(this.model, this.creatures);
+  Bestiary(this.creatures);
 
-  /// "paizo" (nível, Fort/Ref/Von, ajustes fraco/forte) ou "5e" (ND).
-  final String model;
   final List<Map<String, dynamic>> creatures;
-
-  bool get paizo => model == 'paizo';
 
   static final Map<String, Bestiary> _cache = {};
 
@@ -30,9 +26,9 @@ class Bestiary {
           .whereType<Map>()
           .map((m) => Map<String, dynamic>.from(m))
           .toList();
-      return _cache[key] = Bestiary('${j['model'] ?? 'paizo'}', list);
+      return _cache[key] = Bestiary(list);
     } catch (_) {
-      return Bestiary('paizo', const []);
+      return Bestiary(const []);
     }
   }
 
@@ -64,16 +60,11 @@ class Bestiary {
     return '${n ?? '?'}';
   }
 
-  /// Rótulo do nível: "Nível 3" no Paizo, "ND 1/2" na 5e.
-  static String levelLabel(Map<String, dynamic> c, {required bool paizo}) {
-    final l = c['level'];
-    if (paizo) return '$l';
-    final cr = (c['cr'] as num?) ?? (l as num?) ?? 0;
-    return switch (cr) { 0.125 => '1/8', 0.25 => '1/4', 0.5 => '1/2', _ => '${cr.toInt()}' };
-  }
+  /// Rótulo do nível da criatura.
+  static String levelLabel(Map<String, dynamic> c) => '${c['level']}';
 }
 
-/// Ajuste de criatura do Paizo: "elite" (forte) ou "weak" (fraca).
+/// Ajuste de criatura: "elite" (forte) ou "weak" (fraca).
 ///
 /// Forte: +2 em CA, ataques, dano, salvamentos, Percepção e perícias; PV
 /// extras pelo nível; nível +1 (+2 se for -1 ou 0). Fraca: o contrário, com
@@ -113,4 +104,42 @@ String shiftDamage(String dmg, int delta) {
   final total = mod + delta;
   final next = '${m[1]}${total == 0 ? '' : (total > 0 ? '+$total' : '$total')}';
   return dmg.replaceRange(m.start, m.end, next);
+}
+
+/// Bônus do mestre na criatura (anel do token): `roll` vale no próximo
+/// teste (com [consume], é gasto) e `ac` na CA, até expirar a rodada.
+int creatureGmBonus(Map creature, String target, {bool consume = false}) {
+  final list = (creature['gmBonus'] as List?) ?? const [];
+  var total = 0;
+  for (final fx in list.whereType<Map>()) {
+    if (fx['target'] == target) total += ((fx['amount'] as num?) ?? 0).toInt();
+  }
+  if (consume && total != 0) list.removeWhere((fx) => fx is Map && fx['target'] == target);
+  return total;
+}
+
+/// Golpes da criatura. Toda criatura sem golpe corpo a corpo próprio ganha um
+/// ataque desarmado (punho): treinado (nível + 2) com o melhor entre FOR e
+/// DES (ágil e acuidade), 1d4 + FOR de concussão, não letal.
+List<Map<String, dynamic>> creatureStrikes(Map creature, {String unarmedName = 'Fist'}) {
+  final strikes = [
+    for (final s in ((creature['strikes'] as List?) ?? const []).whereType<Map>()) Map<String, dynamic>.from(s),
+  ];
+  if (strikes.any((s) => s['kind'] != 'ranged')) return strikes;
+  final attrs = (creature['attrs'] as Map?) ?? const {};
+  int attr(String id) => (attrs[id] as num?)?.toInt() ?? 0;
+  final str = attr('str');
+  final level = (creature['level'] as num?)?.toInt() ?? 0;
+  final best = str > attr('dex') ? str : attr('dex');
+  return [
+    ...strikes,
+    {
+      'name': unarmedName,
+      'kind': 'melee',
+      'bonus': level + 2 + best,
+      'traits': 'agile, finesse, nonlethal, unarmed',
+      'damage': '1d4${str == 0 ? '' : (str > 0 ? '+$str' : '$str')} bludgeoning',
+      'unarmed': true,
+    },
+  ];
 }

@@ -1,5 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hub_augusto_vtt/games/bestiary.dart';
@@ -9,14 +7,14 @@ import 'package:hub_augusto_vtt/ui/creature_creator.dart';
 import 'game_data.dart';
 
 GameSystem loadSystem(String id) => GameSystem.fromJson(
-      gameJson('$id', 'system.json') as Map<String, dynamic>,
+      gameJson(id, 'system.json'),
       source: GameSource.bundled,
       origin: id,
     );
 
 Bestiary loadBestiary(String id) {
-  final j = gameJson('$id', '_bestiary.json') as Map<String, dynamic>;
-  return Bestiary('${j['model']}', (j['creatures'] as List).cast<Map>().map((m) => Map<String, dynamic>.from(m)).toList());
+  final j = gameJson(id, '_bestiary.json');
+  return Bestiary((j['creatures'] as List).cast<Map>().map((m) => Map<String, dynamic>.from(m)).toList());
 }
 
 void main() {
@@ -33,16 +31,11 @@ void main() {
     final sf = RulesEngine(loadSystem('sf2e'));
     expect(sf.currencyUnits.single['id'], 'credits');
     expect(sf.startingMoney, 150);
-
-    final dnd = RulesEngine(loadSystem('dnd5e'));
-    expect(dnd.currencyUnits.length, 5);
-    expect(dnd.startingMoney, isNull); // 5e usa kits iniciais
-    expect(dnd.system.raw['startingEquipment'], isA<Map>());
   });
 
-  test('compêndio de itens nos três sistemas', () {
-    for (final id in ['sf2e', 'pf2e', 'dnd5e']) {
-      final j = gameJson('$id', '_items.json') as Map;
+  test('compêndio de itens nos dois sistemas', () {
+    for (final id in ['sf2e', 'pf2e']) {
+      final j = gameJson(id, '_items.json') as Map;
       final items = (j['items'] as List).cast<Map>();
       expect(items.length, greaterThan(400), reason: id);
       expect(items.where((i) => i['price'] != null).length, greaterThan(200), reason: id);
@@ -63,10 +56,6 @@ void main() {
     expect((brute['attrs'] as Map)['str'], 6); // tabela: nível 5, extremo
     expect(caster['npc'], isTrue);
     expect((brute['strikes'] as List).single['bonus'], greaterThan(0));
-
-    final dnd = buildCreature(bestiary: loadBestiary('dnd5e'), name: 'Bandido', level: 1, role: 'soldier', npc: true);
-    expect(dnd['cr'], 1);
-    expect(dnd['ac'], greaterThan(10));
   });
 
   test('glossário de habilidades de criaturas em português', () {

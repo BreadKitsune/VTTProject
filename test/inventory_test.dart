@@ -6,14 +6,14 @@ import 'package:hub_augusto_vtt/ui/widgets/cost_icons.dart';
 import 'game_data.dart';
 
 GameSystem loadSystem(String id) => GameSystem.fromJson(
-      gameJson(id, 'system.json') as Map<String, dynamic>,
+      gameJson(id, 'system.json'),
       source: GameSource.bundled,
       origin: id,
     );
 
 void main() {
   test('duas mãos: ocupa as duas mãos e desequipar devolve um item só', () {
-    final e = RulesEngine(loadSystem('dnd5e'));
+    final e = RulesEngine(loadSystem('pf2e'));
     final c = e.createCharacter(name: 'G', classId: 'fighter');
     c.inventory.addAll([
       {'id': 'gc', 'name': 'Clava grande', 'kind': 'weapon', 'baseId': 'greatclub'},
@@ -37,7 +37,7 @@ void main() {
   });
 
   test('equipáveis nunca empilham; consumíveis sim', () {
-    final e = RulesEngine(loadSystem('dnd5e'));
+    final e = RulesEngine(loadSystem('pf2e'));
     final c = e.createCharacter(name: 'G', classId: 'fighter');
     c.inventory.addAll([
       {'id': 'dg', 'name': 'Adaga', 'kind': 'weapon', 'baseId': 'dagger', 'qty': 3, 'cell': 0},
@@ -53,12 +53,12 @@ void main() {
   });
 
   test('arremessar: ataque com Força e dano do item', () {
-    final e = RulesEngine(loadSystem('dnd5e'));
+    final e = RulesEngine(loadSystem('pf2e'));
     final c = e.createCharacter(name: 'G', classId: 'fighter');
-    c.scores.addAll({'str': 16, 'dex': 18});
+    c.scores.addAll({'str': 3, 'dex': 4});
     final dagger = {'id': 'dg', 'kind': 'weapon', 'baseId': 'dagger'};
     final a = e.throwAttack(c, dagger);
-    expect(a.line.total, 5); // FOR 3 + prof 2 (não usa DES)
+    expect(a.line.total, 8); // FOR 3 + especialista 5 no 1º nível (não usa DES)
     expect(a.damage, '1d4+3');
     expect(a.base['ranged'], isTrue);
     final rock = e.throwAttack(c, {'id': 'r', 'kind': 'gear', 'name': 'Pedra'});
@@ -77,5 +77,31 @@ void main() {
     expect(costKinds('1 minute'), isEmpty);
     expect(costKinds(2), ['two']);
     expect(costKinds('bonus'), ['bonus']);
+  });
+
+  test('mochilas: espaço nas costas, bônus fixo, mágica infinita e peso só guardada', () {
+    for (final id in ['pf2e', 'sf2e']) {
+      final e = RulesEngine(loadSystem(id));
+      final c = e.createCharacter(name: 'G', classId: e.classes.first['id'] as String);
+      c.scores['str'] = 2;
+      expect(e.capacity(c), (7, 12), reason: id); // 5 + FOR e 10 + FOR
+      c.scores['str'] = -1;
+      expect(e.capacity(c), (5, 10), reason: id); // FOR negativa não diminui
+      c.inventory.addAll([
+        {'id': 'mil', 'name': 'Mochila militar', 'kind': 'gear', 'tags': ['backpack'], 'capacityBonus': 10, 'weight': 2},
+        {'id': 'mag', 'name': 'Mochila mágica', 'kind': 'gear', 'tags': ['backpack'], 'capacityInfinite': true, 'weight': 1},
+        {'id': 'x', 'name': 'Pedra', 'kind': 'gear', 'weight': 1, 'qty': 3},
+      ]);
+      expect(e.carriedLoad(c), 6, reason: id); // guardadas, as mochilas pesam
+      e.equip(c, 'back', 'mil');
+      expect(c.equipped['back'], 'mil', reason: id);
+      expect(e.carriedLoad(c), 4, reason: id); // a equipada não pesa
+      expect(e.capacity(c), (15, 20), reason: id);
+      e.equip(c, 'back', 'mag');
+      expect(e.carriedLoad(c), 5, reason: id);
+      expect(e.capacity(c).$2, double.infinity, reason: id);
+      // Arma não vai para as costas.
+      expect(e.canEquip(e.equipmentSlots.firstWhere((s) => s['id'] == 'back'), {'kind': 'weapon'}), isFalse);
+    }
   });
 }

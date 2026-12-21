@@ -49,13 +49,13 @@ class StatLine {
 
   /// A mesma rolagem com os situacionais confirmados ([chosen]):
   /// vantagem/desvantagem e bônus somam aos que já havia.
-  StatLine withSituational(List<Map<String, dynamic>> chosen, {required int prof}) {
+  StatLine withSituational(List<Map<String, dynamic>> chosen) {
     var a = adv, d = dis;
     final extra = <Part>[];
     for (final x in chosen) {
       if (x['mode'] == 'advantage') a = true;
       if (x['mode'] == 'disadvantage') d = true;
-      final b = x['bonus'] == 'prof' ? prof : (x['bonus'] as num?);
+      final b = x['bonus'] as num?;
       if (b != null && b != 0) extra.add(Part('${x['name'] ?? 'situational'}', b, fromCondition: true));
     }
     return StatLine([...parts, ...extra],
@@ -91,7 +91,6 @@ class Rank {
   final Map<String, dynamic> raw;
   String get id => raw['id'] as String;
   Object? get name => raw['name'];
-  num get multiplier => (raw['multiplier'] as num?) ?? 0;
   num get bonus => (raw['bonus'] as num?) ?? 0;
   bool get addLevel => raw['addLevel'] == true;
 }
@@ -105,7 +104,7 @@ class LevelUpResult {
 
 /// Calcula a ficha a partir do JSON do sistema: modificadores, proficiência,
 /// perícias, salvaguardas, valores derivados (fórmulas), efeitos de condições
-/// e progressão de nível. Nada aqui é específico de D&D ou Pathfinder.
+/// e progressão de nível, nas regras da Paizo (Pathfinder 2e e Starfinder 2e).
 class RulesEngine {
   RulesEngine(this.system);
 
@@ -117,7 +116,6 @@ class RulesEngine {
   int get scoreDefault => (_scoreCfg['default'] as num?)?.toInt() ?? 10;
   int get scoreMin => (_scoreCfg['min'] as num?)?.toInt() ?? 1;
   int get scoreMax => (_scoreCfg['max'] as num?)?.toInt() ?? 30;
-  bool get scoresAreModifiers => _scoreCfg['style'] == 'modifier';
   String get checkDice => (system.dice['check'] as String?) ?? '1d20';
 
   List<Rank> get ranks => ((system.proficiency['ranks'] as List?) ?? const [])
@@ -171,7 +169,7 @@ class RulesEngine {
         for (final i in inputs) i['id'] as String: (i['default'] as num?) ?? 0,
       },
     );
-    // Proficiências iniciais da classe (ex.: salvaguardas da 5e).
+    // Proficiências iniciais da classe (salvaguardas e outros testes).
     final cls = classOf(c);
     for (final e in ((cls?['saveRanks'] as Map?) ?? const {}).entries) {
       c.saveRanks[e.key.toString()] = (e.value as num).toInt();
@@ -188,27 +186,14 @@ class RulesEngine {
 
   // ---------- Cálculos básicos ----------
 
-  int modifier(Character c, String attributeId) {
-    final score = c.scores[attributeId] ?? scoreDefault;
-    final f = _scoreCfg['modifier'] as String?;
-    if (f == null || scoresAreModifiers) return score;
-    return Formula.eval(f, {'score': score}).floor();
-  }
+  /// Modificador do atributo (o valor guardado já é o modificador).
+  int modifier(Character c, String attributeId) => c.scores[attributeId] ?? scoreDefault;
 
-  /// Bônus de proficiência "puro" da 5e para o nível atual.
-  int profBonus(Character c) {
-    final by = (system.proficiency['byLevel'] as List?)?.cast<num>();
-    if (by == null || by.isEmpty) return 0;
-    return by[(c.level - 1).clamp(0, by.length - 1)].toInt();
-  }
-
+  /// Bônus do grau de proficiência (destreinado 0; treinado+ = bônus + nível).
   int profFor(Character c, int rankIndex) {
     final rs = ranks;
     if (rs.isEmpty || rankIndex <= 0) return 0;
     final r = rs[rankIndex.clamp(0, rs.length - 1)];
-    if (system.proficiency['type'] == 'bonusByLevel') {
-      return (r.multiplier * profBonus(c)).floor();
-    }
     return (r.bonus + (r.addLevel ? c.level : 0)).round();
   }
 
@@ -216,7 +201,6 @@ class RulesEngine {
   Map<String, num> variables(Character c) {
     final v = <String, num>{
       'level': c.level,
-      'profBonus': profBonus(c),
     };
     for (final a in system.attributes) {
       final id = a['id'] as String;
@@ -241,7 +225,6 @@ class RulesEngine {
     // Bônus de itens equipados (ex.: anel de proteção) e carga carregada.
     v['items.acBonus'] = c.equippedItems.fold<num>(0, (a, i) => a + ((i['acBonus'] as num?) ?? 0));
     v['items.load'] = carriedLoad(c);
-    v['classHp'] = _classHp(c);
     void fields(String prefix, List<Map<String, dynamic>> list, Map<String, dynamic>? chosen,
         String defaultsKey) {
       final defaults = system.mapOf(defaultsKey);
@@ -451,8 +434,8 @@ class RulesEngine {
     return ([...untyped, ...typedPenalty.values, ...typedBonus.values], mode);
   }
 
-  /// Condição que faz falhar automaticamente (ex.: Paralisado em salvaguardas
-  /// de FOR/DES na 5e). Devolve o id da condição, ou null.
+  /// Condição que faz falhar automaticamente (`autoFail` nos efeitos da
+  /// condição). Devolve o id da condição, ou null.
   String? autoFailBy(Character c, RollKind kind, String? attribute) {
     for (final active in c.conditions) {
       final def = conditionDef(active.id);
@@ -480,9 +463,9 @@ class RulesEngine {
 
   // ---------- Condições ----------
 
-  int maxValue(Map<String, dynamic> def) =>
-      ((def['stacks'] ?? def['levels'] ?? def['maxValue']) as num?)?.toInt() ??
-      (def['valued'] == true ? 9 : 1);
+  /// Valor máximo. Nas condições sem valor, o número conta os turnos que
+  /// faltam (ex.: Cego 3 cai 1 por turno com `endOfTurnDecrease`).
+  int maxValue(Map<String, dynamic> def) => ((def['stacks'] ?? def['levels'] ?? def['maxValue']) as num?)?.toInt() ?? 9;
 
   bool isValued(Map<String, dynamic> def) =>
       def['valued'] == true || def['stacks'] != null || def['levels'] != null;
@@ -582,7 +565,7 @@ class RulesEngine {
 
   /// Sobe um nível. Lança [StateError] se não houver level up disponível
   /// ou se a mesa estiver num modo que bloqueia.
-  /// [classId]: na 5e com multiclasse, em qual classe subir (pode ser nova).
+  /// [classId]: com multiclasse, em qual classe subir (pode ser nova).
   LevelUpResult levelUp(Character c, TableMode mode, {String? classId}) {
     if (levelUpBlocked(mode)) throw StateError('level up bloqueado no modo ${mode.name}');
     if (!levelUpAvailable(c)) throw StateError('sem level up disponível');
@@ -614,7 +597,7 @@ class RulesEngine {
     return LevelUpResult(c.level, gained, features);
   }
 
-  // ---------- Armaduras (sistemas com `armor` no JSON, ex.: 5e) ----------
+  // ---------- Armaduras (`armor` no JSON) ----------
 
   Map<String, dynamic> get armorCfg => system.mapOf('armor');
   bool get hasArmorRules => armorCfg['items'] is List;
@@ -644,7 +627,7 @@ class RulesEngine {
 
   bool hasShield(Character c) => c.shield || shieldItemOf(c) != null;
 
-  /// Bônus mágico de um item: +X (5e), runa de potência (PF2e) ou grau (SF2e:
+  /// Bônus mágico de um item: runa de potência (PF2e) ou grau (SF2e:
   /// rastreamento em armas, bônus de item na CA em armaduras).
   num magicBonus(Map<String, dynamic>? item) {
     if (item == null) return 0;
@@ -668,57 +651,34 @@ class RulesEngine {
       .map((e) => Map<String, dynamic>.from(e))
       .toList();
 
-  /// Modelo de CA: "5e" (CA base da armadura) ou "pf2e" (bônus de item +
-  /// proficiência, penalidade de teste e de deslocamento).
-  bool get pfArmorModel => armorCfg['model'] == 'pf2e';
-
   /// Proficiência da classe numa categoria ("light", "medium", "heavy", "shield").
   /// Sem classe escolhida, ou classe sem a lista, assume proficiência.
   bool proficientIn(Character c, String? category) {
     if (category == null) return true;
-    // Paizo: escudo não pede proficiência; "sem armadura" sempre vale.
-    if (pfArmorModel && (category == 'shield' || category == 'unarmored')) return true;
+    // Escudo não pede proficiência; "sem armadura" sempre vale.
+    if (category == 'shield' || category == 'unarmored') return true;
     final list = classOf(c)?['armorProficiencies'] as List?;
     return list == null || list.contains(category);
   }
 
-  /// Não atinge a Força exigida pela armadura (5e: valor; PF2e: modificador).
+  /// Não atinge o modificador de Força exigido pela armadura.
   bool lacksStrengthFor(Character c) {
     final req = (armorOf(c)?['strength'] as num?)?.toInt();
     if (req == null) return false;
-    final have = pfArmorModel ? modifier(c, 'str') : (c.scores['str'] ?? scoreDefault);
-    return have < req;
+    return modifier(c, 'str') < req;
   }
 
   void _armorVariables(Character c, Map<String, num> v) {
     final armor = armorOf(c);
-    final dex = v['mod.dex'] ?? 0;
     final shieldBonus = hasShield(c)
         ? ((armorCfg['shield'] as Map?)?['bonus'] as num? ?? 2) + magicBonus(shieldItemOf(c))
         : 0;
     v['shield.bonus'] = shieldBonus;
-    final enhancement = magicBonus(armorItemOf(c));
-    if (pfArmorModel) {
-      v['armor.itemBonus'] = ((armor?['acBonus'] as num?) ?? 0) + enhancement;
-      v['armor.dexCap'] = (armor?['dexCap'] as num?) ?? 99;
-      final penalty = (armor?['speedPenalty'] as num?) ?? 0;
-      final reduced = lacksStrengthFor(c) ? penalty : penalty - 1.5;
-      v['armor.speedPenalty'] = reduced < 0 ? 0 : reduced;
-      return;
-    }
-    if (armor != null) {
-      final cap = (armor['dexCap'] as num?) ?? 99;
-      v['armor.ac'] = ((armor['ac'] as num?) ?? 10) + (dex < cap ? dex : cap) + enhancement;
-      v['unarmored.ac'] = 0;
-    } else {
-      v['armor.ac'] = ((armorCfg['unarmoredBase'] as num?) ?? 10) + dex;
-      final cls = classOf(c);
-      final formula = cls?['unarmoredDefense'] as String?;
-      final blocked = cls?['unarmoredNoShield'] == true && hasShield(c);
-      v['unarmored.ac'] = formula == null || blocked ? 0 : Formula.eval(formula, v);
-    }
-    v['armor.speedPenalty'] =
-        lacksStrengthFor(c) ? ((armorCfg['strengthSpeedPenalty'] as num?) ?? 3) : 0;
+    v['armor.itemBonus'] = ((armor?['acBonus'] as num?) ?? 0) + magicBonus(armorItemOf(c));
+    v['armor.dexCap'] = (armor?['dexCap'] as num?) ?? 99;
+    final penalty = (armor?['speedPenalty'] as num?) ?? 0;
+    final reduced = lacksStrengthFor(c) ? penalty : penalty - 1.5;
+    v['armor.speedPenalty'] = reduced < 0 ? 0 : reduced;
   }
 
   /// Efeitos automáticos do equipamento (rótulo, efeitos no formato das condições).
@@ -759,17 +719,10 @@ class RulesEngine {
         out.add(('nonprof', nonProf));
       }
     }
-    if (armor?['stealthDisadvantage'] == true) {
-      out.add(('stealth', {
-        'rollMode': [
-          {'to': ['checks'], 'skills': ['stealth'], 'mode': 'disadvantage'},
-        ],
-      }));
-    }
-    // PF2e: penalidade de teste em perícias de FOR/DES sem a Força exigida;
+    // Penalidade de teste em perícias de FOR/DES sem a Força exigida;
     // "flexível" poupa Acrobatismo/Atletismo; "barulhenta" mantém em Furtividade.
     final check = (armor?['checkPenalty'] as num?) ?? 0;
-    if (pfArmorModel && check < 0) {
+    if (check < 0) {
       if (lacksStrengthFor(c)) {
         out.add(('checkPenalty', {
           'modifiers': [
@@ -795,7 +748,7 @@ class RulesEngine {
 
   // ---------- Classes, subclasses e multiclasse ----------
 
-  /// Pode ter mais de uma classe (5e). No Paizo, "multiclasse" é por arquétipos.
+  /// Pode ter mais de uma classe (`multiclass` no JSON).
   bool get allowsMulticlass => system.raw['multiclass'] == true;
 
   /// Níveis por classe do personagem (sempre ao menos a classe principal).
@@ -864,15 +817,14 @@ class RulesEngine {
       ]));
 
   /// CD de uma ação: número fixo (`dc`), 'spell' (CD de magia) ou
-  /// {"attribute": "con"} (5e: 8 + proficiência + atributo; Paizo: 10 +
-  /// proficiência treinada + atributo).
+  /// {"attribute": "con"} (10 + proficiência treinada + atributo).
   int actionDc(Character c, Map action) {
     final dc = action['dc'];
     if (dc is num) return dc.toInt();
     if (dc == 'spell') return spellDc(c) ?? 10;
     final attr = dc is Map ? dc['attribute'] as String? : null;
     final mod = attr == null ? 0 : modifier(c, attr);
-    return runeModel ? 10 + profFor(c, 1) + mod : 8 + profBonus(c) + mod;
+    return 10 + profFor(c, 1) + mod;
   }
 
   /// Habilidades de classe e subclasse até o nível atual de cada classe.
@@ -887,26 +839,6 @@ class RulesEngine {
     return all
         .where((f) => upcoming ? ((f['level'] as num?) ?? 0) > lvl : ((f['level'] as num?) ?? 0) <= lvl)
         .toList();
-  }
-
-  /// PV de classe na 5e com multiclasse: dado cheio no 1º nível da primeira
-  /// classe e a média (metade + 1) em todos os outros níveis.
-  num _classHp(Character c) {
-    final entries = classEntries(c);
-    if (entries.isEmpty) return ((system.mapOf('classDefaults')['hitDie'] as num?) ?? 8) * 1.0;
-    num total = 0;
-    var first = true;
-    for (final e in entries) {
-      final hd = ((classById(e['classId'])?['fields'] as Map?)?['hitDie'] as num?) ??
-          (system.mapOf('classDefaults')['hitDie'] as num?) ??
-          8;
-      final lvl = (e['level'] as num?)?.toInt() ?? 1;
-      for (var i = 0; i < lvl; i++) {
-        total += first ? hd : (hd / 2).floor() + 1;
-        first = false;
-      }
-    }
-    return total;
   }
 
   // ---------- Magias ----------
@@ -929,53 +861,16 @@ class RulesEngine {
     return (list.first.$1['spellcasting'] as Map)['ability'] as String?;
   }
 
-  /// Espaços de magia por nível/círculo (índice 0 = 1º). Sem conjuração: vazio.
+  /// Espaços de magia por grau (índice 0 = 1º). Sem conjuração: vazio.
   List<int> spellSlots(Character c) {
     final casters = casterClasses(c);
     if (casters.isEmpty) return const [];
-    if (spellCfg['model'] == 'ranks') {
-      final (cls, lvl) = casters.first;
-      final per = (((cls['spellcasting'] as Map)['slotsPerRank']) as num?)?.toInt() ?? 3;
-      final top = min(9, (lvl + 1) ~/ 2);
-      return [
-        for (var r = 1; r <= top; r++) r < top || lvl.isEven ? per : per - 1,
-      ];
-    }
-    final table = ((spellCfg['fullCasterSlots'] as List?) ?? const [])
-        .map((row) => (row as List).map((e) => (e as num).toInt()).toList())
-        .toList();
-    if (table.isEmpty) return const [];
-    final weights = (spellCfg['casterLevel'] as Map?) ?? const {};
-    final slotCasters = casters.where((x) => (x.$1['spellcasting'] as Map)['type'] != 'pact').toList();
-    if (slotCasters.isEmpty) return const [];
-    int casterLevel;
-    if (slotCasters.length == 1) {
-      final (cls, lvl) = slotCasters.first;
-      final type = (cls['spellcasting'] as Map)['type'];
-      casterLevel = type == 'half' ? (lvl < 2 ? 0 : (lvl + 1) ~/ 2) : (type == 'third' ? (lvl < 3 ? 0 : (lvl + 2) ~/ 3) : lvl);
-    } else {
-      casterLevel = slotCasters.fold<num>(0, (a, x) {
-        final w = (weights[(x.$1['spellcasting'] as Map)['type']] as num?) ?? 1;
-        return a + (x.$2 * w).floor();
-      }).toInt();
-    }
-    if (casterLevel <= 0) return const [];
-    final row = table[min(casterLevel, table.length) - 1];
-    final last = row.lastIndexWhere((n) => n > 0);
-    return last < 0 ? const [] : row.sublist(0, last + 1);
-  }
-
-  /// Magia de pacto (bruxo da 5e): (quantidade, nível do espaço).
-  (int, int)? pactSlots(Character c) {
-    for (final (cls, lvl) in casterClasses(c)) {
-      final sc = cls['spellcasting'] as Map;
-      if (sc['type'] != 'pact') continue;
-      final table = (sc['pactTable'] as List?) ?? const [];
-      if (table.isEmpty) return null;
-      final row = table[min(lvl, table.length) - 1] as Map;
-      return ((row['slots'] as num?)?.toInt() ?? 0, (row['level'] as num?)?.toInt() ?? 1);
-    }
-    return null;
+    final (cls, lvl) = casters.first;
+    final per = (((cls['spellcasting'] as Map)['slotsPerRank']) as num?)?.toInt() ?? 3;
+    final top = min(9, (lvl + 1) ~/ 2);
+    return [
+      for (var r = 1; r <= top; r++) r < top || lvl.isEven ? per : per - 1,
+    ];
   }
 
   int? spellDc(Character c) => _spellFormula(c, 'dc');
@@ -998,7 +893,7 @@ class RulesEngine {
     }
   }
 
-  /// Magias da lista das classes do personagem (5e: por classe; Paizo: tradição).
+  /// Magias da lista das classes do personagem (pela tradição ou pela classe).
   List<Map<String, dynamic>> spellsAvailable(Character c) {
     final lists = casterClasses(c).map((x) => '${(x.$1['spellcasting'] as Map)['list']}').toSet();
     // Magias de foco ficam à parte (gastam pontos de foco, não espaços).
@@ -1014,43 +909,30 @@ class RulesEngine {
 
   /// Truques e magias novas ao subir a classe [classId] para [classLevel]:
   /// (truques, magias). `spellcasting.perLevel` e `cantripLevels` no JSON
-  /// vencem. Padrão: 5e, mago 2 magias por nível e os outros 1 (meio
-  /// conjurador começa no 2º nível com 2), +1 truque nos níveis 4 e 10;
-  /// PF2e/SF2e, quem prepara 2 (grimório/fórmulas) e espontâneo 1.
+  /// vencem. Padrão: quem prepara aprende 2 (grimório/fórmulas) e o
+  /// espontâneo 1.
   (int, int) spellsOnLevelUp(String? classId, int classLevel) {
     final sc = classById(classId)?['spellcasting'];
     if (sc is! Map) return (0, 0);
-    final half = sc['type'] == 'half';
-    final cantripLevels = (sc['cantripLevels'] as List?) ?? (runeModel || half ? const [] : const [4, 10]);
+    final cantripLevels = (sc['cantripLevels'] as List?) ?? const [];
     final cantrips = cantripLevels.contains(classLevel) ? 1 : 0;
-    var per = (sc['perLevel'] as num?)?.toInt() ??
-        (runeModel ? (sc['prepared'] == true ? 2 : 1) : (classId == 'wizard' ? 2 : 1));
-    if (!runeModel && half) per = classLevel < 2 ? 0 : (classLevel == 2 ? 2 : per);
+    final per = (sc['perLevel'] as num?)?.toInt() ?? (sc['prepared'] == true ? 2 : 1);
     return (cantrips, per);
   }
 
-  /// Quantas magias o personagem pode deixar preparadas (null = não prepara).
-  /// 5e: atributo de conjuração + nível de classe (meio conjurador: metade
-  /// do nível), mínimo 1. PF2e/SF2e: um por espaço.
+  /// Quantas magias o personagem pode deixar preparadas (null = não prepara):
+  /// uma por espaço.
   int? preparedLimit(Character c) {
-    final casters = casterClasses(c).where((x) => (x.$1['spellcasting'] as Map)['prepared'] == true).toList();
-    if (casters.isEmpty) return null;
-    if (runeModel) return spellSlots(c).fold<int>(0, (a, b) => a + b);
-    var total = 0;
-    for (final (cls, lvl) in casters) {
-      final sc = cls['spellcasting'] as Map;
-      final ab = sc['ability'] as String?;
-      final mod = ab == null ? 0 : modifier(c, ab);
-      total += max(1, mod + (sc['type'] == 'half' ? lvl ~/ 2 : lvl));
-    }
-    return total;
+    final prepares = casterClasses(c).any((x) => (x.$1['spellcasting'] as Map)['prepared'] == true);
+    if (!prepares) return null;
+    return spellSlots(c).fold<int>(0, (a, b) => a + b);
   }
 
   /// Tipo de conjuração da classe: 'prepared' (prepara antes) ou 'spontaneous'.
   String castingStyle(Map<String, dynamic> cls) =>
       (cls['spellcasting'] as Map?)?['prepared'] == true ? 'prepared' : 'spontaneous';
 
-  /// Truque (5e: nível 0; Paizo: traço Cantrip).
+  /// Truque (traço Cantrip ou nível 0).
   bool isCantrip(Map<String, dynamic> s) =>
       (s['level'] as num?) == 0 || ((s['traits'] as List?) ?? const []).contains('Cantrip');
 
@@ -1082,21 +964,12 @@ class RulesEngine {
         return l;
       }
     }
-    final pact = pactSlots(c);
-    if (pact != null && pact.$2 >= level && (c.slotsUsed['pact'] ?? 0) < pact.$1) {
-      c.slotsUsed['pact'] = (c.slotsUsed['pact'] ?? 0) + 1;
-      return pact.$2;
-    }
     return null;
   }
 
-  /// Descanso longo recupera tudo; curto, só os espaços de pacto.
+  /// Descanso longo recupera todos os espaços de magia.
   void rest(Character c, {required bool long}) {
-    if (long) {
-      c.slotsUsed.clear();
-    } else {
-      c.slotsUsed.remove('pact');
-    }
+    if (long) c.slotsUsed.clear();
   }
 
   // ---------- Armas e ataques (`weapons` e `magicItems` no JSON) ----------
@@ -1108,13 +981,16 @@ class RulesEngine {
       .toList();
   Map<String, dynamic>? weaponBase(Object? id) => _systemWeapon(id) ?? naturalAttackBase(id);
 
+  /// Ataque desarmado padrão (punho): corpo a corpo, nunca uma arma
+  /// desarmada à distância (ex.: o lançador de discos do SF2e).
+  Map<String, dynamic>? get fistBase =>
+      _systemWeapon('fist') ??
+      weaponBases.where((w) => w['category'] == 'unarmed' && w['ranged'] != true).firstOrNull;
+
   Map<String, dynamic>? _systemWeapon(Object? id) =>
       id == null ? null : weaponBases.where((w) => w['id'] == id).firstOrNull;
 
   Map<String, dynamic> get magicCfg => system.mapOf('magicItems');
-
-  /// Paizo: runas (PF2e) ou graus (SF2e), com nível e ataques múltiplos; 5e: +X.
-  bool get runeModel => magicCfg['model'] == 'runes' || gradeModel;
 
   /// SF2e: graus Comercial → Paragão em vez de runas.
   bool get gradeModel => magicCfg['model'] == 'grades';
@@ -1144,7 +1020,6 @@ class RulesEngine {
       0, (a, u) => a + (c.money['${u['id']}'] ?? 0) * ((u['value'] as num?) ?? 1).toInt());
 
   /// Troca o dinheiro por [total] (na menor unidade), nas maiores moedas possíveis
-  /// (sem usar electro na 5e).
   void setMoneyTotal(Character c, int total) {
     c.money.clear();
     var left = total < 0 ? 0 : total;
@@ -1210,20 +1085,19 @@ class RulesEngine {
     }
     final armorList = cls['armorProficiencies'] as List?;
     if (armorList == null) return true;
-    if (kind == 'shield') return pfArmorModel || armorList.contains('shield');
+    if (kind == 'shield') return true;
     if (kind == 'armor') {
       final base = armorItems.where((a) => a['id'] == item['baseId']).firstOrNull;
       if (base == null) return true;
       final cat = '${base['category']}';
-      return armorList.contains(cat) || (pfArmorModel && cat == 'unarmored');
+      return armorList.contains(cat) || cat == 'unarmored';
     }
     return true;
   }
 
-  /// Paizo: na criação, os graus de proficiência em armas vêm da classe
+  /// Na criação, os graus de proficiência em armas vêm da classe
   /// (treinado nas categorias da lista; `proficiencyRanks` sobe alguns).
   void applyClassProficiencyRanks(Character c) {
-    if (!runeModel) return;
     final cls = classOf(c);
     if (cls == null) return;
     final list = (cls['weaponProficiencies'] as List?) ?? const [];
@@ -1243,17 +1117,9 @@ class RulesEngine {
     return derivedLine(c, def, derived(c)).total;
   }
 
-  /// 5e: proficiência da classe na arma (categoria ou arma específica).
-  bool weaponProficient(Character c, Map<String, dynamic> base) {
-    final list = classOf(c)?['weaponProficiencies'] as List?;
-    return list == null || list.contains(base['category']) || list.contains(base['id']);
-  }
-
   /// Ataque com um item de arma. [strike] é o nº do ataque no turno (0, 1, 2)
-  /// para a penalidade de ataques múltiplos do PF2e.
-  /// [offHand]: 2º ataque da 5e com a mão secundária (sem o atributo no
-  /// dano, a não ser que seja negativo).
-  Attack attack(Character c, Map<String, dynamic> item, {int strike = 0, bool offHand = false}) {
+  /// para a penalidade de ataques múltiplos.
+  Attack attack(Character c, Map<String, dynamic> item, {int strike = 0}) {
     final base = weaponBase(item['baseId'])!;
     var traits = weaponTraits(item);
     // Efeitos em uso no ataque desarmado (ex.: Punho Flamejante).
@@ -1276,25 +1142,22 @@ class RulesEngine {
     final prof = _weaponProf(c, base);
     if (prof != 0) parts.add(Part('prof', prof));
     if (magic != 0) parts.add(Part('item', magic));
-    if (runeModel && strike > 0) {
+    if (strike > 0) {
       final agile = traits.contains(weaponsCfg['agileTrait'] ?? 'agile');
       parts.add(Part('map', (agile ? -4 : -5) * strike.clamp(1, 2)));
     }
     final line = _withConditions(c, parts, RollKind.attack, attr);
 
-    // Dano: dados da arma (+ golpeadora no PF2e) + atributo + mágico (5e).
-    // Versátil com a outra mão livre: dano de duas mãos.
+    // Dano: dados da arma (+ golpeadora/grau) + atributo.
+    // Duas mãos com a outra mão livre: dano de duas mãos.
     final twoHand = twoHandDamage(c, item);
     final m = RegExp(r'^(\d+)d(\d+)$').firstMatch(twoHand ?? '${base['damage']}');
     final striking = gradeModel
         ? ((gradeOf(item)?['dice'] as num?) ?? 0).toInt()
-        : (runeModel ? ((item['striking'] as num?) ?? 0).toInt() : 0);
+        : ((item['striking'] as num?) ?? 0).toInt();
     final dice = m == null ? (twoHand ?? '${base['damage']}') : '${int.parse(m[1]!) + striking}d${m[2]}';
     num dmgMod;
-    if (!runeModel) {
-      final mod = modifier(c, attr);
-      dmgMod = (offHand && mod > 0 ? 0 : mod) + magic;
-    } else if (!ranged || traits.contains('thrown')) {
+    if (!ranged || traits.contains('thrown')) {
       dmgMod = str;
     } else if (traits.contains('propulsive')) {
       dmgMod = str > 0 ? (str / 2).floor() : str;
@@ -1330,10 +1193,8 @@ class RulesEngine {
     );
   }
 
-  /// Bônus de proficiência com a arma: grau da categoria (Paizo) ou
-  /// proficiência da classe (5e).
+  /// Bônus de proficiência com a arma: grau da categoria.
   int _weaponProf(Character c, Map<String, dynamic> base) {
-    if (!runeModel) return weaponProficient(c, base) ? profBonus(c) : 0;
     // Familiaridade muda a categoria só para a proficiência; treinamento
     // específico (ex.: Pistola de Clã) vale se for maior.
     final key = '${proficiencyCategory(c, base)}Rank';
@@ -1344,8 +1205,7 @@ class RulesEngine {
 
   /// Arremessar um item da mochila: ataque a distância com Força (+
   /// proficiência e bônus mágico, se for arma). Dano: o da arma, o `damage`
-  /// do item ou 1d4 (improvisado), + Força. Alcance: o da arma ou 6 m (5e) /
-  /// 3 m (Paizo).
+  /// do item ou 1d4 (improvisado), + Força. Alcance: o da arma ou 3 m.
   Attack throwAttack(Character c, Map<String, dynamic> item) {
     final wb = item['kind'] == 'weapon' ? weaponBase(item['baseId']) : null;
     final str = modifier(c, 'str');
@@ -1355,10 +1215,10 @@ class RulesEngine {
     if (prof != 0) parts.add(Part('prof', prof));
     if (magic != 0) parts.add(Part('item', magic));
     final dice = '${wb?['damage'] ?? item['damage'] ?? '1d4'}';
-    final mod = str + (runeModel ? 0 : magic);
+    final mod = str;
     return Attack(
       item: item,
-      base: {...?wb, 'ranged': true, 'range': wb?['range'] ?? (runeModel ? 3 : 6)},
+      base: {...?wb, 'ranged': true, 'range': wb?['range'] ?? 3},
       line: _withConditions(c, parts, RollKind.attack, 'str'),
       damage: mod == 0 ? dice : (mod > 0 ? '$dice+$mod' : '$dice$mod'),
       damageType: '${wb?['damageType'] ?? item['damageType'] ?? 'bludgeoning'}',
@@ -1376,45 +1236,36 @@ class RulesEngine {
       .map((e) => Map<String, dynamic>.from(e))
       .toList();
 
-  /// Soma de peso (ou Volume, no PF2e) do inventário.
-  num carriedLoad(Character c) =>
-      c.inventory.fold<num>(0, (a, i) => a + itemWeight(i) * ((i['qty'] as num?) ?? 1));
-
-  /// Fator do peso do compêndio para a unidade da ficha (5e: libras → kg).
-  num get catalogWeightFactor => (inventoryCfg['catalogWeightFactor'] as num?) ?? 1;
-
-  /// Peso de uma unidade do item na unidade da ficha. Itens do compêndio
-  /// guardados antes da conversão (sem `wUnit`) ainda estão em libras.
-  num itemWeight(Map i) {
-    final w = (i['weight'] as num?) ?? 0;
-    if (i['compendiumId'] == null || i['wUnit'] != null || catalogWeightFactor == 1) return w;
-    return _round2(w * catalogWeightFactor);
+  /// Soma de peso (ou Volume, no PF2e) do inventário. A mochila equipada nas
+  /// costas não pesa (só as que estão guardadas).
+  num carriedLoad(Character c) {
+    final worn = equippedBackpack(c);
+    return c.inventory.fold<num>(
+        0, (a, i) => identical(i, worn) ? a : a + itemWeight(i) * ((i['qty'] as num?) ?? 1));
   }
 
-  static num _round2(num v) => (v * 100).round() / 100;
-
-  /// Converte (uma vez) o peso dos itens antigos do compêndio para a unidade
-  /// da ficha. Devolve true se mudou algum.
-  bool fixCatalogWeights(Character c) {
-    if (catalogWeightFactor == 1) return false;
-    var changed = false;
-    for (final i in c.inventory) {
-      if (i['compendiumId'] == null || i['wUnit'] != null) continue;
-      if (i['weight'] is num) i['weight'] = itemWeight(i);
-      i['wUnit'] = '${inventoryCfg['weightUnit'] ?? ''}';
-      changed = true;
-    }
-    return changed;
+  /// Mochila equipada no espaço das costas (`back`), se houver.
+  Map<String, dynamic>? equippedBackpack(Character c) {
+    final item = c.item(c.equipped['back']);
+    return item != null && itemTags(item).contains('backpack') ? item : null;
   }
+
+  /// Peso (Volume) de uma unidade do item.
+  num itemWeight(Map i) => (i['weight'] as num?) ?? 0;
 
   /// Capacidade de carga e limite de sobrecarga, se o JSON tiver as fórmulas.
+  /// A mochila equipada soma um valor fixo (`capacityBonus`) aos dois; a
+  /// mágica (`capacityInfinite`) deixa os dois infinitos.
   (num?, num?) capacity(Character c) {
     final cfg = (inventoryCfg['capacity'] as Map?) ?? const {};
+    final pack = equippedBackpack(c);
+    if (pack?['capacityInfinite'] == true) return (double.infinity, double.infinity);
+    final bonus = (pack?['capacityBonus'] as num?) ?? 0;
     num? eval(String key) {
       final f = cfg[key] as String?;
       if (f == null) return null;
       try {
-        return Formula.eval(f, variables(c));
+        return Formula.eval(f, variables(c)) + bonus;
       } on FormulaException {
         return null;
       }
@@ -1489,13 +1340,10 @@ class RulesEngine {
 
   static const handSlots = ['mainHand', 'offHand'];
 
-  /// Mãos que a arma pede: `hands` no JSON ("2", "1+"), ou o traço de duas
-  /// mãos da 5e (two_handed).
+  /// Mãos que a arma pede: `hands` no JSON ("2", "1+").
   int weaponHands(Map<String, dynamic>? base) {
     if (base == null) return 1;
-    final h = int.tryParse(RegExp(r'\d').firstMatch('${base['hands'] ?? ''}')?[0] ?? '');
-    if (h != null) return h;
-    return ((base['traits'] as List?) ?? const []).contains('two_handed') ? 2 : 1;
+    return int.tryParse(RegExp(r'\d').firstMatch('${base['hands'] ?? ''}')?[0] ?? '') ?? 1;
   }
 
   /// Mãos que um item ocupa empunhado (arma pelo JSON; escudo e outros, 1).
@@ -1546,11 +1394,11 @@ class RulesEngine {
     return item['kind'] == 'shield' ? 'hands.shieldBlocked' : 'hands.full';
   }
 
-  /// Dano com as duas mãos de uma arma versátil (5e `versatile`, PF2e/SF2e
-  /// traço de duas mãos): só se há uma mão livre para segurar junto.
+  /// Dano com as duas mãos (traço de duas mãos, `twoHand`): só se há uma mão
+  /// livre para segurar junto.
   String? twoHandDamage(Character c, Map<String, dynamic> item) {
     final base = weaponBase(item['baseId']);
-    final v = base?['versatile'] ?? base?['twoHand'];
+    final v = base?['twoHand'];
     if (v is! String || !handSlots.any((s) => c.equipped[s] == item['id'])) return null;
     final free = armsOf(c) - handsUsed(c);
     return free >= 1 ? v : null;
@@ -1627,31 +1475,6 @@ class RulesEngine {
   // ---------- Geração de atributos (`abilityGeneration` no JSON) ----------
 
   Map<String, dynamic> get generationCfg => system.mapOf('abilityGeneration');
-  List<String> get generationMethods =>
-      ((generationCfg['methods'] as List?) ?? const []).cast<String>();
-
-  Map<String, dynamic> get pointBuyCfg =>
-      Map<String, dynamic>.from((generationCfg['pointBuy'] as Map?) ?? const {});
-
-  /// Custo total da compra de pontos, ou null se algum valor está fora da tabela.
-  int? pointBuyCost(Map<String, int> scores) {
-    final costs = (pointBuyCfg['costs'] as Map?) ?? const {};
-    var total = 0;
-    for (final v in scores.values) {
-      final cost = costs['$v'] as num?;
-      if (cost == null) return null;
-      total += cost.toInt();
-    }
-    return total;
-  }
-
-  List<int> get standardArray =>
-      ((generationCfg['standardArray'] as List?) ?? const []).cast<num>().map((e) => e.toInt()).toList();
-
-  String get randomRoll => (generationCfg['random'] as Map?)?['roll'] as String? ?? '4d6kh3';
-
-  List<int> get generationBonuses =>
-      ((generationCfg['bonuses'] as List?) ?? const []).cast<num>().map((e) => e.toInt()).toList();
 
   // ---------- PV ----------
 
@@ -1675,83 +1498,39 @@ class RulesEngine {
 
   // ---------------------------------------------------------------- Caído e morte
 
-  /// Paizo (PF2e/SF2e): condições Morrendo, Ferido e Condenado.
+  /// Condições Morrendo, Ferido e Condenado.
   bool get usesDying => system.conditions.any((d) => d['id'] == 'dying');
-
-  /// D&D 5e: testes de resistência contra a morte.
-  bool get usesDeathSaves => !usesDying;
 
   int conditionValue(Character c, String id) => c.condition(id)?.value ?? 0;
 
   /// Valor de Morrendo em que o personagem morre (4 − Condenado).
   int dyingLimit(Character c) => (4 - conditionValue(c, 'doomed')).clamp(1, 4);
 
-  bool isDead(Character c) => usesDying
-      ? conditionValue(c, 'dying') >= dyingLimit(c)
-      : c.deathFailures >= 3;
-
-  /// 5e: estável com 3 sucessos (continua inconsciente, sem testes).
-  bool isStable(Character c) => usesDeathSaves && c.hp <= 0 && c.deathSuccesses >= 3 && c.deathFailures < 3;
+  bool isDead(Character c) => usesDying && conditionValue(c, 'dying') >= dyingLimit(c);
 
   /// Regras ao cair a 0 PV, sofrer dano caído e ser curado.
   void onHpChanged(Character c, int before, {int overflow = 0}) {
     final hasUnconscious = system.conditions.any((d) => d['id'] == 'unconscious');
     if (c.hp <= 0 && before > 0) {
       if (hasUnconscious && c.condition('unconscious') == null) c.conditions.add(ActiveCondition('unconscious'));
-      if (usesDying) {
-        setConditionValue(c, 'dying', (1 + conditionValue(c, 'wounded')).clamp(1, 4));
-      } else {
-        c.deathSuccesses = 0;
-        // Dano massivo: o que sobra passa do PV máximo → morte instantânea.
-        c.deathFailures = overflow >= maxHp(c) ? 3 : 0;
-      }
+      if (usesDying) setConditionValue(c, 'dying', (1 + conditionValue(c, 'wounded')).clamp(1, 4));
     } else if (c.hp <= 0 && before <= 0 && overflow > 0) {
       // Dano enquanto caído.
-      if (usesDying) {
-        setConditionValue(c, 'dying', (conditionValue(c, 'dying') + 1).clamp(1, 4));
-      } else {
-        c.deathSuccesses = 0;
-        c.deathFailures = (c.deathFailures + 1).clamp(0, 3);
-      }
+      if (usesDying) setConditionValue(c, 'dying', (conditionValue(c, 'dying') + 1).clamp(1, 4));
     } else if (c.hp > 0 && before <= 0) {
       c.conditions.removeWhere((x) => x.id == 'unconscious');
-      if (usesDying) {
-        if (c.condition('dying') != null) {
-          c.conditions.removeWhere((x) => x.id == 'dying');
-          setConditionValue(c, 'wounded', conditionValue(c, 'wounded') + 1);
-        }
-      } else {
-        c.deathSuccesses = 0;
-        c.deathFailures = 0;
+      if (usesDying && c.condition('dying') != null) {
+        c.conditions.removeWhere((x) => x.id == 'dying');
+        setConditionValue(c, 'wounded', conditionValue(c, 'wounded') + 1);
       }
     }
-  }
-
-  /// 5e: aplica um teste contra a morte com o d20 [roll]. Retorna a chave do resultado.
-  String deathSave(Character c, int roll) {
-    if (roll == 20) {
-      final before = c.hp;
-      c.hp = 1;
-      onHpChanged(c, before);
-      return 'death.nat20';
-    }
-    if (roll == 1) {
-      c.deathFailures = (c.deathFailures + 2).clamp(0, 3);
-    } else if (roll >= 10) {
-      c.deathSuccesses = (c.deathSuccesses + 1).clamp(0, 3);
-    } else {
-      c.deathFailures = (c.deathFailures + 1).clamp(0, 3);
-    }
-    if (c.deathFailures >= 3) return 'death.dead';
-    if (c.deathSuccesses >= 3) return 'death.stable';
-    return roll >= 10 ? 'death.success' : (roll == 1 ? 'death.nat1' : 'death.failure');
   }
 
   /// CD do teste de recuperação: 10 + Morrendo (ou menos, com concessões
   /// como Robustez da Montanha).
   int recoveryDc(Character c) => recoveryDcBase(c) + conditionValue(c, 'dying');
 
-  /// Paizo: teste de recuperação (CD 10 + Morrendo) com o d20 [roll].
+  /// Teste de recuperação (CD 10 + Morrendo) com o d20 [roll].
   String recoveryCheck(Character c, int roll) {
     final dying = conditionValue(c, 'dying');
     final dc = recoveryDc(c);

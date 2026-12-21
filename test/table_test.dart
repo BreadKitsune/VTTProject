@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hub_augusto_vtt/table/table_map.dart';
 
 void main() {
-  test('distância: 5e conta diagonais como 1, PF2e alterna 1 e 2', () {
+  test('distância: padrão conta diagonais como 1, PF2e alterna 1 e 2', () {
     expect(squaresBetween(0, 0, 4, 4), 4);
     expect(squaresBetween(0, 0, 4, 4, diagonal: 'alternate5-10'), 6);
     expect(squaresBetween(0, 0, 5, 2, diagonal: 'alternate5-10'), 6); // 3 retos + 2 diag (1+2)

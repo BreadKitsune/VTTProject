@@ -15,7 +15,7 @@ void main() {
       p2p: false,
       code: 'ABCD2345',
       password: 'segredo',
-      welcome: () => {'system': {'id': 'dnd5e'}, 'campaign': campaign, 'campaignName': 'Teste'},
+      welcome: () => {'system': {'id': 'pf2e'}, 'campaign': campaign, 'campaignName': 'Teste'},
       onAction: (p, m) => actions.add((p, m)),
     );
     await host.start();

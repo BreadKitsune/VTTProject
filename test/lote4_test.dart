@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hub_augusto_vtt/core/app_version.dart';
@@ -11,7 +10,7 @@ import 'package:hub_augusto_vtt/ui/sheet/level_up_dialog.dart';
 import 'game_data.dart';
 
 GameSystem loadSystem(String id) => GameSystem.fromJson(
-      gameJson('$id', 'system.json') as Map<String, dynamic>,
+      gameJson(id, 'system.json'),
       source: GameSource.bundled,
       origin: id,
     );
@@ -27,7 +26,6 @@ void main() {
       expect(e.weaponBases.length, greaterThan(50));
       expect(e.armorItems.length, greaterThan(20));
       expect(e.gradeModel, isTrue);
-      expect(e.runeModel, isTrue); // ataques múltiplos e proficiência como no Paizo
       expect(e.system.progression['xpPerLevel'], 1000);
     });
 
@@ -80,10 +78,10 @@ void main() {
 
   group('Compêndio de monstros', () {
     Map<String, dynamic> load(String id) =>
-        gameJson('$id', '_bestiary.json') as Map<String, dynamic>;
+        gameJson(id, '_bestiary.json');
 
-    test('os três sistemas têm criaturas com ataques', () {
-      for (final id in ['sf2e', 'pf2e', 'dnd5e']) {
+    test('os dois sistemas têm criaturas com ataques', () {
+      for (final id in ['sf2e', 'pf2e']) {
         final list = (load(id)['creatures'] as List).cast<Map>();
         expect(list.length, greaterThan(300), reason: id);
         expect(list.where((c) => (c['strikes'] as List).isNotEmpty).length, greaterThan(list.length ~/ 2), reason: id);
@@ -147,18 +145,9 @@ void main() {
       expect(c.feats.single['name'], 'Reach Spell');
     });
 
-    test('5e: aumento de atributo soma ao valor', () {
-      final e = RulesEngine(loadSystem('dnd5e'));
-      final c = e.createCharacter(name: 'Tora', classId: 'fighter');
-      final str = c.scores['str']!;
-      applyLevelUpChoices(e, c, LevelUpChoices()..attributeDelta['str'] = 2);
-      expect(c.scores['str'], str + 2);
-      expect(e.system.mapOf('levelUp')['asi'], isNotNull);
-    });
-
-    test('talentos existem para os três sistemas', () {
-      for (final id in ['pf2e', 'sf2e', 'dnd5e']) {
-        final j = gameJson('$id', '_feats.json') as Map;
+    test('talentos existem para os dois sistemas', () {
+      for (final id in ['pf2e', 'sf2e']) {
+        final j = gameJson(id, '_feats.json') as Map;
         expect((j['feats'] as List), isNotEmpty, reason: id);
       }
     });

@@ -1,0 +1,674 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/l10n.dart';
+import '../../table/table_map.dart';
+import '../theme.dart';
+import 'map_draw.dart';
+import 'map_editor_panel.dart';
+import 'table_controller.dart';
+import 'tile_textures.dart';
+
+/// Ícones das ferramentas de desenho (hotbar e painel do editor).
+const drawToolIcons = {
+  'brush': Icons.brush,
+  'rect': Icons.crop_square,
+  'circle': Icons.circle_outlined,
+  'poly': Icons.pentagon_outlined,
+  'erase': Icons.auto_fix_off,
+  'line': Icons.timeline,
+  'curve': Icons.gesture,
+  'door': Icons.door_front_door_outlined,
+  'chest': Icons.inventory_2_outlined,
+  'select': Icons.ads_click,
+  'river': Icons.water,
+  'ramp': Icons.stairs_outlined,
+};
+
+/// Textura da camada atual do editor.
+String selectedTileOf(TableController ctl) => switch (ctl.layer) {
+      EditLayer.floor => ctl.floorTile,
+      EditLayer.liquid => ctl.liquidTile,
+      EditLayer.relief => ctl.reliefTile,
+      EditLayer.wall => ctl.wallTile,
+      EditLayer.object => ctl.doorTile,
+    };
+
+TileLayer tileLayerOf(EditLayer l) => switch (l) {
+      EditLayer.floor => TileLayer.floor,
+      EditLayer.liquid => TileLayer.liquid,
+      EditLayer.relief => TileLayer.relief,
+      EditLayer.wall => TileLayer.wall,
+      EditLayer.object => TileLayer.door,
+    };
+
+/// Escolhe a textura [id] na camada [layer] e já deixa uma ferramenta de
+/// desenho que pinta com ela.
+void selectTile(TableController ctl, EditLayer layer, String id) {
+  ctl.layer = layer;
+  switch (layer) {
+    case EditLayer.floor:
+      ctl.floorTile = id;
+      if (!['brush', 'line', 'rect', 'circle', 'poly'].contains(ctl.shapeTool)) ctl.shapeTool = 'brush';
+    case EditLayer.liquid:
+      ctl.liquidTile = id;
+      if (!layerTools[layer]!.contains(ctl.shapeTool) || ctl.shapeTool == 'erase') ctl.shapeTool = 'brush';
+    case EditLayer.relief:
+      ctl.reliefTile = id;
+      if (ctl.shapeTool == 'erase') ctl.shapeTool = 'brush';
+    case EditLayer.wall:
+      ctl.wallTile = id;
+      if (!layerTools[layer]!.contains(ctl.shapeTool) || ctl.shapeTool == 'erase') ctl.shapeTool = 'line';
+    case EditLayer.object:
+      ctl.doorTile = id;
+      ctl.shapeTool = 'door';
+  }
+  ctl.setTool(TableTool.draw);
+}
+
+/// Mapa virou imagem: as ferramentas passam para zonas e muros invisíveis.
+void enterImageMode(TableController ctl) {
+  ctl.reliefLevel = null;
+  if (!(tileDef(ctl.floorTile)?.hidden ?? false)) ctl.floorTile = 'floor/zone_difficult';
+  if (!(tileDef(ctl.wallTile)?.hidden ?? false)) ctl.wallTile = 'wall/invisible';
+  if (!(tileDef(ctl.doorTile)?.plain ?? false)) ctl.doorTile = 'door/plain';
+  if (ctl.layer == EditLayer.liquid || ctl.layer == EditLayer.relief) {
+    ctl.layer = EditLayer.floor;
+    ctl.shapeTool = 'brush';
+  }
+}
+
+/// Nível de relevo que o chão leva (null = mantém o relevo).
+void setReliefLevel(TableController ctl, int? lv) {
+  ctl.reliefLevel = lv;
+  ctl.layer = EditLayer.relief;
+  if (ctl.shapeTool == 'erase' || ctl.shapeTool == 'ramp' || !layerTools[EditLayer.relief]!.contains(ctl.shapeTool)) {
+    ctl.shapeTool = 'brush';
+  }
+  ctl.setTool(TableTool.draw);
+}
+
+String reliefLabel(AppStrings s, int? lv) => lv == null
+    ? s.t('editor.reliefKeep')
+    : lv == TableMap.abyssLevel
+        ? s.t('editor.relief.abyss')
+        : lv == TableMap.bridgeBrush
+            ? s.t('editor.relief.bridge')
+            : (lv > 0 ? '+$lv' : '$lv');
+
+/// Zonas e muros invisíveis (regras por cima de um mapa importado).
+const _zones = [
+  (EditLayer.floor, 'floor/zone_difficult'),
+  (EditLayer.floor, 'floor/zone_blocked'),
+  (EditLayer.floor, 'floor/zone_clear'),
+  (EditLayer.wall, 'wall/invisible'),
+  (EditLayer.wall, 'wall/invisible_glass'),
+];
+
+/// Tópicos da hotbar que abrem um painel por cima dela (o antigo painel
+/// lateral do editor, dividido por assunto).
+const _topics = [
+  ('layers', Icons.layers_outlined),
+  ('map', Icons.map_outlined),
+  ('options', Icons.tune),
+  ('generate', Icons.auto_awesome),
+  ('terrain', Icons.grid_on),
+  ('ambient', Icons.wb_twilight),
+];
+
+/// Hotbar de desenho do mestre (no estilo de um app de desenho): é o editor
+/// de mapas inteiro. Tópicos (mapa e imagem, opções, gerar, casas, ambiente)
+/// abrem um painel por cima; depois vêm as camadas em ícones, as ferramentas
+/// da camada, a textura, o tamanho do pincel e desfazer/concluir/sair.
+/// Em mapa de imagem só aparecem zonas, muros invisíveis e objetos.
+class DrawHotbar extends StatefulWidget {
+  const DrawHotbar({super.key, required this.ctl, required this.draw});
+  final TableController ctl;
+  final MapDrawSession draw;
+
+  @override
+  State<DrawHotbar> createState() => _DrawHotbarState();
+}
+
+class _DrawHotbarState extends State<DrawHotbar> {
+  String? _topic;
+  TableController get ctl => widget.ctl;
+  MapDrawSession get draw => widget.draw;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([draw, ctl]),
+        builder: (context, _) => _build(context),
+      );
+
+  /// Mapa de imagem com uma textura normal escolhida: troca (depois do quadro).
+  void _guardImageMode() {
+    final bad = !(tileDef(ctl.floorTile)?.hidden ?? false) ||
+        !(tileDef(ctl.wallTile)?.hidden ?? false) ||
+        !(tileDef(ctl.doorTile)?.plain ?? false) ||
+        ctl.reliefLevel != null ||
+        ctl.layer == EditLayer.liquid ||
+        ctl.layer == EditLayer.relief;
+    if (!bad) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !ctl.map.imageMode) return;
+      enterImageMode(ctl);
+      ctl.touch();
+    });
+  }
+
+  Widget _build(BuildContext context) {
+    final s = context.strings;
+    final pt = s.language == AppLanguage.pt;
+    final imageMode = ctl.map.imageMode;
+    if (imageMode) _guardImageMode();
+    final layer = ctl.layer;
+    final tile = selectedTileOf(ctl);
+    final zone = !imageMode && (tileDef(tile)?.hidden ?? false);
+    final topic = _topic != null && imageMode && (_topic == 'generate' || _topic == 'terrain') ? null : _topic;
+    final multi = ['poly', 'line', 'river'].contains(ctl.shapeTool);
+    final area = layer == EditLayer.floor || layer == EditLayer.liquid;
+
+    Widget sep() => Container(width: 1, height: 30, margin: const EdgeInsets.symmetric(horizontal: 6), color: HubColors.panelLight);
+
+    Widget layerBtn(EditLayer l, Widget icon) => _HotButton(
+          key: ValueKey('dh-layer-${l.name}'),
+          tooltip: s.t('editor.layer.${l.name}'),
+          selected: layer == l && !zone,
+          onTap: () {
+            // Relevo começa em +1 (sem nível, o pincel não faria nada).
+            if (l == EditLayer.relief) ctl.reliefLevel ??= 1;
+            ctl.setLayer(l);
+          },
+          child: icon,
+        );
+
+    final textures = tilesOf(tileLayerOf(layer)).where((t) => imageMode ? t.forImage : !t.forImage).toList();
+    final size = MediaQuery.sizeOf(context);
+
+    return Material(
+      color: HubColors.panel.withValues(alpha: 0.95),
+      elevation: 6,
+      borderRadius: BorderRadius.circular(18),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (topic != null)
+            Container(
+              key: ValueKey('dh-panel-$topic'),
+              constraints: BoxConstraints(maxWidth: 460, maxHeight: size.height * 0.5),
+              margin: const EdgeInsets.only(bottom: 6),
+              decoration: BoxDecoration(
+                color: HubColors.panelLight.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: topic == 'layers'
+                    ? _LayersPanel(ctl: ctl)
+                    : MapEditorPanel(key: ValueKey('panel-$topic'), controller: ctl, section: topic),
+              ),
+            ),
+          Text(s.t(ctl.tool == TableTool.draw ? 'editor.hint.${ctl.shapeTool}' : 'editor.hint.cells'),
+              style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+          const SizedBox(height: 4),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              // ---------- Tópicos (painel por cima)
+              for (final (id, icon) in _topics)
+                if (!imageMode || (id != 'generate' && id != 'terrain'))
+                  _HotButton(
+                    key: ValueKey('dh-topic-$id'),
+                    tooltip: s.t('editor.topic.$id'),
+                    selected: topic == id,
+                    onTap: () => setState(() => _topic = topic == id ? null : id),
+                    child: Icon(icon),
+                  ),
+              sep(),
+              // ---------- Camadas
+              if (imageMode)
+                _HotButton(
+                  key: const ValueKey('dh-layer-floor'),
+                  tooltip: s.t('editor.layer.zones'),
+                  selected: layer == EditLayer.floor,
+                  onTap: () => selectTile(ctl, EditLayer.floor, ctl.floorTile),
+                  child: const Icon(Icons.visibility_off_outlined),
+                )
+              else ...[
+                layerBtn(EditLayer.floor, const Icon(Icons.view_in_ar)),
+                layerBtn(EditLayer.liquid, const Icon(Icons.water_drop_outlined)),
+                layerBtn(EditLayer.relief, const Icon(Icons.terrain)),
+              ],
+              layerBtn(EditLayer.wall, const _BrickIcon()),
+              layerBtn(EditLayer.object, const Icon(Icons.door_front_door_outlined)),
+              if (!imageMode) PopupMenuButton<int>(
+                key: const ValueKey('dh-zones'),
+                tooltip: s.t('editor.zones'),
+                onSelected: (i) => selectTile(ctl, _zones[i].$1, _zones[i].$2),
+                itemBuilder: (_) => [
+                  for (var i = 0; i < _zones.length; i++)
+                    PopupMenuItem(
+                      value: i,
+                      child: Row(children: [
+                        TileSwatch(_zones[i].$2, size: 26),
+                        const SizedBox(width: 8),
+                        Flexible(child: Text(tileDef(_zones[i].$2)!.name(pt), overflow: TextOverflow.ellipsis)),
+                      ]),
+                    ),
+                ],
+                child: _HotButton(
+                  tooltip: null,
+                  selected: zone,
+                  child: const Icon(Icons.visibility_off_outlined),
+                ),
+              ),
+              sep(),
+              // ---------- Ferramentas da camada
+              for (final t in layerTools[layer]!)
+                _HotButton(
+                  key: ValueKey('dh-tool-$t'),
+                  tooltip: s.t('editor.tool.$t'),
+                  selected: ctl.tool == TableTool.draw && ctl.shapeTool == t,
+                  onTap: () => ctl.setShapeTool(t),
+                  child: Icon(drawToolIcons[t]),
+                ),
+              sep(),
+              // ---------- Textura
+              if (textures.isNotEmpty)
+                PopupMenuButton<String>(
+                  key: const ValueKey('dh-texture'),
+                  tooltip: s.t('editor.textures'),
+                  onSelected: (id) => selectTile(ctl, layer, id),
+                  itemBuilder: (ctx) => [
+                    PopupMenuItem<String>(
+                      enabled: false,
+                      child: SizedBox(
+                        width: 300,
+                        child: Wrap(spacing: 4, runSpacing: 4, children: [
+                          for (final t in textures)
+                            Tooltip(
+                              message: t.name(pt),
+                              child: InkWell(
+                                key: ValueKey('dh-tex-${t.id}'),
+                                onTap: () => Navigator.pop(ctx, t.id),
+                                child: Container(
+                                  padding: const EdgeInsets.all(2),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: tile == t.id ? HubColors.gold : Colors.transparent, width: 2),
+                                  ),
+                                  child: TileSwatch(t.id, size: 40, tint: ctl.map.tints[t.id]),
+                                ),
+                              ),
+                            ),
+                        ]),
+                      ),
+                    ),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsets.all(3),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: HubColors.gold, width: 2),
+                      ),
+                      child: TileSwatch(tile, size: 32, tint: ctl.map.tints[tile]),
+                    ),
+                  ),
+                ),
+              // ---------- Relevo do chão
+              if (layer == EditLayer.relief && ctl.shapeTool != 'ramp' && !imageMode)
+                PopupMenuButton<int>(
+                  key: const ValueKey('dh-relief'),
+                  tooltip: s.t('editor.reliefLevel'),
+                  itemBuilder: (ctx) => [
+                    PopupMenuItem<int>(
+                      enabled: false,
+                      child: StatefulBuilder(builder: (ctx, setLocal) {
+                        final lv = ctl.reliefLevel;
+                        final numeric = lv != null && lv >= TableMap.minLevel && lv <= TableMap.maxLevel;
+                        return SizedBox(
+                          width: 280,
+                          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Wrap(spacing: 4, runSpacing: 4, children: [
+                              for (final v in const <int?>[TableMap.abyssLevel, TableMap.bridgeBrush, -3, -2, -1, 0, 1, 2, 3])
+                                ChoiceChip(
+                                  label: Text(reliefLabel(s, v)),
+                                  selected: lv == v,
+                                  onSelected: (_) => setLocal(() => setReliefLevel(ctl, v)),
+                                ),
+                            ]),
+                            Slider(
+                              min: TableMap.minLevel.toDouble(),
+                              max: TableMap.maxLevel.toDouble(),
+                              divisions: TableMap.maxLevel - TableMap.minLevel,
+                              value: (numeric ? lv : 0).toDouble(),
+                              label: reliefLabel(s, numeric ? lv : 0),
+                              onChanged: (x) => setLocal(() => setReliefLevel(ctl, x.round())),
+                            ),
+                          ]),
+                        );
+                      }),
+                    ),
+                  ],
+                  child: _HotButton(
+                    tooltip: null,
+                    selected: ctl.reliefLevel != null,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.terrain, size: 20),
+                      const SizedBox(width: 2),
+                      Text(ctl.reliefLevel == null ? '—' : reliefLabel(s, ctl.reliefLevel),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                    ]),
+                  ),
+                ),
+              // ---------- Tamanho do pincel / espessura do muro
+              if (area || layer == EditLayer.wall)
+                PopupMenuButton<int>(
+                  key: const ValueKey('dh-size'),
+                  tooltip: s.t(area ? 'editor.brush' : 'editor.thickness'),
+                  itemBuilder: (ctx) => [
+                    PopupMenuItem<int>(
+                      enabled: false,
+                      child: StatefulBuilder(
+                        builder: (ctx, setLocal) => SizedBox(
+                          width: 240,
+                          child: area
+                              ? Slider(
+                                  value: ctl.brush,
+                                  min: 8,
+                                  max: 96,
+                                  divisions: 11,
+                                  label: (ctl.brush / TableMap.cell * 2).toStringAsFixed(1),
+                                  onChanged: (v) => setLocal(() {
+                                    ctl.brush = v;
+                                    ctl.touch();
+                                  }),
+                                )
+                              : Slider(
+                                  value: ctl.wallThickness,
+                                  min: 0.5,
+                                  max: 3,
+                                  divisions: 10,
+                                  label: ctl.wallThickness.toStringAsFixed(2),
+                                  onChanged: (v) => setLocal(() {
+                                    ctl.wallThickness = v;
+                                    ctl.touch();
+                                  }),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  child: _HotButton(
+                    tooltip: null,
+                    child: Icon(Icons.line_weight, size: 18 + (area ? ctl.brush / 96 : ctl.wallThickness / 3) * 8),
+                  ),
+                ),
+              _HotButton(
+                key: const ValueKey('dh-snap'),
+                tooltip: s.t('editor.snap'),
+                selected: ctl.snap,
+                onTap: () {
+                  ctl.snap = !ctl.snap;
+                  ctl.touch();
+                },
+                child: const Icon(Icons.grid_4x4),
+              ),
+              sep(),
+              // ---------- Desfazer / concluir / sair
+              _HotButton(
+                key: const ValueKey('dh-undo'),
+                tooltip: s.t('editor.undo'),
+                onTap: ctl.canUndo ? ctl.undo : null,
+                child: const Icon(Icons.undo),
+              ),
+              if (multi && draw.busy)
+                _HotButton(
+                  key: const ValueKey('dh-finish'),
+                  tooltip: s.t('editor.finish'),
+                  onTap: draw.finish,
+                  child: const Icon(Icons.check, color: HubColors.gold),
+                ),
+              if (draw.busy)
+                _HotButton(
+                  key: const ValueKey('dh-cancel'),
+                  tooltip: s.t('common.cancel'),
+                  onTap: draw.cancel,
+                  child: const Icon(Icons.backspace_outlined),
+                ),
+              _HotButton(
+                key: const ValueKey('dh-close'),
+                tooltip: s.t('editor.closeDraw'),
+                onTap: ctl.onExitEditor ?? () => ctl.setTool(TableTool.move),
+                child: const Icon(Icons.close),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Camadas de desenho do mapa: a ativa recebe o chão novo; olho esconde;
+/// setas mudam a ordem; lápis renomeia; lixeira apaga a camada e o chão dela.
+class _LayersPanel extends StatelessWidget {
+  const _LayersPanel({required this.ctl});
+  final TableController ctl;
+
+  void _changed() {
+    ctl.map.layersChanged();
+    ctl.save();
+  }
+
+  Future<String?> _askName(BuildContext context, String title, String initial) {
+    final field = TextEditingController(text: initial);
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: TextField(controller: field, autofocus: true, onSubmitted: (v) => Navigator.pop(ctx, v)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.strings.t('common.cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, field.text), child: Text(context.strings.t('common.save'))),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final m = ctl.map;
+    final layers = m.drawLayers;
+    Widget row(String id, String name, int index) {
+      final active = ctl.drawLayer == id || (id.isEmpty && !layers.any((l) => l.id == ctl.drawLayer));
+      final visible = m.layerVisible(id);
+      final count = m.floors.where((f) => f.layer == id).length;
+      return Material(
+        color: active ? HubColors.gold.withValues(alpha: 0.16) : Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          key: ValueKey('layer-row-${id.isEmpty ? 'base' : id}'),
+          borderRadius: BorderRadius.circular(8),
+          onTap: () {
+            ctl.drawLayer = id;
+            ctl.touch();
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            child: Row(children: [
+              Icon(active ? Icons.radio_button_checked : Icons.radio_button_unchecked, size: 18, color: HubColors.gold),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text('$name · $count', overflow: TextOverflow.ellipsis, style: TextStyle(color: visible ? null : HubColors.textMuted)),
+              ),
+              IconButton(
+                key: ValueKey('layer-eye-${id.isEmpty ? 'base' : id}'),
+                visualDensity: VisualDensity.compact,
+                tooltip: s.t('layers.toggle'),
+                icon: Icon(visible ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 18),
+                onPressed: id.isEmpty
+                    ? null
+                    : () {
+                        final l = layers[index];
+                        l.visible = !l.visible;
+                        _changed();
+                      },
+              ),
+              if (id.isNotEmpty) ...[
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: s.t('layers.rename'),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  onPressed: () async {
+                    final v = await _askName(context, s.t('layers.rename'), name);
+                    if (v == null || v.trim().isEmpty) return;
+                    layers[index].name = v.trim();
+                    _changed();
+                  },
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: s.t('layers.up'),
+                  icon: const Icon(Icons.arrow_upward, size: 18),
+                  onPressed: index < layers.length - 1
+                      ? () {
+                          ctl.pushUndo();
+                          layers.insert(index + 1, layers.removeAt(index));
+                          _changed();
+                        }
+                      : null,
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: s.t('layers.down'),
+                  icon: const Icon(Icons.arrow_downward, size: 18),
+                  onPressed: index > 0
+                      ? () {
+                          ctl.pushUndo();
+                          layers.insert(index - 1, layers.removeAt(index));
+                          _changed();
+                        }
+                      : null,
+                ),
+                IconButton(
+                  key: ValueKey('layer-del-$id'),
+                  visualDensity: VisualDensity.compact,
+                  tooltip: s.t('layers.delete'),
+                  icon: const Icon(Icons.delete_outline, size: 18, color: HubColors.ember),
+                  onPressed: () {
+                    ctl.pushUndo();
+                    layers.removeAt(index);
+                    m.floors.removeWhere((f) => f.layer == id);
+                    if (ctl.drawLayer == id) ctl.drawLayer = '';
+                    _changed();
+                  },
+                ),
+              ],
+            ]),
+          ),
+        ),
+      );
+    }
+
+    return ListView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.all(10),
+      children: [
+        Row(children: [
+          Expanded(child: Text(s.t('layers.title'), style: const TextStyle(fontWeight: FontWeight.w700))),
+          TextButton.icon(
+            key: const ValueKey('layer-add'),
+            icon: const Icon(Icons.add, size: 18),
+            label: Text(s.t('layers.add')),
+            onPressed: () {
+              ctl.pushUndo();
+              final l = DrawLayer(id: TableMap.newId(), name: s.t('layers.default', {'n': '${layers.length + 1}'}));
+              layers.add(l);
+              ctl.drawLayer = l.id;
+              _changed();
+            },
+          ),
+        ]),
+        Text(s.t('layers.hint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+        const SizedBox(height: 6),
+        // De cima para baixo, como num app de desenho.
+        for (var i = layers.length - 1; i >= 0; i--) row(layers[i].id, layers[i].name, i),
+        row('', s.t('layers.base'), -1),
+      ],
+    );
+  }
+}
+
+class _HotButton extends StatelessWidget {
+  const _HotButton({super.key, required this.tooltip, required this.child, this.selected = false, this.onTap});
+  final String? tooltip;
+  final Widget child;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final box = AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      margin: const EdgeInsets.symmetric(horizontal: 2),
+      padding: const EdgeInsets.all(6),
+      constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+      decoration: BoxDecoration(
+        color: selected ? HubColors.gold.withValues(alpha: 0.22) : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: selected ? HubColors.gold : Colors.transparent, width: 1.5),
+      ),
+      child: IconTheme.merge(
+        data: IconThemeData(color: selected ? HubColors.gold : (onTap == null && tooltip != null ? HubColors.textMuted : null), size: 22),
+        child: Center(widthFactor: 1, child: child),
+      ),
+    );
+    final tappable = onTap == null && tooltip == null
+        ? box
+        : InkWell(borderRadius: BorderRadius.circular(10), onTap: onTap, child: box);
+    return tooltip == null ? tappable : Tooltip(message: tooltip!, child: tappable);
+  }
+}
+
+/// Ícone de muro de tijolos (camada "Muros").
+class _BrickIcon extends StatelessWidget {
+  const _BrickIcon();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = IconTheme.of(context).color ?? Colors.white;
+    final size = IconTheme.of(context).size ?? 24;
+    return CustomPaint(size: Size.square(size), painter: _BrickPainter(color));
+  }
+}
+
+class _BrickPainter extends CustomPainter {
+  _BrickPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width / 12;
+    final w = size.width, h = size.height;
+    final top = h * 0.18, rowH = h * 0.64 / 3;
+    canvas.drawRect(Rect.fromLTWH(w * 0.08, top, w * 0.84, rowH * 3), p);
+    for (var r = 1; r < 3; r++) {
+      canvas.drawLine(Offset(w * 0.08, top + rowH * r), Offset(w * 0.92, top + rowH * r), p);
+    }
+    for (var r = 0; r < 3; r++) {
+      final xs = r.isEven ? [0.5] : [0.3, 0.7];
+      for (final x in xs) {
+        canvas.drawLine(Offset(w * x, top + rowH * r), Offset(w * x, top + rowH * (r + 1)), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BrickPainter old) => old.color != color;
+}

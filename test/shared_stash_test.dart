@@ -103,6 +103,40 @@ void main() {
     });
   });
 
+  group('baú trancado', () {
+    test('jogador guarda mas não retira; o mestre retira', () {
+      final t = Table('pf2e');
+      t.chest.add({'id': 'g', 'name': 'Corda', 'kind': 'gear', 'qty': 2});
+      t.a.inventory.add({'id': 'p', 'name': 'Poção', 'kind': 'consumable', 'qty': 1});
+      t.stash['locked'] = true;
+      Map<String, dynamic> take(String id, String by, Character to) => buildOp(
+          opId: id,
+          kind: StashOpKind.give,
+          by: by,
+          from: const StashPlace.stash(),
+          itemId: 'g',
+          moves: [(StashPlace.character(to.id), 1)],
+          revs: currentRevs(t.ctx(), const StashPlace.stash()),
+          mode: 'exploration');
+      final no = t.run(take('t1', 'ana', t.a));
+      expect(no.ok, isFalse);
+      expect(no.error, 'stash.err.locked');
+      final store = t.run(buildOp(
+          opId: 's1',
+          kind: StashOpKind.give,
+          by: 'ana',
+          from: StashPlace.character(t.a.id),
+          itemId: 'p',
+          moves: [(const StashPlace.stash(), 1)],
+          revs: currentRevs(t.ctx(), StashPlace.character(t.a.id)),
+          mode: 'exploration'));
+      expect(store.ok, isTrue, reason: store.error);
+      expect(totalQty(t.chest, 'Poção'), 1);
+      expect(t.run(take('t2', 'DM', t.a)).ok, isTrue);
+      expect(totalQty(t.a.inventory, 'Corda'), 1);
+    });
+  });
+
   group('aceite 2: duas retiradas concorrentes do baú', () {
     test('só uma retirada de 4 confirma; baú fica com 1; nada negativo', () {
       final t = Table('sf2e');
@@ -479,21 +513,22 @@ void main() {
         };
     final pt = (String s) => ((jsonDecode(File('games/$s/translations/pt.json').readAsStringSync()) as Map)['items'] as Map);
 
-    test('Texto arcaico 10 créditos, Pistola laser 30; IDs antigos mantidos', () {
+    test('Pistola laser 30; equipamento de aventura e peças de nave fora do SF2e', () {
       final sf = byId('sf2e');
-      expect(sf['archaic_text']!['price'], 10);
-      expect(sf['archaic_text']!['uuid'], 'Compendium.sf2e.equipment.Item.84ae9kFPqWmqUZDC');
       expect(sf['laser_pistol']!['price'], 30);
       expect(pt('sf2e')['items/laser_pistol/name'], 'Pistola laser');
-      expect(pt('sf2e')['items/archaic_text/name'], 'Texto arcaico');
-      // Equipamento de nave fora dos pacotes continua.
-      expect(sf.values.where((i) => i['starship'] == true).length, greaterThan(90));
+      // Pedido do José (14/12): itens de roleplay, segurança, virtuais e de nave saem.
+      expect(sf['archaic_text'], isNull);
+      expect(pt('sf2e')['items/archaic_text/name'], isNull);
+      expect(sf.values.where((i) => i['starship'] == true), isEmpty);
+      expect(sf.values.map((i) => i['category']).toSet().intersection({'Adventuring Gear', 'Security Systems', 'Virtual Items', 'Starship Weapons'}), isEmpty);
     });
 
-    test('Mochila PF2e e preço por lote', () {
+    test('mochilas do VTT no PF2e (a do equipamento de aventura saiu) e preço por lote', () {
       final pf = byId('pf2e');
-      expect(pf['backpack']!['price'], 10);
-      expect(pt('pf2e')['items/backpack/name'], 'Mochila');
+      expect(pf['backpack'], isNull);
+      expect(pf['vtt_backpack_traveler']!['capacityBonus'], 2);
+      expect(pt('pf2e')['items/vtt_backpack_traveler/name'], 'Mochila de viajante');
       final lot = pf.values.firstWhere((i) => i['per'] == 10);
       expect(lot['price'], isA<int>());
     });
@@ -548,9 +583,9 @@ void main() {
       expect(craftDc(rules, 1, 'common'), 15);
       expect(craftDc(rules, 20, 'rare'), 48);
       final cat = ((jsonDecode(File('games/pf2e/_items.json').readAsStringSync()) as Map)['items'] as List).cast<Map<String, dynamic>>();
-      final base = cat.firstWhere((i) => i['id'] == 'backpack');
+      final base = cat.firstWhere((i) => i['id'] == 'longsword');
       final comp = comparableItems(cat, base);
-      expect(comp.length, 2);
+      expect(comp, isNotEmpty);
       expect(comp.every((i) => i['level'] == base['level'] && i['kind'] == base['kind']), isTrue);
     });
   });

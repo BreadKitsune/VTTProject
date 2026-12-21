@@ -10,6 +10,7 @@ import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
 import '../widgets/hub_widgets.dart';
+import 'item_aura.dart' show customItemIcon;
 import 'item_editor.dart' show itemIcon, ItemEditorDialog, CampaignItems, ItemCreationContext;
 
 /// Compêndio de itens de um sistema (`games/<id>/_items.json`).
@@ -71,9 +72,8 @@ Map<String, dynamic> compendiumToInventory(RulesEngine e, AppStrings s, Map<Stri
   final hasBase = kind == 'weapon'
       ? e.weaponBase(baseId) != null
       : kind == 'armor' && e.armorItems.any((a) => a['id'] == baseId);
-  // Peso do compêndio na unidade da ficha (5e: libras do SRD → kg).
-  final raw = num.tryParse('${i['bulk'] ?? ''}'.replaceAll(',', '.')) ?? ('${i['bulk']}' == 'L' ? 0.1 : null);
-  final weight = raw == null ? null : (raw * e.catalogWeightFactor * 100).round() / 100;
+  // Volume do compêndio (L = 0,1).
+  final weight = num.tryParse('${i['bulk'] ?? ''}'.replaceAll(',', '.')) ?? ('${i['bulk']}' == 'L' ? 0.1 : null);
   final summary = s.pick(i['summary']);
   return {
     'id': Character.newId(),
@@ -96,6 +96,9 @@ Map<String, dynamic> compendiumToInventory(RulesEngine e, AppStrings s, Map<Stri
     'wUnit': '${e.inventoryCfg['weightUnit'] ?? ''}',
     'use': ?_useWithConditions(e, i),
     if (i['starship'] == true) 'starship': true,
+    if (i['tags'] is List) 'tags': List.of(i['tags'] as List),
+    'capacityBonus': ?i['capacityBonus'],
+    if (i['capacityInfinite'] == true) 'capacityInfinite': true,
   };
 }
 
@@ -373,7 +376,7 @@ class _ItemTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 4),
       child: ListTile(
         dense: true,
-        leading: Icon(itemIcon({'kind': item['kind']}), color: HubColors.gold),
+        leading: customItemIcon(item, 32) ?? Icon(itemIcon({'kind': item['kind']}), color: HubColors.gold),
         title: Text(itemName(s, item), overflow: TextOverflow.ellipsis),
         subtitle: Text(
           [

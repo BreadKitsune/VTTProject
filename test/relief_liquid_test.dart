@@ -69,22 +69,22 @@ void main() {
     expect(m.pathClear(2, 6, 8, 6), isFalse);
   });
 
-  test('+3 sobre relevo negativo vira ponte; abismo é mortal', () {
+  test('pincel Ponte sobre relevo negativo vira ponte; abismo é mortal', () {
     final m = blank();
-    m.applyRelief(rect('', 4, 0, 6, 12), level: -4, tile: 'relief/rock');
+    m.applyRelief(rect('', 4, 0, 6, 12), level: TableMap.abyssLevel, tile: 'relief/rock');
     m.layersChanged();
     expect(m.deadlyAt(4, 3), isTrue);
     expect(m.pathClear(2, 3, 8, 3), isFalse);
-    // Ponte (+3 pintado no vão): fica no nível das margens e liga os dois lados.
-    m.applyRelief(rect('', 4, 3, 6, 4), level: 3, tile: 'relief/rock');
+    // Ponte (pincel próprio no vão): fica no nível das margens e liga os dois lados.
+    m.applyRelief(rect('', 4, 3, 6, 4), level: TableMap.bridgeBrush, tile: 'relief/rock');
     m.layersChanged();
     expect(m.isBridge(4, 3), isTrue);
-    expect(m.levelsAt(4, 3), containsAll([-4, 0]));
+    expect(m.levelsAt(4, 3), containsAll([TableMap.abyssLevel, 0]));
     expect(m.pathClear(2, 3, 8, 3), isTrue);
     expect(m.pathClear(2, 6, 8, 6), isFalse);
     final back = TableMap.fromJson(jsonDecode(jsonEncode(m.toJson())) as Map<String, dynamic>);
     expect(back.isBridge(5, 3), isTrue);
-    expect(back.elevAt(4, 8), -4);
+    expect(back.elevAt(4, 8), TableMap.abyssLevel);
   });
 
   test('ao lado de um penhasco mais alto, a visão do alto fica escondida', () {
@@ -130,7 +130,6 @@ void main() {
     final t = MapToken(id: 't', name: 'T', x: 8, y: 5);
     m.tokens.addAll([a, t]);
     expect(coverBetween(m, a, t), Cover.none);
-    expect(creatureInTheWay(m, a, t), isFalse);
     final side = MapToken(id: 's', name: 'S', x: 4, y: 6);
     m.tokens.add(side);
     expect(coverBetween(m, a, t), Cover.partial);
@@ -140,6 +139,5 @@ void main() {
     final mid = MapToken(id: 'm', name: 'M', x: 4, y: 5);
     m.tokens.add(mid);
     expect(coverBetween(m, a, t), Cover.full);
-    expect(creatureInTheWay(m, a, t), isTrue);
   });
 }

@@ -6,8 +6,7 @@ void main() {
       "Strength checks and Strength saving throws. - When you make a melee weapon Attack using Strength, "
       "you gain a +2 bonus to the damage roll.";
 
-  test('Fúria: ação bônus, vantagem em FOR e +2 de dano', () {
-    expect(featureCost({}, rage, paizo: false), 'bonus');
+  test('Fúria: vantagem em FOR e +2 de dano', () {
     final fx = featureEffects({}, rage)!;
     final modes = (fx['rollMode'] as List).cast<Map>();
     expect(modes.map((m) => (m['to'] as List).first), containsAll(['checks', 'saves']));
@@ -16,14 +15,14 @@ void main() {
   });
 
   test('reação e habilidade passiva', () {
-    expect(featureCost({}, 'You can use your reaction to halve the damage.', paizo: false), 'reaction');
-    expect(featureCost({}, 'Your speed increases by 10 feet.', paizo: false), isNull);
+    expect(featureCost({}, 'You can use your reaction to halve the damage.'), 'reaction');
+    expect(featureCost({}, 'Your speed increases by 10 feet.'), isNull);
     expect(featureEffects({}, 'Your speed increases by 10 feet.'), isNull);
   });
 
   test('bônus na CA e campo forçado no JSON', () {
     final fx = featureEffects({}, 'You gain a +1 bonus to AC while wearing armor.')!;
     expect((fx['modifiers'] as List).first['to'], ['ac']);
-    expect(featureCost({'cost': 2}, '', paizo: true), 2);
+    expect(featureCost({'cost': 2}, ''), 2);
   });
 }

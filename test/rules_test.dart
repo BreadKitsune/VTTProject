@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hub_augusto_vtt/games/game_system.dart';
@@ -7,10 +6,9 @@ import 'package:hub_augusto_vtt/rules/character.dart';
 import 'package:hub_augusto_vtt/rules/formula.dart';
 import 'package:hub_augusto_vtt/rules/rules_engine.dart';
 import 'game_data.dart';
-import 'package:hub_augusto_vtt/games/translations.dart';
 
 GameSystem loadSystem(String id) => GameSystem.fromJson(
-      gameJson('$id', 'system.json') as Map<String, dynamic>,
+      gameJson(id, 'system.json'),
       source: GameSource.bundled,
       origin: id,
     );
@@ -31,166 +29,6 @@ void main() {
       expect(() => Formula.eval('2 +', {}), throwsA(isA<FormulaException>()));
       expect(() => Formula.eval('x + 1', {}), throwsA(isA<FormulaException>()));
       expect(() => Formula.eval('pow(2)', {}), throwsA(isA<FormulaException>()));
-    });
-  });
-
-  group('D&D 5e', () {
-    final sys = loadSystem('dnd5e');
-    final e = RulesEngine(sys);
-
-    Character fighter() {
-      final c = e.createCharacter(name: 'Tora', classId: 'fighter', ancestryId: 'dwarf');
-      c.scores.addAll({'str': 16, 'dex': 14, 'con': 14, 'wis': 12});
-      c.hp = e.maxHp(c);
-      return c;
-    }
-
-    test('modificadores, PV, CA e deslocamento', () {
-      final c = fighter();
-      expect(e.modifier(c, 'str'), 3);
-      expect(e.modifier(c, 'wis'), 1);
-      expect(e.maxHp(c), 12); // d10 + CON 2
-      final d = e.derived(c);
-      expect(d['ac'], 12); // 10 + DES 2
-      expect(d['speed'], 7.5); // anão
-      expect(d['initiative'], 2);
-    });
-
-    test('salvaguardas da classe e perícias com especialização', () {
-      final c = fighter();
-      expect(e.save(c, byId(e.saves, 'str')).total, 5); // 3 + prof 2
-      expect(e.save(c, byId(e.saves, 'dex')).total, 2);
-      c.skillRanks['athletics'] = 2;
-      expect(e.skill(c, byId(sys.skills, 'athletics')).total, 7); // 3 + 2×2
-      c.skillRanks['perception'] = 1;
-      expect(e.derived(c)['passive_perception'], 13);
-    });
-
-    test('envenenado dá desvantagem em perícias, não em salvaguardas', () {
-      final c = fighter();
-      e.addCondition(c, 'poisoned');
-      final athletics = e.skill(c, byId(sys.skills, 'athletics'));
-      expect(athletics.mode, RollMode.disadvantage);
-      expect(athletics.rollExpression('1d20'), '2d20kl1+3');
-      expect(e.save(c, byId(e.saves, 'str')).mode, RollMode.normal);
-    });
-
-    test('Reverberação acumula −1 por acúmulo em FOR/DES/CON, até 5', () {
-      final c = fighter();
-      e.addCondition(c, 'reverberation', value: 3);
-      expect(e.save(c, byId(e.saves, 'str')).total, 2); // 5 − 3
-      expect(e.save(c, byId(e.saves, 'wis')).total, 1); // não afetada
-      e.addCondition(c, 'reverberation', value: 9);
-      expect(c.condition('reverberation')!.value, 5);
-    });
-
-    test('Exaustão por nível e paralisia com falha automática', () {
-      final c = fighter();
-      e.setConditionValue(c, 'exhaustion', 1);
-      expect(e.skill(c, byId(sys.skills, 'athletics')).mode, RollMode.disadvantage);
-      expect(e.save(c, byId(e.saves, 'con')).mode, RollMode.normal);
-      e.setConditionValue(c, 'exhaustion', 3);
-      expect(e.save(c, byId(e.saves, 'con')).mode, RollMode.disadvantage);
-      e.addCondition(c, 'paralyzed');
-      expect(e.save(c, byId(e.saves, 'dex')).autoFail, 'paralyzed');
-      expect(e.save(c, byId(e.saves, 'wis')).autoFail, isNull);
-    });
-
-    test('Molhado apaga Queimando', () {
-      final c = fighter();
-      e.addCondition(c, 'burning');
-      e.addCondition(c, 'wet');
-      expect(c.condition('burning'), isNull);
-    });
-
-    test('level up por XP sobe PV e é bloqueado em combate', () {
-      final c = fighter();
-      c.xp = 300;
-      expect(e.levelUpAvailable(c), isTrue);
-      expect(() => e.levelUp(c, TableMode.combat), throwsStateError);
-      expect(() => e.levelUp(c, TableMode.turns), throwsStateError);
-      final r = e.levelUp(c, TableMode.exploration);
-      expect(r.newLevel, 2);
-      expect(r.hpGained, 8); // média d10 (6) + CON 2
-      expect(c.hp, 20);
-      expect(e.levelUpAvailable(c), isFalse);
-      c.xp = 2700;
-      e.levelUp(c, TableMode.exploration);
-      final r4 = (c..xp = 6500, e.levelUp(c, TableMode.exploration)).$2;
-      expect(r4.newLevel, 4);
-      expect(r4.features, isNotEmpty); // aumento de atributo
-    });
-
-    test('level up por marco', () {
-      final c = fighter();
-      c.pendingMilestones = 1;
-      expect(e.levelUpAvailable(c), isTrue);
-      e.levelUp(c, TableMode.exploration);
-      expect(c.level, 2);
-      expect(c.pendingMilestones, 0);
-    });
-
-    test('armaduras: leve, média (DES máx. 2), pesada e escudo', () {
-      final c = fighter()..scores['dex'] = 18; // DES +4
-      expect(e.derived(c)['ac'], 14); // sem armadura: 10 + 4
-      c.armorId = 'studded_leather';
-      expect(e.derived(c)['ac'], 16); // 12 + 4
-      c.armorId = 'half_plate';
-      expect(e.derived(c)['ac'], 17); // 15 + 2 (máx.)
-      c.armorId = 'plate';
-      c.scores['str'] = 15;
-      expect(e.derived(c)['ac'], 18); // pesada ignora DES
-      c.shield = true;
-      expect(e.derived(c)['ac'], 20);
-    });
-
-    test('pesada sem FOR reduz deslocamento; furtividade com desvantagem', () {
-      final c = fighter()..ancestryId = 'human';
-      c.armorId = 'plate';
-      c.scores['str'] = 13;
-      expect(e.lacksStrengthFor(c), isTrue);
-      expect(e.derived(c)['speed'], 6); // 9 − 3
-      final stealth = e.skill(c, byId(sys.skills, 'stealth'));
-      expect(stealth.mode, RollMode.disadvantage);
-      expect(e.skill(c, byId(sys.skills, 'acrobatics')).mode, RollMode.normal);
-    });
-
-    test('armadura sem proficiência dá desvantagem em FOR/DES', () {
-      final c = e.createCharacter(name: 'Mago', classId: 'wizard');
-      c.armorId = 'chain_shirt';
-      expect(e.save(c, byId(e.saves, 'dex')).mode, RollMode.disadvantage);
-      expect(e.save(c, byId(e.saves, 'int')).mode, RollMode.normal);
-      c.armorId = null;
-      expect(e.save(c, byId(e.saves, 'dex')).mode, RollMode.normal);
-    });
-
-    test('Defesa sem Armadura de bárbaro e monge', () {
-      final b = e.createCharacter(name: 'B', classId: 'barbarian');
-      b.scores.addAll({'dex': 14, 'con': 16});
-      expect(e.derived(b)['ac'], 15); // 10 + 2 + 3
-      b.shield = true;
-      expect(e.derived(b)['ac'], 17); // bárbaro pode usar escudo
-      b.armorId = 'hide';
-      expect(e.derived(b)['ac'], 16); // 12 + 2 + escudo; Defesa sem Armadura não vale
-      final m = e.createCharacter(name: 'M', classId: 'monk');
-      m.scores.addAll({'dex': 16, 'wis': 14});
-      expect(e.derived(m)['ac'], 15); // 10 + 3 + 2
-      m.shield = true;
-      expect(e.derived(m)['ac'], 15); // monge com escudo perde a defesa: 10 + 3 + 2 (escudo)
-    });
-
-    test('compra de pontos estilo BG3', () {
-      expect(e.pointBuyCost({'str': 15, 'dex': 15, 'con': 15, 'int': 8, 'wis': 8, 'cha': 8}), 27);
-      expect(e.pointBuyCost({'str': 14, 'dex': 14, 'con': 13, 'int': 12, 'wis': 10, 'cha': 8}), 25);
-      expect(e.pointBuyCost({'str': 16, 'dex': 8, 'con': 8, 'int': 8, 'wis': 8, 'cha': 8}), isNull);
-      expect(e.generationMethods, containsAll(['pointBuy', 'random', 'standardArray', 'manual']));
-      expect(e.standardArray, [15, 14, 13, 12, 10, 8]);
-    });
-
-    test('proficiência sobe no nível 5', () {
-      final c = fighter()..level = 5;
-      expect(e.profBonus(c), 3);
-      expect(e.save(c, byId(e.saves, 'str')).total, 6);
     });
   });
 
@@ -293,38 +131,6 @@ void main() {
     expect(e.derived(c)['speed'], 6);
   });
 
-  test('5e: ataques com arma +1, acuidade, proficiência e efeitos ao acertar', () {
-    final e = RulesEngine(loadSystem('dnd5e'));
-    final c = e.createCharacter(name: 'G', classId: 'fighter');
-    c.scores.addAll({'str': 16, 'dex': 18});
-    c.inventory.addAll([
-      {'id': 'ls', 'name': 'Espada +1', 'kind': 'weapon', 'baseId': 'longsword', 'enhancement': 1,
-        'extraDamage': [{'dice': '1d6', 'type': 'fire'}],
-        'onHit': [{'condition': 'burning', 'value': 1}]},
-      {'id': 'rp', 'name': 'Rapieira', 'kind': 'weapon', 'baseId': 'rapier'},
-      {'id': 'pl', 'name': 'Placas +2', 'kind': 'armor', 'baseId': 'plate', 'enhancement': 2},
-    ]);
-    e.equip(c, 'mainHand', 'ls');
-    expect(e.equippedWeapons(c).single['id'], 'ls');
-    final a = e.attack(c, c.item('ls')!);
-    expect(a.line.total, 6); // FOR 3 + prof 2 + 1
-    // Versátil com a outra mão livre: dano de duas mãos (1d10).
-    expect(a.damage, '1d10+4+1d6');
-    expect(a.onHit.single['condition'], 'burning');
-    // Com outra arma na mão secundária, volta ao dano de uma mão.
-    e.equip(c, 'offHand', 'rp');
-    expect(e.attack(c, c.item('ls')!).damage, '1d8+4+1d6');
-    e.equip(c, 'offHand', null);
-    expect(e.attack(c, c.item('rp')!).line.total, 6); // DES 4 + prof 2 (acuidade)
-    final wiz = e.createCharacter(name: 'W', classId: 'wizard');
-    wiz.inventory.add({'id': 'ls', 'kind': 'weapon', 'baseId': 'longsword'});
-    expect(e.attack(wiz, wiz.item('ls')!).line.total, 0); // sem proficiência
-    // Armadura mágica do inventário no espaço de armadura.
-    c.scores['str'] = 15;
-    e.equip(c, 'armor', 'pl');
-    expect(e.derived(c)['ac'], 20); // 18 + 2
-  });
-
   test('PF2e: runas, ataques múltiplos e ágil', () {
     final e = RulesEngine(loadSystem('pf2e'));
     final c = e.createCharacter(name: 'V', classId: 'fighter');
@@ -341,32 +147,6 @@ void main() {
     expect(e.attack(c, c.item('ls')!, strike: 1).line.total, 5);
     expect(e.attack(c, c.item('dg')!, strike: 2).line.total, 1); // 4 + 5 − 8 (ágil)
     expect(e.attack(c, c.item('bow')!).damage, '1d8'); // arco sem FOR no dano
-  });
-
-  test('5e: multiclasse, PV por classe, habilidades e espaços de magia', () {
-    final e = RulesEngine(loadSystem('dnd5e'));
-    final c = e.createCharacter(name: 'MC', classId: 'fighter');
-    c.scores['con'] = 14;
-    expect(e.maxHp(c), 12);
-    c.xp = 300;
-    e.levelUp(c, TableMode.exploration, classId: 'wizard'); // guerreiro 1 / mago 1
-    expect(c.level, 2);
-    expect(e.classEntries(c).map((x) => '${x['classId']}${x['level']}'), ['fighter1', 'wizard1']);
-    expect(e.maxHp(c), 12 + 4 + 2); // d10 cheio + média d6 (4) + CON
-    expect(e.featuresFor(c, e.classEntries(c).first).map((f) => originalText(f['name'])), contains('Second Wind'));
-    expect(e.spellSlots(c), [2]); // mago 1: dois espaços de 1º
-    expect(e.spellDc(c), isNotNull);
-    expect(e.useSlot(c, 1), 1);
-    expect(e.useSlot(c, 1), 1);
-    expect(e.useSlot(c, 1), isNull);
-    e.rest(c, long: true);
-    expect(c.slotsUsed, isEmpty);
-    expect(e.spellsAvailable(c).every((s) => (s['classes'] as List).contains('wizard')), isTrue);
-
-    final pal = e.createCharacter(name: 'P', classId: 'paladin')..level = 5;
-    expect(e.spellSlots(pal), [4, 2]); // meio-conjurador: como conjurador completo de nível 3
-    final wl = e.createCharacter(name: 'B', classId: 'warlock')..level = 5;
-    expect(e.pactSlots(wl), (2, 3));
   });
 
   test('PF2e: espaços por círculo e magias por tradição', () {
@@ -420,12 +200,12 @@ void main() {
   });
 
   test('Character salva e carrega', () {
-    final e = RulesEngine(loadSystem('dnd5e'));
+    final e = RulesEngine(loadSystem('pf2e'));
     final c = e.createCharacter(name: 'X', classId: 'wizard');
-    e.addCondition(c, 'reverberation', value: 2);
+    e.addCondition(c, 'frightened', value: 2);
     final back = Character.fromJson(jsonDecode(jsonEncode(c.toJson())) as Map<String, dynamic>);
-    expect(back.condition('reverberation')!.value, 2);
-    expect(back.saveRanks['int'], 1);
+    expect(back.condition('frightened')!.value, 2);
+    expect(back.saveRanks, c.saveRanks);
     expect(back.hp, c.hp);
   });
 }

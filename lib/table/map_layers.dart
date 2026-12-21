@@ -22,7 +22,12 @@ import '../rules/shared_stash.dart' show ItemContainer;
 // - `light`: luz emitida (lava 10, ácido 5); a textura fica sempre clara;
 // - `opacity`: líquidos transparentes (água rasa);
 // - `natural`: paredes de relevo com borda ondulada (rocha, terra, areia);
-//   sem a tag, a borda é reta (aço, concreto).
+//   sem a tag, a borda é reta (aço, concreto);
+// - `hidden`: zona/muro invisível para os jogadores (o mestre vê tracejado),
+//   para marcar regras por cima de um mapa importado;
+// - `blocks`: zona intransitável (ninguém entra, como o Vazio);
+// - `plain`: desenho simples, sem textura, que os jogadores veem (porta do
+//   mapa de imagem). Vale no mapa de imagem junto dos `hidden`.
 // Para adicionar um tile: ponha o PNG na pasta da camada e uma linha aqui.
 
 enum TileLayer { floor, wall, door, liquid, relief }
@@ -39,6 +44,9 @@ class TileDef {
       this.light = 0,
       this.opacity = 1,
       this.natural = false,
+      this.hidden = false,
+      this.blocks = false,
+      this.plain = false,
       this.flow = 1});
 
   /// `camada/nome` (também é o caminho da textura).
@@ -55,6 +63,12 @@ class TileDef {
   final int light;
   final double opacity;
   final bool natural;
+  final bool hidden;
+  final bool blocks;
+  final bool plain;
+
+  /// Pode ser usado no mapa de imagem (zonas, muros invisíveis, porta simples).
+  bool get forImage => hidden || plain;
 
   /// Velocidade da correnteza/ondulação dos líquidos (lava é lenta).
   final double flow;
@@ -62,6 +76,20 @@ class TileDef {
   TileLayer get layer => TileLayer.values.byName(id.split('/').first);
   String get asset => 'assets/tiles/$id.png';
   String name(bool pt) => pt ? this.pt : en;
+}
+
+/// Camada de desenho do mapa (como num app de desenho): cada uma guarda seu
+/// chão; a borracha só apaga dentro da camada ativa, e as de cima cobrem as
+/// de baixo. Camada escondida não aparece nem vale para as regras.
+class DrawLayer {
+  DrawLayer({required this.id, required this.name, this.visible = true});
+  final String id;
+  String name;
+  bool visible;
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, if (!visible) 'hidden': true};
+  static DrawLayer? fromJson(Object? j) =>
+      j is Map && j['id'] != null ? DrawLayer(id: '${j['id']}', name: '${j['name'] ?? ''}', visible: j['hidden'] != true) : null;
 }
 
 /// Tile "Vazio": buraco para o espaço, sem textura.
@@ -103,6 +131,10 @@ const tileCatalog = <TileDef>[
   TileDef('floor/snow', 'Neve fofa', 'Soft snow', 0xFFDCE4F0, gen: {'tundra'}),
   // Vazio: o chão some e aparece o espaço (estrelas em parallax). Intransitável.
   TileDef(spaceTile, 'Vazio (espaço)', 'Void (space)', 0xFF070814),
+  // Zonas invisíveis (regras por cima de mapas importados).
+  TileDef('floor/zone_difficult', 'Zona: terreno difícil', 'Zone: difficult terrain', 0xFFD9A441, difficult: true, hidden: true),
+  TileDef('floor/zone_blocked', 'Zona: intransitável', 'Zone: impassable', 0xFFE5533D, blocks: true, hidden: true),
+  TileDef('floor/zone_clear', 'Zona: terreno normal', 'Zone: normal terrain', 0xFF6FA86A, hidden: true),
   // ---------- Líquidos (sempre acima do chão, animados)
   TileDef('liquid/shallow_water', 'Água rasa', 'Shallow river water', 0xFF4F9AA8, difficult: true, opacity: 0.62),
   TileDef('liquid/deep_water', 'Água funda', 'Deep water', 0xFF1F5E7A, difficult: true),
@@ -131,7 +163,11 @@ const tileCatalog = <TileDef>[
   TileDef('wall/worn_iron', 'Ferro desgastado', 'Worn iron wall', 0xFF59595C, gen: {'laboratorio'}),
   TileDef('wall/glass_panel', 'Painel de vidro', 'Glass panel wall', 0xFF8FC2D8,
       gen: {'laboratorio', 'cidade'}, roles: {'window'}, seeThrough: true),
+  // Muros invisíveis: bloqueiam como um muro, sem aparecer para os jogadores.
+  TileDef('wall/invisible', 'Muro invisível', 'Invisible wall', 0xFFB04ACF, hidden: true),
+  TileDef('wall/invisible_glass', 'Vidro invisível', 'Invisible glass', 0xFF4FC3F7, hidden: true, seeThrough: true),
   // ---------- Portas
+  TileDef('door/plain', 'Porta simples (mapa de imagem)', 'Plain door (image map)', 0xFF8B5A2B, plain: true),
   TileDef('door/wooden', 'Porta de madeira', 'Wooden door', 0xFF7A5230, gen: {'cidade', 'masmorra'}),
   TileDef('door/elven', 'Porta élfica', 'Ornate elven door', 0xFF8A6A3E, gen: {'cidade'}),
   TileDef('door/iron_bunker', 'Porta de bunker', 'Iron bunker door', 0xFF5A5C5E, gen: {'laboratorio', 'masmorra'}),
@@ -264,7 +300,10 @@ List<Offset> smoothPolyline(List<Offset> pts, {int passes = 2}) {
 }
 
 class FloorShape {
-  FloorShape({required this.id, required this.tile, required this.kind, required this.pts, this.r = 0, this.soft = false});
+  FloorShape({required this.id, required this.tile, required this.kind, required this.pts, this.r = 0, this.soft = false, this.layer = ''});
+
+  /// Camada de desenho do mapa ('' = a de baixo, "Base").
+  String layer;
 
   final String id;
   final String tile;
@@ -282,7 +321,7 @@ class FloorShape {
   bool get isStroke => kind == 'stroke' || kind == 'river';
 
   Map<String, dynamic> toJson() =>
-      {'id': id, 'tile': tile, 'kind': kind, 'pts': _flat(pts), if (r > 0) 'r': _r1(r), if (soft) 'soft': true};
+      {'id': id, 'tile': tile, 'kind': kind, 'pts': _flat(pts), if (r > 0) 'r': _r1(r), if (soft) 'soft': true, if (layer.isNotEmpty) 'ly': layer};
   factory FloorShape.fromJson(Map<String, dynamic> j) => FloorShape(
         id: '${j['id']}',
         tile: '${j['tile'] ?? ''}',
@@ -290,6 +329,7 @@ class FloorShape {
         pts: _unflat(j['pts']),
         r: (j['r'] as num?)?.toDouble() ?? 0,
         soft: j['soft'] == true,
+        layer: '${j['ly'] ?? ''}',
       );
 
   Rect get bounds {
@@ -479,6 +519,9 @@ class DoorObj {
   bool openable;
   bool locked;
   bool open;
+
+  /// Porta simples do mapa de imagem (muro marrom; aberta, pontilhado branco).
+  bool get plain => tileDef(tile)?.plain ?? false;
 
   /// Lado para onde abre: 1 = à esquerda de a→b, -1 = à direita.
   int side;

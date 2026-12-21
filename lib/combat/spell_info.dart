@@ -19,7 +19,7 @@ class SpellInfo {
     return null;
   }
 
-  /// Salvaguarda "básica" (Paizo) ou metade no sucesso (5e).
+  /// Salvaguarda "básica" (metade no sucesso).
   bool get halfOnSave {
     final s = data['save'];
     return s is Map && (s['basic'] == true || s['half'] == true);

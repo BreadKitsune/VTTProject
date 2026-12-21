@@ -1,0 +1,95 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:hub_augusto_vtt/core/settings.dart';
+import 'package:hub_augusto_vtt/table/table_map.dart';
+import 'package:hub_augusto_vtt/ui/table/draw_hotbar.dart';
+import 'package:hub_augusto_vtt/ui/table/map_draw.dart';
+import 'package:hub_augusto_vtt/ui/table/table_controller.dart';
+import 'package:hub_augusto_vtt/ui/theme.dart';
+
+/// Hotbar de desenho: camadas e ferramentas por ícones, zonas invisíveis e
+/// sair do desenho, em tela de computador e de celular.
+void main() {
+  for (final size in const [Size(1600, 900), Size(390, 800)]) {
+    testWidgets('hotbar de desenho troca camada, ferramenta e zona (${size.width.toInt()} px)', (tester) async {
+      SharedPreferences.setMockInitialValues({'language': 'pt', 'dice3d': false});
+      final settings = await AppSettings.load();
+      final ctl = TableController({
+        'maps': [TableMap(id: 'm1', name: 'Mapa').toJson()],
+      }, onSaved: () {})
+        ..setLayer(EditLayer.floor);
+      final draw = MapDrawSession(ctl);
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(AppSettingsScope(
+        settings: settings,
+        child: MaterialApp(
+          theme: buildHubTheme(),
+          home: Scaffold(body: Align(alignment: Alignment.bottomCenter, child: DrawHotbar(ctl: ctl, draw: draw))),
+        ),
+      ));
+      expect(tester.takeException(), isNull);
+      expect(ctl.tool, TableTool.draw);
+
+      // Camada Muros: as ferramentas mudam para as de muro.
+      await tester.ensureVisible(find.byKey(const ValueKey('dh-layer-wall')));
+      await tester.tap(find.byKey(const ValueKey('dh-layer-wall')));
+      await tester.pumpAndSettle();
+      expect(ctl.layer, EditLayer.wall);
+      expect(find.byKey(const ValueKey('dh-tool-curve')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const ValueKey('dh-tool-poly')));
+      await tester.tap(find.byKey(const ValueKey('dh-tool-poly')));
+      await tester.pump();
+      expect(ctl.shapeTool, 'poly');
+
+      // Zonas: vidro invisível vira o muro atual.
+      await tester.ensureVisible(find.byKey(const ValueKey('dh-zones')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('dh-zones')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Vidro invisível').last);
+      await tester.pumpAndSettle();
+      expect(ctl.wallTile, 'wall/invisible_glass');
+
+      // Sair do desenho.
+      await tester.ensureVisible(find.byKey(const ValueKey('dh-close')));
+      await tester.tap(find.byKey(const ValueKey('dh-close')));
+      await tester.pump();
+      expect(ctl.tool, TableTool.move);
+      expect(tester.takeException(), isNull);
+
+      // Cada tópico abre seu painel sem estourar a tela.
+      for (final id in const ['layers', 'map', 'options', 'generate', 'terrain', 'ambient']) {
+        await tester.ensureVisible(find.byKey(ValueKey('dh-topic-$id')));
+        await tester.tap(find.byKey(ValueKey('dh-topic-$id')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(ValueKey('dh-panel-$id')), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: id);
+      }
+      await tester.tap(find.byKey(const ValueKey('dh-topic-ambient')));
+      await tester.pumpAndSettle();
+
+      // Mapa de imagem: sem chão/líquidos/rampas normais; a textura vira zona.
+      ctl.map.background = MapBackground(path: 'x.png', imgW: 100, imgH: 100);
+      ctl.setLayer(EditLayer.liquid);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('dh-layer-liquid')), findsNothing);
+      expect(ctl.layer, EditLayer.floor);
+      expect(ctl.floorTile, 'floor/zone_difficult');
+      expect(find.byKey(const ValueKey('dh-topic-generate')), findsNothing);
+      // Tópico "Mapa" abre o painel por cima da hotbar.
+      await tester.ensureVisible(find.byKey(const ValueKey('dh-topic-map')));
+      await tester.tap(find.byKey(const ValueKey('dh-topic-map')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('map-mode')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  test('mapa novo começa vazio (blank)', () {
+    final ctl = TableController({'maps': <Map<String, dynamic>>[]}, onSaved: () {});
+    expect(ctl.map.floors, isEmpty);
+  });
+}

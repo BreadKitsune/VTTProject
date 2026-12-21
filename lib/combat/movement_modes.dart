@@ -7,9 +7,8 @@ import '../table/table_map.dart';
 ///
 /// Cada modo tem o próprio limite por turno, e trocar de modo é uma ação
 /// livre (botão "Movimentação" da hotbar): o que resta do modo atual fica
-/// guardado e o novo modo usa o que sobrou dele neste turno. Na 5e cada modo
-/// começa o turno com o deslocamento inteiro; no PF2e/SF2e o movimento vem do
-/// Caminhar, que dá o deslocamento do modo atual.
+/// guardado e o novo modo usa o que sobrou dele neste turno. O movimento vem
+/// da ação de Caminhar, que dá o deslocamento do modo atual.
 ///
 /// No mapa: voar passa por cima do relevo, de abismos e do que é
 /// intransitável em terra e não paga terreno difícil; escalar e cavar
@@ -186,18 +185,18 @@ Map<String, int> creatureMoveSquares(Map<String, dynamic> cr, int walkSquares) {
 /// Chave do que resta de um modo que não é o atual ('moveLeft' é o atual).
 String movePoolKey(String mode) => 'moveLeft:$mode';
 
-/// Movimento que resta no modo [mode] neste turno. Modo nunca usado: na 5e
-/// o deslocamento inteiro dele ([full]); no PF2e/SF2e, 0 (vem do Caminhar).
-int moveLeftIn(Map used, {required String mode, required String current, required int full, required bool paizo}) {
-  final v = mode == current ? used['moveLeft'] : (used[movePoolKey(mode)] ?? (paizo ? 0 : full));
+/// Movimento que resta no modo [mode] neste turno. Modo nunca usado: 0 (o
+/// movimento vem do Caminhar).
+int moveLeftIn(Map used, {required String mode, required String current}) {
+  final v = mode == current ? used['moveLeft'] : (used[movePoolKey(mode)] ?? 0);
   return v is num ? v.toInt() : 0;
 }
 
 /// Troca o modo (ação livre): guarda o que resta de [from] e carrega o que
 /// resta de [to]. Assim trocar de modo nunca devolve movimento já andado.
-void switchMovePool(Map used, {required String from, required String to, required int toFull, required bool paizo}) {
+void switchMovePool(Map used, {required String from, required String to}) {
   if (from == to) return;
-  final left = moveLeftIn(used, mode: to, current: from, full: toFull, paizo: paizo);
+  final left = moveLeftIn(used, mode: to, current: from);
   used[movePoolKey(from)] = (used['moveLeft'] as num?)?.toInt() ?? 0;
   used.remove(movePoolKey(to));
   used['moveLeft'] = left;

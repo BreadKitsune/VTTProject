@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
 
@@ -24,9 +25,29 @@ class TileTextures extends ChangeNotifier {
   ui.Image? image(String id) {
     final img = _images[id];
     if (img != null) return img;
-    if (id == spaceTile) return null;
+    if (id == spaceTile || (tileDef(id)?.forImage ?? false)) return null;
     if (_loading.add(id)) _load(id);
     return null;
+  }
+
+  final Map<String, ui.Image> _files = {};
+
+  /// Imagem de um arquivo do disco (fundo de mapa importado), em cache.
+  ui.Image? file(String path) {
+    final img = _files[path];
+    if (img != null) return img;
+    if (_loading.add('file:$path')) _loadFile(path);
+    return null;
+  }
+
+  Future<void> _loadFile(String path) async {
+    try {
+      final codec = await ui.instantiateImageCodec(await File(path).readAsBytes());
+      _files[path] = (await codec.getNextFrame()).image;
+      notifyListeners();
+    } catch (_) {
+      // Arquivo sumiu ou não é imagem: o mapa fica sem fundo.
+    }
   }
 
   Future<void> _load(String id) async {
@@ -92,6 +113,29 @@ class TileSwatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final def = tileDef(id);
+    if (def != null && def.plain) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          width: size,
+          height: size,
+          color: const Color(0xFF14111A),
+          alignment: Alignment.center,
+          child: Container(width: size * 0.8, height: size * 0.22, color: Color(def.color)),
+        ),
+      );
+    }
+    if (def != null && def.hidden) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          width: size,
+          height: size,
+          color: Color(def.color).withValues(alpha: 0.35),
+          child: Icon(Icons.visibility_off_outlined, size: size * 0.55, color: Color(def.color)),
+        ),
+      );
+    }
     if (id == spaceTile) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(6),

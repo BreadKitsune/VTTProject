@@ -17,7 +17,7 @@ const layerTools = {
   EditLayer.floor: ['brush', 'line', 'rect', 'circle', 'poly', 'erase'],
   EditLayer.liquid: ['brush', 'river', 'rect', 'circle', 'poly', 'erase'],
   // "Relevo" agora é só das rampas; o nível vem junto com o chão.
-  EditLayer.relief: ['ramp', 'erase'],
+  EditLayer.relief: ['brush', 'rect', 'circle', 'poly', 'ramp', 'erase'],
   EditLayer.wall: ['line', 'rect', 'circle', 'poly', 'curve', 'erase'],
   EditLayer.object: ['door', 'chest', 'select', 'erase'],
 };
@@ -58,7 +58,8 @@ class TableController extends ChangeNotifier {
   String liquidTile = 'liquid/shallow_water';
   String reliefTile = 'relief/rock';
 
-  /// Relevo pintado agora (-3 a +3; -4 = abismo).
+  /// Relevo pintado agora ([TableMap.minLevel] a [TableMap.maxLevel];
+  /// [TableMap.abyssLevel] = abismo; [TableMap.bridgeBrush] = ponte).
   int? reliefLevel = 0; // null = manter o relevo ao pintar o chão
 
   /// Trapaças do mestre: mover tokens para qualquer lugar sem gastar
@@ -69,6 +70,19 @@ class TableController extends ChangeNotifier {
   /// Modo de edição (editor de mapas aberto): o mestre não mexe nos tokens
   /// e o tempo da mesa fica parado.
   bool editMode = false;
+
+  /// Mestre: quando mexeu pelo anel do token em PV, condições, bônus ou
+  /// movimento de cada ficha. A cópia que o jogador manda logo depois ainda
+  /// não tem a mudança e não pode desfazê-la (ver [dmOwns]).
+  final Map<String, DateTime> dmTouched = {};
+
+  void touchByDm(String characterId) => dmTouched[characterId] = DateTime.now();
+
+  /// A mudança do mestre nesta ficha ainda pode estar a caminho do jogador.
+  bool dmOwns(String characterId) {
+    final t = dmTouched[characterId];
+    return t != null && DateTime.now().difference(t) < const Duration(seconds: 4);
+  }
 
   /// Régua de distância ligada pelo botão da barra lateral (ou Alt segurado).
   bool ruler = false;
@@ -112,6 +126,9 @@ class TableController extends ChangeNotifier {
     m.floors
       ..clear()
       ..addAll(old.floors);
+    m.drawLayers
+      ..clear()
+      ..addAll(old.drawLayers);
     m.walls
       ..clear()
       ..addAll(old.walls);
@@ -134,6 +151,9 @@ class TableController extends ChangeNotifier {
       ..clear()
       ..addAll(old.liquids);
     m.elev = old.elev;
+    m.reliefShapes
+      ..clear()
+      ..addAll(old.reliefShapes);
     m.cliffTiles
       ..clear()
       ..addAll(old.cliffTiles);
@@ -187,6 +207,9 @@ class TableController extends ChangeNotifier {
   /// Em turnos/combate, [mover] saiu do alcance corpo a corpo de
   /// [reactors] sem se desengajar (gatilho do ataque de oportunidade).
   void Function(MapToken mover, List<MapToken> reactors)? onLeaveReach;
+
+  /// Mestre moveu um token pela trapaça e ele caiu [levels] níveis (4+).
+  void Function(MapToken token, int levels)? onFall;
 
   /// O combate começou com estes tokens (dispara as passivas de início).
   void Function(List<MapToken> fighters)? onCombatStart;
@@ -260,13 +283,25 @@ class TableController extends ChangeNotifier {
 
   /// Mapa novo: começa pequeno (8×8) para entrar rápido; o mestre aumenta
   /// em "Configurar mapa" se quiser.
-  TableMap blankMap(String name, {String fill = 'floor/green_grass', int width = 8, int height = 8}) {
+  TableMap blankMap(String name, {String fill = '', int width = 8, int height = 8}) {
     final m = TableMap(id: TableMap.newId(), name: name, width: width, height: height);
-    // Começa sempre com chão de grama (camada de chão, sem tiles antigos).
-    m.floors.add(FloorShape(
-        id: TableMap.newId(), tile: fill, kind: 'rect', pts: [Offset.zero, Offset(m.pixelSize.width, m.pixelSize.height)]));
+    // Começa "vazio" (blank); com [fill], o chão todo dessa textura.
+    if (fill.isNotEmpty) {
+      m.floors.add(FloorShape(
+          id: TableMap.newId(), tile: fill, kind: 'rect', pts: [Offset.zero, Offset(m.pixelSize.width, m.pixelSize.height)]));
+    }
     return m;
   }
+
+  /// Camada de desenho ativa ('' = Base): o chão novo vai para ela.
+  String drawLayer = '';
+
+  /// Jogador vai abrir/fechar uma porta com [token]: false cancela (sem
+  /// ação sobrando no turno). A tela da campanha gasta a ação.
+  bool Function(MapToken token)? onDoorAction;
+
+  /// Fecha o editor de mapas (a hotbar de desenho pede; a tela da campanha decide).
+  VoidCallback? onExitEditor;
 
   /// Grava os mapas no estado da campanha e avisa quem estiver ouvindo.
   void save() {

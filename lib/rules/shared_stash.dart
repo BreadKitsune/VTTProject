@@ -272,6 +272,10 @@ Map<String, dynamic> addStack(List<Map<String, dynamic>> list, Map<String, dynam
   return piece;
 }
 
+/// O mestre trancou o baú do viajante (`stash['locked']`): os jogadores
+/// continuam guardando itens e moedas, mas só o mestre tira.
+bool isStashLocked(Map<String, dynamic> stash) => stash['locked'] == true;
+
 Map<String, dynamic> stashOf(Map<String, dynamic> campaign) {
   final s = campaign['stash'];
   if (s is Map<String, dynamic>) {
@@ -380,6 +384,8 @@ StashResult applyStashOp(StashContext ctx, Map<String, dynamic> op) {
   if (from.isChar ? src == null : srcBox == null) return StashResult.fail('stash.err.source');
   if (src != null && !controls(by, src)) return StashResult.fail('stash.err.control');
   if (!ctx.reaches(by, from)) return StashResult.fail('chest.err.reach');
+  // Baú do viajante trancado pelo mestre: jogadores guardam, mas não retiram.
+  if (from.isStash && by != 'DM' && isStashLocked(stash)) return StashResult.fail('stash.err.locked');
   for (final (to, _) in moves) {
     if (!to.isChar) {
       if (ctx.box(to) == null) return StashResult.fail('stash.err.target');

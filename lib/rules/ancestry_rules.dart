@@ -615,7 +615,7 @@ extension AncestryRules on RulesEngine {
     ];
     if (ids.isEmpty && strikes.isEmpty) return null;
     if (ids.isEmpty) {
-      return [?weaponBases.where((w) => w['category'] == 'unarmed').firstOrNull, ...strikes];
+      return [?fistBase, ...strikes];
     }
     return [
       for (final id in ids.toSet()) ?naturalAttackBase(id),

@@ -1,19 +1,20 @@
 import 'dart:async';
 import 'dart:math';
+
 import 'package:flutter/services.dart';
+
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/image_store.dart';
 import '../../core/l10n.dart';
-import '../../rules/ancestry_rules.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
 import '../widgets/hub_widgets.dart';
 import '../widgets/rule_term.dart';
-import 'action_bar.dart';
+import 'attribute_menu.dart';
 import 'class_tab.dart';
 import 'inventory_grid.dart';
 import 'spells_tab.dart';
@@ -80,14 +81,14 @@ class CharacterSheet extends StatelessWidget {
       _Notes(sheet: this),
       const SizedBox(height: 12),
       if (isDm)
-      Align(
-        alignment: Alignment.centerRight,
-        child: TextButton.icon(
-          onPressed: onDelete,
-          icon: const Icon(Icons.delete_outline, color: HubColors.ember),
-          label: Text(s.t('sheet.delete'), style: const TextStyle(color: HubColors.ember)),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: onDelete,
+            icon: const Icon(Icons.delete_outline, color: HubColors.ember),
+            label: Text(s.t('sheet.delete'), style: const TextStyle(color: HubColors.ember)),
+          ),
         ),
-      ),
     ];
 
     // Duas colunas quando o espaço da janela/painel permite.
@@ -96,8 +97,12 @@ class CharacterSheet extends StatelessWidget {
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: ListView(padding: const EdgeInsets.all(16), children: left)),
-                Expanded(child: ListView(padding: const EdgeInsets.all(16), children: right)),
+                Expanded(
+                  child: ListView(padding: const EdgeInsets.all(16), children: left),
+                ),
+                Expanded(
+                  child: ListView(padding: const EdgeInsets.all(16), children: right),
+                ),
               ],
             )
           : ListView(padding: const EdgeInsets.all(16), children: [...left, ...right]),
@@ -105,34 +110,34 @@ class CharacterSheet extends StatelessWidget {
 
     return Card(
       child: DefaultTabController(
-        length: 5,
-        child: Column(children: [
-          TabBar(tabs: [
-            Tab(text: s.t('sheet.tab.general')),
-            Tab(text: s.t('sheet.tab.class')),
-            Tab(text: s.t('sheet.tab.spells')),
-            Tab(text: s.t('side.inventory')),
-            Tab(text: s.t('rp.tab')),
-          ]),
-          Expanded(
-            child: TabBarView(
-              physics: const NeverScrollableScrollPhysics(),
-              children: [
-                general,
-                ClassFeaturesTab(sheet: this),
-                SpellsTab(sheet: this),
-                InventoryGrid(
-                  key: ValueKey('inv-${character.id}'),
-                  engine: engine,
-                  character: character,
-                  onChanged: onChanged,
-                  isDm: isDm,
-                ),
-                _RoleplayTab(key: ValueKey('rp-${character.id}'), sheet: this),
+        length: 6,
+        child: Column(
+          children: [
+            TabBar(
+              tabs: [
+                Tab(text: s.t('sheet.tab.general')),
+                Tab(text: s.t('sheet.tab.class')),
+                Tab(text: s.t('sheet.tab.abilities')),
+                Tab(text: s.t('sheet.tab.spells')),
+                Tab(text: s.t('side.inventory')),
+                Tab(text: s.t('rp.tab')),
               ],
             ),
-          ),
-        ]),
+            Expanded(
+              child: TabBarView(
+                physics: const NeverScrollableScrollPhysics(),
+                children: [
+                  general,
+                  ClassFeaturesTab(sheet: this),
+                  AbilitiesTab(sheet: this),
+                  SpellsTab(sheet: this),
+                  InventoryGrid(key: ValueKey('inv-${character.id}'), engine: engine, character: character, onChanged: onChanged, isDm: isDm),
+                  _RoleplayTab(key: ValueKey('rp-${character.id}'), sheet: this),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -166,8 +171,7 @@ class CharacterSheet extends StatelessWidget {
     if (line.mode == RollMode.advantage) parts.add(s.t('roll.advantage'));
     if (line.mode == RollMode.disadvantage) parts.add(s.t('roll.disadvantage'));
     if (line.autoFail != null) {
-      parts.add(s.t('sheet.autoFail',
-          {'cond': s.pick(engine.conditionDef(line.autoFail!)?['name'])}));
+      parts.add(s.t('sheet.autoFail', {'cond': s.pick(engine.conditionDef(line.autoFail!)?['name'])}));
     }
     return parts.join('  ·  ');
   }
@@ -176,6 +180,18 @@ class CharacterSheet extends StatelessWidget {
 String signed(num v) {
   final n = v is double && v == v.roundToDouble() ? v.toInt() : v;
   return n >= 0 ? '+$n' : '−${-n}';
+}
+
+/// Classes com o nível em cada uma, ex.: "Guerreiro 1, Mago 1, Clérigo 2".
+String classesLabel(AppStrings s, RulesEngine e, Character c) =>
+    [for (final x in e.classEntries(c)) '${s.pick(e.classById(x['classId'])?['name'] ?? x['classId'])} ${x['level']}'].join(', ');
+
+/// Ancestralidade com a herança, ex.: "Anão (Anão das Rochas)".
+String ancestryLabel(AppStrings s, RulesEngine e, Character c) {
+  final anc = e.ancestries.where((a) => a['id'] == c.ancestryId).firstOrNull;
+  if (anc == null) return '';
+  final her = ((anc['heritages'] as List?) ?? const []).whereType<Map>().where((h) => h['id'] == c.heritageId).firstOrNull;
+  return her == null ? s.pick(anc['name']) : '${s.pick(anc['name'])} (${s.pick(her['name'])})';
 }
 
 Future<int?> askNumber(BuildContext context, String title, {int initial = 0}) {
@@ -193,10 +209,7 @@ Future<int?> askNumber(BuildContext context, String title, {int initial = 0}) {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('common.cancel'))),
-        FilledButton(
-          onPressed: () => Navigator.pop(ctx, int.tryParse(controller.text)),
-          child: Text(ctx.tr('common.confirm')),
-        ),
+        FilledButton(onPressed: () => Navigator.pop(ctx, int.tryParse(controller.text)), child: Text(ctx.tr('common.confirm'))),
       ],
     ),
   );
@@ -218,23 +231,18 @@ class _Header extends StatelessWidget {
     final available = e.levelUpAvailable(c);
     final blocked = e.levelUpBlocked(sheet.mode);
 
-    Widget dropdown(String label, String? value, List<Map<String, dynamic>> items,
-            ValueChanged<String?> onChanged) =>
-        SizedBox(
-          width: 200,
-          child: DropdownButtonFormField<String?>(
-            key: ValueKey('$label-${c.id}-$value'),
-            initialValue: value,
-            isExpanded: true,
-            decoration: InputDecoration(labelText: label, isDense: true),
-            items: [
-              const DropdownMenuItem(value: null, child: Text('—')),
-              for (final i in items)
-                DropdownMenuItem(value: i['id'] as String, child: Text(s.pick(i['name']))),
-            ],
-            onChanged: onChanged,
-          ),
-        );
+    // Classe, ancestralidade e nível não mudam depois da criação (nem pelo
+    // mestre): para trocar, cria-se outro personagem.
+    Widget fixed(String label, String value) => Tooltip(
+      message: s.t('sheet.fixedHint'),
+      child: SizedBox(
+        width: 220,
+        child: InputDecorator(
+          decoration: InputDecoration(labelText: label, isDense: true, suffixIcon: const Icon(Icons.lock_outline, size: 16)),
+          child: Text(value.isEmpty ? '—' : value, maxLines: 2, overflow: TextOverflow.ellipsis),
+        ),
+      ),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -246,8 +254,7 @@ class _Header extends StatelessWidget {
             Expanded(
               child: Text(
                 c.name,
-                style: const TextStyle(
-                    fontFamily: headingFont, fontSize: 28, fontWeight: FontWeight.w700),
+                style: const TextStyle(fontFamily: headingFont, fontSize: 28, fontWeight: FontWeight.w700),
               ),
             ),
             IconButton(
@@ -265,88 +272,81 @@ class _Header extends StatelessWidget {
             const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: HubColors.goldDeep,
-                borderRadius: BorderRadius.circular(20),
+              decoration: BoxDecoration(color: HubColors.goldDeep, borderRadius: BorderRadius.circular(20)),
+              child: Text(
+                s.t('sheet.level', {'n': '${c.level}'}),
+                style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800),
               ),
-              child: Text(s.t('sheet.level', {'n': '${c.level}'}),
-                  style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800)),
             ),
           ],
         ),
         const SizedBox(height: 10),
-        Wrap(spacing: 12, runSpacing: 12, children: [
-          if (e.classes.isNotEmpty)
-            dropdown(s.t('sheet.class'), c.classId, e.classes, (v) {
-              _changeKeepingHp(() => c.classId = v);
-            }),
-          if (e.ancestries.isNotEmpty)
-            dropdown(s.t('sheet.ancestry'), c.ancestryId, e.ancestries, (v) {
-              _changeKeepingHp(() {
-                c.ancestryId = v;
-                // Desfaz as concessões únicas da ancestralidade anterior.
-                e.syncGrants(c, itemName: (b) => s.pick(b['name']));
-              });
-            }),
-          SizedBox(
-            width: 160,
-            child: TextFormField(
-              key: ValueKey('${c.id}-owner'),
-              initialValue: c.owner,
-              decoration: InputDecoration(labelText: s.t('sheet.owner'), isDense: true),
-              onChanged: (v) {
-                c.owner = v.trim().isEmpty ? 'DM' : v.trim();
-                sheet.onChanged();
-              },
-            ),
-          ),
-        ]),
-        const SizedBox(height: 12),
-        if (next != null)
-          Row(children: [
-            Text('XP ${c.xp} / $next', style: const TextStyle(color: HubColors.textMuted)),
-            const SizedBox(width: 10),
-            Expanded(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: LinearProgressIndicator(
-                  minHeight: 8,
-                  value: next <= start ? 1 : ((c.xp - start) / (next - start)).clamp(0.0, 1.0),
-                ),
-              ),
-            ),
-          ]),
-        // Só o mestre dá XP e marcos; o jogador sobe de nível quando liberado.
-        if (sheet.isDm)
-        Wrap(alignment: WrapAlignment.end, children: [
-          if (next != null)
-            TextButton(
-              onPressed: () async {
-                final xp = await askNumber(context, s.t('sheet.xpAmount'));
-                if (xp != null && xp != 0) {
-                  c.xp = (c.xp + xp).clamp(0, 99999999);
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            if (e.classes.isNotEmpty) fixed(s.t('sheet.class'), classesLabel(s, e, c)),
+            if (e.ancestries.isNotEmpty) fixed(s.t('sheet.ancestry'), ancestryLabel(s, e, c)),
+            SizedBox(
+              width: 160,
+              child: TextFormField(
+                key: ValueKey('${c.id}-owner'),
+                initialValue: c.owner,
+                decoration: InputDecoration(labelText: s.t('sheet.owner'), isDense: true),
+                onChanged: (v) {
+                  c.owner = v.trim().isEmpty ? 'DM' : v.trim();
                   sheet.onChanged();
-                  if (e.levelUpAvailable(c)) sheet.onLevelUp();
-                }
-              },
-              child: Text(s.t('sheet.addXp')),
-            ),
-          if (e.progressionModes.contains('milestone') && c.level < e.maxLevel)
-            Tooltip(
-              message: s.t('sheet.milestoneHint'),
-              child: TextButton.icon(
-                icon: const Icon(Icons.flag, size: 18),
-                label: Text(c.pendingMilestones > 0
-                    ? '${s.t('sheet.milestone')} (${c.pendingMilestones})'
-                    : s.t('sheet.milestone')),
-                onPressed: () {
-                  c.pendingMilestones++;
-                  sheet.onChanged();
-                  sheet.onLevelUp();
                 },
               ),
             ),
-        ]),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (next != null)
+          Row(
+            children: [
+              Text('XP ${c.xp} / $next', style: const TextStyle(color: HubColors.textMuted)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(minHeight: 8, value: next <= start ? 1 : ((c.xp - start) / (next - start)).clamp(0.0, 1.0)),
+                ),
+              ),
+            ],
+          ),
+        // Só o mestre dá XP e marcos; o jogador sobe de nível quando liberado.
+        if (sheet.isDm)
+          Wrap(
+            alignment: WrapAlignment.end,
+            children: [
+              if (next != null)
+                TextButton(
+                  onPressed: () async {
+                    final xp = await askNumber(context, s.t('sheet.xpAmount'));
+                    if (xp != null && xp != 0) {
+                      c.xp = (c.xp + xp).clamp(0, 99999999);
+                      sheet.onChanged();
+                      if (e.levelUpAvailable(c)) sheet.onLevelUp();
+                    }
+                  },
+                  child: Text(s.t('sheet.addXp')),
+                ),
+              if (e.progressionModes.contains('milestone') && c.level < e.maxLevel)
+                Tooltip(
+                  message: s.t('sheet.milestoneHint'),
+                  child: TextButton.icon(
+                    icon: const Icon(Icons.flag, size: 18),
+                    label: Text(c.pendingMilestones > 0 ? '${s.t('sheet.milestone')} (${c.pendingMilestones})' : s.t('sheet.milestone')),
+                    onPressed: () {
+                      c.pendingMilestones++;
+                      sheet.onChanged();
+                      sheet.onLevelUp();
+                    },
+                  ),
+                ),
+            ],
+          ),
         if (available)
           Padding(
             padding: const EdgeInsets.only(top: 6),
@@ -362,16 +362,6 @@ class _Header extends StatelessWidget {
       ],
     );
   }
-
-  /// Muda classe/ancestralidade mantendo o dano sofrido.
-  void _changeKeepingHp(VoidCallback change) {
-    final e = sheet.engine;
-    final c = sheet.character;
-    final lost = e.maxHp(c) - c.hp;
-    change();
-    c.hp = (e.maxHp(c) - lost).clamp(0, e.maxHp(c));
-    sheet.onChanged();
-  }
 }
 
 Future<String?> _askText(BuildContext context, String title, String initial) {
@@ -380,17 +370,10 @@ Future<String?> _askText(BuildContext context, String title, String initial) {
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text(title),
-      content: TextField(
-        controller: controller,
-        autofocus: true,
-        maxLength: 40,
-        onSubmitted: (v) => Navigator.pop(ctx, v),
-      ),
+      content: TextField(controller: controller, autofocus: true, maxLength: 40, onSubmitted: (v) => Navigator.pop(ctx, v)),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('common.cancel'))),
-        FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text),
-            child: Text(ctx.tr('common.confirm'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, controller.text), child: Text(ctx.tr('common.confirm'))),
       ],
     ),
   );
@@ -430,54 +413,66 @@ class _HpCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            Icon(Icons.favorite, color: color),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(s.t('sheet.hp'),
+          Row(
+            children: [
+              Icon(Icons.favorite, color: color),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  s.t('sheet.hp'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: HubColors.textMuted)),
-            ),
-            if (c.tempHp > 0)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Text('+${c.tempHp} ${s.t('sheet.temp')}',
-                    style: const TextStyle(color: HubColors.gold, fontWeight: FontWeight.w700)),
+                  style: const TextStyle(color: HubColors.textMuted),
+                ),
               ),
-            Text('${c.hp}',
-                style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: color)),
-            Text(' / $maxHp', style: const TextStyle(fontSize: 18)),
-          ]),
+              if (c.tempHp > 0)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Text(
+                    '+${c.tempHp} ${s.t('sheet.temp')}',
+                    style: const TextStyle(color: HubColors.gold, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              Text(
+                '${c.hp}',
+                style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: color),
+              ),
+              Text(' / $maxHp', style: const TextStyle(fontSize: 18)),
+            ],
+          ),
           const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
             child: LinearProgressIndicator(value: ratio, minHeight: 8, color: color),
           ),
           const SizedBox(height: 10),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            OutlinedButton.icon(
-              icon: const Icon(Icons.remove_circle_outline, color: HubColors.ember),
-              label: Text(s.t('sheet.damage')),
-              onPressed: () => apply('sheet.damage', (v) => e.damage(c, v)),
-            ),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.add_circle_outline, color: Color(0xFF4CAF50)),
-              label: Text(s.t('sheet.heal')),
-              onPressed: () => apply('sheet.heal', (v) => e.heal(c, v)),
-            ),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.shield_outlined),
-              label: Text(s.t('sheet.setTemp')),
-              onPressed: () async {
-                final v = await askNumber(context, s.t('sheet.setTemp'), initial: c.tempHp);
-                if (v != null && v >= 0) {
-                  c.tempHp = v;
-                  sheet.onChanged();
-                }
-              },
-            ),
-          ]),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                icon: const Icon(Icons.remove_circle_outline, color: HubColors.ember),
+                label: Text(s.t('sheet.damage')),
+                onPressed: () => apply('sheet.damage', (v) => e.damage(c, v)),
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.add_circle_outline, color: Color(0xFF4CAF50)),
+                label: Text(s.t('sheet.heal')),
+                onPressed: () => apply('sheet.heal', (v) => e.heal(c, v)),
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.shield_outlined),
+                label: Text(s.t('sheet.setTemp')),
+                onPressed: () async {
+                  final v = await askNumber(context, s.t('sheet.setTemp'), initial: c.tempHp);
+                  if (v != null && v >= 0) {
+                    c.tempHp = v;
+                    sheet.onChanged();
+                  }
+                },
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -486,8 +481,7 @@ class _HpCard extends StatelessWidget {
 
 // ---------------------------------------------------------------- Caído e morte
 
-/// 5e: testes contra a morte (3 sucessos / 3 falhas).
-/// PF2e/SF2e: Morrendo (morre em 4 − Condenado), Ferido e Condenado.
+/// Morrendo (morre em 4 − Condenado), Ferido e Condenado.
 class _DeathCard extends StatelessWidget {
   const _DeathCard({required this.sheet});
   final CharacterSheet sheet;
@@ -506,52 +500,44 @@ class _DeathCard extends StatelessWidget {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('$label: $roll · ${s.t(result)}')));
     }
 
-    Widget pips(int filled, Color on, ValueChanged<int> set) => Row(mainAxisSize: MainAxisSize.min, children: [
-          for (var i = 1; i <= 3; i++)
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-              icon: Icon(i <= filled ? Icons.circle : Icons.circle_outlined, color: on, size: 20),
-              onPressed: () => set(i == filled ? i - 1 : i),
-            ),
-        ]);
-
     Widget counter(String label, String id, int max) {
       final v = e.conditionValue(c, id);
-      return Row(children: [
-        Expanded(child: Text(label)),
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          icon: const Icon(Icons.remove),
-          onPressed: v <= 0
-              ? null
-              : () {
-                  e.setConditionValue(c, id, v - 1);
-                  sheet.onChanged();
-                },
-        ),
-        SizedBox(
-          width: 44,
-          child: Text(id == 'dying' ? '$v/$max' : '$v',
-              textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-        ),
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          icon: const Icon(Icons.add),
-          onPressed: v >= max
-              ? null
-              : () {
-                  e.setConditionValue(c, id, v + 1);
-                  sheet.onChanged();
-                },
-        ),
-      ]);
+      return Row(
+        children: [
+          Expanded(child: Text(label)),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.remove),
+            onPressed: v <= 0
+                ? null
+                : () {
+                    e.setConditionValue(c, id, v - 1);
+                    sheet.onChanged();
+                  },
+          ),
+          SizedBox(
+            width: 44,
+            child: Text(
+              id == 'dying' ? '$v/$max' : '$v',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.add),
+            onPressed: v >= max
+                ? null
+                : () {
+                    e.setConditionValue(c, id, v + 1);
+                    sheet.onChanged();
+                  },
+          ),
+        ],
+      );
     }
 
-    final status = dead
-        ? s.t('death.isDead')
-        : (e.isStable(c) ? s.t('death.isStable') : (down ? s.t('death.isDown') : s.t('death.isUp')));
+    final status = dead ? s.t('death.isDead') : (down ? s.t('death.isDown') : s.t('death.isUp'));
 
     return Container(
       margin: const EdgeInsets.only(top: 12),
@@ -561,67 +547,44 @@ class _DeathCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: color),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(dead ? Icons.dangerous : Icons.heart_broken, color: dead ? Colors.grey : HubColors.ember),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(e.usesDying ? s.t('death.titleDying') : s.t('death.titleSaves'),
-                style: const TextStyle(color: HubColors.textMuted)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(dead ? Icons.dangerous : Icons.heart_broken, color: dead ? Colors.grey : HubColors.ember),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(s.t('death.titleDying'), style: const TextStyle(color: HubColors.textMuted)),
+              ),
+              Text(
+                status,
+                style: TextStyle(fontWeight: FontWeight.w800, color: dead ? Colors.grey : (down ? HubColors.ember : null)),
+              ),
+            ],
           ),
-          Text(status,
-              style: TextStyle(fontWeight: FontWeight.w800, color: dead ? Colors.grey : (down ? HubColors.ember : null))),
-        ]),
-        const SizedBox(height: 6),
-        if (e.usesDeathSaves) ...[
-          Row(children: [
-            Expanded(child: Text(s.t('death.successes'))),
-            pips(c.deathSuccesses, const Color(0xFF4CAF50), (v) {
-              c.deathSuccesses = v;
-              sheet.onChanged();
-            }),
-          ]),
-          Row(children: [
-            Expanded(child: Text(s.t('death.failures'))),
-            pips(c.deathFailures, HubColors.ember, (v) {
-              c.deathFailures = v;
-              sheet.onChanged();
-            }),
-          ]),
-          if (down && !dead && !e.isStable(c))
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton.tonalIcon(
-                icon: const Icon(Icons.casino_outlined),
-                label: Text(s.t('death.roll')),
-                onPressed: () {
-                  final roll = Random().nextInt(20) + 1;
-                  final result = e.deathSave(c, roll);
-                  sheet.onChanged();
-                  log(s.t('death.roll'), roll, result);
-                },
+          const SizedBox(height: 6),
+          ...[
+            counter(s.t('death.dying'), 'dying', e.dyingLimit(c)),
+            counter(s.t('death.wounded'), 'wounded', 3),
+            counter(s.t('death.doomed'), 'doomed', 3),
+            if (e.conditionValue(c, 'dying') > 0 && !dead)
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.tonalIcon(
+                  icon: const Icon(Icons.casino_outlined),
+                  label: Text(s.t('death.recovery', {'dc': '${e.recoveryDc(c)}'})),
+                  onPressed: () {
+                    final roll = Random().nextInt(20) + 1;
+                    final result = e.recoveryCheck(c, roll);
+                    sheet.onChanged();
+                    log(s.t('death.recoveryShort'), roll, result);
+                  },
+                ),
               ),
-            ),
-        ] else ...[
-          counter(s.t('death.dying'), 'dying', e.dyingLimit(c)),
-          counter(s.t('death.wounded'), 'wounded', 3),
-          counter(s.t('death.doomed'), 'doomed', 3),
-          if (e.conditionValue(c, 'dying') > 0 && !dead)
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton.tonalIcon(
-                icon: const Icon(Icons.casino_outlined),
-                label: Text(s.t('death.recovery', {'dc': '${e.recoveryDc(c)}'})),
-                onPressed: () {
-                  final roll = Random().nextInt(20) + 1;
-                  final result = e.recoveryCheck(c, roll);
-                  sheet.onChanged();
-                  log(s.t('death.recoveryShort'), roll, result);
-                },
-              ),
-            ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
@@ -642,75 +605,71 @@ class _Attributes extends StatelessWidget {
       runSpacing: 10,
       children: [
         for (final a in e.system.attributes)
-          Builder(builder: (context) {
-            final id = a['id'] as String;
-            final line = e.attributeCheck(c, id);
-            final score = c.scores[id] ?? e.scoreDefault;
-            void change(int d) {
-              c.scores[id] = (score + d).clamp(e.scoreMin, e.scoreMax);
-              final lost = e.maxHp(c) - c.hp;
-              c.hp = (e.maxHp(c) - lost).clamp(0, e.maxHp(c));
-              sheet.onChanged();
-            }
+          Builder(
+            builder: (context) {
+              final id = a['id'] as String;
+              final line = e.attributeCheck(c, id);
+              final score = c.scores[id] ?? e.scoreDefault;
+              void change(int d) {
+                c.scores[id] = (score + d).clamp(e.scoreMin, e.scoreMax);
+                final lost = e.maxHp(c) - c.hp;
+                c.hp = (e.maxHp(c) - lost).clamp(0, e.maxHp(c));
+                sheet.onChanged();
+              }
 
-            // Atributo-chave da classe (Paizo): brilho e estrela.
-            final isKey = id == (c.keyAttribute ?? e.keyAttributes(c.classId).firstOrNull) &&
-                e.keyAttributes(c.classId).isNotEmpty;
-            return Container(
-              width: 104,
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(
-                color: HubColors.panelLight.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: line.affectedByCondition
-                      ? HubColors.ember
-                      : (isKey ? HubColors.gold : HubColors.gold.withValues(alpha: 0.3)),
-                  width: isKey ? 2 : 1,
-                ),
-                boxShadow: isKey ? [BoxShadow(color: HubColors.gold.withValues(alpha: 0.5), blurRadius: 14)] : null,
-              ),
-              child: Column(children: [
-                RuleTooltip(
-                  title: s.pick(a['name']),
-                  explanation: s.pick(a['description']),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    if (isKey) const Icon(Icons.star, size: 13, color: HubColors.gold),
-                    Text(s.pick(a['abbr']),
-                        style: const TextStyle(letterSpacing: 2, color: HubColors.gold, fontWeight: FontWeight.w700)),
-                  ]),
-                ),
-                Tooltip(
-                  message: '${s.t('sheet.clickToRoll')}\n${sheet.breakdown(s, line)}',
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () => showAttributeMenu(
-                      context,
-                      engine: e,
-                      character: c,
-                      attributeId: id,
-                      onRoll: sheet.onRoll,
-                      onChanged: sheet.onChanged,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Text(signed(line.total),
-                          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
-                    ),
+              // Atributo-chave da classe (Paizo): brilho e estrela.
+              final isKey = id == (c.keyAttribute ?? e.keyAttributes(c.classId).firstOrNull) && e.keyAttributes(c.classId).isNotEmpty;
+              return Container(
+                width: 104,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: HubColors.panelLight.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: line.affectedByCondition ? HubColors.ember : (isKey ? HubColors.gold : HubColors.gold.withValues(alpha: 0.3)),
+                    width: isKey ? 2 : 1,
                   ),
+                  boxShadow: isKey ? [BoxShadow(color: HubColors.gold.withValues(alpha: 0.5), blurRadius: 14)] : null,
                 ),
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  _TinyButton(icon: Icons.remove, onTap: () => change(-1)),
-                  if (!e.scoresAreModifiers)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Text('$score', style: const TextStyle(color: HubColors.textMuted)),
+                child: Column(
+                  children: [
+                    RuleTooltip(
+                      title: s.pick(a['name']),
+                      explanation: s.pick(a['description']),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (isKey) const Icon(Icons.star, size: 13, color: HubColors.gold),
+                          Text(
+                            s.pick(a['abbr']),
+                            style: const TextStyle(letterSpacing: 2, color: HubColors.gold, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
                     ),
-                  _TinyButton(icon: Icons.add, onTap: () => change(1)),
-                ]),
-              ]),
-            );
-          }),
+                    Tooltip(
+                      message: '${s.t('sheet.clickToRoll')}\n${sheet.breakdown(s, line)}',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => showAttributeMenu(context, engine: e, character: c, attributeId: id, onRoll: sheet.onRoll, onChanged: sheet.onChanged),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          child: Text(signed(line.total), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        _TinyButton(icon: Icons.remove, onTap: () => change(-1)),
+                        _TinyButton(icon: Icons.add, onTap: () => change(1)),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
       ],
     );
   }
@@ -723,13 +682,13 @@ class _TinyButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: Icon(icon, size: 16, color: HubColors.textMuted),
-        ),
-      );
+    borderRadius: BorderRadius.circular(12),
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.all(4),
+      child: Icon(icon, size: 16, color: HubColors.textMuted),
+    ),
+  );
 }
 
 // ---------------------------------------------------------------- Derivados
@@ -749,58 +708,51 @@ class _Derived extends StatelessWidget {
       runSpacing: 10,
       children: [
         for (final d in e.derivedDefs.where((d) => d['id'] != 'hp_max'))
-          Builder(builder: (context) {
-            final line = e.derivedLine(c, d, values);
-            final rollable = d['rollable'] == true;
-            final unit = d['unit'] as String?;
-            final v = line.total;
-            final text = d['signed'] == true || rollable
-                ? signed(v)
-                : unit != null
-                    ? '${_fmt(values[d['id']] ?? 0)} $unit'
-                    : '$v';
-            final tile = Container(
-              width: 150,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: HubColors.panelLight.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: line.affectedByCondition
-                      ? HubColors.ember
-                      : HubColors.gold.withValues(alpha: 0.25),
+          Builder(
+            builder: (context) {
+              final line = e.derivedLine(c, d, values);
+              final rollable = d['rollable'] == true;
+              final unit = d['unit'] as String?;
+              final v = line.total;
+              final text = d['signed'] == true || rollable
+                  ? signed(v)
+                  : unit != null
+                  ? '${_fmt(values[d['id']] ?? 0)} $unit'
+                  : '$v';
+              final tile = Container(
+                width: 150,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: HubColors.panelLight.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: line.affectedByCondition ? HubColors.ember : HubColors.gold.withValues(alpha: 0.25)),
                 ),
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(s.pick(d['name']),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
-                Row(children: [
-                  Text(text, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                  if (rollable) ...[
-                    const Spacer(),
-                    const Icon(Icons.casino, size: 18, color: HubColors.gold),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s.pick(d['name']),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: HubColors.textMuted),
+                    ),
+                    Row(
+                      children: [
+                        Text(text, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                        if (rollable) ...[const Spacer(), const Icon(Icons.casino, size: 18, color: HubColors.gold)],
+                      ],
+                    ),
                   ],
-                ]),
-              ]),
-            );
-            final explanation = [
-              s.pick(d['description']),
-              if (line.affectedByCondition) sheet.breakdown(s, line),
-            ].where((t) => t.isNotEmpty).join('\n');
-            return RuleTooltip(
-              title: s.pick(d['name']),
-              explanation: explanation,
-              child: rollable
-                  ? InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => sheet.onRoll(s.pick(d['name']), line),
-                      child: tile,
-                    )
-                  : tile,
-            );
-          }),
+                ),
+              );
+              final explanation = [s.pick(d['description']), if (line.affectedByCondition) sheet.breakdown(s, line)].where((t) => t.isNotEmpty).join('\n');
+              return RuleTooltip(
+                title: s.pick(d['name']),
+                explanation: explanation,
+                child: rollable ? InkWell(borderRadius: BorderRadius.circular(12), onTap: () => sheet.onRoll(s.pick(d['name']), line), child: tile) : tile,
+              );
+            },
+          ),
       ],
     );
   }
@@ -828,74 +780,69 @@ class _RankedList extends StatelessWidget {
     return Column(
       children: [
         for (final d in sorted)
-          Builder(builder: (context) {
-            final id = d['id'] as String;
-            final line = isSave ? e.save(c, d) : e.skill(c, d);
-            final map = isSave ? c.saveRanks : c.skillRanks;
-            final rank = map[id] ?? 0;
-            final hot = line.affectedByCondition;
-            return InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () => sheet.onRoll(s.pick(d['name']), line),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
-                child: Row(children: [
-                  // Seletor de grau: clique alterna, menu escolhe direto.
-                  PopupMenuButton<int>(
-                    tooltip: ranks.isEmpty ? '' : s.pick(ranks[rank.clamp(0, ranks.length - 1)].name),
-                    initialValue: rank,
-                    onSelected: (v) {
-                      map[id] = v;
-                      sheet.onChanged();
-                    },
-                    itemBuilder: (_) => [
-                      for (var i = 0; i < ranks.length; i++)
-                        PopupMenuItem(value: i, child: Text(s.pick(ranks[i].name))),
-                    ],
-                    child: _RankPips(rank: rank, max: ranks.length - 1),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: RuleTooltip(
-                      title: s.pick(d['name']),
-                      explanation: s.pick(d['description']),
-                      child: Text(s.pick(d['name']),
-                          style: TextStyle(color: hot ? HubColors.ember : HubColors.text)),
-                    ),
-                  ),
-                  Text(sheet.attrAbbr(s, d['attribute'] as String?),
-                      style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
-                  const SizedBox(width: 10),
-                  Tooltip(
-                    message: sheet.breakdown(s, line),
-                    child: SizedBox(
-                      width: 52,
-                      child: Text(
-                        line.autoFail != null ? '✕' : signed(line.total),
-                        textAlign: TextAlign.end,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
-                          color: hot ? HubColors.ember : HubColors.text,
+          Builder(
+            builder: (context) {
+              final id = d['id'] as String;
+              final line = isSave ? e.save(c, d) : e.skill(c, d);
+              final map = isSave ? c.saveRanks : c.skillRanks;
+              final rank = map[id] ?? 0;
+              final hot = line.affectedByCondition;
+              return InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => sheet.onRoll(s.pick(d['name']), line),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+                  child: Row(
+                    children: [
+                      // Seletor de grau: clique alterna, menu escolhe direto.
+                      PopupMenuButton<int>(
+                        tooltip: ranks.isEmpty ? '' : s.pick(ranks[rank.clamp(0, ranks.length - 1)].name),
+                        initialValue: rank,
+                        onSelected: (v) {
+                          map[id] = v;
+                          sheet.onChanged();
+                        },
+                        itemBuilder: (_) => [for (var i = 0; i < ranks.length; i++) PopupMenuItem(value: i, child: Text(s.pick(ranks[i].name)))],
+                        child: _RankPips(rank: rank, max: ranks.length - 1),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: RuleTooltip(
+                          title: s.pick(d['name']),
+                          explanation: s.pick(d['description']),
+                          child: Text(s.pick(d['name']), style: TextStyle(color: hot ? HubColors.ember : HubColors.text)),
                         ),
                       ),
-                    ),
-                  ),
-                  if (line.mode != RollMode.normal)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4),
-                      child: Icon(
-                        line.mode == RollMode.advantage ? Icons.arrow_upward : Icons.arrow_downward,
-                        size: 14,
-                        color: line.mode == RollMode.advantage ? HubColors.gold : HubColors.ember,
+                      Text(sheet.attrAbbr(s, d['attribute'] as String?), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+                      const SizedBox(width: 10),
+                      Tooltip(
+                        message: sheet.breakdown(s, line),
+                        child: SizedBox(
+                          width: 52,
+                          child: Text(
+                            line.autoFail != null ? '✕' : signed(line.total),
+                            textAlign: TextAlign.end,
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: hot ? HubColors.ember : HubColors.text),
+                          ),
+                        ),
                       ),
-                    )
-                  else
-                    const SizedBox(width: 18),
-                ]),
-              ),
-            );
-          }),
+                      if (line.mode != RollMode.normal)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 4),
+                          child: Icon(
+                            line.mode == RollMode.advantage ? Icons.arrow_upward : Icons.arrow_downward,
+                            size: 14,
+                            color: line.mode == RollMode.advantage ? HubColors.gold : HubColors.ember,
+                          ),
+                        )
+                      else
+                        const SizedBox(width: 18),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
       ],
     );
   }
@@ -908,21 +855,21 @@ class _RankPips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 1; i <= (max < 1 ? 1 : max); i++)
-            Container(
-              width: 9,
-              height: 9,
-              margin: const EdgeInsets.only(right: 3),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: i <= rank ? HubColors.gold : Colors.transparent,
-                border: Border.all(color: HubColors.gold.withValues(alpha: 0.6)),
-              ),
-            ),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (var i = 1; i <= (max < 1 ? 1 : max); i++)
+        Container(
+          width: 9,
+          height: 9,
+          margin: const EdgeInsets.only(right: 3),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: i <= rank ? HubColors.gold : Colors.transparent,
+            border: Border.all(color: HubColors.gold.withValues(alpha: 0.6)),
+          ),
+        ),
+    ],
+  );
 }
 
 // ---------------------------------------------------------------- Condições
@@ -936,86 +883,91 @@ class _Conditions extends StatelessWidget {
     final s = context.strings;
     final e = sheet.engine;
     final c = sheet.character;
-    final available =
-        e.system.conditions.where((d) => c.condition(d['id'] as String) == null).toList();
+    final available = e.system.conditions.where((d) => c.condition(d['id'] as String) == null).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (c.conditions.isEmpty)
-          Text(s.t('sheet.noConditions'), style: const TextStyle(color: HubColors.textMuted)),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final active in c.conditions)
-            Builder(builder: (context) {
-              final def = e.conditionDef(active.id);
-              if (def == null) return const SizedBox.shrink();
-              final valued = e.isValued(def);
-              return RuleTooltip(
-                title: s.pick(def['name']),
-                explanation: s.pick(def['description']),
-                child: InputChip(
-                  avatar: def['source'] == 'bg3'
-                      ? const Icon(Icons.star, size: 16, color: HubColors.ember)
-                      : null,
-                  label: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(s.pick(def['name'])),
-                    if (valued) ...[
-                      const SizedBox(width: 6),
-                      _TinyButton(
-                          icon: Icons.remove,
-                          onTap: () {
-                            e.setConditionValue(c, active.id, active.value - 1);
-                            sheet.onChanged();
-                          }),
-                      Text('${active.value}',
-                          style: const TextStyle(fontWeight: FontWeight.w800)),
-                      _TinyButton(
-                          icon: Icons.add,
-                          onTap: () {
-                            e.setConditionValue(c, active.id, active.value + 1);
-                            sheet.onChanged();
-                          }),
-                    ],
-                  ]),
-                  onDeleted: () {
-                    e.setConditionValue(c, active.id, 0);
-                    sheet.onChanged();
-                  },
-                ),
-              );
-            }),
-          PopupMenuButton<String>(
-            tooltip: s.t('sheet.addCondition'),
-            onSelected: (id) {
-              e.addCondition(c, id);
-              sheet.onChanged();
-            },
-            itemBuilder: (_) => [
-              for (final d in available)
-                PopupMenuItem(
-                  value: d['id'] as String,
-                  child: Row(children: [
-                    if (d['source'] == 'bg3')
-                      const Padding(
-                        padding: EdgeInsets.only(right: 6),
-                        child: Icon(Icons.star, size: 14, color: HubColors.ember),
+        if (c.conditions.isEmpty) Text(s.t('sheet.noConditions'), style: const TextStyle(color: HubColors.textMuted)),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final active in c.conditions)
+              Builder(
+                builder: (context) {
+                  final def = e.conditionDef(active.id);
+                  if (def == null) return const SizedBox.shrink();
+                  final valued = e.isValued(def);
+                  return RuleTooltip(
+                    title: s.pick(def['name']),
+                    explanation: s.pick(def['description']),
+                    child: InputChip(
+                      avatar: def['source'] == 'bg3' ? const Icon(Icons.star, size: 16, color: HubColors.ember) : null,
+                      label: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(s.pick(def['name'])),
+                          if (valued) ...[
+                            const SizedBox(width: 6),
+                            _TinyButton(
+                              icon: Icons.remove,
+                              onTap: () {
+                                e.setConditionValue(c, active.id, active.value - 1);
+                                sheet.onChanged();
+                              },
+                            ),
+                            Text('${active.value}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                            _TinyButton(
+                              icon: Icons.add,
+                              onTap: () {
+                                e.setConditionValue(c, active.id, active.value + 1);
+                                sheet.onChanged();
+                              },
+                            ),
+                          ],
+                        ],
                       ),
-                    Text(s.pick(d['name'])),
-                  ]),
-                ),
-            ],
-            child: Chip(
-              avatar: const Icon(Icons.add, size: 18),
-              label: Text(s.t('sheet.addCondition')),
+                      onDeleted: () {
+                        e.setConditionValue(c, active.id, 0);
+                        sheet.onChanged();
+                      },
+                    ),
+                  );
+                },
+              ),
+            PopupMenuButton<String>(
+              tooltip: s.t('sheet.addCondition'),
+              onSelected: (id) {
+                e.addCondition(c, id);
+                sheet.onChanged();
+              },
+              itemBuilder: (_) => [
+                for (final d in available)
+                  PopupMenuItem(
+                    value: d['id'] as String,
+                    child: Row(
+                      children: [
+                        if (d['source'] == 'bg3')
+                          const Padding(
+                            padding: EdgeInsets.only(right: 6),
+                            child: Icon(Icons.star, size: 14, color: HubColors.ember),
+                          ),
+                        Text(s.pick(d['name'])),
+                      ],
+                    ),
+                  ),
+              ],
+              child: Chip(avatar: const Icon(Icons.add, size: 18), label: Text(s.t('sheet.addCondition'))),
             ),
-          ),
-        ]),
+          ],
+        ),
       ],
     );
   }
 }
 
-// ---------------------------------------------------------------- Armadura (5e)
+// ---------------------------------------------------------------- Armadura
 
 class _Armor extends StatelessWidget {
   const _Armor({required this.sheet});
@@ -1032,41 +984,21 @@ class _Armor extends StatelessWidget {
     final vars = e.variables(c);
 
     String describe(Map a) {
-      if (e.pfArmorModel) {
-        final traitNames = (cfg['traitNames'] as Map?) ?? const {};
-        final speed = (a['speedPenalty'] as num?) ?? 0;
-        return [
-          s.t('armor.pfBonus', {'n': '${a['acBonus']}'}),
-          if (a['dexCap'] != null) s.t('armor.pfCap', {'n': '${a['dexCap']}'}),
-          if (a['checkPenalty'] != null) s.t('armor.pfCheck', {'n': signed(a['checkPenalty'] as num)}),
-          if (speed > 0) '−${speed.toStringAsFixed(1).replaceAll('.0', '')} m',
-          if (a['strength'] != null && a['strength'] != 0)
-            s.t('armor.strength', {'n': signed(a['strength'] as num)}),
-          for (final t in ((a['traits'] as List?) ?? const [])) s.pick(traitNames[t] ?? t),
-        ].join(' · ');
-      }
-      final ac = '${a['ac']}';
-      final cap = a['dexCap'] as num?;
-      final parts = [
-        cap == null
-            ? s.t('armor.dexFull', {'ac': ac})
-            : cap == 0
-                ? s.t('armor.noDex', {'ac': ac})
-                : s.t('armor.dexCap', {'ac': ac, 'cap': '$cap'}),
-        if (a['strength'] != null) s.t('armor.strength', {'n': '${a['strength']}'}),
-        if (a['stealthDisadvantage'] == true) s.t('armor.stealth'),
-      ];
-      return parts.join(' · ');
+      final traitNames = (cfg['traitNames'] as Map?) ?? const {};
+      final speed = (a['speedPenalty'] as num?) ?? 0;
+      return [
+        s.t('armor.pfBonus', {'n': '${a['acBonus']}'}),
+        if (a['dexCap'] != null) s.t('armor.pfCap', {'n': '${a['dexCap']}'}),
+        if (a['checkPenalty'] != null) s.t('armor.pfCheck', {'n': signed(a['checkPenalty'] as num)}),
+        if (speed > 0) '−${speed.toStringAsFixed(1).replaceAll('.0', '')} m',
+        if (a['strength'] != null && a['strength'] != 0) s.t('armor.strength', {'n': signed(a['strength'] as num)}),
+        for (final t in ((a['traits'] as List?) ?? const [])) s.pick(traitNames[t] ?? t),
+      ].join(' · ');
     }
 
     final warnings = <String>[
-      if (armor != null && !e.proficientIn(c, armor['category'] as String?) ||
-          c.shield && !e.proficientIn(c, 'shield'))
-        s.t('armor.warnNonProf'),
-      if (e.lacksStrengthFor(c))
-        e.pfArmorModel
-            ? s.t('armor.warnPfStrength', {'n': signed(armor!['strength'] as num)})
-            : s.t('armor.warnStrength', {'n': '${armor!['strength']}'}),
+      if (armor != null && !e.proficientIn(c, armor['category'] as String?) || c.shield && !e.proficientIn(c, 'shield')) s.t('armor.warnNonProf'),
+      if (e.lacksStrengthFor(c)) s.t('armor.warnPfStrength', {'n': signed(armor!['strength'] as num)}),
     ];
 
     return Column(
@@ -1078,32 +1010,36 @@ class _Armor extends StatelessWidget {
         RuleTooltip(
           title: s.t('armor.title'),
           explanation: s.pick(cfg['rules']),
-          child: Row(children: [
-            const Icon(Icons.shield_outlined, size: 18, color: HubColors.gold),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                armor == null
-                    ? '${s.t('armor.title')}: ${s.t('armor.none')}'
-                    : '${s.t('armor.title')}: ${e.armorItemOf(c)?['name'] ?? s.pick(armor['name'])}  —  ${describe(armor)}',
-                style: TextStyle(
-                    color: armor == null || e.proficientIn(c, armor['category'] as String?) ? HubColors.text : HubColors.ember),
+          child: Row(
+            children: [
+              const Icon(Icons.shield_outlined, size: 18, color: HubColors.gold),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  armor == null
+                      ? '${s.t('armor.title')}: ${s.t('armor.none')}'
+                      : '${s.t('armor.title')}: ${e.armorItemOf(c)?['name'] ?? s.pick(armor['name'])}  —  ${describe(armor)}',
+                  style: TextStyle(color: armor == null || e.proficientIn(c, armor['category'] as String?) ? HubColors.text : HubColors.ember),
+                ),
               ),
-            ),
-          ]),
+            ],
+          ),
         ),
         Text(s.t('armor.fromInventory', {'n': '$shieldBonus'}), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
-        if ((vars['unarmored.ac'] ?? 0) > (vars['armor.ac'] ?? 0))
-          Text(s.t('armor.unarmored'), style: const TextStyle(color: HubColors.gold, fontSize: 12)),
+        if ((vars['unarmored.ac'] ?? 0) > (vars['armor.ac'] ?? 0)) Text(s.t('armor.unarmored'), style: const TextStyle(color: HubColors.gold, fontSize: 12)),
         for (final w in warnings)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Icon(Icons.warning_amber, size: 16, color: HubColors.ember),
-              const SizedBox(width: 6),
-              Expanded(
-                  child: Text(w, style: const TextStyle(color: HubColors.ember, fontSize: 12))),
-            ]),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.warning_amber, size: 16, color: HubColors.ember),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(w, style: const TextStyle(color: HubColors.ember, fontSize: 12)),
+                ),
+              ],
+            ),
           ),
         const SizedBox(height: 10),
       ],
@@ -1138,10 +1074,7 @@ class _Inputs extends StatelessWidget {
                       initialValue: (c.inputs[i['id']] ?? i['default'] ?? 0).toInt(),
                       isExpanded: true,
                       decoration: InputDecoration(labelText: s.pick(i['name']), isDense: true),
-                      items: [
-                        for (var r = 0; r < e.ranks.length; r++)
-                          DropdownMenuItem(value: r, child: Text(s.pick(e.ranks[r].name))),
-                      ],
+                      items: [for (var r = 0; r < e.ranks.length; r++) DropdownMenuItem(value: r, child: Text(s.pick(e.ranks[r].name)))],
                       onChanged: (v) {
                         c.inputs[i['id'] as String] = v ?? 0;
                         sheet.onChanged();
@@ -1174,15 +1107,15 @@ class _Notes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => TextFormField(
-        key: ValueKey('${sheet.character.id}-notes'),
-        initialValue: sheet.character.notes,
-        minLines: 3,
-        maxLines: 8,
-        onChanged: (v) {
-          sheet.character.notes = v;
-          sheet.onChanged();
-        },
-      );
+    key: ValueKey('${sheet.character.id}-notes'),
+    initialValue: sheet.character.notes,
+    minLines: 3,
+    maxLines: 8,
+    onChanged: (v) {
+      sheet.character.notes = v;
+      sheet.onChanged();
+    },
+  );
 }
 
 /// Retrato (ou imagem do token) na ficha: clique para ver grande, trocar a imagem.
@@ -1220,39 +1153,50 @@ class _RoleplayTabState extends State<_RoleplayTab> {
     final s = context.strings;
     final c = widget.sheet.character;
     final wide = MediaQuery.sizeOf(context).width > 700;
-    final images = Column(children: [
-      _CharacterImage(sheet: widget.sheet, portrait: false, size: 96),
-      const SizedBox(height: 4),
-      Text(s.t('gen.tokenImage'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
-      const SizedBox(height: 12),
-      _CharacterImage(sheet: widget.sheet, portrait: true, size: 180),
-      const SizedBox(height: 4),
-      Text(s.t('gen.portrait'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
-    ]);
-    final texts = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final k in _RoleplayTab.fields) ...[
-        SectionTitle(s.t('rp.$k')),
-        TextFormField(
-          initialValue: c.roleplay[k] ?? '',
-          minLines: k == 'backstory' ? 5 : 2,
-          maxLines: null,
-          decoration: InputDecoration(hintText: s.t('rp.$k.hint'), isDense: true),
-          onChanged: (v) => _changed(k, v),
-        ),
+    final images = Column(
+      children: [
+        _CharacterImage(sheet: widget.sheet, portrait: false, size: 96),
+        const SizedBox(height: 4),
+        Text(s.t('gen.tokenImage'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+        const SizedBox(height: 12),
+        _CharacterImage(sheet: widget.sheet, portrait: true, size: 180),
+        const SizedBox(height: 4),
+        Text(s.t('gen.portrait'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
       ],
-    ]);
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      if (wide)
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    );
+    final texts = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final k in _RoleplayTab.fields) ...[
+          SectionTitle(s.t('rp.$k')),
+          TextFormField(
+            initialValue: c.roleplay[k] ?? '',
+            minLines: k == 'backstory' ? 5 : 2,
+            maxLines: null,
+            decoration: InputDecoration(hintText: s.t('rp.$k.hint'), isDense: true),
+            onChanged: (v) => _changed(k, v),
+          ),
+        ],
+      ],
+    );
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (wide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              images,
+              const SizedBox(width: 20),
+              Expanded(child: texts),
+            ],
+          )
+        else ...[
           images,
-          const SizedBox(width: 20),
-          Expanded(child: texts),
-        ])
-      else ...[
-        images,
-        texts,
+          texts,
+        ],
       ],
-    ]);
+    );
   }
 }
 
@@ -1288,9 +1232,11 @@ class _CharacterImage extends StatelessWidget {
         onTap: file == null
             ? change
             : () => showDialog<void>(
-                  context: context,
-                  builder: (ctx) => Dialog(
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                context: context,
+                builder: (ctx) => Dialog(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 520, maxHeight: 620),
                         child: Image.file(file, fit: BoxFit.contain),
@@ -1303,9 +1249,10 @@ class _CharacterImage extends StatelessWidget {
                         icon: const Icon(Icons.image_outlined),
                         label: Text(s.t('gen.changeImage')),
                       ),
-                    ]),
+                    ],
                   ),
                 ),
+              ),
         child: Container(
           width: size ?? (portrait ? 48 : 44),
           height: size == null ? (portrait ? 64 : 44) : (portrait ? size! * 4 / 3 : size),
@@ -1316,9 +1263,7 @@ class _CharacterImage extends StatelessWidget {
             border: Border.all(color: HubColors.gold.withValues(alpha: 0.5)),
             image: file != null ? DecorationImage(image: FileImage(file), fit: BoxFit.cover) : null,
           ),
-          child: file == null
-              ? Icon(portrait ? Icons.portrait : Icons.account_circle_outlined, size: 20, color: HubColors.textMuted)
-              : null,
+          child: file == null ? Icon(portrait ? Icons.portrait : Icons.account_circle_outlined, size: 20, color: HubColors.textMuted) : null,
         ),
       ),
     );

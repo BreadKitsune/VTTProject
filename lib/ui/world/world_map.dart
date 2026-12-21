@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n.dart';
 import '../theme.dart';
 import '../widgets/hub_widgets.dart';
+import 'star_extras.dart';
 
 /// Mapa-mundi (imagem importada + regiões contornadas) ou mapa estelar
 /// (Starfinder: planetas gerados por ruído e rotas de hiperespaço).
@@ -13,14 +14,21 @@ import '../widgets/hub_widgets.dart';
 ///
 /// Estado em `campaign['world']`:
 /// `{image, regions:[{id,name,points:[[x,y]],image,description}],
-///   planets:[{id,name,x,y,size,primary,secondary,image,description,fauna,satellites,seed}],
-///   lanes:[{id,a,b,type}], shown}` (coordenadas de 0 a 1).
+///   planets:[{id,name,x,y,size,primary,secondary,image,description,fauna,satellites,seed,
+///     ring,ringColor,belt,beltColor,moons:[{primary,secondary,seed}]}],
+///   lanes:[{id,a,b,type}], sectors:[{id,name,color,description,points:[[x,y]]}], shown}`
+/// (coordenadas de 0 a 1).
 class WorldState {
   WorldState(this.campaign);
   final Map<String, dynamic> campaign;
 
-  Map<String, dynamic> get data =>
-      (campaign['world'] as Map<String, dynamic>?) ?? (campaign['world'] = <String, dynamic>{});
+  /// Estado do mundo. Um mapa de tipo fechado (ex.: `Map<String, Object>`)
+  /// vira `Map<String, dynamic>` uma vez, para aceitar listas novas (setores).
+  Map<String, dynamic> get data {
+    final w = campaign['world'];
+    if (w is Map<String, dynamic> && w is! Map<String, Object>) return w;
+    return campaign['world'] = w is Map ? Map<String, dynamic>.from(w) : <String, dynamic>{};
+  }
 
   List<Map<String, dynamic>> _list(String key) {
     final raw = data[key];
@@ -33,6 +41,7 @@ class WorldState {
   List<Map<String, dynamic>> get regions => _list('regions');
   List<Map<String, dynamic>> get planets => _list('planets');
   List<Map<String, dynamic>> get lanes => _list('lanes');
+  List<Map<String, dynamic>> get sectors => _list('sectors');
   String? get image => data['image'] as String?;
   bool get shown => data['shown'] == true;
 
@@ -97,9 +106,16 @@ class WorldMapView extends StatefulWidget {
   State<WorldMapView> createState() => _WorldMapViewState();
 }
 
-class _WorldMapViewState extends State<WorldMapView> with SingleTickerProviderStateMixin {
+class _WorldMapViewState extends State<WorldMapView> with TickerProviderStateMixin {
   String? _hover;
   String? _laneFrom;
+
+  /// Setor destacado por um clique (outro clique no mesmo desmarca).
+  String? _sector;
+  Offset? _doubleAt;
+
+  /// Faixas e brilho dos setores (uma volta por minuto).
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(seconds: 60));
 
   // Mapa estelar: vista com arrastar/zoom.
   final _view = TransformationController();
@@ -119,6 +135,7 @@ class _WorldMapViewState extends State<WorldMapView> with SingleTickerProviderSt
 
   @override
   void dispose() {
+    _pulse.dispose();
     _anim.dispose();
     _view.dispose();
     super.dispose();
@@ -233,9 +250,35 @@ class _WorldMapViewState extends State<WorldMapView> with SingleTickerProviderSt
     });
   }
 
+  /// Clique no mapa estelar: marca canto do setor sendo desenhado, ou
+  /// destaca/desmarca o setor clicado.
+  void _starTap(Offset pos) {
+    if (widget.drawingRegion != null) {
+      widget.onRegionPoint?.call(Offset(pos.dx / starSpace.width, pos.dy / starSpace.height));
+      return;
+    }
+    final sec = sectorAt(widget.world, pos);
+    final cur = _sector ?? (widget.world.sectors.any((x) => x['id'] == widget.selectedId) ? widget.selectedId : null);
+    final next = sec == null || sec['id'] == cur ? null : sec['id'] as String;
+    setState(() => _sector = next);
+    widget.onSelect?.call(next);
+  }
+
+  /// Dois cliques seguidos num setor: descrição e corpos celestes dele.
+  void _starDouble(BuildContext context) {
+    final at = _doubleAt;
+    final sec = at == null ? null : sectorAt(widget.world, at);
+    if (sec == null) return;
+    setState(() => _sector = sec['id'] as String);
+    widget.onSelect?.call(sec['id'] as String);
+    showSectorInfo(context, widget.world, sec, resolve: _local);
+  }
+
   Widget _buildStars(BuildContext context) {
     final s = context.strings;
     final w = widget.world;
+    if (w.sectors.isNotEmpty && !_pulse.isAnimating) _pulse.repeat();
+    final drawing = widget.drawingRegion != null;
     return LayoutBuilder(builder: (context, box) {
       final vp = Size(box.maxWidth, box.maxHeight);
       _viewport = vp;
@@ -261,11 +304,27 @@ class _WorldMapViewState extends State<WorldMapView> with SingleTickerProviderSt
                 child: Stack(clipBehavior: Clip.none, children: [
                   Positioned.fill(
                     child: GestureDetector(
+                      key: const ValueKey('star-space'),
                       behavior: HitTestBehavior.opaque,
-                      onTap: () => widget.onSelect?.call(null),
+                      onTapUp: (d) => _starTap(d.localPosition),
+                      onDoubleTapDown: drawing || w.sectors.isEmpty ? null : (d) => _doubleAt = d.localPosition,
+                      onDoubleTap: drawing || w.sectors.isEmpty ? null : () => _starDouble(context),
                       child: const RepaintBoundary(child: CustomPaint(painter: _StarfieldPainter())),
                     ),
                   ),
+                  if (w.sectors.isNotEmpty)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          painter: SectorPainter(
+                            world: w,
+                            anim: _pulse,
+                            highlighted: _sector ?? widget.selectedId,
+                            drawing: widget.drawingRegion,
+                          ),
+                        ),
+                      ),
+                    ),
                   Positioned.fill(
                     child: IgnorePointer(
                       child: CustomPaint(painter: _WorldOverlayPainter(world: w, stars: true)),
@@ -355,7 +414,7 @@ class _WorldMapViewState extends State<WorldMapView> with SingleTickerProviderSt
                       ? Border.all(color: Colors.white, width: 2)
                       : null,
             ),
-            child: CelestialBody(point: p, resolve: _local),
+            child: OrbitingBody(point: p, resolve: _local),
           ),
         ),
         IgnorePointer(
@@ -433,13 +492,7 @@ Future<void> showPlanetInfo(BuildContext context, Map<String, dynamic> p, {Strin
         width: 460,
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Center(
-              child: SizedBox(
-                width: 140,
-                height: 140,
-                child: CelestialBody(point: p, resolve: (_) => img != null && File(img).existsSync() ? img : null),
-              ),
-            ),
+            Center(child: celestialPreview(p, 140, resolve: (_) => img != null && File(img).existsSync() ? img : null)),
             const SizedBox(height: 6),
             Center(child: Text(s.t('world.kind.$kind'), style: const TextStyle(color: HubColors.textMuted))),
             if (kind == 'wormhole') ...[

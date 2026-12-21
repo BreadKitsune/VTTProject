@@ -5,6 +5,7 @@ import '../../table/table_map.dart';
 import '../theme.dart';
 import 'map_draw.dart';
 import 'map_editor_panel.dart';
+import 'relief_draw.dart' show reliefTone;
 import 'table_controller.dart';
 
 /// Painel do mestre: todos os mapas com miniatura e nome; o botão à
@@ -152,9 +153,7 @@ class MapThumbnailPainter extends CustomPainter {
         for (var x = 0; x < map.width; x++) {
           final e = map.topLevel(x, y);
           if (e == 0) continue;
-          paint.color = e <= -4
-              ? const Color(0xFF040305)
-              : (e > 0 ? Colors.white.withValues(alpha: 0.07 * e) : Colors.black.withValues(alpha: 0.15 * -e));
+          paint.color = e <= TableMap.abyssLevel ? const Color(0xFF040305) : reliefTone(e, gain: 1.5);
           canvas.drawRect(Rect.fromLTWH(off.dx + x * cell, off.dy + y * cell, cell + 0.5, cell + 0.5), paint);
         }
       }

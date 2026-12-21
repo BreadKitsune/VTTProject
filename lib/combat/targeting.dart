@@ -1,6 +1,18 @@
 import 'dart:ui' show Offset, VoidCallback;
 
+import '../table/jump.dart';
 import '../table/table_map.dart';
+
+/// Salto pedido pela hotbar: a mesa acende as casas de chegada e o arco.
+class JumpSpec {
+  const JumpSpec({required this.reach, required this.height, required this.onLand});
+
+  /// Alcance em casas e altura máxima do arco em níveis.
+  final int reach, height;
+
+  /// O token já está na casa de chegada (dano de queda e registro).
+  final void Function(JumpLanding landing) onLand;
+}
 
 /// Pedido de alvo vindo da hotbar (ataque, magia): a mesa desenha o alcance
 /// em volta do token de quem age e o jogador escolhe o alvo (ou a área).
@@ -22,7 +34,11 @@ class TargetRequest {
     this.rollModeFor,
     this.blockReason,
     this.onCancel,
+    this.jump,
   });
+
+  /// Salto: em vez de alvo, escolhe a casa de chegada.
+  final JumpSpec? jump;
 
   /// Vantagem/desvantagem contra este alvo (relevo); null = [rollMode].
   final int Function(MapToken target)? rollModeFor;
@@ -77,7 +93,7 @@ class TargetRequest {
 }
 
 /// O ponto [p] (pixels) está no cone/linha que sai de [origin] rumo a
-/// [aim]? [length] é o comprimento em casas de [cell] pixels. Cone da 5e:
+/// [aim]? [length] é o comprimento em casas de [cell] pixels. Cone:
 /// a largura em cada ponto é igual à distância até a origem. Linha: largura
 /// [width] casas.
 bool inAimedArea(String shape, Offset origin, Offset aim, Offset p,

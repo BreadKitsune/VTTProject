@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'core/error_log.dart';
 import 'core/l10n.dart';
 import 'core/last_server.dart';
 import 'core/menu_music.dart';
@@ -13,9 +14,12 @@ import 'core/screen_diag.dart';
 import 'core/settings.dart';
 import 'ui/home_screen.dart';
 import 'ui/theme.dart';
+import 'ui/widgets/error_indicator.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Registro em memória para o aviso de erro (triângulo vermelho).
+  ErrorLog.instance.install();
   final settings = await AppSettings.load();
   // Login do último servidor só vale enquanto o app está aberto.
   LastServer.clear();
@@ -60,6 +64,9 @@ class HubApp extends StatelessWidget {
   final AppSettings settings;
   final MenuMusic music;
 
+  /// O aviso de erro fica acima do Navigator e abre os diálogos por aqui.
+  static final navigatorKey = GlobalKey<NavigatorState>();
+
   @override
   Widget build(BuildContext context) {
     return AppSettingsScope(
@@ -69,26 +76,33 @@ class HubApp extends StatelessWidget {
         builder: (context, _) => MaterialApp(
           title: AppStrings.appTitle,
           debugShowCheckedModeBanner: false,
+          navigatorKey: navigatorKey,
           theme: buildHubTheme(),
           locale: Locale(settings.language.name),
           supportedLocales: const [Locale('pt'), Locale('en')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           home: HomeScreen(music: music),
           // Escala da interface: aumenta/diminui tudo sem perder o toque certo.
-          builder: (context, child) {
-            final scale = settings.uiScale;
-            if (scale == 1.0 || child == null) return child ?? const SizedBox.shrink();
-            final mq = MediaQuery.of(context);
-            return MediaQuery(
-              data: mq.copyWith(size: mq.size / scale, devicePixelRatio: mq.devicePixelRatio * scale),
-              child: FittedBox(
-                fit: BoxFit.fill,
-                alignment: Alignment.topLeft,
-                child: SizedBox(width: mq.size.width / scale, height: mq.size.height / scale, child: child),
-              ),
-            );
-          },
+          builder: (context, child) => Stack(children: [
+            Positioned.fill(child: _scaled(context, child)),
+            // Aviso de erro em qualquer tela, no canto inferior esquerdo.
+            ErrorIndicator(navigatorKey: navigatorKey),
+          ]),
         ),
+      ),
+    );
+  }
+
+  Widget _scaled(BuildContext context, Widget? child) {
+    final scale = settings.uiScale;
+    if (scale == 1.0 || child == null) return child ?? const SizedBox.shrink();
+    final mq = MediaQuery.of(context);
+    return MediaQuery(
+      data: mq.copyWith(size: mq.size / scale, devicePixelRatio: mq.devicePixelRatio * scale),
+      child: FittedBox(
+        fit: BoxFit.fill,
+        alignment: Alignment.topLeft,
+        child: SizedBox(width: mq.size.width / scale, height: mq.size.height / scale, child: child),
       ),
     );
   }

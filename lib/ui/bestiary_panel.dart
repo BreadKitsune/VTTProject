@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../core/l10n.dart';
 import '../games/bestiary.dart';
 import 'creature_creator.dart';
-import 'sheet/creature_bar.dart' show creatureAbilityText;
 import 'theme.dart';
 import 'widgets/hub_widgets.dart';
 
@@ -73,7 +72,6 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
     final s = context.strings;
     final b = _b;
     if (b == null) return const Center(child: CircularProgressIndicator());
-    final paizo = b.paizo;
 
     if (!widget.isDm) {
       return ListView(padding: const EdgeInsets.all(12), children: [
@@ -81,7 +79,7 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
         const SizedBox(height: 8),
         if (widget.present.isEmpty)
           Text(s.t('bestiary.nonePresent'), style: const TextStyle(color: HubColors.textMuted)),
-        for (final c in widget.present) _tile(context, c, paizo: paizo, draggable: false),
+        for (final c in widget.present) _tile(context, c, draggable: false),
       ]);
     }
 
@@ -131,7 +129,7 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(children: [
-            Text(s.t(paizo ? 'bestiary.level' : 'bestiary.cr'), style: const TextStyle(fontSize: 12)),
+            Text(s.t('bestiary.level'), style: const TextStyle(fontSize: 12)),
             Expanded(
               child: RangeSlider(
                 values: lv,
@@ -144,8 +142,7 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
             ),
           ]),
         ),
-      if (paizo)
-        Padding(
+      Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: SegmentedButton<String?>(
             segments: [
@@ -167,7 +164,7 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
           padding: const EdgeInsets.all(8),
           itemCount: list.length,
           itemBuilder: (context, i) =>
-              _tile(context, paizo ? adjustCreature(list[i], _adjust) : list[i], paizo: paizo, draggable: true),
+              _tile(context, adjustCreature(list[i], _adjust), draggable: true),
         ),
       ),
     ]);
@@ -198,7 +195,7 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
       const SizedBox(height: 6),
       for (final c in list)
         Row(children: [
-          Expanded(child: _tile(context, c, paizo: b.paizo, draggable: true)),
+          Expanded(child: _tile(context, c, draggable: true)),
           IconButton(
             tooltip: s.t('item.edit'),
             icon: const Icon(Icons.edit, size: 18),
@@ -224,7 +221,7 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
     ]);
   }
 
-  Widget _tile(BuildContext context, Map<String, dynamic> c, {required bool paizo, required bool draggable}) {
+  Widget _tile(BuildContext context, Map<String, dynamic> c, {required bool draggable}) {
     final s = context.strings;
     final adj = c['adjust'] as String?;
     final tile = Card(
@@ -235,7 +232,7 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
           backgroundColor: adj == 'elite'
               ? HubColors.ember
               : (adj == 'weak' ? const Color(0xFF4A6FA5) : const Color(0xFF8B1E1E)),
-          child: Text(Bestiary.levelLabel(c, paizo: paizo),
+          child: Text(Bestiary.levelLabel(c),
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white)),
         ),
         title: Text(
@@ -248,7 +245,7 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
           style: const TextStyle(fontSize: 11),
         ),
         trailing: draggable ? const Icon(Icons.drag_indicator, color: HubColors.textMuted) : null,
-        onTap: () => showCreatureSheet(context, c, paizo: paizo, onRoll: widget.onRoll),
+        onTap: () => showCreatureSheet(context, c, onRoll: widget.onRoll),
       ),
     );
     if (!draggable) return tile;
@@ -281,7 +278,7 @@ String _signed(num n) => n >= 0 ? '+$n' : '$n';
 /// Ficha completa da criatura: defesas, atributos, perícias, ataques (com
 /// rolagem) e habilidades.
 Future<void> showCreatureSheet(BuildContext context, Map<String, dynamic> c,
-    {required bool paizo, required void Function(String label, String expr) onRoll}) {
+    {required void Function(String label, String expr) onRoll}) {
   final s = context.strings;
   final name = Bestiary.nameOf(c);
   final adj = c['adjust'] as String?;
@@ -306,7 +303,7 @@ Future<void> showCreatureSheet(BuildContext context, Map<String, dynamic> c,
     builder: (ctx) => AlertDialog(
       title: Row(children: [
         Expanded(child: Text('${adj == null ? '' : '${s.t('bestiary.$adj')} '}$name')),
-        Text(paizo ? s.t('bestiary.creatureN', {'n': '${c['level']}'}) : '${s.t('bestiary.cr')} ${Bestiary.levelLabel(c, paizo: false)}',
+        Text(s.t('bestiary.creatureN', {'n': '${c['level']}'}),
             style: const TextStyle(fontSize: 14, color: HubColors.textMuted)),
       ]),
       content: SizedBox(
@@ -319,7 +316,7 @@ Future<void> showCreatureSheet(BuildContext context, Map<String, dynamic> c,
                   Chip(label: Text('$t', style: const TextStyle(fontSize: 11)), visualDensity: VisualDensity.compact),
             ]),
             const SizedBox(height: 8),
-            kv(s.t('bestiary.perception'), paizo ? '${_signed((c['perception'] as num?) ?? 0)}; ${c['senses'] ?? ''}' : '${c['senses'] ?? ''}'),
+            kv(s.t('bestiary.perception'), '${_signed((c['perception'] as num?) ?? 0)}; ${c['senses'] ?? ''}'),
             kv(s.t('bestiary.languages'), '${c['languages'] ?? ''}'),
             kv(s.t('bestiary.skills'), m(c['skills']).entries.map((e) => '${e.key} ${_signed(e.value as num)}').join(', ')),
             Wrap(spacing: 12, children: [
@@ -331,11 +328,7 @@ Future<void> showCreatureSheet(BuildContext context, Map<String, dynamic> c,
               Text('${s.t('bestiary.acShort')} ${c['ac']}', style: const TextStyle(fontWeight: FontWeight.w800)),
               Text('${s.t('bestiary.hpShort')} ${c['hpNow'] != null ? '${c['hpNow']}/' : ''}${c['hp']}${c['hitDice'] != null ? ' (${c['hitDice']})' : ''}',
                   style: const TextStyle(fontWeight: FontWeight.w800)),
-              if (paizo)
-                for (final e in saves.entries)
-                  Text('${s.t('bestiary.save.${e.key}')} ${_signed(e.value as num)}')
-              else
-                for (final e in saves.entries) Text('${e.key.toUpperCase()} ${_signed(e.value as num)}'),
+              for (final e in saves.entries) Text('${s.t('bestiary.save.${e.key}')} ${_signed(e.value as num)}'),
             ]),
             const SizedBox(height: 6),
             kv(s.t('bestiary.immunities'), ((c['immunities'] as List?) ?? const []).join(', ')),
@@ -343,7 +336,7 @@ Future<void> showCreatureSheet(BuildContext context, Map<String, dynamic> c,
             kv(s.t('bestiary.weaknesses'), join(m(c['weaknesses']))),
             kv(s.t('bestiary.speed'), '${c['speed'] ?? ''}'),
             const Divider(),
-            for (final st in ((c['strikes'] as List?) ?? const []).whereType<Map>())
+            for (final st in creatureStrikes(c, unarmedName: s.t('bar.unarmed')))
               Row(children: [
                 Icon(st['kind'] == 'ranged' ? Icons.my_location : Icons.gavel, size: 16, color: HubColors.gold),
                 const SizedBox(width: 6),
@@ -380,3 +373,16 @@ Future<void> showCreatureSheet(BuildContext context, Map<String, dynamic> c,
     ),
   );
 }
+
+/// Texto de uma habilidade de criatura: o da ficha, ou o resumo em português
+/// do glossário (`creatureAbilityGlossary` no JSON do sistema).
+String creatureAbilityText(Map a, AppStrings s, {Map<String, dynamic>? glossary}) {
+  final own = '${a['text'] ?? ''}';
+  if (own.isNotEmpty) return own;
+  final g = glossary ?? creatureGlossary;
+  final hit = g['${a['name']}'.toLowerCase()];
+  return hit == null ? '' : s.pick(hit);
+}
+
+/// Glossário carregado com o sistema (preenchido pela tela da campanha).
+Map<String, dynamic> creatureGlossary = const {};

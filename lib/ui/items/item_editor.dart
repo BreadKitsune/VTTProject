@@ -5,16 +5,18 @@ import '../../core/l10n.dart';
 import '../../games/translations.dart';
 import '../../rules/character.dart';
 import '../../rules/crafting.dart';
+import '../../rules/item_tier.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
 import '../widgets/hub_widgets.dart';
 import 'craft_dialog.dart';
+import 'item_aura.dart' show itemIconWidget;
 
 const itemKinds = ['weapon', 'armor', 'shield', 'wondrous', 'consumable', 'gear', 'reading'];
 
 /// Tags para organizar o inventário e dizer onde o item pode ser equipado.
 const itemTagList = [
-  'weapon', 'armor', 'shield', 'head', 'neck', 'cloak', 'hands', 'feet', 'belt', 'ring',
+  'weapon', 'armor', 'shield', 'head', 'neck', 'cloak', 'hands', 'feet', 'belt', 'ring', 'backpack',
   'consumable', 'potion', 'scroll', 'food', 'ammo', 'tool', 'gear', 'wondrous', 'treasure',
 ];
 
@@ -33,6 +35,7 @@ IconData itemIcon(Map<String, dynamic> item) {
       'hands' => Icons.back_hand_outlined,
       'feet' => Icons.hiking,
       'belt' => Icons.horizontal_rule,
+      'backpack' => Icons.backpack_outlined,
       'ring' => Icons.radio_button_unchecked,
       'potion' => Icons.local_drink_outlined,
       'scroll' => Icons.description_outlined,
@@ -568,6 +571,28 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
 
             // ---------- Magia / nível ----------
             SectionTitle(s.t('item.magic')),
+            Wrap(spacing: 12, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              SizedBox(
+                width: 200,
+                child: DropdownButtonFormField<int>(
+                  key: const ValueKey('itemTier'),
+                  initialValue: itemTier(_item),
+                  decoration: InputDecoration(labelText: s.t('item.tierField'), isDense: true),
+                  items: [
+                    for (var t = tierMin; t <= tierMax; t++) DropdownMenuItem(value: t, child: Text(s.t(tierKey(t)))),
+                  ],
+                  onChanged: (v) => setState(() => setItemTier(_item, v)),
+                ),
+              ),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Checkbox(
+                  value: isMagicItem(_item),
+                  onChanged: (v) => setState(() => v == true ? _item['magic'] = true : _item.remove('magic')),
+                ),
+                Text(s.t('item.magicField'), style: const TextStyle(fontSize: 12)),
+              ]),
+            ]),
+            const SizedBox(height: 8),
             Text(s.pick(magic['rules']), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
             const SizedBox(height: 8),
             if (e.gradeModel) ...[
@@ -603,7 +628,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
                     ),
                 ]),
               ],
-            ] else if (e.runeModel) ...[
+            ] else ...[
               Wrap(spacing: 12, runSpacing: 12, children: [_num('level', s.t('item.level'))]),
               const SizedBox(height: 8),
               if (kind == 'weapon' || kind == 'armor' || kind == 'shield') ...[
@@ -616,9 +641,6 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
                 _chips('striking', (magic['maxStriking'] as num?)?.toInt() ?? 3,
                     names: magic['strikingNames'] as List?),
               ],
-            ] else if (kind == 'weapon' || kind == 'armor' || kind == 'shield') ...[
-              Text(s.t('item.enhancement')),
-              _chips('enhancement', (magic['maxEnhancement'] as num?)?.toInt() ?? 3),
             ],
             const SizedBox(height: 8),
             SizedBox(
@@ -816,7 +838,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
               TextButton.icon(
                 onPressed: () => setState(() => _item['grants'] = [
                       ..._list('grants'),
-                      {'kind': 'action', 'name': '', 'cost': e.runeModel ? 1 : 'action'},
+                      {'kind': 'action', 'name': '', 'cost': 1},
                     ]),
                 icon: const Icon(Icons.bolt),
                 label: Text(s.t('item.addAction')),
@@ -901,12 +923,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
   /// Linha de uma ação/magia concedida pelo item.
   Widget _grantRow(Map<String, dynamic> g) {
     final s = context.strings;
-    final costs = e.runeModel
-        ? const <Object>[1, 2, 3, 'reaction', 'free']
-        : [
-            for (final a in ((e.system.combat['actions'] as List?) ?? const []).whereType<Map>()) '${a['id']}',
-            'free',
-          ];
+    const costs = <Object>[1, 2, 3, 'reaction', 'free'];
     Widget uses() => SizedBox(
           width: 90,
           child: TextFormField(
@@ -994,7 +1011,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
 String costLabel(AppStrings s, RulesEngine e, Object? cost) {
   if (cost is num) return s.t(cost == 1 ? 'cost.one' : 'cost.n', {'n': '$cost'});
   if (cost == 'free') return s.t('cost.free');
-  if (cost == 'reaction' && e.runeModel) return s.t('cost.reaction');
+  if (cost == 'reaction') return s.t('cost.reaction');
   final a = ((e.system.combat['actions'] as List?) ?? const []).whereType<Map>().where((a) => a['id'] == cost).firstOrNull;
   return a == null ? '$cost' : s.pick(a['name']);
 }
@@ -1136,7 +1153,7 @@ class _ItemLibraryPanelState extends State<ItemLibraryPanel> {
                   Card(
                     child: ListTile(
                       dense: true,
-                      leading: Icon(itemIcon(item), color: HubColors.gold),
+                      leading: itemIconWidget(item),
                       title: Text('${item['name']}'),
                       subtitle: Text(describeItem(s, e, item), maxLines: 2, overflow: TextOverflow.ellipsis),
                       onTap: () => _edit(item),

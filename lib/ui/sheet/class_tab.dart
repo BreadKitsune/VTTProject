@@ -12,8 +12,8 @@ import 'ancestry_panel.dart';
 import 'character_sheet.dart';
 import 'proficiency_view.dart';
 
-/// Aba "Classe": níveis por classe (multiclasse na 5e), escolha de subclasse,
-/// habilidades de classe liberadas e as próximas, e talentos/arquétipos extras.
+/// Aba "Classe": só o que a classe concede: níveis por classe, subclasse,
+/// habilidades de classe liberadas e as próximas, e os talentos de classe.
 class ClassFeaturesTab extends StatelessWidget {
   const ClassFeaturesTab({super.key, required this.sheet});
   final CharacterSheet sheet;
@@ -24,153 +24,143 @@ class ClassFeaturesTab extends StatelessWidget {
     final e = sheet.engine;
     final c = sheet.character;
     final entries = e.classEntries(c);
-    final structured = e.isStructuredAncestry(e.ancestryOf(c));
-    final traits = structured
-        ? e.ancestryAbilities(c)
-        : ((e.ancestryOf(c)?['traits'] as List?) ?? const []).whereType<Map>().toList();
-    void featsChanged() {
-      e.syncGrants(c, itemName: (b) => s.pick(b['name']));
-      sheet.onChanged();
-    }
-
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      if (entries.isEmpty)
-        Text(s.t('class.none'), style: const TextStyle(color: HubColors.textMuted)),
-      for (final entry in entries) _ClassCard(sheet: sheet, entry: entry),
-      if (e.allowsMulticlass)
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text(s.t('class.multiclassHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
-        ),
-      // Ancestralidade estruturada: escolhas (tamanho, variante, ataque
-      // natural, sentidos...) e o resumo do que ela concede.
-      if (structured) ...[
-        SectionTitle(s.t('anc.title')),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              AncestrySummary(engine: e, character: c),
-              const SizedBox(height: 8),
-              AncestryChoicesEditor(engine: e, character: c, onChanged: sheet.onChanged),
-              if (sheet.isDm)
-                SwitchListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(s.t('anc.unlockRare'), style: const TextStyle(fontSize: 12)),
-                  value: c.choices['gm:rarity']?.contains('open') ?? false,
-                  onChanged: (v) {
-                    if (v) {
-                      c.choices['gm:rarity'] = ['open'];
-                    } else {
-                      c.choices.remove('gm:rarity');
-                    }
-                    sheet.onChanged();
-                  },
-                ),
-            ]),
+    final classFeats = [
+      for (final x in c.feats)
+        if (x['type'] == 'class') x,
+    ];
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (entries.isEmpty) Text(s.t('class.none'), style: const TextStyle(color: HubColors.textMuted)),
+        for (final entry in entries) _ClassCard(sheet: sheet, entry: entry),
+        if (e.allowsMulticlass)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(s.t('class.multiclassHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
           ),
-        ),
+        if (classFeats.isNotEmpty) ...[SectionTitle(s.t('class.classFeats')), for (final raw in classFeats) _FeatCard(sheet: sheet, raw: raw)],
       ],
-      // Traços da ancestralidade: ficam na ficha para consulta; os que
-      // concedem ação também aparecem na hotbar.
-      if (traits.isNotEmpty) ...[
-        SectionTitle(s.t('sheet.ancestryTraits')),
-        Card(
-          child: Column(children: [
-            for (final t in traits)
-              ExpansionTile(
-                dense: true,
-                leading: const Icon(Icons.diversity_3, color: HubColors.gold, size: 20),
-                title: AbilityTitle(ability: Map<String, dynamic>.from(t), paizo: e.runeModel),
-                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+    );
+  }
+}
+
+/// Aba "Habilidades": todas as habilidades da ficha (ancestralidade, herança,
+/// classe, talentos de qualquer tipo e as anotadas à mão).
+class AbilitiesTab extends StatelessWidget {
+  const AbilitiesTab({super.key, required this.sheet});
+  final CharacterSheet sheet;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final e = sheet.engine;
+    final c = sheet.character;
+    final entries = e.classEntries(c);
+    final structured = e.isStructuredAncestry(e.ancestryOf(c));
+    final traits = structured ? e.ancestryAbilities(c) : ((e.ancestryOf(c)?['traits'] as List?) ?? const []).whereType<Map>().toList();
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        // Ancestralidade estruturada: escolhas (tamanho, variante, ataque
+        // natural, sentidos...) e o resumo do que ela concede.
+        if (structured) ...[
+          SectionTitle(s.t('anc.title')),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(s.pick(t['text'] ?? t['description']), style: const TextStyle(fontSize: 13, height: 1.4)),
-                  ),
-                  AncestryRecordInfo(record: Map<String, dynamic>.from(t)),
-                  AbilityExtras(ability: Map<String, dynamic>.from(t)),
+                  AncestrySummary(engine: e, character: c),
+                  const SizedBox(height: 8),
+                  AncestryChoicesEditor(engine: e, character: c, onChanged: sheet.onChanged),
+                  if (sheet.isDm)
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(s.t('anc.unlockRare'), style: const TextStyle(fontSize: 12)),
+                      value: c.choices['gm:rarity']?.contains('open') ?? false,
+                      onChanged: (v) {
+                        if (v) {
+                          c.choices['gm:rarity'] = ['open'];
+                        } else {
+                          c.choices.remove('gm:rarity');
+                        }
+                        sheet.onChanged();
+                      },
+                    ),
                 ],
               ),
-          ]),
-        ),
-      ],
-      if (c.feats.isNotEmpty) ...[
-        SectionTitle(s.t('lvl.chosenFeats')),
-        for (final (raw, f) in [for (final x in c.feats) (x, e.featWithDef(x))])
+            ),
+          ),
+        ],
+        // Traços da ancestralidade: ficam na ficha para consulta; os que
+        // concedem ação também aparecem na hotbar.
+        if (traits.isNotEmpty) ...[
+          SectionTitle(s.t('sheet.ancestryTraits')),
           Card(
-            child: ExpansionTile(
-              dense: true,
-              leading: const Icon(Icons.stars, color: HubColors.gold),
-              title: Row(children: [
-                Flexible(child: Text(s.featName(f))),
-                const SizedBox(width: 8),
-                CostIcons(f['actions'], fallback: false),
-              ]),
-              subtitle: Text(
-                '${s.t('lvl.feat.${f['type'] ?? 'any'}')} · ${s.t('sheet.level', {'n': '${f['level'] ?? '?'}'})}',
-                style: const TextStyle(fontSize: 11),
-              ),
+            child: Column(
               children: [
-                if ('${f['text'] ?? f['summary'] ?? ''}'.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: Align(alignment: Alignment.centerLeft, child: Text(s.pick(f['text'] ?? f['summary']))),
-                  ),
-                if (f['params'] != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text('${s.t('lvl.params')}: ${s.pick(f['params'])}', style: const TextStyle(fontSize: 12, color: HubColors.gold)),
-                    ),
-                  ),
-                AncestryRecordInfo(record: f),
-                if (f['kind'] != null) AbilityExtras(ability: f),
-                if (sheet.isDm)
-                  TextButton.icon(
-                    onPressed: () {
-                      c.feats.remove(raw);
-                      featsChanged();
-                    },
-                    icon: const Icon(Icons.delete_outline, size: 18),
-                    label: Text(s.t('saves.delete')),
+                for (final t in traits)
+                  ExpansionTile(
+                    dense: true,
+                    leading: const Icon(Icons.diversity_3, color: HubColors.gold, size: 20),
+                    title: AbilityTitle(ability: Map<String, dynamic>.from(t)),
+                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(s.pick(t['text'] ?? t['description']), style: const TextStyle(fontSize: 13, height: 1.4)),
+                      ),
+                      AncestryRecordInfo(record: Map<String, dynamic>.from(t)),
+                      AbilityExtras(ability: Map<String, dynamic>.from(t)),
+                    ],
                   ),
               ],
             ),
           ),
-      ],
-      SectionTitle(e.allowsMulticlass ? s.t('class.extraFeats') : s.t('class.extraFeatsPaizo')),
-      for (final f in c.features)
-        Card(
-          child: ListTile(
-            dense: true,
-            leading: const Icon(Icons.star_outline, color: HubColors.gold),
-            title: Text('${f['name']}'),
-            subtitle: Text([
-              if ((f['source'] as String?)?.isNotEmpty ?? false) '${f['source']}',
-              if ((f['description'] as String?)?.isNotEmpty ?? false) '${f['description']}',
-            ].join(' · ')),
-            onTap: () => _editFeature(context, f),
-            trailing: IconButton(
-              icon: const Icon(Icons.delete_outline, size: 18),
-              onPressed: () {
-                c.features.remove(f);
-                sheet.onChanged();
-              },
+        ],
+        if (entries.isNotEmpty) ...[
+          SectionTitle(s.t('class.features')),
+          Card(
+            child: Column(
+              children: [
+                for (final entry in entries)
+                  for (final f in e.featuresFor(c, entry)) FeatureTile(feature: f, subclass: e.subclassOf(entry)),
+              ],
             ),
           ),
+        ],
+        if (c.feats.isNotEmpty) ...[SectionTitle(s.t('lvl.chosenFeats')), for (final raw in c.feats) _FeatCard(sheet: sheet, raw: raw)],
+        SectionTitle(e.allowsMulticlass ? s.t('class.extraFeats') : s.t('class.extraFeatsPaizo')),
+        for (final f in c.features)
+          Card(
+            child: ListTile(
+              dense: true,
+              leading: const Icon(Icons.star_outline, color: HubColors.gold),
+              title: Text('${f['name']}'),
+              subtitle: Text(
+                [
+                  if ((f['source'] as String?)?.isNotEmpty ?? false) '${f['source']}',
+                  if ((f['description'] as String?)?.isNotEmpty ?? false) '${f['description']}',
+                ].join(' · '),
+              ),
+              onTap: () => _editFeature(context, f),
+              trailing: IconButton(
+                icon: const Icon(Icons.delete_outline, size: 18),
+                onPressed: () {
+                  c.features.remove(f);
+                  sheet.onChanged();
+                },
+              ),
+            ),
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(onPressed: () => _editFeature(context, null), icon: const Icon(Icons.add), label: Text(s.t('class.addFeat'))),
         ),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          onPressed: () => _editFeature(context, null),
-          icon: const Icon(Icons.add),
-          label: Text(s.t('class.addFeat')),
-        ),
-      ),
-    ]);
+      ],
+    );
   }
 
   Future<void> _editFeature(BuildContext context, Map<String, dynamic>? f) async {
@@ -184,11 +174,26 @@ class ClassFeaturesTab extends StatelessWidget {
         title: Text(s.t('class.addFeat')),
         content: SizedBox(
           width: 420,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: name, autofocus: true, decoration: InputDecoration(labelText: s.t('inv.name'))),
-            TextField(controller: source, decoration: InputDecoration(labelText: s.t('class.featSource'))),
-            TextField(controller: desc, minLines: 3, maxLines: 8, decoration: InputDecoration(labelText: s.t('inv.notes'))),
-          ]),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: name,
+                autofocus: true,
+                decoration: InputDecoration(labelText: s.t('inv.name')),
+              ),
+              TextField(
+                controller: source,
+                decoration: InputDecoration(labelText: s.t('class.featSource')),
+              ),
+              TextField(
+                controller: desc,
+                minLines: 3,
+                maxLines: 8,
+                decoration: InputDecoration(labelText: s.t('inv.notes')),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('common.cancel'))),
@@ -206,6 +211,121 @@ class ClassFeaturesTab extends StatelessWidget {
         ..addAll(data);
     }
     sheet.onChanged();
+  }
+}
+
+/// Talento escolhido (nome, custo, tipo, texto); o mestre pode remover.
+class _FeatCard extends StatelessWidget {
+  const _FeatCard({required this.sheet, required this.raw});
+  final CharacterSheet sheet;
+  final Map<String, dynamic> raw;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final e = sheet.engine;
+    final c = sheet.character;
+    final f = e.featWithDef(raw);
+    void featsChanged() {
+      e.syncGrants(c, itemName: (b) => s.pick(b['name']));
+      sheet.onChanged();
+    }
+
+    return Card(
+      child: ExpansionTile(
+        dense: true,
+        leading: const Icon(Icons.stars, color: HubColors.gold),
+        title: Row(
+          children: [
+            Flexible(child: Text(s.featName(f))),
+            const SizedBox(width: 8),
+            CostIcons(f['actions'], fallback: false),
+          ],
+        ),
+        subtitle: Text('${s.t('lvl.feat.${f['type'] ?? 'any'}')} · ${s.t('sheet.level', {'n': '${f['level'] ?? '?'}'})}', style: const TextStyle(fontSize: 11)),
+        children: [
+          if ('${f['text'] ?? f['summary'] ?? ''}'.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Align(alignment: Alignment.centerLeft, child: Text(s.pick(f['text'] ?? f['summary']))),
+            ),
+          if (f['params'] != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('${s.t('lvl.params')}: ${s.pick(f['params'])}', style: const TextStyle(fontSize: 12, color: HubColors.gold)),
+              ),
+            ),
+          AncestryRecordInfo(record: f),
+          if (f['kind'] != null) AbilityExtras(ability: f),
+          if (sheet.isDm)
+            TextButton.icon(
+              onPressed: () {
+                c.feats.remove(raw);
+                featsChanged();
+              },
+              icon: const Icon(Icons.delete_outline, size: 18),
+              label: Text(s.t('saves.delete')),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Habilidade de classe com o nível, o texto e o efeito da subclasse.
+class FeatureTile extends StatelessWidget {
+  const FeatureTile({super.key, required this.feature, this.subclass, this.inset = false});
+  final Map<String, dynamic> feature;
+  final Map<String, dynamic>? subclass;
+
+  /// Sem margem lateral (dentro do cartão da classe).
+  final bool inset;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final f = feature;
+    final sub = subclass;
+    return ExpansionTile(
+      dense: true,
+      tilePadding: inset ? EdgeInsets.zero : null,
+      leading: CircleAvatar(
+        radius: 13,
+        backgroundColor: HubColors.goldDeep,
+        child: Text('${f['level']}', style: const TextStyle(fontSize: 11, color: Colors.black)),
+      ),
+      title: AbilityTitle(ability: Map<String, dynamic>.from(f)),
+      childrenPadding: const EdgeInsets.only(left: 40, bottom: 8, right: 8),
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text(s.pick(f['description']), style: const TextStyle(fontSize: 13, height: 1.4)),
+        ),
+        AbilityExtras(ability: Map<String, dynamic>.from(f)),
+        // Mesma habilidade, efeito por subclasse (ex.: Canalizar Divindade).
+        for (final v in (((f['bySubclass'] as Map?)?[sub?['id']] as List?) ?? const []).whereType<Map>())
+          Container(
+            margin: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: HubColors.gold.withValues(alpha: 0.4)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${s.pick(sub?['name'])}: ${s.pick(v['name'])}',
+                  style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold),
+                ),
+                Text(s.pick(v['description']), style: const TextStyle(fontSize: 13, height: 1.4)),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 }
 
@@ -232,99 +352,72 @@ class _ClassCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
         padding: const EdgeInsets.all(12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(
-              child: Text('${s.pick(cls?['name'] ?? entry['classId'])} · ${s.t('sheet.level', {'n': '$level'})}',
-                  style: const TextStyle(fontFamily: headingFont, fontSize: 20, fontWeight: FontWeight.w700)),
-            ),
-          ]),
-          ClassProficiencies(engine: e, cls: cls),
-          ClassTables(cls: cls),
-          if (subs.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Tooltip(
-              message: unlocked ? '' : s.t('class.subclassAt', {'n': '$subLevel'}),
-              child: DropdownButtonFormField<String?>(
-                key: ValueKey('${c.id}-${entry['classId']}-${entry['subclassId']}'),
-                initialValue: entry['subclassId'] as String?,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  isDense: true,
-                  labelText: cls?['subclassLabel'] != null ? s.pick(cls!['subclassLabel']) : s.t('class.subclass'),
-                  helperText: unlocked ? null : s.t('class.subclassAt', {'n': '$subLevel'}),
-                ),
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('—')),
-                  for (final sc in subs)
-                    DropdownMenuItem(value: sc['id'] as String, child: Text(s.pick(sc['name']))),
-                ],
-                onChanged: unlocked
-                    ? (v) {
-                        e.ensureClassLevels(c);
-                        final target = c.classLevels.firstWhere((x) => x['classId'] == entry['classId']);
-                        target['subclassId'] = v;
-                        sheet.onChanged();
-                      }
-                    : null,
-              ),
-            ),
-            if (sub?['description'] != null && s.pick(sub!['description']).isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(s.pick(sub['description']), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
-              ),
-          ],
-          SectionTitle(s.t('class.features')),
-          for (final f in have)
-            ExpansionTile(
-              dense: true,
-              tilePadding: EdgeInsets.zero,
-              leading: CircleAvatar(
-                radius: 13,
-                backgroundColor: HubColors.goldDeep,
-                child: Text('${f['level']}', style: const TextStyle(fontSize: 11, color: Colors.black)),
-              ),
-              title: AbilityTitle(ability: Map<String, dynamic>.from(f), paizo: e.runeModel),
-              childrenPadding: const EdgeInsets.only(left: 40, bottom: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(s.pick(f['description']), style: const TextStyle(fontSize: 13, height: 1.4)),
-                ),
-                AbilityExtras(ability: Map<String, dynamic>.from(f)),
-                // Mesma habilidade, efeito por subclasse (ex.: Canalizar Divindade).
-                for (final v in (((f['bySubclass'] as Map?)?[sub?['id']] as List?) ?? const []).whereType<Map>())
-                  Container(
-                    margin: const EdgeInsets.only(top: 8),
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: HubColors.gold.withValues(alpha: 0.4)),
-                    ),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${s.pick(sub?['name'])}: ${s.pick(v['name'])}',
-                          style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
-                      Text(s.pick(v['description']), style: const TextStyle(fontSize: 13, height: 1.4)),
-                    ]),
+                Expanded(
+                  child: Text(
+                    '${s.pick(cls?['name'] ?? entry['classId'])} · ${s.t('sheet.level', {'n': '$level'})}',
+                    style: const TextStyle(fontFamily: headingFont, fontSize: 20, fontWeight: FontWeight.w700),
                   ),
+                ),
               ],
             ),
-          if (next.isNotEmpty) ...[
-            SectionTitle(s.t('class.upcoming')),
-            for (final f in next)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(
-                  radius: 13,
-                  backgroundColor: Colors.white12,
-                  child: Text('${f['level']}', style: const TextStyle(fontSize: 11)),
+            ClassProficiencies(engine: e, cls: cls),
+            ClassTables(cls: cls),
+            if (subs.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Tooltip(
+                message: unlocked ? '' : s.t('class.subclassAt', {'n': '$subLevel'}),
+                child: DropdownButtonFormField<String?>(
+                  key: ValueKey('${c.id}-${entry['classId']}-${entry['subclassId']}'),
+                  initialValue: entry['subclassId'] as String?,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    labelText: cls?['subclassLabel'] != null ? s.pick(cls!['subclassLabel']) : s.t('class.subclass'),
+                    helperText: unlocked ? null : s.t('class.subclassAt', {'n': '$subLevel'}),
+                  ),
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('—')),
+                    for (final sc in subs) DropdownMenuItem(value: sc['id'] as String, child: Text(s.pick(sc['name']))),
+                  ],
+                  onChanged: unlocked && entry['subclassId'] == null
+                      ? (v) {
+                          e.ensureClassLevels(c);
+                          final target = c.classLevels.firstWhere((x) => x['classId'] == entry['classId']);
+                          target['subclassId'] = v;
+                          sheet.onChanged();
+                        }
+                      : null,
                 ),
-                title: Text(s.pick(f['name']), style: const TextStyle(color: HubColors.textMuted)),
               ),
+              if (sub?['description'] != null && s.pick(sub!['description']).isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(s.pick(sub['description']), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+                ),
+            ],
+            SectionTitle(s.t('class.features')),
+            for (final f in have) FeatureTile(feature: f, subclass: sub, inset: true),
+            if (next.isNotEmpty) ...[
+              SectionTitle(s.t('class.upcoming')),
+              for (final f in next)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: CircleAvatar(
+                    radius: 13,
+                    backgroundColor: Colors.white12,
+                    child: Text('${f['level']}', style: const TextStyle(fontSize: 11)),
+                  ),
+                  title: Text(s.pick(f['name']), style: const TextStyle(color: HubColors.textMuted)),
+                ),
+            ],
           ],
-        ]),
+        ),
       ),
     );
   }
@@ -334,30 +427,29 @@ class _ClassCard extends StatelessWidget {
 /// ícone quando a ação aparece na hotbar. Sem ação concedida, o custo lido do
 /// texto aparece só como referência (reações, por exemplo).
 class AbilityTitle extends StatelessWidget {
-  const AbilityTitle({super.key, required this.ability, required this.paizo});
+  const AbilityTitle({super.key, required this.ability});
   final Map<String, dynamic> ability;
-  final bool paizo;
 
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
     final acts = grantedActionsOf(ability);
-    final cost = acts.isNotEmpty
-        ? acts.first['cost']
-        : featureCost(ability, originalText(ability['description'] ?? ability['text']), paizo: paizo);
-    return Row(children: [
-      Flexible(child: Text(s.pick(ability['name']))),
-      const SizedBox(width: 8),
-      CostIcons(cost, fallback: false),
-      if (acts.isNotEmpty)
-        Tooltip(
-          message: s.t('sheet.hotbarAction'),
-          child: const Padding(
-            padding: EdgeInsets.only(left: 6),
-            child: Icon(Icons.bolt, size: 16, color: HubColors.gold),
+    final cost = acts.isNotEmpty ? acts.first['cost'] : featureCost(ability, originalText(ability['description'] ?? ability['text']));
+    return Row(
+      children: [
+        Flexible(child: Text(s.pick(ability['name']))),
+        const SizedBox(width: 8),
+        CostIcons(cost, fallback: false),
+        if (acts.isNotEmpty)
+          Tooltip(
+            message: s.t('sheet.hotbarAction'),
+            child: const Padding(
+              padding: EdgeInsets.only(left: 6),
+              child: Icon(Icons.bolt, size: 16, color: HubColors.gold),
+            ),
           ),
-        ),
-    ]);
+      ],
+    );
   }
 }
 
@@ -373,17 +465,18 @@ class AbilityExtras extends StatelessWidget {
     if (list.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 6),
-      child: Wrap(spacing: 6, runSpacing: 4, children: [
-        for (final x in list)
-          Chip(
-            visualDensity: VisualDensity.compact,
-            avatar: const Icon(Icons.help_outline, size: 14),
-            label: Text(
-              '${s.t('sheet.situational')}${x['condition'] == null ? '' : ': ${s.pick(x['condition'])}'}',
-              style: const TextStyle(fontSize: 11),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        children: [
+          for (final x in list)
+            Chip(
+              visualDensity: VisualDensity.compact,
+              avatar: const Icon(Icons.help_outline, size: 14),
+              label: Text('${s.t('sheet.situational')}${x['condition'] == null ? '' : ': ${s.pick(x['condition'])}'}', style: const TextStyle(fontSize: 11)),
             ),
-          ),
-      ]),
+        ],
+      ),
     );
   }
 }

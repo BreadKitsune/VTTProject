@@ -23,12 +23,10 @@ class SpellsTab extends StatelessWidget {
     final e = sheet.engine;
     final c = sheet.character;
     final slots = e.spellSlots(c);
-    final pact = e.pactSlots(c);
     final ability = e.castingAbility(c);
     final dc = e.spellDc(c);
     final atk = e.spellAttack(c);
     final prepares = e.casterClasses(c).any((x) => (x.$1['spellcasting'] as Map)['prepared'] == true);
-    final ranks = e.spellCfg['model'] == 'ranks';
 
     final known = [
       for (final k in c.spells)
@@ -44,7 +42,7 @@ class SpellsTab extends StatelessWidget {
     final focusLabel = e.focusCfg(c.classId)?['label'];
     String levelName(int l) => l == 99
         ? (focusLabel == null ? s.t('spell.focus') : s.pick(focusLabel))
-        : (l == 0 ? s.t('spell.cantrips') : s.t(ranks ? 'spell.rankN' : 'spell.levelN', {'n': '$l'}));
+        : (l == 0 ? s.t('spell.cantrips') : s.t('spell.rankN', {'n': '$l'}));
 
     return ListView(padding: const EdgeInsets.all(16), children: [
       if (ability == null)
@@ -84,19 +82,14 @@ class SpellsTab extends StatelessWidget {
             child: Text(s.t('spell.prepareLocked'), style: const TextStyle(fontSize: 12, color: HubColors.ember)),
           ),
       ],
-      if (slots.isNotEmpty || pact != null) ...[
-        SectionTitle(ranks ? s.t('spell.slotsRanks') : s.t('spell.slots')),
+      if (slots.isNotEmpty) ...[
+        SectionTitle(s.t('spell.slotsRanks')),
         for (var l = 1; l <= slots.length; l++)
           _slotRow(context, levelName(l), slots[l - 1], c.slotsUsed['$l'] ?? 0, (used) {
             c.slotsUsed['$l'] = used;
             sheet.onChanged();
           }),
-        if (pact != null)
-          _slotRow(context, '${s.t('spell.pact')} (${levelName(pact.$2)})', pact.$1, c.slotsUsed['pact'] ?? 0, (used) {
-            c.slotsUsed['pact'] = used;
-            sheet.onChanged();
-          }),
-        if (ranks && e.spellCfg['focus'] != null)
+        if (e.spellCfg['focus'] != null)
           _slotRow(context, s.t('spell.focus'), ((e.spellCfg['focus'] as Map)['max'] as num?)?.toInt() ?? 3,
               c.slotsUsed['focus'] ?? 0, (used) {
             c.slotsUsed['focus'] = used;
@@ -111,15 +104,6 @@ class SpellsTab extends StatelessWidget {
             icon: const Icon(Icons.bedtime_outlined),
             label: Text(s.t('spell.longRest')),
           ),
-          if (pact != null)
-            OutlinedButton.icon(
-              onPressed: () {
-                e.rest(c, long: false);
-                sheet.onChanged();
-              },
-              icon: const Icon(Icons.coffee_outlined),
-              label: Text(s.t('spell.shortRest')),
-            ),
         ]),
       ],
       Row(children: [
@@ -136,7 +120,7 @@ class SpellsTab extends StatelessWidget {
           padding: const EdgeInsets.only(top: 8, bottom: 2),
           child: Text(levelName(l), style: const TextStyle(color: HubColors.gold, fontWeight: FontWeight.w700)),
         ),
-        for (final (k, sp) in byLevel[l]!) _spellRow(context, k, sp, prepares, ranks),
+        for (final (k, sp) in byLevel[l]!) _spellRow(context, k, sp, prepares),
       ],
     ]);
   }
@@ -192,7 +176,7 @@ class SpellsTab extends StatelessWidget {
     );
   }
 
-  Widget _spellRow(BuildContext context, Map<String, dynamic> k, Map<String, dynamic> sp, bool prepares, bool ranks) {
+  Widget _spellRow(BuildContext context, Map<String, dynamic> k, Map<String, dynamic> sp, bool prepares) {
     final s = context.strings;
     final e = sheet.engine;
     final c = sheet.character;
@@ -280,7 +264,7 @@ class SpellsTab extends StatelessWidget {
               sheet.onChanged();
               sheet.onLog?.call({
                 'label': '${c.name} · ${s.pick(sp['name'])}',
-                'expr': s.t(ranks ? 'spell.castRank' : 'spell.castLevel', {'n': '$used'}),
+                'expr': s.t('spell.castRank', {'n': '$used'}),
                 'total': '✦',
                 'detail': '',
               });
@@ -308,7 +292,6 @@ class SpellsTab extends StatelessWidget {
         available: e.spellsAvailable(c),
         all: e.allSpells,
         known: c.spells.map((k) => k['id']).toSet(),
-        ranks: e.spellCfg['model'] == 'ranks',
       ),
     );
     if (picked == null) return;
@@ -318,11 +301,10 @@ class SpellsTab extends StatelessWidget {
 }
 
 class _SpellPicker extends StatefulWidget {
-  const _SpellPicker({required this.available, required this.all, required this.known, required this.ranks});
+  const _SpellPicker({required this.available, required this.all, required this.known});
   final List<Map<String, dynamic>> available;
   final List<Map<String, dynamic>> all;
   final Set<Object?> known;
-  final bool ranks;
 
   @override
   State<_SpellPicker> createState() => _SpellPickerState();
@@ -389,7 +371,7 @@ class _SpellPickerState extends State<_SpellPicker> {
                   title: Text(s.pick(sp['name'])),
                   subtitle: Text(
                     [
-                      sp['level'] == 0 ? s.t('spell.cantrips') : '${widget.ranks ? s.t('spell.rankShort') : s.t('spell.levelShort')} ${sp['level']}',
+                      sp['level'] == 0 ? s.t('spell.cantrips') : '${s.t('spell.rankShort')} ${sp['level']}',
                       s.pick(sp['description']),
                     ].join(' · '),
                     maxLines: 2,

@@ -1,5 +1,47 @@
 # Changelog
 
+## 1.11.0.0
+
+### Principais adições
+- **Mapas importados (imagem):** o mestre importa um mapa pronto para baixo da grade e ajusta: pixels por quadrado (ex.: 15), largura e altura separadas, grade cobre a imagem, esticar a imagem na grade, encaixar sem deformar, calibrar desenhando uma caixa sobre um quadrado da imagem, mover de 1 px ou ¼ de casa, aumentar/diminuir 1%, opacidade e força das linhas da grade. A imagem vai para os jogadores como os outros arquivos da campanha.
+- **Zonas e muros invisíveis:** terreno difícil, intransitável e terreno normal desenhados por cima do mapa, e muro invisível ou vidro invisível (bloqueia o passo e deixa ver, para a névoa). Os jogadores não veem nada; o mestre vê as zonas coloridas e os muros tracejados.
+- **Relevo em formas livres:** montanhas, platôs e abismos seguem a forma desenhada (pincel, círculo, polígono), com a parede de relevo acompanhando o contorno em vez de subir em quadrados. As casas continuam valendo para as regras.
+- **Editor de mapas só pela hotbar de desenho**, embaixo da mesa, no estilo de um app de desenho: a barra lateral do editor saiu. Tópicos em ícones abrem um painel por cima (mapa, grade e imagem; opções da ferramenta e texturas; gerar e limpar; terreno por casa e luzes; ambiente), depois as camadas (Chão com cubo, Líquidos, Relevo e rampas, Muros com tijolos, Objetos, Zonas invisíveis), as ferramentas, textura, nível de relevo, pincel/espessura, encaixe, desfazer, concluir e sair.
+- **Porta simples no mapa de imagem:** desenhada como um muro marrom; o jogador a até 3 m clica para abrir (vira um pontilhado branco) e fecha de novo. Abrir/fechar porta como jogador gasta uma ação em turnos.
+- **Tochas dão luz:** personagem com tocha equipada na mão ilumina 6 m em volta do token; o mestre acende/apaga a tocha de NPCs humanoides pelo anel do token (ícone de fogo).
+- **Setores galácticos com formas e encaixe:** polígono, retângulo, círculo e semicírculo; ímã que gruda nos cantos e bordas dos setores vizinhos e, no polígono, segue a borda do vizinho entre dois cantos dele (sem vãos). Se um setor novo invadir outro, o mestre escolhe: o novo corta o anterior, o anterior corta o novo, ou remover o novo.
+- **Camadas de desenho** (tópico Camadas da hotbar): criar, renomear, subir/descer, esconder e apagar. O chão novo vai para a camada marcada, as de cima cobrem as de baixo e a borracha só apaga a camada marcada; camada escondida não aparece nem vale para as regras.
+- **Relevo como desenho próprio:** a camada Relevo pinta só a altura (pincel, retângulo, círculo, polígono, rampa, borracha), sem repintar o chão.
+- **Modo do mapa: tiles ou imagem.** Mapas novos começam vazios (blank). Ao passar para imagem, o tileset normal é apagado (com confirmação e desfazer) e só ficam zonas, muros invisíveis e objetos.
+- **Ícones dos itens do SF2e** (100 itens) no inventário, compêndio, baús e hotbar.
+- **Tokens não dividem casa:** dois tokens nunca ficam no mesmo lugar (nem no movimento livre do mestre). Tokens grandes arrastados na diagonal encaixam na diagonal da grade mais próxima, e a régua conta pelo centro do token.
+- **Hotbar nova (estilo BG3)** para o token selecionado, de personagens e criaturas: retrato da ficha à esquerda; recursos em cima (ações, reação, espaços por círculo, foco), e clicar num recurso mostra só o que o usa; regiões separadas por divisórias vermelhas (Comuns, aba com o nome da classe e os grupos de magia, Itens com quantidade, Especiais, Reações e alternáveis); navegação embaixo com categorias, barra Personalizada e trava; sub-abas que trocam a barra por um momento para escolher círculo, custo variável (ex.: Cura com 1 a 3 ações) ou como usar o item (beber ou arremessar); relógio do turno à direita, que em turnos/combate acende ao passar o mouse e faz Caminhar com um clique. Ataques mudam com o equipamento; só aparece o que dá para usar em combate.
+- **Ações básicas do remaster:** Rastejar, Levantar-se, Deitar-se, Saltar, Soltar, Perceber Intenções, Escapar, Apontar, Desviar o Olhar, Voar, Escavar, Nadar, Escalar, Conter Queda e Agarrar a Beirada, mais as manobras Agarrar, Empurrar, Derrubar, Desarmar, Reposicionar, Desmoralizar, Fintar, Acrobacia Evasiva e Criar Distração. Aparecem conforme os deslocamentos e as condições (quem só escava não salta; caído pode se levantar).
+- **Reações configuráveis:** Golpe Reativo/Ataque de Oportunidade pode perguntar, ser sempre usado ou nunca. **Alternável** de ataques não letais.
+- **Tiers de item com aura:** incomum (branco), raro (amarelo), épico (roxo), mestre (azul), lendário (vermelho) e amaldiçoado (roxo escuro); itens comuns só com o ícone. Tier automático pela raridade, pelo grau (SF2e) e pelo nível do item mágico; o mestre troca na hora de dar ou no editor. Itens mágicos chegam **não identificados** aos jogadores (aura arco-íris) e o mestre revela direto no inventário do jogador. Base pronta para ícones próprios por item.
+- **Mapa estelar (SF2e): extras dos planetas e setores.** Planetas podem ter anéis, cinturão de meteoritos gerado pela semente e até 6 luas com cores próprias e superfície gerada como a dos planetas, todos girando em órbita (o que passa atrás some atrás do planeta). Setores galácticos: contorno marcado no mapa com brilho na cor escolhida e faixas diagonais descendo por dentro; um clique destaca, outro desmarca, e dois cliques abrem a descrição com a lista de corpos celestes do setor.
+- **Salto em arco e dano de queda:** Saltar acende na mesa as casas de chegada; o arco sobe até 1 nível + 1 a cada 2 de FOR e alcança 1 a 3 casas pelo Deslocamento. Pula abismos, sobe em plataformas e desce sem rampa. Cair 4 níveis ou mais dá metade da queda em pés de dano e Caído. No movimento livre do mestre, a mesa pergunta se aplica o dano (dá para desligar nas configurações).
+- **Relevo de -10 a +50** (um nível = um bloco), com botões e barra no editor; a ponte virou um pincel próprio. Mapas antigos abrem iguais.
+- **Baú do viajante:** o mestre pode trancar (jogadores guardam, mas não retiram) e o baú cresce em páginas quando enche.
+- **Anel de botões do token:** ao selecionar um token, botões aparecem em volta dele, em sentido horário: pontos de vida (dano/cura), abrir ficha, atitude (Amigável/Neutro/Hostil), rolar com atributos, bônus condicional do mestre (próxima rolagem ou CA, dura uma rodada), condições, esconder dos jogadores, movimento atual e configurações. O painel do canto da mesa saiu; nome, cor, luz, visão no escuro, translúcido, voo, imagem e remover ficaram nas configurações do token.
+- **Roda de condições** com os ícones novos e busca por nome (filtra enquanto digita): 10 por página (5 em cima, 5 embaixo), setas embaixo, valor ajustável (Amedrontado 3), nunca negativo. No computador, passar o mouse explica a condição; no celular, o 1º toque mostra e o 2º aplica. A maioria das condições cai 1 por turno em turnos/combate.
+- **Ficha:** classe e ancestralidade não mudam mais depois da criação (nem pelo mestre); multiclasse aparece como "Guerreiro 1, Mago 1, Clérigo 2"; nova aba **Habilidades** com tudo, e a aba Classe só com o que a classe dá.
+- **Criação de personagem:** as etapas seguem em ordem e mudar uma etapa anterior apaga as escolhas das seguintes.
+- **Mochilas e carga:** espaço "Costas (mochila)" na ficha; carga máxima 10 + FOR positiva; mochilas de viajante (+2), aventureiro (+5), militar (+10) e mágica (sem limite) no compêndio. Mochila só pesa quando não está equipada.
+- **Aviso de erro em qualquer tela:** triângulo vermelho no canto inferior esquerdo abre "Um erro foi detectado" com as últimas 100 linhas do registro e o "?" com erros frequentes (antivírus bloqueando arquivos e como liberar).
+
+### Mudanças
+- D&D 5e removido do app (os PDFs de referência continuam na pasta Assets).
+- A hotbar antiga deu lugar à nova.
+- Compêndios enxutos: saíram equipamento de aventura, serviços, estruturas, materiais e itens assistivos; no SF2e também sistemas de segurança, itens virtuais e peças de nave.
+- Builds organizadas em `builds/<versão>/{Windows,Linux,Android}`.
+
+### Correções
+- Sair do modo de desenho do mapa volta direto a mover tokens, sem clique extra.
+- Músicas automáticas voltaram a tocar para o mestre (só tocavam para os jogadores).
+- Multiplayer: mudanças do mestre em PV, condições, movimento e bônus não são mais desfeitas pela ficha do jogador.
+- SF2e: o ataque desarmado padrão era o lançador de discos (à distância); agora é o punho. Criaturas sem golpe corpo a corpo próprio ganham um ataque desarmado.
+
 ## 1.10.1.0
 
 ### Principais adições

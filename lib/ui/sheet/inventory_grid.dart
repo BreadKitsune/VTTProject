@@ -5,6 +5,7 @@ import '../../core/dice.dart';
 import '../../core/l10n.dart';
 import '../../core/platform.dart';
 import '../../rules/character.dart';
+import '../../rules/item_tier.dart';
 import '../../rules/rules_engine.dart';
 import '../items/item_compendium.dart';
 import '../items/item_editor.dart';
@@ -117,7 +118,7 @@ class _InventoryGridState extends State<InventoryGrid> {
     setState(() {});
   }
 
-  /// Dinheiro: uma caixa por moeda (D&D/PF: cobre, prata, ouro, platina; SF: créditos).
+  /// Dinheiro: uma caixa por moeda (PF: cobre, prata, ouro, platina; SF: créditos).
   Widget _money(AppStrings s) => Padding(
         padding: const EdgeInsets.only(top: 6),
         child: Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -150,7 +151,9 @@ class _InventoryGridState extends State<InventoryGrid> {
         ]),
       );
 
-  String _details(AppStrings s, Map<String, dynamic> item) => [
+  String _details(AppStrings s, Map<String, dynamic> item) => itemDetailsFor(s, item, () => _fullDetails(s, item));
+
+  String _fullDetails(AppStrings s, Map<String, dynamic> item) => [
         describeItem(s, e, item),
         if (item['weight'] != null) '${item['weight']} $_unit',
         if (item['invested'] == true) s.t('inv.invested'),
@@ -165,7 +168,7 @@ class _InventoryGridState extends State<InventoryGrid> {
     final minRows = (grid['rows'] as num?)?.toInt() ?? 5;
     // Equipáveis nunca empilham: separa pilhas antigas (uma casa por item).
     // Pesos antigos do compêndio (libras) passam para a unidade da ficha.
-    if (e.splitEquippableStacks(c) | e.fixCatalogWeights(c)) {
+    if (e.splitEquippableStacks(c)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => widget.onChanged());
     }
     final rows = ((c.inventory.length + cols) / cols).ceil().clamp(minRows, 40);
@@ -241,7 +244,7 @@ class _InventoryGridState extends State<InventoryGrid> {
     });
   }
 
-  static String _fmt(num v) => v == v.roundToDouble() ? '${v.toInt()}' : v.toStringAsFixed(1);
+  static String _fmt(num v) => v.isInfinite ? '∞' : (v == v.roundToDouble() ? '${v.toInt()}' : v.toStringAsFixed(1));
 
   // ---------------------------------------------------------------- Espaços de equipamento
 
@@ -252,7 +255,7 @@ class _InventoryGridState extends State<InventoryGrid> {
     final item = c.item(c.equipped[id]);
     final baseArmor = isArmor && item == null ? e.armorOf(c) : null;
     final label = item != null
-        ? '${item['name']}'
+        ? shownItemName(s, item)
         : baseArmor != null
             ? s.pick(baseArmor['name'])
             : s.t('inv.empty');
@@ -376,7 +379,7 @@ class _InventoryGridState extends State<InventoryGrid> {
       triggerMode: isMobile ? TooltipTriggerMode.manual : null,
       waitDuration: const Duration(milliseconds: 350),
       richMessage: TextSpan(children: [
-        TextSpan(text: '${item['name']}\n', style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
+        TextSpan(text: '${shownItemName(s, item)}\n', style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
         TextSpan(text: _details(s, item)),
       ]),
       child: child,
@@ -392,7 +395,7 @@ class _InventoryGridState extends State<InventoryGrid> {
           border: Border.all(color: _green, width: 2),
           boxShadow: [BoxShadow(color: _green.withValues(alpha: 0.5), blurRadius: 12)],
         ),
-        child: Icon(itemIcon(item), color: HubColors.gold, size: 28),
+        child: itemIconWidget(item, size: 28),
       ),
     );
     void start() => setState(() => _dragging = item);
@@ -420,49 +423,19 @@ class _InventoryGridState extends State<InventoryGrid> {
   /// Usa um item de cura: cura PV, dá PV temporários e/ou trata ferimentos
   /// (remove a condição Ferido). Consumíveis gastam uma unidade.
   void _useItem(AppStrings s, Map<String, dynamic> item) {
-    final use = Map<String, dynamic>.from((item['use'] as Map?) ?? const {});
-    final roller = DiceRoller();
-    final parts = <String>[];
-    if (use['heal'] != null) {
-      final r = roller.roll('${use['heal']}');
-      final before = c.hp;
-      widget.engine.heal(c, r.total);
-      parts.add(s.t('inv.healed', {'n': '${c.hp - before}', 'roll': '${r.total}'}));
-    }
-    if (use['tempHp'] != null) {
-      final r = roller.roll('${use['tempHp']}');
-      if (r.total > c.tempHp) c.tempHp = r.total;
-      parts.add(s.t('inv.tempHp', {'n': '${r.total}'}));
-    }
-    for (final id in ((use['removeConditions'] as List?) ?? const []).map((e) => '$e')) {
-      if (c.conditions.any((x) => x.id == id)) {
-        c.conditions.removeWhere((x) => x.id == id);
-        parts.add(s.t('inv.conditionRemoved', {'cond': s.pick(e.conditionDef(id)?['name'] ?? id)}));
-      }
-    }
-    if (parts.isEmpty && use['treatWounds'] != true) parts.add(s.t('inv.consumed'));
-    if (use['treatWounds'] == true) {
-      final had = c.conditions.any((x) => x.id == 'wounded');
-      c.conditions.removeWhere((x) => x.id == 'wounded');
-      if (had) parts.add(s.t('inv.woundsTreated'));
-    } else {
-      _takeOne(item);
-    }
+    final id = item['id'];
+    final summary = applyItemUse(s, e, c, item);
+    if (!c.inventory.any((x) => x['id'] == id) && _selectedId == id) _selectedId = null;
     widget.onChanged();
     setState(() {});
     ScaffoldMessenger.maybeOf(context)
-        ?.showSnackBar(SnackBar(content: Text('${c.name} · ${item['name']}: ${parts.join(' · ')}')));
+        ?.showSnackBar(SnackBar(content: Text('${c.name} · ${item['name']}: $summary')));
   }
 
   /// Tira uma unidade do item (a última some do inventário).
   void _takeOne(Map<String, dynamic> item) {
-    final qty = (item['qty'] as num?)?.toInt() ?? 1;
-    if (qty <= 1) {
-      e.removeItem(c, item['id'] as String);
-      if (_selectedId == item['id']) _selectedId = null;
-    } else {
-      item['qty'] = qty - 1;
-    }
+    takeOneItem(e, c, item);
+    if (!c.inventory.any((x) => x['id'] == item['id']) && _selectedId == item['id']) _selectedId = null;
   }
 
   Widget _detailCard(AppStrings s, Map<String, dynamic> item) {
@@ -474,11 +447,11 @@ class _InventoryGridState extends State<InventoryGrid> {
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(itemIcon(item), color: HubColors.gold, size: 32),
+          itemIconWidget(item, size: 32),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${item['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(shownItemName(s, item), style: const TextStyle(fontWeight: FontWeight.w700)),
               Text(_details(s, item), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
               Wrap(spacing: 4, children: [
                 for (final t in e.itemTags(item))
@@ -566,7 +539,7 @@ class _InventoryGridState extends State<InventoryGrid> {
         PopupMenuItem<String>(
           enabled: false,
           height: 30,
-          child: Text('${item['name']}', style: const TextStyle(fontWeight: FontWeight.w800, color: HubColors.gold)),
+          child: Text(shownItemName(s, item), style: const TextStyle(fontWeight: FontWeight.w800, color: HubColors.gold)),
         ),
         if (consumable)
           entry('consume', tool ? Icons.healing : Icons.restaurant_menu, s.t(tool ? 'inv.treatWounds' : 'inv.consume')),
@@ -586,6 +559,11 @@ class _InventoryGridState extends State<InventoryGrid> {
         ],
         if (widget.isDm) ...[
           const PopupMenuDivider(),
+          entry('tier', Icons.auto_awesome, s.t('item.tierPick', {'tier': s.t(tierKey(itemTier(item)))})),
+          if (isUnidentified(item))
+            entry('reveal', Icons.visibility_outlined, s.t('item.reveal'))
+          else
+            entry('hideId', Icons.help_outline, s.t('item.markUnidentified')),
           if (!e.isEquippable(item)) entry('stack', Icons.add_circle_outline, s.t('inv.addStack')),
           entry('remove', Icons.delete_forever, s.t('inv.removeItem'), color: HubColors.ember),
         ],
@@ -608,6 +586,17 @@ class _InventoryGridState extends State<InventoryGrid> {
       case 'split' || 'give' || 'distribute' || 'stash':
         if (shared != null && context.mounted) await runItemTransfer(context, shared: shared, from: c, item: item, action: chosen!);
         if (mounted) setState(() {});
+      case 'tier':
+        final t = await pickItemTier(this.context, item);
+        if (t != null && mounted) {
+          setItemTier(item, t.$1);
+          widget.onChanged();
+          setState(() {});
+        }
+      case 'reveal' || 'hideId':
+        setIdentified(item, chosen == 'reveal');
+        widget.onChanged();
+        setState(() {});
       case 'stack':
         await _askStack(s, item);
       case 'remove':
@@ -705,13 +694,13 @@ class _InventoryGridState extends State<InventoryGrid> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Row(children: [
-          Icon(itemIcon(item), color: HubColors.gold),
+          itemIconWidget(item),
           const SizedBox(width: 8),
-          Expanded(child: Text('${item['name']}')),
+          Expanded(child: Text(shownItemName(s, item))),
         ]),
         content: SizedBox(width: 420, child: Text(_details(s, item))),
         actions: [
-          if (item['compendiumId'] != null)
+          if (item['compendiumId'] != null && !hiddenFor(item, isDm: widget.isDm))
             TextButton.icon(
               icon: const Icon(Icons.menu_book_outlined, size: 18),
               label: Text(s.t('inv.compendiumSheet')),
@@ -765,5 +754,50 @@ class _InventoryGridState extends State<InventoryGrid> {
     }
     widget.onChanged();
     setState(() {});
+  }
+}
+
+/// Usa um consumível: cura, PV temporários, condições removidas (ou
+/// tratar ferimentos, que não gasta o kit). Tira uma unidade e devolve o
+/// resumo. Usado pela ficha e pela hotbar.
+String applyItemUse(AppStrings s, RulesEngine e, Character c, Map<String, dynamic> item) {
+  final use = Map<String, dynamic>.from((item['use'] as Map?) ?? const {});
+  final roller = DiceRoller();
+  final parts = <String>[];
+  if (use['heal'] != null) {
+    final r = roller.roll('${use['heal']}');
+    final before = c.hp;
+    e.heal(c, r.total);
+    parts.add(s.t('inv.healed', {'n': '${c.hp - before}', 'roll': '${r.total}'}));
+  }
+  if (use['tempHp'] != null) {
+    final r = roller.roll('${use['tempHp']}');
+    if (r.total > c.tempHp) c.tempHp = r.total;
+    parts.add(s.t('inv.tempHp', {'n': '${r.total}'}));
+  }
+  for (final id in ((use['removeConditions'] as List?) ?? const []).map((e) => '$e')) {
+    if (c.conditions.any((x) => x.id == id)) {
+      c.conditions.removeWhere((x) => x.id == id);
+      parts.add(s.t('inv.conditionRemoved', {'cond': s.pick(e.conditionDef(id)?['name'] ?? id)}));
+    }
+  }
+  if (parts.isEmpty && use['treatWounds'] != true) parts.add(s.t('inv.consumed'));
+  if (use['treatWounds'] == true) {
+    final had = c.conditions.any((x) => x.id == 'wounded');
+    c.conditions.removeWhere((x) => x.id == 'wounded');
+    if (had) parts.add(s.t('inv.woundsTreated'));
+  } else {
+    takeOneItem(e, c, item);
+  }
+  return parts.join(' · ');
+}
+
+/// Tira uma unidade do item (a última some do inventário).
+void takeOneItem(RulesEngine e, Character c, Map<String, dynamic> item) {
+  final qty = (item['qty'] as num?)?.toInt() ?? 1;
+  if (qty <= 1) {
+    e.removeItem(c, item['id'] as String);
+  } else {
+    item['qty'] = qty - 1;
   }
 }

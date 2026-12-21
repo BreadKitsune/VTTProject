@@ -410,6 +410,7 @@ class HostSession {
     final paths = <String?>[
       for (final m in ((campaign['maps'] as List?) ?? const []).whereType<Map>())
         for (final t in ((m['tokens'] as List?) ?? const []).whereType<Map>()) t['image'] as String?,
+      for (final m in ((campaign['maps'] as List?) ?? const []).whereType<Map>()) (m['bg'] as Map?)?['path'] as String?,
       for (final c in ((campaign['characters'] as List?) ?? const []).whereType<Map>()) ...[
         c['tokenImage'] as String?,
         c['portraitImage'] as String?,
@@ -1004,6 +1005,16 @@ class ClientSession {
       for (final t in ((m['tokens'] as List?) ?? const []).whereType<Map>()) {
         final img = t['image'];
         if (img != null) t['image'] = _assetPaths[img];
+      }
+      // Imagem de fundo do mapa: sem o arquivo ainda, o mapa fica sem ela.
+      final bg = m['bg'];
+      if (bg is Map && bg['path'] != null) {
+        final local = _assetPaths[bg['path']];
+        if (local == null) {
+          m.remove('bg');
+        } else {
+          bg['path'] = local;
+        }
       }
     }
     for (final c in ((campaign['characters'] as List?) ?? const []).whereType<Map>()) {

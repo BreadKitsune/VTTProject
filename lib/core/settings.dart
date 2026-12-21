@@ -34,6 +34,7 @@ class AppSettings extends ChangeNotifier {
   // Configurações dentro do jogo (por jogador, neste aparelho).
   late bool _dice3d;
   late bool _clearOnPaste;
+  late bool _askFall;
   late int _diceFill;
   late int _diceEdge;
   late double _diceEdgeWidth;
@@ -66,6 +67,7 @@ class AppSettings extends ChangeNotifier {
         (prefs.getInt('windowSize') ?? 0).clamp(0, windowSizes.length - 1);
     s._dice3d = prefs.getBool('dice3d') ?? true;
     s._clearOnPaste = prefs.getBool('clearOnPaste') ?? false;
+    s._askFall = prefs.getBool('askFall') ?? true;
     s._diceFill = prefs.getInt('diceFill') ?? 0xFF6A3FD0;
     s._diceEdge = prefs.getInt('diceEdge') ?? 0xFFE8C26A;
     s._diceEdgeWidth = prefs.getDouble('diceEdgeWidth') ?? 2;
@@ -102,6 +104,15 @@ class AppSettings extends ChangeNotifier {
   set clearOnPaste(bool v) {
     _clearOnPaste = v;
     _prefs.setBool('clearOnPaste', v);
+    notifyListeners();
+  }
+
+  /// Mestre: perguntar o dano de queda quando a trapaça de mover derruba um
+  /// token 4 níveis ou mais (desligado = dano manual).
+  bool get askFall => _askFall;
+  set askFall(bool v) {
+    _askFall = v;
+    _prefs.setBool('askFall', v);
     notifyListeners();
   }
   int get diceFill => _diceFill;

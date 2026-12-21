@@ -33,7 +33,7 @@ class GameCatalog {
 
 /// Procura sistemas de jogo nas pastas "games":
 ///
-/// 1. `games/` empacotada no app (D&D 5e, PF2e, SF2e);
+/// 1. `games/` empacotada no app (PF2e, SF2e);
 /// 2. `Documentos/HubAugusto/games/` do usuário (todas as plataformas);
 /// 3. `games/` ao lado do executável (só desktop).
 ///

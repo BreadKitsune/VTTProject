@@ -7,10 +7,62 @@ part of 'new_character_dialog.dart';
 extension _CatalogSteps on _NewCharacterDialogState {
   Map<String, dynamic> get _choicesB => (_b['choices'] as Map<String, dynamic>?) ?? (_b['choices'] = <String, dynamic>{});
 
+  /// Muda o rascunho. Mexer numa etapa anterior desfaz as escolhas das
+  /// etapas seguintes, que precisam ser refeitas em ordem.
   void _setB(void Function() f) => _set(() {
         f();
+        if (_step < _reached) {
+          for (final later in _steps.skip(_step + 1)) {
+            _clearStage(later);
+          }
+          _reached = _step;
+        }
         _bc = null;
       });
+
+  /// Apaga as escolhas feitas numa etapa.
+  void _clearStage(String stage) {
+    void drop(List<String> prefixes) => _choicesB.removeWhere((k, _) {
+          final key = k.startsWith('confirm:') ? k.substring(8) : k;
+          return prefixes.any(key.startsWith);
+        });
+    switch (stage) {
+      case 'ancestry':
+        for (final k in const ['ancestry', 'heritage', 'ancBoosts', 'ancFlaws', 'altBoosts', 'languages']) {
+          _b.remove(k);
+        }
+        _b['ancestryMode'] = 'standard';
+        _ancestryId = null;
+        drop(const ['ancestry:', 'heritage:', 'ability:']);
+      case 'background':
+        _b.remove('background');
+        _b.remove('bgBoosts');
+        drop(const ['background:', 'granted:', 'deity']);
+      case 'class':
+        _b.remove('classId');
+        _b.remove('keyAttr');
+        _classId = null;
+        drop(const ['class:', 'classAxis:', 'classFeature:', 'classOption:']);
+      case 'attributes':
+        _b.remove('free');
+      case 'skills':
+        _b.remove('skills');
+        _b.remove('fallbacks');
+        drop(const ['fallback:']);
+      case 'feats':
+        _b.remove('ancestryFeat');
+        _b.remove('classFeat');
+        _b.remove('featChoices');
+        drop(const ['feat:']);
+      case 'spells':
+        _cantrips.clear();
+        _firstSpells.clear();
+        _focus.clear();
+      case 'equipment':
+        _bought = null;
+        _change = 0;
+    }
+  }
 
   /// Depois de um editor de escolhas mexer na ficha provisória, traz as
   /// escolhas (origens, talentos, substitutas) de volta para o rascunho.

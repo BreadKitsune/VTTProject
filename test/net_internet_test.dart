@@ -44,7 +44,7 @@ void main() {
       p2p: false,
       code: 'ABCD2345',
       password: 'segredo',
-      welcome: () => {'system': {'id': 'dnd5e'}, 'campaign': campaign, 'campaignName': 'Teste'},
+      welcome: () => {'system': {'id': 'pf2e'}, 'campaign': campaign, 'campaignName': 'Teste'},
       onAction: (_, _) {},
     );
     await host.start();
@@ -66,7 +66,7 @@ void main() {
       p2p: false,
       code: 'ABCD2345',
       password: 'segredo',
-      welcome: () => {'system': {'id': 'dnd5e'}, 'campaign': <String, dynamic>{'maps': []}, 'campaignName': 'T'},
+      welcome: () => {'system': {'id': 'pf2e'}, 'campaign': <String, dynamic>{'maps': []}, 'campaignName': 'T'},
       onAction: (_, _) {},
     );
     await host.start();

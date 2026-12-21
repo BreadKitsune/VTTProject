@@ -1,10 +1,16 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
+
+import '../../core/image_store.dart';
 
 import '../../core/l10n.dart';
 import '../../table/map_generator.dart';
 import '../../table/table_map.dart';
 import '../theme.dart';
 import '../widgets/hub_widgets.dart';
+import 'draw_hotbar.dart';
 import 'table_controller.dart';
 import 'table_view.dart' show ambientIcon;
 import 'tile_textures.dart';
@@ -14,9 +20,14 @@ import '../widgets/color_wheel.dart';
 /// objetos com texturas, gerador aleatório, terreno especial em casas,
 /// iluminação e névoa. A escolha do mapa fica no navegador de mapas.
 class MapEditorPanel extends StatefulWidget {
-  const MapEditorPanel({super.key, required this.controller});
+  const MapEditorPanel({super.key, required this.controller, this.section = 'map'});
 
   final TableController controller;
+
+  /// Tópico da hotbar de desenho mostrado: `map` (mapa, grade, imagem),
+  /// `options` (ferramenta e texturas), `generate`, `terrain` (casas) ou
+  /// `ambient` (luz, névoa e clima).
+  final String section;
 
   /// Rótulo de uma tag de tile (com "Luz X" para luz:X).
   static String tagLabel(AppStrings s, String tag) {
@@ -45,7 +56,7 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
 
   /// Filtro de texturas pela tag de geração (null = todas).
   String? _genFilter;
-  bool _showGridTiles = false;
+  bool _showGridTiles = true;
 
   @override
   Widget build(BuildContext context) {
@@ -55,35 +66,15 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
     );
   }
 
-  static const _toolIcons = {
-    'brush': Icons.brush,
-    'rect': Icons.crop_square,
-    'circle': Icons.circle_outlined,
-    'poly': Icons.pentagon_outlined,
-    'erase': Icons.auto_fix_off,
-    'line': Icons.timeline,
-    'curve': Icons.gesture,
-    'door': Icons.door_front_door_outlined,
-    'chest': Icons.inventory_2_outlined,
-    'select': Icons.ads_click,
-    'river': Icons.water,
-    'ramp': Icons.stairs_outlined,
-  };
-
-  static const _layerIcons = {
-    EditLayer.floor: Icons.layers_outlined,
-    EditLayer.liquid: Icons.water_drop_outlined,
-    EditLayer.relief: Icons.stairs_outlined,
-    EditLayer.wall: Icons.fence,
-    EditLayer.object: Icons.door_front_door_outlined,
-  };
-
   Widget _build(BuildContext context) {
     final s = context.strings;
     final ctl = controller;
     final m = ctl.map;
     final pt = s.language == AppLanguage.pt;
     final drawing = ctl.tool == TableTool.draw;
+    final sec = widget.section;
+    final imageMode = m.background != null;
+    void setRelief(int? lv) => setReliefLevel(ctl, lv);
 
     Widget tool(TableTool t, IconData icon, String key) => Tooltip(
           message: s.t(key),
@@ -111,12 +102,17 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
       EditLayer.object => ctl.doorTile,
     };
     final genLayer = tileLayer == TileLayer.floor || tileLayer == TileLayer.wall || tileLayer == TileLayer.door;
-    final textures = tilesOf(tileLayer, gen: genLayer ? _genFilter : null).toList();
+    // Mapa de imagem: só zonas e muros invisíveis (nada de tileset normal).
+    final textures = tilesOf(tileLayer, gen: genLayer && !imageMode ? _genFilter : null)
+        .where((t) => imageMode ? t.forImage : !t.forImage)
+        .toList();
     final areaLayer = layer == EditLayer.floor || layer == EditLayer.liquid || (layer == EditLayer.relief && ctl.shapeTool == 'erase');
 
     return ListView(
       padding: const EdgeInsets.all(12),
+      shrinkWrap: true,
       children: [
+        if (sec == 'map') ...[
         Row(children: [
           const Icon(Icons.palette_outlined, color: HubColors.gold),
           const SizedBox(width: 8),
@@ -127,56 +123,66 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
               onPressed: () => widget.mapSettings(context)),
         ]),
         Text(s.t('editor.browserHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
-        const SizedBox(height: 10),
-        // ---------- Camadas
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final l in EditLayer.values)
-            ChoiceChip(
-              avatar: Icon(_layerIcons[l], size: 18),
-              label: Text(s.t('editor.layer.${l.name}')),
-              selected: layer == l,
-              onSelected: (_) => ctl.setLayer(l),
-            ),
-        ]),
-        const SizedBox(height: 8),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final t in layerTools[layer]!)
-            Tooltip(
-              message: s.t('editor.hint.$t'),
-              child: ChoiceChip(
-                avatar: Icon(_toolIcons[t], size: 18),
-                label: Text(s.t('editor.tool.$t')),
-                selected: drawing && ctl.shapeTool == t,
-                onSelected: (_) => ctl.setShapeTool(t),
-              ),
-            ),
-          ActionChip(
-            avatar: const Icon(Icons.undo, size: 18),
-            label: Text(s.t('editor.undo')),
-            onPressed: ctl.canUndo ? ctl.undo : null,
-          ),
-        ]),
+        const SizedBox(height: 6),
+        _backgroundSection(context, s, m),
+        ],
+        if (sec == 'options') ...[
+        Text('${s.t('editor.layer.${layer.name}')} · ${s.t('editor.tool.${ctl.shapeTool}')}',
+            style: const TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
         // ---------- Opções da ferramenta
-        if (layer == EditLayer.floor) ...[
+        if (layer == EditLayer.relief && !imageMode && ctl.shapeTool != 'ramp') ...[
           Text(s.t('editor.reliefLevel'), style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           Wrap(spacing: 4, runSpacing: 4, children: [
-            for (final lv in const <int?>[null, -4, -3, -2, -1, 0, 1, 2, 3])
+            for (final lv in const <int?>[TableMap.abyssLevel, TableMap.bridgeBrush, -3, -2, -1, 0, 1, 2, 3])
               ChoiceChip(
                 label: Text(lv == null
                     ? s.t('editor.reliefKeep')
-                    : lv == -4
+                    : lv == TableMap.abyssLevel
                         ? s.t('editor.relief.abyss')
-                        : (lv > 0 ? '+$lv' : '$lv')),
+                        : lv == TableMap.bridgeBrush
+                            ? s.t('editor.relief.bridge')
+                            : (lv > 0 ? '+$lv' : '$lv')),
                 selected: ctl.reliefLevel == lv,
-                onSelected: (_) {
-                  ctl.reliefLevel = lv;
-                  if (ctl.shapeTool == 'erase') ctl.shapeTool = 'brush';
-                  ctl.setTool(TableTool.draw);
-                },
+                onSelected: (_) => setRelief(lv),
               ),
           ]),
+          // Qualquer nível de -10 a +50: passo a passo ou arrastando.
+          Builder(builder: (_) {
+            final lv = ctl.reliefLevel;
+            final numeric = lv != null && lv >= TableMap.minLevel && lv <= TableMap.maxLevel;
+            final v = numeric ? lv : 0;
+            return Row(children: [
+              IconButton(
+                key: const ValueKey('relief-minus'),
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.remove),
+                onPressed: v > TableMap.minLevel ? () => setRelief(v - 1) : null,
+              ),
+              SizedBox(
+                width: 34,
+                child: Text(numeric ? (v > 0 ? '+$v' : '$v') : '—',
+                    key: const ValueKey('relief-value'), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800)),
+              ),
+              IconButton(
+                key: const ValueKey('relief-plus'),
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.add),
+                onPressed: v < TableMap.maxLevel ? () => setRelief(v + 1) : null,
+              ),
+              Expanded(
+                child: Slider(
+                  min: TableMap.minLevel.toDouble(),
+                  max: TableMap.maxLevel.toDouble(),
+                  divisions: TableMap.maxLevel - TableMap.minLevel,
+                  value: v.toDouble(),
+                  label: v > 0 ? '+$v' : '$v',
+                  onChanged: (x) => setRelief(x.round()),
+                ),
+              ),
+            ]);
+          }),
           Text(s.t('editor.reliefHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
           const SizedBox(height: 6),
           // Textura da parede de relevo que o chão vai montar.
@@ -317,26 +323,7 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
                   '${t.light > 0 ? ' · ${s.t('editor.glow', {'n': '${t.light}'})}' : ''}',
               child: InkWell(
                 borderRadius: BorderRadius.circular(8),
-                onTap: () {
-                  switch (layer) {
-                    case EditLayer.floor:
-                      ctl.floorTile = t.id;
-                      if (!['brush', 'line', 'rect', 'circle', 'poly'].contains(ctl.shapeTool)) ctl.shapeTool = 'brush';
-                    case EditLayer.liquid:
-                      ctl.liquidTile = t.id;
-                      if (ctl.shapeTool == 'erase') ctl.shapeTool = 'brush';
-                    case EditLayer.relief:
-                      ctl.reliefTile = t.id;
-                      if (ctl.shapeTool == 'erase') ctl.shapeTool = 'brush';
-                    case EditLayer.wall:
-                      ctl.wallTile = t.id;
-                      if (ctl.shapeTool == 'erase') ctl.shapeTool = 'line';
-                    case EditLayer.object:
-                      ctl.doorTile = t.id;
-                      ctl.shapeTool = 'door';
-                  }
-                  ctl.setTool(TableTool.draw);
-                },
+                onTap: () => selectTile(ctl, layer, t.id),
                 child: Container(
                   padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
@@ -431,8 +418,9 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
                 ),
             ]),
           ),
-        const SizedBox(height: 10),
-        Row(children: [
+        ],
+        if (sec == 'generate') ...[
+        if (!imageMode) Row(children: [
           Expanded(
             child: FilledButton.icon(
               icon: const Icon(Icons.auto_awesome),
@@ -447,6 +435,8 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
             onPressed: () => _clearLayer(context),
           ),
         ]),
+        ],
+        if (sec == 'map') ...[
         // ---------- Grade
         SectionTitle(s.t('editor.grid')),
         SegmentedButton<String>(
@@ -461,6 +451,8 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
             ctl.save();
           },
         ),
+        ],
+        if (sec == 'terrain') ...[
         // ---------- Terreno especial em casas (água, lava, abismo...)
         const SizedBox(height: 8),
         InkWell(
@@ -536,6 +528,8 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
             ),
           ),
         ],
+        ],
+        if (sec == 'ambient') ...[
         SectionTitle(s.t('editor.mood')),
         Text(s.t('editor.moodHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
         const SizedBox(height: 6),
@@ -596,6 +590,7 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
             label: Text(s.t('table.resetFog')),
           ),
         ),
+        ],
       ],
     );
   }
@@ -664,6 +659,7 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
       case EditLayer.floor:
         m.floors.clear();
         m.elev = null;
+        m.reliefShapes.clear();
         m.cliffTiles.clear();
         m.bridges.clear();
       case EditLayer.relief:
@@ -909,10 +905,275 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
     controller.save();
   }
 
+  // ---------------------------------------------------------------- Imagem do mapa
+
+  final _pxX = TextEditingController(), _pxY = TextEditingController();
+  bool _pxLinked = true;
+  bool _bigStep = false;
+  String _pxFor = '';
+
+  @override
+  void dispose() {
+    _pxX.dispose();
+    _pxY.dispose();
+    super.dispose();
+  }
+
+  void _syncPx(MapBackground b) {
+    _pxFor = '${b.path}|${b.sx}|${b.sy}';
+    String f(double v) => v.toStringAsFixed(v.truncateToDouble() == v ? 0 : 1);
+    _pxX.text = f(b.pxPerSquareX);
+    _pxY.text = f(b.pxPerSquareY);
+  }
+
+  /// Importa uma imagem para o fundo do mapa: ela cobre a largura atual da
+  /// grade e a altura da grade se ajusta (depois dá para calibrar).
+  Future<void> _importBackground(TableMap m) async {
+    final path = await ImageStore.pickAndImport('maps');
+    if (path == null) return;
+    int w = 0, h = 0;
+    try {
+      final codec = await ui.instantiateImageCodec(await File(path).readAsBytes());
+      final img = (await codec.getNextFrame()).image;
+      w = img.width;
+      h = img.height;
+      img.dispose();
+    } catch (_) {
+      return;
+    }
+    // Sair do tileset: o que foi desenhado com texturas normais some.
+    if (m.background == null && m.hasTileContent) {
+      if (!mounted) return;
+      final s = context.strings;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(s.t('bg.toImage')),
+          content: Text(s.t('bg.toImageConfirm')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('common.cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('common.confirm'))),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    controller.pushUndo();
+    m.clearTileContent();
+    enterImageMode(controller);
+    m.background = MapBackground(path: path, imgW: w, imgH: h);
+    m.setPxPerSquare(w / m.width);
+    m.fitGridToBackground();
+    _syncPx(m.background!);
+    controller.save();
+  }
+
+  Widget _backgroundSection(BuildContext context, AppStrings s, TableMap m) {
+    final b = m.background;
+    void apply(VoidCallback f, {bool undo = false}) {
+      if (undo) controller.pushUndo();
+      f();
+      if (m.background != null) _syncPx(m.background!);
+      controller.save();
+    }
+
+    if (b != null && _pxFor != '${b.path}|${b.sx}|${b.sy}') _syncPx(b);
+    final step = _bigStep ? TableMap.cell / 4 : 1.0;
+    Widget nudge(IconData icon, String key, double dx, double dy) => IconButton(
+          key: ValueKey('bg-$key'),
+          visualDensity: VisualDensity.compact,
+          icon: Icon(icon, size: 20),
+          onPressed: () => apply(() {
+            b!.x += dx * step;
+            b.y += dy * step;
+          }),
+        );
+    Widget scale(String key, double f) => IconButton(
+          key: ValueKey('bg-$key'),
+          visualDensity: VisualDensity.compact,
+          tooltip: s.t(f > 1 ? 'bg.grow' : 'bg.shrink'),
+          icon: Icon(f > 1 ? Icons.zoom_in : Icons.zoom_out, size: 20),
+          onPressed: () => apply(() {
+            b!.sx *= f;
+            b.sy *= f;
+          }),
+        );
+    void setPx() {
+      final x = double.tryParse(_pxX.text.replaceAll(',', '.'));
+      final y = _pxLinked ? x : double.tryParse(_pxY.text.replaceAll(',', '.'));
+      if (x == null || x <= 0) return;
+      apply(() => m.setPxPerSquare(x, y), undo: true);
+    }
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ExpansionTile(
+        key: const ValueKey('bg-section'),
+        initiallyExpanded: b != null,
+        leading: const Icon(Icons.image_outlined, color: HubColors.gold),
+        title: Text(s.t('bg.title'), style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(s.t(b == null ? 'bg.none' : 'bg.size', {'w': '${b?.imgW ?? 0}', 'h': '${b?.imgH ?? 0}'}),
+            style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Modo do mapa: tiles (texturas) ou imagem importada.
+          SegmentedButton<bool>(
+            key: const ValueKey('map-mode'),
+            segments: [
+              ButtonSegment(value: false, icon: const Icon(Icons.grid_view, size: 18), label: Text(s.t('bg.modeTiles'))),
+              ButtonSegment(value: true, icon: const Icon(Icons.image_outlined, size: 18), label: Text(s.t('bg.modeImage'))),
+            ],
+            selected: {b != null},
+            onSelectionChanged: (v) => v.first ? _importBackground(m) : apply(() => m.background = null, undo: true),
+          ),
+          const SizedBox(height: 8),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            FilledButton.tonalIcon(
+              key: const ValueKey('bg-import'),
+              icon: const Icon(Icons.upload_file, size: 18),
+              label: Text(s.t(b == null ? 'bg.import' : 'bg.replace')),
+              onPressed: () => _importBackground(m),
+            ),
+            if (b != null)
+              TextButton.icon(
+                key: const ValueKey('bg-remove'),
+                icon: const Icon(Icons.delete_outline, size: 18, color: HubColors.ember),
+                label: Text(s.t('bg.remove'), style: const TextStyle(color: HubColors.ember)),
+                onPressed: () => apply(() => m.background = null, undo: true),
+              ),
+          ]),
+          if (b != null) ...[
+            const SizedBox(height: 8),
+            Text(s.t('bg.scaleHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+            const SizedBox(height: 6),
+            Row(children: [
+              Expanded(
+                child: TextField(
+                  key: const ValueKey('bg-px-x'),
+                  controller: _pxX,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(labelText: s.t(_pxLinked ? 'bg.pxSquare' : 'bg.pxX'), isDense: true),
+                  onSubmitted: (_) => setPx(),
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('bg-link'),
+                tooltip: s.t('bg.link'),
+                icon: Icon(_pxLinked ? Icons.link : Icons.link_off, size: 20),
+                onPressed: () => setState(() => _pxLinked = !_pxLinked),
+              ),
+              if (!_pxLinked)
+                Expanded(
+                  child: TextField(
+                    key: const ValueKey('bg-px-y'),
+                    controller: _pxY,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(labelText: s.t('bg.pxY'), isDense: true),
+                    onSubmitted: (_) => setPx(),
+                  ),
+                ),
+              IconButton(key: const ValueKey('bg-px-apply'), icon: const Icon(Icons.check, color: HubColors.gold), onPressed: setPx),
+            ]),
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              ActionChip(
+                key: const ValueKey('bg-fit-grid'),
+                avatar: const Icon(Icons.grid_on, size: 18),
+                label: Text(s.t('bg.gridToImage')),
+                onPressed: () => apply(m.fitGridToBackground, undo: true),
+              ),
+              ActionChip(
+                key: const ValueKey('bg-stretch'),
+                avatar: const Icon(Icons.open_in_full, size: 18),
+                label: Text(s.t('bg.imageToGrid')),
+                onPressed: () => apply(m.fitBackgroundToGrid, undo: true),
+              ),
+              ActionChip(
+                key: const ValueKey('bg-contain'),
+                avatar: const Icon(Icons.fit_screen, size: 18),
+                label: Text(s.t('bg.imageContain')),
+                onPressed: () => apply(() => m.fitBackgroundToGrid(keepAspect: true), undo: true),
+              ),
+              Tooltip(
+                message: s.t('bg.calibrateHint'),
+                child: ChoiceChip(
+                  key: const ValueKey('bg-calibrate'),
+                  avatar: const Icon(Icons.crop_free, size: 18),
+                  label: Text(s.t('bg.calibrate')),
+                  selected: controller.tool == TableTool.draw && controller.shapeTool == 'calibrate',
+                  onSelected: (_) => controller.setShapeTool('calibrate'),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 6),
+            Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text(s.t('bg.move'), style: const TextStyle(fontSize: 12)),
+              nudge(Icons.arrow_back, 'left', -1, 0),
+              nudge(Icons.arrow_upward, 'up', 0, -1),
+              nudge(Icons.arrow_downward, 'down', 0, 1),
+              nudge(Icons.arrow_forward, 'right', 1, 0),
+              Tooltip(
+                message: s.t('bg.bigStep'),
+                child: FilterChip(
+                  key: const ValueKey('bg-big'),
+                  label: Text(_bigStep ? '¼' : '1px'),
+                  selected: _bigStep,
+                  onSelected: (v) => setState(() => _bigStep = v),
+                ),
+              ),
+            ]),
+            Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text(s.t('bg.zoom'), style: const TextStyle(fontSize: 12)),
+              scale('shrink', 1 / 1.01),
+              scale('grow', 1.01),
+              TextButton(
+                key: const ValueKey('bg-origin'),
+                onPressed: () => apply(() => b.x = b.y = 0, undo: true),
+                child: Text(s.t('bg.origin')),
+              ),
+            ]),
+            Row(children: [
+              SizedBox(width: 90, child: Text(s.t('bg.opacity'), style: const TextStyle(fontSize: 12))),
+              Expanded(
+                child: Slider(
+                  key: const ValueKey('bg-opacity'),
+                  value: b.opacity,
+                  min: 0.1,
+                  onChanged: (v) {
+                    b.opacity = v;
+                    controller.touch();
+                  },
+                  onChangeEnd: (_) => apply(() {}),
+                ),
+              ),
+            ]),
+          ],
+          Row(children: [
+            SizedBox(width: 90, child: Text(s.t('bg.grid'), style: const TextStyle(fontSize: 12))),
+            Expanded(
+              child: Slider(
+                key: const ValueKey('bg-grid'),
+                value: m.gridAlpha.clamp(0.0, 0.6),
+                max: 0.6,
+                onChanged: (v) {
+                  m.gridAlpha = v;
+                  m.layersChanged();
+                  controller.touch();
+                },
+                onChangeEnd: (_) => apply(() {}),
+              ),
+            ),
+          ]),
+        ],
+      ),
+    );
+  }
+
   static Future<void> mapSettingsFor(TableController controller, BuildContext context, {bool create = false}) async {
     final s = context.strings;
     final ctl = controller;
-    var fill = 'floor/green_grass';
+    var fill = '';
     final m = create ? ctl.blankMap('${s.t('table.map')} ${ctl.maps.length + 1}') : ctl.map;
     final name = TextEditingController(text: m.name);
     final w = TextEditingController(text: '${m.width}');
@@ -939,7 +1200,15 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
                   isExpanded: true,
                   decoration: InputDecoration(labelText: s.t('editor.fill')),
                   items: [
-                    for (final t in tilesOf(TileLayer.floor))
+                    DropdownMenuItem(
+                      value: '',
+                      child: Row(children: [
+                        const SizedBox(width: 22, height: 22, child: ColoredBox(color: Color(0xFF14111A))),
+                        const SizedBox(width: 8),
+                        Text(s.t('editor.fillBlank')),
+                      ]),
+                    ),
+                    for (final t in tilesOf(TileLayer.floor).where((t) => !t.hidden))
                       DropdownMenuItem(
                         value: t.id,
                         child: Row(children: [
@@ -979,8 +1248,10 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
     if (create) {
       m.tiles.clear();
       m.floors.clear();
-      m.floors.add(FloorShape(
-          id: TableMap.newId(), tile: fill, kind: 'rect', pts: [Offset.zero, Offset(m.pixelSize.width, m.pixelSize.height)]));
+      if (fill.isNotEmpty) {
+        m.floors.add(FloorShape(
+            id: TableMap.newId(), tile: fill, kind: 'rect', pts: [Offset.zero, Offset(m.pixelSize.width, m.pixelSize.height)]));
+      }
       ctl.maps.add(m);
       ctl.activeId = m.id;
     }

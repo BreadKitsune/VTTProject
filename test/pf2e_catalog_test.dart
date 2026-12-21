@@ -320,8 +320,8 @@ void main() {
       expect(old.build['legacy'], {'subclassId': 'campo_caseiro', 'review': true});
     });
 
-    test('SF2e e D&D 5e continuam abrindo', () {
-      for (final id in ['sf2e', 'dnd5e']) {
+    test('SF2e continua abrindo', () {
+      for (final id in ['sf2e']) {
         final r = RulesEngine(GameSystem.fromJson(gameJson(id, 'system.json'), source: GameSource.bundled, origin: id));
         expect(r.system.listOf('classes'), isNotEmpty, reason: id);
       }

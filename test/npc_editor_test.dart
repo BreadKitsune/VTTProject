@@ -1,5 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hub_augusto_vtt/core/settings.dart';
@@ -14,8 +12,8 @@ void main() {
     tester.view.physicalSize = const Size(1400, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final j = gameJson('sf2e', '_bestiary.json') as Map<String, dynamic>;
-    final b = Bestiary('${j['model']}',
+    final j = gameJson('sf2e', '_bestiary.json');
+    final b = Bestiary(
         (j['creatures'] as List).cast<Map>().map((m) => Map<String, dynamic>.from(m)).toList());
     SharedPreferences.setMockInitialValues({'language': 'pt'});
     final settings = await AppSettings.load();

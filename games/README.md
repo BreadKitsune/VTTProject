@@ -3,12 +3,12 @@
 Cada sistema é um arquivo `.json` (por convenção `games/<id>/system.json`).
 O app procura sistemas em três lugares, nesta ordem:
 
-1. `games/` empacotada no app (D&D 5e, Pathfinder 2e, Starfinder 2e);
+1. `games/` empacotada no app (Pathfinder 2e, Starfinder 2e);
 2. `Documentos/HubAugusto/games/` do usuário (criada automaticamente; botão de pasta na tela "Escolha um sistema");
 3. `games/` ao lado do executável (só desktop).
 
 Se dois arquivos tiverem o mesmo `id`, o da pasta do usuário vence, então dá
-para copiar `dnd5e/system.json`, mudar o que quiser e ter sua versão da casa.
+para copiar `pf2e/system.json`, mudar o que quiser e ter sua versão da casa.
 Arquivos que começam com `_` são ignorados (use para rascunhos e modelos).
 Erros de JSON ou campos faltando aparecem na própria tela, com o nome do arquivo.
 
@@ -35,7 +35,7 @@ Textos traduzíveis aceitam uma string simples ou `{"pt": "...", "en": "..."}`.
 | `attributes` | sim | Lista de `{id, abbr, name, description}`. |
 | `attributeScore` | não | Faixa e fórmula de modificador. |
 | `skills` | não | Lista de `{id, attribute, name, description}`; `attribute` aponta para um `id` de atributo. |
-| `proficiency` | não | `bonusByLevel` (5e) ou `ranks` (PF2e/SF2e). |
+| `proficiency` | não | `ranks` (destreinado, treinado, especialista, mestre, lendário). |
 | `progression` | não | `modes` (`xp`, `milestone`), `maxLevel`, `xpTable` ou `xpPerLevel`, `levelUpBlockedDuring`. |
 | `combat` | não | `initiative` e `actions` (economia de ações por turno). |
 | `movement` | não | Deslocamento padrão, unidade e tamanho do quadrado. |

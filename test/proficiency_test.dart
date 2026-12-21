@@ -48,7 +48,7 @@ void main() {
   });
 
   test('CA atual existe nos três sistemas', () {
-    for (final id in ['dnd5e', 'pf2e', 'sf2e']) {
+    for (final id in ['pf2e', 'sf2e']) {
       final e = engineFor(id);
       final c = e.createCharacter(name: 'A', classId: e.classes.first['id'] as String);
       expect(e.currentAc(c), greaterThanOrEqualTo(10), reason: id);

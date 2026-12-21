@@ -1,0 +1,1648 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryMouseButton;
+import 'package:material_ui/material_ui.dart';
+
+import '../../combat/ability_actions.dart';
+import '../../combat/capability.dart';
+import '../../combat/feature_effects.dart';
+import '../../combat/movement_modes.dart';
+import '../../core/dice.dart';
+import '../../core/l10n.dart';
+import '../../games/bestiary.dart';
+import '../../rules/ancestry_rules.dart';
+import '../../rules/character.dart';
+import '../../rules/rules_engine.dart';
+import '../../table/jump.dart' show leapReach, leapHeight;
+import '../../table/table_map.dart';
+import '../bestiary_panel.dart' show creatureAbilityText, showCreatureSheet;
+import '../items/item_aura.dart';
+import '../items/item_editor.dart' show costLabel, itemIcon;
+import '../sheet/character_sheet.dart' show RollRequest, signed;
+import '../sheet/inventory_grid.dart' show applyItemUse, takeOneItem;
+import '../theme.dart';
+import '../widgets/action_icon.dart';
+import '../widgets/spell_details.dart';
+import '../widgets/turn_clock.dart';
+
+/// Vermelho das divisórias entre as regiões.
+const _divider = Color(0xFFB3262B);
+
+/// Hotbar do jogo (revamp estilo BG3) para o token selecionado: personagem
+/// ([character]) ou criatura do bestiário ([token] com `creature`).
+///
+/// Retrato à esquerda, recursos em cima (clicar filtra), regiões com
+/// divisórias vermelhas (comuns, aba da classe, itens, especiais,
+/// passivas/reações), navegação embaixo (categorias, personalizar, trava) e
+/// o relógio do turno à direita (no PF2e/SF2e, passar o mouse em turnos/
+/// combate mostra o atalho de Caminhar).
+class GameHotbar extends StatefulWidget {
+  const GameHotbar({
+    super.key,
+    required this.engine,
+    required this.mode,
+    required this.onChanged,
+    required this.onLog,
+    this.character,
+    this.token,
+    this.isDm = false,
+    this.combat,
+    this.collapsible = false,
+    this.myTurn = true,
+    this.currentEntry = false,
+    this.speedSquares = 6,
+    this.onRoll,
+    this.onRollExpr,
+    this.onAttack,
+    this.onStrike,
+    this.onCastSpell,
+    this.onAbilityArea,
+    this.onThrow,
+    this.onEndTurn,
+    this.onOpenSheet,
+    this.onBeforeAction,
+    this.canTakeCover,
+    this.canChangeMove,
+    this.onCancelSelection,
+    this.onJump,
+  });
+
+  final RulesEngine engine;
+  final TableMode mode;
+  final VoidCallback onChanged;
+  final void Function(Map<String, dynamic> entry) onLog;
+  final Character? character;
+  final MapToken? token;
+  final bool isDm;
+  final Map<String, dynamic>? combat;
+  final bool collapsible;
+  final bool myTurn;
+
+  /// A vez atual da iniciativa é deste personagem (zera as ações dele).
+  final bool currentEntry;
+
+  /// Criatura: deslocamento em casas.
+  final int speedSquares;
+  final RollRequest? onRoll;
+  final void Function(String label, String expr)? onRollExpr;
+  final void Function(Attack attack, String label, VoidCallback refund, [VoidCallback? then])? onAttack;
+  final void Function(Map strike, int bonus, String label, VoidCallback refund)? onStrike;
+  final bool Function(Map<String, dynamic> spell, int? slotLevel, VoidCallback refund)? onCastSpell;
+  final bool Function(GrantedAction action, VoidCallback refund)? onAbilityArea;
+  final void Function(Attack attack, String label, VoidCallback consume)? onThrow;
+  final VoidCallback? onEndTurn;
+  final VoidCallback? onOpenSheet;
+  final VoidCallback? onBeforeAction;
+  final bool Function()? canTakeCover;
+  final bool Function(String? mode)? canChangeMove;
+
+  /// Botão direito: cancela a ação selecionada na mesa (mira). True se havia.
+  final bool Function()? onCancelSelection;
+
+  /// Saltar na mesa: escolhe a casa de chegada (alcance em casas, altura
+  /// do arco em níveis). False = sem token no mapa (vale o deslocamento).
+  final bool Function(String label, int reach, int height, VoidCallback refund)? onJump;
+
+  @override
+  State<GameHotbar> createState() => _GameHotbarState();
+}
+
+class _GameHotbarState extends State<GameHotbar> {
+  late bool _open = !widget.collapsible;
+  static final _desktop = !(Platform.isAndroid || Platform.isIOS);
+
+  /// Recurso clicado na barra de cima (filtro) e categoria da navegação.
+  String? _filter;
+  String _nav = 'all';
+
+  /// Grupo aberto na aba da classe (habilidades, truques, rank:N, foco...).
+  String _group = 'class';
+
+  /// Sub-abas: capacidade em escolha, passo atual e o que já foi escolhido.
+  Capability? _pending;
+  int _step = 0;
+  final Map<SubTabKind, CapOption> _choices = {};
+
+  bool _clockHover = false;
+
+  /// Botão direito que acabou de desselecionar algo: não abre o menu do atalho.
+  bool _swallowSecondary = false;
+  final _scroll = ScrollController();
+  Timer? _cycle;
+  String? _turnKey;
+  final List<VoidCallback> _history = [];
+
+  RulesEngine get e => widget.engine;
+  Character? get c => widget.character;
+  Map<String, dynamic> get cr => widget.token!.creature!;
+  bool get _creature => c == null;
+
+  Map get _used => c?.actionsUsed ?? ((cr['actionsUsed'] as Map<String, dynamic>?) ?? (cr['actionsUsed'] = <String, dynamic>{}));
+  Map<String, dynamic> get _state =>
+      c?.hotbarState ?? ((cr['hotbarState'] as Map<String, dynamic>?) ?? (cr['hotbarState'] = <String, dynamic>{}));
+  String get _name => c?.name ?? widget.token!.name;
+  bool get _locked => _state['locked'] == true;
+
+  @override
+  void initState() {
+    super.initState();
+    _armCycle();
+  }
+
+  @override
+  void dispose() {
+    _cycle?.cancel();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant GameHotbar old) {
+    super.didUpdateWidget(old);
+    if (old.collapsible != widget.collapsible) _open = !widget.collapsible;
+    if (old.character?.id != widget.character?.id || old.token?.id != widget.token?.id) {
+      _pending = null;
+      _filter = null;
+      _group = 'class';
+    }
+    // Novo turno: o que foi feito antes não se desfaz mais por aqui; na
+    // vez deste personagem, a ficha deste lado também zera as ações.
+    final key = '${widget.combat?['round']}/${widget.combat?['current']}';
+    if (key != _turnKey) {
+      final first = _turnKey == null;
+      _turnKey = key;
+      _history.clear();
+      final ch = c;
+      if (!first && ch != null && widget.currentEntry && widget.mode != TableMode.exploration) {
+        ch.actionsUsed
+          ..clear()
+          ..['moveLeft'] = 0;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) widget.onChanged();
+        });
+      }
+    }
+  }
+
+  /// Na exploração, as ações gastas voltam a cada 6 s (no compasso do
+  /// relógio do sistema).
+  void _armCycle() {
+    _cycle?.cancel();
+    final wait = 6000 - DateTime.now().millisecondsSinceEpoch % 6000;
+    _cycle = Timer(Duration(milliseconds: wait), () {
+      if (!mounted) return;
+      final used = _used;
+      if (widget.mode == TableMode.exploration &&
+          !TurnClock.paused &&
+          used.keys.any((k) => k != 'moveLeft' && ((used[k] as num?) ?? 0) > 0)) {
+        used.removeWhere((k, _) => k != 'moveLeft');
+        _history.clear();
+        widget.onChanged();
+      }
+      _armCycle();
+    });
+  }
+
+  // ------------------------------------------------------------ Contexto
+
+  int get _walkSquares {
+    if (_creature) return widget.speedSquares;
+    final speed = e.derived(c!)['speed'] ?? 0;
+    final grid = (e.system.mapOf('movement')['gridSquare'] as num?) ?? 1.5;
+    return (speed / grid).floor();
+  }
+
+  Map<String, int> get _moveSquares {
+    final walk = _walkSquares;
+    if (!_creature) return {'walk': walk, ...characterMoveSquares(e, c!, walk)};
+    final text = '${cr['speed'] ?? ''}';
+    final walks = parseSpeeds(text).containsKey('walk') || (cr['speedFt'] is num && (cr['speedFt'] as num) > 0) || text.isEmpty;
+    return {if (walks) 'walk': walk, ...creatureMoveSquares(cr, walk)};
+  }
+
+  String get _moveMode {
+    final m = _creature ? cr['moveMode'] as String? : characterMoveMode(c!);
+    return m == null || !_moveSquares.containsKey(m) ? 'walk' : m;
+  }
+
+  void _setMoveMode(String mode) {
+    if (_creature) {
+      if (mode == 'walk') {
+        cr.remove('moveMode');
+      } else {
+        cr['moveMode'] = mode;
+      }
+    } else {
+      setCharacterMoveMode(c!, mode);
+    }
+  }
+
+  Set<String> get _conditions => _creature
+      ? {
+          for (final x in ((cr['conditions'] as Map?) ?? const {}).entries)
+            if (((x.value as num?) ?? 0) > 0) '${x.key}',
+        }
+      : {for (final x in c!.conditions) x.id};
+
+  int get _freeHands =>
+      _creature ? 2 : 2 - [c!.equipped['mainHand'], c!.equipped['offHand']].where((x) => x != null).toSet().length;
+
+  HotbarContext get _ctx => HotbarContext(
+        mode: widget.mode,
+        myTurn: widget.myTurn,
+        moveMode: _moveMode,
+        moveSquares: _moveSquares,
+        conditions: _conditions,
+        freeHands: _freeHands,
+        hasShield: !_creature && e.hasShield(c!),
+        hiding: !_creature && c!.tags.contains('hiding'),
+      );
+
+  List<Capability> _capabilities() {
+    final m = ActionManager(e);
+    if (!_creature) return m.forCharacter(c!, _ctx);
+    final s = context.strings;
+    return m.forCreature(cr, _ctx,
+        strikes: creatureStrikes(cr, unarmedName: s.t('bar.unarmed')),
+        abilities: Bestiary.abilitiesWithActions(e.system.id, cr));
+  }
+
+  List<HotbarResource> _resources() {
+    final m = ActionManager(e);
+    return _creature ? m.turnResources(_used) : m.resourcesOf(c!);
+  }
+
+  // ------------------------------------------------------------ Gasto
+
+  /// Ponto de volta: ações, espaços/foco e usos do item como estão agora.
+  /// O movimento já andado não volta.
+  VoidCallback _undoPoint([Map<String, dynamic>? item]) {
+    widget.onBeforeAction?.call();
+    final used = _used;
+    final actions = Map.of(used);
+    final slots = c == null ? null : Map.of(c!.slotsUsed);
+    final spent = item?['usesSpent'];
+    final copy = spent is Map ? Map<String, dynamic>.from(spent) : spent;
+    return () {
+      final move = used['moveLeft'];
+      // Uma a uma: a ficha usa Map<String, int> e a criatura Map<String,
+      // dynamic>; addAll de um Map sem tipo quebrava no personagem.
+      used.clear();
+      actions.forEach((k, v) => used[k] = v);
+      if (move != null) used['moveLeft'] = move;
+      if (slots != null) {
+        c!.slotsUsed
+          ..clear()
+          ..addAll(slots);
+      }
+      if (item != null) {
+        if (copy == null) {
+          item.remove('usesSpent');
+        } else {
+          item['usesSpent'] = copy;
+        }
+      }
+      widget.onChanged();
+    };
+  }
+
+  void _say(String key, [Map<String, String> args = const {}]) =>
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.strings.t(key, args))));
+
+  /// Gasta o custo (reações e ações livres valem fora da vez). Criaturas não
+  /// contam ações na exploração.
+  bool _spend(Object? cost, {VoidCallback? undo}) {
+    final point = undo ?? _undoPoint();
+    if (!widget.myTurn && cost != 'reaction' && cost != 'free') {
+      _say('turn.notYours');
+      return false;
+    }
+    if (_creature && widget.mode == TableMode.exploration) {
+      _history.add(point);
+      return true;
+    }
+    if (!pay(e, _used, cost)) {
+      _say(cost == 'reaction' ? 'cap.reason.noReaction' : 'bar.noActions');
+      return false;
+    }
+    _history.add(point);
+    return true;
+  }
+
+  void _log(String name, Object? cost, String detail) {
+    widget.onLog({
+      'label': '$_name · $name',
+      'expr': costLabel(context.strings, e, cost),
+      'total': '⚡',
+      'detail': detail,
+    });
+  }
+
+  StatLine? _rollFor(Map? roll) {
+    if (roll == null || c == null) return null;
+    final id = roll['skill'] ?? roll['save'];
+    final skill = e.system.skills.where((x) => x['id'] == id).firstOrNull;
+    if (skill != null) return e.skill(c!, skill);
+    final sv = [...e.saves, ...e.otherChecks].where((x) => x['id'] == id).firstOrNull;
+    return sv == null ? null : e.save(c!, sv);
+  }
+
+  /// Criatura: bônus de perícia/percepção da ficha do bestiário.
+  int? _creatureRoll(Map? roll) {
+    if (roll == null) return null;
+    final id = '${roll['skill'] ?? roll['save']}';
+    if (id == 'perception') return (cr['perception'] as num?)?.toInt();
+    final v = ((cr['skills'] as Map?) ?? const {})[id] ?? ((cr['saves'] as Map?) ?? const {})[id];
+    if (v is num) return v.toInt();
+    // Sem a perícia: atributo dela.
+    final def = e.system.skills.where((x) => x['id'] == id).firstOrNull;
+    return ((((cr['attrs'] as Map?) ?? const {})[def?['attribute']]) as num?)?.toInt() ?? 0;
+  }
+
+  // ------------------------------------------------------------ Execução
+
+  /// Toca numa capacidade: abre as sub-abas (se houver) ou usa.
+  void _tap(Capability cap) {
+    if (cap.kind == 'toggle') return _toggle(cap);
+    if (cap.blocked && !cap.isActive) {
+      _say(cap.reason ?? 'cap.reason.unavailable', cap.reasonArgs);
+      return;
+    }
+    if (cap.steps.isNotEmpty) {
+      setState(() {
+        _pending = cap;
+        _step = 0;
+        _choices.clear();
+      });
+      return;
+    }
+    _run(cap);
+  }
+
+  void _choose(CapOption o) {
+    final cap = _pending;
+    if (cap == null) return;
+    _choices[cap.steps[_step].kind] = o;
+    if (_step + 1 < cap.steps.length) {
+      setState(() => _step++);
+      return;
+    }
+    setState(() => _pending = null);
+    _run(cap, Map.of(_choices));
+  }
+
+  void _run(Capability cap, [Map<SubTabKind, CapOption> choices = const {}]) {
+    switch (cap.kind) {
+      case 'basic':
+        _basic(cap);
+      case 'attack':
+        _attack(cap);
+      case 'strike':
+        _strike(cap);
+      case 'spell':
+        _spell(cap, choices);
+      case 'ability':
+        _ability(cap.data['granted'] as GrantedAction);
+      case 'creatureAbility':
+        _creatureAbility(cap.data['granted'] as GrantedAction);
+      case 'grant':
+        _grant(cap);
+      case 'item':
+        _item(cap, choices[SubTabKind.form]?.id ?? 'consume');
+      case 'reaction':
+        _useReaction(cap);
+    }
+    setState(() {});
+  }
+
+  String _capName(AppStrings s, Capability cap) => switch (cap.id) {
+        'basic:reveal' => s.t('hide.reveal'),
+        'toggle:nonlethal' => s.t('cap.toggle.nonlethal'),
+        _ => cap.name == null ? cap.id : s.pick(cap.name),
+      };
+
+  bool get _nonlethal => toggleOn(_state, 'toggle:nonlethal');
+
+  void _toggle(Capability cap) {
+    final s = context.strings;
+    final on = !toggleOn(_state, cap.id);
+    setToggle(_state, cap.id, on);
+    _log(_capName(s, cap), null, s.t(on ? 'cap.on' : 'cap.off'));
+    widget.onChanged();
+    setState(() {});
+  }
+
+  void _addMove(int squares) {
+    final used = _used;
+    used['moveLeft'] = ((used['moveLeft'] as num?) ?? 0).toInt() + squares;
+    used.remove('disengaged');
+  }
+
+  /// Troca o modo de movimento (guarda o que restava do anterior).
+  bool _switchMode(String target) {
+    final now = _moveMode;
+    if (target == now) return true;
+    if (!(widget.canChangeMove?.call(target == 'walk' ? null : target) ?? true)) {
+      _say('move.cantLand');
+      return false;
+    }
+    if (widget.mode != TableMode.exploration) switchMovePool(_used, from: now, to: target);
+    _setMoveMode(target);
+    return true;
+  }
+
+  void _basic(Capability cap) {
+    final s = context.strings;
+    final a = cap.data['action'] as Map;
+    final name = s.pick(a['name']);
+    if (cap.data['reveal'] == true) {
+      c?.tags.remove('hiding');
+      _log(s.t('hide.reveal'), null, s.t('hide.revealTip'));
+      widget.onChanged();
+      return;
+    }
+    final id = '${a['id']}';
+    if (id == 'take_cover' && !(widget.canTakeCover?.call() ?? true)) {
+      _say('cover.none');
+      return;
+    }
+    // Andar num modo: Caminhar volta a andar; Voar/Escavar/Nadar/Escalar
+    // passam para o modo (ação livre de troca) antes de gastar.
+    final mode = id == 'stride' ? 'walk' : a['moveMode'] as String?;
+    final refund = _undoPoint();
+    if (!_spend(a['cost'], undo: refund)) return;
+    if (mode != null && !_switchMode(mode)) {
+      refund();
+      return;
+    }
+    final used = _used;
+    if (mode != null) _addMove(_moveSquares[mode] ?? _walkSquares);
+    if (id == 'step') {
+      used['moveLeft'] = 1;
+      used['disengaged'] = 1;
+    }
+    if (id == 'crawl') used['moveLeft'] = 1;
+    // Saltar: arco pela FOR e distância pelo Deslocamento, escolhido na mesa.
+    if (id == 'leap') {
+      final str = _creature ? ((((cr['attrs'] as Map?) ?? const {})['str'] as num?)?.toInt() ?? 0) : e.modifier(c!, 'str');
+      if (widget.onJump?.call('$_name · $name', leapReach(_walkSquares * 5), leapHeight(str), refund) ?? false) {
+        widget.onChanged();
+        return;
+      }
+    }
+    if (a['moveSquares'] is num) _addMove((a['moveSquares'] as num).toInt());
+    if (id == 'hide') c?.tags.add('hiding');
+    if (id == 'take_cover') c?.tags.add('taking_cover');
+    final add = a['addsCondition'] as String?, remove = a['removesCondition'] as String?;
+    if (add != null) _setCondition(add, 1);
+    if (remove != null) _setCondition(remove, 0);
+    // Manobras com o traço Ataque contam para a penalidade de ataques múltiplos.
+    final traits = ((a['traits'] as List?) ?? const []).map((t) => '$t'.toLowerCase());
+    final made = ((used['strikes'] as num?) ?? 0).toInt();
+    if (traits.contains('attack')) used['strikes'] = made + 1;
+    final map = traits.contains('attack') ? made.clamp(0, 2) * 5 : 0;
+    final roll = a['roll'] as Map?;
+    if (_creature) {
+      final bonus = _creatureRoll(roll);
+      if (bonus != null) {
+        final b = bonus - map;
+        widget.onRollExpr?.call('$_name · $name', '1d20${b >= 0 ? '+$b' : '$b'}');
+      } else {
+        _log(name, a['cost'], s.pick(a['description']));
+      }
+    } else {
+      final line = _rollFor(roll);
+      if (line != null) {
+        widget.onRoll?.call(map > 0 ? '$name (−$map)' : name, line);
+      } else {
+        _log(name, a['cost'], s.pick(a['description']));
+      }
+    }
+    widget.onChanged();
+  }
+
+  void _setCondition(String id, int value) {
+    if (_creature) {
+      final conds = Map<String, dynamic>.from((cr['conditions'] as Map?) ?? const {});
+      if (value <= 0) {
+        conds.remove(id);
+      } else {
+        conds[id] = value;
+      }
+      cr['conditions'] = conds;
+    } else {
+      e.setConditionValue(c!, id, value);
+    }
+  }
+
+  void _attack(Capability cap) {
+    final s = context.strings;
+    final w = Map<String, dynamic>.from(cap.data['weapon'] as Map);
+    final name = s.pick(w['name']);
+    w['name'] = name;
+    final refund = _undoPoint();
+    final used = _used;
+    final made = ((used['strikes'] as num?) ?? 0).toInt();
+    if (!_spend(1, undo: refund)) return;
+    used['strikes'] = made + 1;
+    c!.tags.remove('taking_cover');
+    final label = _nonlethal ? '$name (${s.t('cap.nonlethalTag')})' : name;
+    widget.onAttack?.call(e.attack(c!, w, strike: made.clamp(0, 2)), label, refund);
+    widget.onChanged();
+  }
+
+  void _strike(Capability cap) {
+    final s = context.strings;
+    final st = cap.data['strike'] as Map;
+    final bonus = (st['bonus'] as num?)?.toInt() ?? 0;
+    final agile = '${st['traits'] ?? ''}'.toLowerCase().contains('agile');
+    final used = _used;
+    final made = ((used['strikes'] as num?) ?? 0).toInt();
+    final n = made.clamp(0, 2);
+    final refund = _undoPoint();
+    if (!_spend(1, undo: refund)) return;
+    used['strikes'] = made + 1;
+    final atk = bonus - (agile ? 4 : 5) * n;
+    final label = '$_name · ${st['name']}${n > 0 ? ' (${s.t('atk.strike', {'n': '${n + 1}'})})' : ''}'
+        '${_nonlethal ? ' (${s.t('cap.nonlethalTag')})' : ''}';
+    if (widget.onStrike != null) {
+      widget.onStrike!(st, atk, label, refund);
+    } else {
+      widget.onRollExpr?.call(label, '1d20${atk >= 0 ? '+$atk' : '$atk'}');
+      final dm = RegExp(r'\d+d\d+(?:\s*[+-]\s*\d+)?').firstMatch('${st['damage']}');
+      if (dm != null) widget.onRollExpr?.call('$label (${s.t('bestiary.damage')})', dm[0]!.replaceAll(' ', ''));
+    }
+    widget.onChanged();
+  }
+
+  int _usesLeft(Map<String, dynamic> item, Map<String, dynamic> g) =>
+      ((g['uses'] as num?) ?? 0).toInt() - ((item['usesSpent'] as Map?)?['${g['name'] ?? g['spellId']}'] as num? ?? 0).toInt();
+
+  void _consumeUse(Map<String, dynamic> item, Map<String, dynamic> g) {
+    if (g['uses'] == null) return;
+    final spent = Map<String, dynamic>.from((item['usesSpent'] as Map?) ?? const {});
+    final k = '${g['name'] ?? g['spellId']}';
+    spent[k] = ((spent[k] as num?) ?? 0) + 1;
+    item['usesSpent'] = spent;
+  }
+
+  void _spell(Capability cap, Map<SubTabKind, CapOption> choices) {
+    final s = context.strings;
+    final ch = c!;
+    final sp = cap.data['spell'] as Map<String, dynamic>;
+    final level = cap.data['level'] as int;
+    final fromItem = cap.data['item'] as Map<String, dynamic>?;
+    final grant = cap.data['grant'] as Map<String, dynamic>?;
+    final innate = sp['innate'] == true;
+    final focus = sp['focus'] == true;
+    final cost = choices[SubTabKind.variableCost]?.cost ?? choices[SubTabKind.variant]?.cost ?? cap.cost;
+    final refund = _undoPoint(fromItem);
+    int? used;
+    if (innate) {
+      used = level;
+    } else if (focus) {
+      ch.slotsUsed['focus'] = (ch.slotsUsed['focus'] ?? 0) + 1;
+      used = level;
+    } else if (fromItem == null && level > 0) {
+      used = e.useSlot(ch, choices[SubTabKind.rank]?.value ?? level);
+      if (used == null) {
+        _say('spell.noSlots');
+        return;
+      }
+    }
+    if (!_spend(cost, undo: refund)) {
+      refund(); // sem ações: o espaço de magia volta
+      return;
+    }
+    if (grant != null) _consumeUse(fromItem!, grant);
+    if (innate && sp['atWill'] != true && sp['uses'] != null) {
+      final k = '${sp['innateKey']}';
+      ch.slotsUsed[k] = (ch.slotsUsed[k] ?? 0) + 1;
+    }
+    final cast = choices[SubTabKind.variableCost] == null ? sp : {...sp, 'castActions': cost};
+    if (widget.onCastSpell?.call(cast, used, refund) == true) {
+      widget.onChanged();
+      return;
+    }
+    widget.onLog({
+      'label': '$_name · ${s.pick(sp['name'])}',
+      'expr': level == 0
+          ? s.t('spell.cantrips')
+          : s.t(e.spellCfg['model'] == 'ranks' ? 'spell.castRank' : 'spell.castLevel', {'n': '${used ?? level}'}),
+      'total': '✦',
+      'detail': [
+        s.pick(sp['description']),
+        if (choices[SubTabKind.variableCost] != null) s.t('cap.actions', {'n': '$cost'}),
+        if (fromItem != null) '(${fromItem['name']})',
+      ].join(' '),
+    });
+    widget.onChanged();
+  }
+
+  String _abilityText(AppStrings s, GrantedAction ga) =>
+      s.pick(ga.ability['description'] ?? ga.ability['text'] ?? ga.ability['summary']);
+
+  /// Ação de habilidade da ficha. Com mira: gasta e a mesa mira (cancelar
+  /// devolve). Sem mira: aplica o efeito. Tocar de novo numa ação com efeito
+  /// ativo encerra o efeito (ativador persistente).
+  void _ability(GrantedAction ga) {
+    final s = context.strings;
+    final ch = c!;
+    final a = ga.action;
+    final name = s.pick(ga.name);
+    final active = ch.activeEffects.where((x) => x['abilityId'] == ga.key).firstOrNull;
+    if (active != null) {
+      ch.activeEffects.remove(active);
+      if (active['condition'] is String) e.setConditionValue(ch, active['condition'] as String, 0);
+      _log(name, null, s.t('feat.ended'));
+      widget.onChanged();
+      return;
+    }
+    if (ga.targeted) {
+      final refund = _undoPoint();
+      if (!_spend(ga.cost, undo: refund)) return;
+      if (widget.onAbilityArea?.call(ga, refund) == true) {
+        widget.onChanged();
+        return;
+      }
+      _log(name, ga.cost, _abilityText(s, ga));
+      widget.onChanged();
+      return;
+    }
+    if (!_spend(ga.cost)) return;
+    e.useFrequency(ch, a, ga.key);
+    final detail = <String>[];
+    _abilityDetails(s, ga, detail);
+    final heal = a['selfHeal'];
+    if (heal is String) {
+      final r = DiceRoller().roll(heal.replaceAll('{level}', '${ch.level}'));
+      final before = ch.hp;
+      e.heal(ch, r.total);
+      detail.add(s.t('feat.healed', {'n': '${ch.hp - before}', 'roll': r.breakdown}));
+    }
+    final gain = a['gainActions'];
+    if (gain is Map) {
+      for (final MapEntry(:key, :value) in gain.entries) {
+        final used = ch.actionsUsed['$key'] ?? 0;
+        ch.actionsUsed['$key'] = used - (value as num).toInt();
+      }
+      detail.add(s.t('feat.gainedActions'));
+    }
+    final effects = a['effects'];
+    if (effects is Map) {
+      ch.activeEffects.add({
+        'id': '${DateTime.now().microsecondsSinceEpoch}',
+        'name': name,
+        'abilityId': ga.key,
+        'effects': Map<String, dynamic>.from(effects),
+        'until': ?a['until'],
+        'pending': !widget.isDm,
+      });
+      detail.addAll(describeEffects(Map<String, dynamic>.from(effects), pt: s.language.name == 'pt'));
+      if (a['until'] != null) detail.add(s.t('feat.until.${a['until']}'));
+      if (!widget.isDm) _say('feat.askedDm');
+    }
+    final line = _rollFor(a['roll'] as Map?);
+    if (line != null) {
+      widget.onRoll?.call(name, line);
+    } else {
+      _log(name, ga.cost, detail.isEmpty ? _abilityText(s, ga) : detail.join(' · '));
+    }
+    widget.onChanged();
+  }
+
+  /// Partes das ações vindas dos dados (movimento, teste simples, condição
+  /// em si mesmo, valores informativos e notas).
+  void _abilityDetails(AppStrings s, GrantedAction ga, List<String> detail) {
+    final ch = c!;
+    final a = ga.action;
+    final grid = (e.system.mapOf('movement')['gridSquare'] as num?) ?? 1.5;
+    final move = a['move'];
+    if (move is Map) {
+      final mode = move['mode'] as String?;
+      if (mode != null) setCharacterMoveMode(ch, mode == 'land' ? null : mode);
+      final own = _moveSquares[characterMoveMode(ch) ?? 'walk'];
+      var squares = own ?? _walkSquares;
+      if (move['speed'] is num) {
+        final fixed = ((move['speed'] as num) / grid).floor();
+        squares = move['useOwnSpeed'] == true && own != null && mode != null && own > fixed ? own : fixed;
+      }
+      final bonus = (_freeHands >= 2 ? move['bonusTwoHands'] : null) ?? move['bonus'];
+      if (bonus is num) squares += (bonus / grid).floor();
+      _addMove(squares * ((move['strides'] as num?) ?? 1).toInt());
+      detail.add(s.t('move.squares', {'n': '${ch.actionsUsed['moveLeft']}'}));
+      if (move['fallAtEnd'] == true) detail.add(s.t('anc.fallAtEnd'));
+    }
+    final flat = a['flatCheck'];
+    if (flat is num) {
+      final r = DiceRoller().roll('1d20');
+      final ok = r.total >= flat;
+      detail.add(s.t('anc.flatCheck', {'n': '$flat', 'r': '${r.total} (${s.t(ok ? 'anc.success' : 'anc.failure')})'}));
+      if (ok && a['onSuccess'] != null) detail.add(s.pick(a['onSuccess']));
+    }
+    final cond = a['applyCondition'];
+    if (cond is String) {
+      e.addCondition(ch, cond);
+      ch.activeEffects.add({
+        'id': '${DateTime.now().microsecondsSinceEpoch}',
+        'name': s.pick(ga.name),
+        'abilityId': ga.key,
+        'effects': const <String, dynamic>{},
+        'condition': cond,
+        'until': ?a['until'],
+      });
+      detail.add(s.pick(e.conditionDef(cond)?['name'] ?? cond));
+    }
+    final info = a['info'];
+    if (info is Map) {
+      final dcSkill = (info['dc'] as Map?)?['skill'];
+      final sk = e.system.skills.where((x) => x['id'] == dcSkill).firstOrNull;
+      if (sk != null) detail.add('${s.t('anc.dc')} ${10 + e.skill(ch, sk).total}${info['save'] != null ? ' (${info['save']})' : ''}');
+      if (info['damage'] is String) {
+        final dmg = (info['damage'] as String)
+            .replaceAll('{level}', '${ch.level}')
+            .replaceAll('{str}', '${e.modifier(ch, 'str')}');
+        detail.add('$dmg ${info['damageType'] ?? ''}'.trim());
+      }
+      final byRank = info['byRank'];
+      if (byRank is Map) {
+        final v = e.valueByRank(ch, byRank);
+        if (v != null) detail.add('${s.pick(byRank['label'])} +$v');
+      }
+    }
+    if (a['explorationOnly'] == true) detail.add(s.t('anc.explorationOnly'));
+    if (a['duration'] != null) detail.add(s.pick(a['duration']));
+    if (a['note'] != null) detail.add(s.pick(a['note']));
+  }
+
+  void _creatureAbility(GrantedAction ga) {
+    final s = context.strings;
+    final label = s.pick(ga.name);
+    final refund = _undoPoint();
+    if (!_spend(ga.cost, undo: refund)) return;
+    if (widget.onAbilityArea?.call(ga, refund) == true) {
+      widget.onChanged();
+      return;
+    }
+    widget.onLog({
+      'label': '$_name · $label',
+      'expr': s.t('bestiary.abilities'),
+      'total': '⚡',
+      'detail': creatureAbilityText(ga.ability, s),
+    });
+    widget.onChanged();
+  }
+
+  void _grant(Capability cap) {
+    final item = cap.data['item'] as Map<String, dynamic>;
+    final g = cap.data['grant'] as Map<String, dynamic>;
+    if (g['uses'] != null && _usesLeft(item, g) <= 0) return;
+    if (!_spend(g['cost'], undo: _undoPoint(item))) return;
+    _consumeUse(item, g);
+    _log('${g['name']}', g['cost'], '${g['description'] ?? ''} (${item['name']})');
+    widget.onChanged();
+  }
+
+  /// Consumível: usar/beber (gasta uma ação e uma unidade) ou arremessar
+  /// (a mesa mira; a unidade sai acertando ou não). A última unidade some
+  /// do inventário e o atalho junto.
+  void _item(Capability cap, String how) {
+    final s = context.strings;
+    final ch = c!;
+    final item = cap.data['item'] as Map<String, dynamic>;
+    if (how == 'throw') {
+      final hook = widget.onThrow;
+      if (hook == null) return;
+      hook(e.throwAttack(ch, item), s.t('inv.thrown', {'item': '${item['name']}'}), () {
+        takeOneItem(e, ch, item);
+        widget.onChanged();
+      });
+      return;
+    }
+    if (!_spend(1)) return;
+    final summary = applyItemUse(s, e, ch, item);
+    _log('${item['name']}', 1, summary);
+    widget.onChanged();
+  }
+
+  /// Usar a reação agora (fora dos pedidos automáticos da mesa).
+  void _useReaction(Capability cap) {
+    final s = context.strings;
+    if (!_spend('reaction')) return;
+    final a = cap.data['ability'] as Map;
+    _log(_capName(s, cap), 'reaction', s.pick(a['description'] ?? a['text'] ?? a['summary']));
+    widget.onChanged();
+  }
+
+  void _stride() {
+    final cap = _capabilities().where((x) => x.id == 'basic:stride').firstOrNull;
+    if (cap != null) _tap(cap);
+  }
+
+  // ------------------------------------------------------------ Personalizar
+
+  List<String> get _custom => [...((_state['custom'] as List?) ?? const []).map((e) => '$e')];
+
+  void _setCustom(List<String> list) {
+    if (list.isEmpty) {
+      _state.remove('custom');
+    } else {
+      _state['custom'] = list;
+    }
+    widget.onChanged();
+    setState(() {});
+  }
+
+  Set<String> get _collapsed => {...((_state['collapsed'] as List?) ?? const []).map((e) => '$e')};
+
+  void _toggleCollapsed(HotbarRegion r) {
+    if (_locked) return;
+    final set = _collapsed;
+    if (!set.remove(r.name)) set.add(r.name);
+    if (set.isEmpty) {
+      _state.remove('collapsed');
+    } else {
+      _state['collapsed'] = set.toList();
+    }
+    widget.onChanged();
+    setState(() {});
+  }
+
+  /// Menu do atalho (clique direito / segurar): detalhes, personalizar e a
+  /// configuração da reação.
+  Future<void> _slotMenu(BuildContext ctx, Capability cap) async {
+    if (_swallowSecondary) {
+      _swallowSecondary = false;
+      return;
+    }
+    final s = context.strings;
+    final box = ctx.findRenderObject() as RenderBox?;
+    final overlay = Overlay.of(ctx).context.findRenderObject() as RenderBox;
+    final origin = box?.localToGlobal(Offset.zero, ancestor: overlay) ?? Offset.zero;
+    final inCustom = _custom.contains(cap.id);
+    final mode = cap.data['mode'] as String?;
+    final chosen = await showMenu<String>(
+      context: ctx,
+      position: RelativeRect.fromRect(origin & (box?.size ?? Size.zero), Offset.zero & overlay.size),
+      items: [
+        PopupMenuItem(enabled: false, height: 30, child: Text(_capName(s, cap), style: const TextStyle(fontWeight: FontWeight.w800, color: HubColors.gold))),
+        PopupMenuItem(value: 'details', child: Text(s.t('cap.details'))),
+        if (cap.kind == 'reaction') ...[
+          const PopupMenuDivider(),
+          for (final m in const ['ask', 'auto', 'off'])
+            CheckedPopupMenuItem(value: 'react:$m', checked: mode == m, child: Text(s.t('cap.react.$m'))),
+        ],
+        if (!_locked) ...[
+          const PopupMenuDivider(),
+          PopupMenuItem(value: 'custom', child: Text(s.t(inCustom ? 'cap.removeCustom' : 'cap.addCustom'))),
+        ],
+      ],
+    );
+    if (chosen == null || !mounted) return;
+    if (chosen == 'details') return _details(cap);
+    if (chosen == 'custom') {
+      final list = _custom;
+      inCustom ? list.remove(cap.id) : list.add(cap.id);
+      return _setCustom(list);
+    }
+    if (chosen.startsWith('react:')) {
+      setReactionMode(_state, cap.id, chosen.substring(6));
+      widget.onChanged();
+      setState(() {});
+    }
+  }
+
+  Future<void> _details(Capability cap) async {
+    final s = context.strings;
+    final sp = cap.data['spell'];
+    if (sp is Map<String, dynamic>) return showSpellDetails(context, e, sp);
+    if (_creature && cap.kind == 'strike') {
+      return showCreatureSheet(context, cr, onRoll: widget.onRollExpr ?? (_, _) {});
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(children: [
+          _icon(cap, 40),
+          const SizedBox(width: 8),
+          Expanded(child: Text(_capName(s, cap))),
+        ]),
+        content: SizedBox(width: 380, child: Text(_tooltip(s, cap))),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close')))],
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------ Desenho
+
+  ActionKind _kindOf(Capability cap) {
+    if (cap.blocked && !cap.isActive) return ActionKind.unavailable;
+    return switch (cap.kind) {
+      'spell' => ActionKind.spell,
+      'attack' || 'strike' => ActionKind.attack,
+      'ability' || 'creatureAbility' =>
+        (cap.data['granted'] as GrantedAction).targeted ? ActionKind.attack : ActionKind.classAction,
+      'item' || 'grant' => ActionKind.item,
+      'reaction' || 'toggle' => ActionKind.classAction,
+      _ => ActionKind.basic,
+    };
+  }
+
+  ActionIconSpec _spec(Capability cap) {
+    final kind = _kindOf(cap);
+    switch (cap.kind) {
+      case 'attack':
+        final w = cap.data['weapon'] as Map<String, dynamic>;
+        return iconFor({...?e.weaponBase(w['baseId']), ...w}, kind: ActionKind.attack, ranged: cap.data['ranged'] == true);
+      case 'strike':
+        return iconFor(Map<String, dynamic>.from(cap.data['strike'] as Map), kind: ActionKind.attack, ranged: cap.data['ranged'] == true);
+      case 'spell':
+        return iconFor(cap.data['spell'] as Map<String, dynamic>, kind: ActionKind.spell);
+      case 'ability' || 'creatureAbility':
+        return iconFor(Map<String, dynamic>.from((cap.data['granted'] as GrantedAction).ability), kind: kind);
+      case 'item':
+        return iconFor(cap.data['item'] as Map<String, dynamic>, kind: ActionKind.item);
+      case 'grant':
+        return iconFor(Map<String, dynamic>.from(cap.data['grant'] as Map), kind: ActionKind.item);
+      case 'reaction':
+        return const ActionIconSpec('actions/realizar_ataque_de_oportunidade_ou_reacao');
+      case 'toggle':
+        return const ActionIconSpec('actions/encerrar_postura_ou_modo_ou_transformacao');
+    }
+    if (cap.id == 'basic:reveal') return const ActionIconSpec('actions/perceber_ou_observar', aux: 'actions/ocultar_se_ou_esconder_se');
+    return iconFor(Map<String, dynamic>.from(cap.data['action'] as Map), kind: ActionKind.basic);
+  }
+
+  Widget _icon(Capability cap, double size) {
+    final item = cap.data['item'];
+    if (cap.kind == 'item' && item is Map<String, dynamic>) {
+      // Itens: o ícone próprio do item substitui o padrão, com a aura do tier.
+      final own = customItemIcon(item, size * 0.7);
+      return SizedBox(
+        width: size,
+        height: size,
+        child: Stack(alignment: Alignment.center, children: [
+          ActionIcon(spec: _spec(cap), kind: _kindOf(cap), size: size),
+          ItemAura(item: item, size: size - 4),
+          ?own,
+        ]),
+      );
+    }
+    return ActionIcon(spec: _spec(cap), kind: _kindOf(cap), size: size);
+  }
+
+  /// Valor no canto: bônus de ataque, círculo da magia.
+  String? _value(Capability cap) {
+    switch (cap.kind) {
+      case 'attack':
+        final w = Map<String, dynamic>.from(cap.data['weapon'] as Map);
+        return signed(e.attack(c!, w, strike: ((_used['strikes'] as num?) ?? 0).toInt().clamp(0, 2)).line.total);
+      case 'strike':
+        return signed(((cap.data['strike'] as Map)['bonus'] as num?)?.toInt() ?? 0);
+      case 'spell':
+        final l = cap.data['level'] as int;
+        return l == 0 ? null : '$l';
+    }
+    return null;
+  }
+
+  String _tooltip(AppStrings s, Capability cap) {
+    final lines = <String>[
+      '${_capName(s, cap)}${cap.cost == null ? '' : ' · ${costLabel(s, e, cap.cost)}'}',
+      if (cap.kind == 'attack') ...[
+        s.t(cap.data['hand'] as String),
+        () {
+          final atk = e.attack(c!, Map<String, dynamic>.from(cap.data['weapon'] as Map));
+          return '${signed(atk.line.total)} · ${atk.damage}';
+        }(),
+      ],
+      if (cap.kind == 'strike') '${(cap.data['strike'] as Map)['damage'] ?? ''}',
+      if (cap.reason != null && cap.blocked) '⛔ ${s.t(cap.reason!, cap.reasonArgs)}',
+      if (cap.isActive) s.t('cap.activeHint'),
+      if (cap.kind == 'reaction') s.t('cap.react.now', {'mode': s.t('cap.react.${cap.data['mode']}')}),
+      if (cap.id == 'toggle:nonlethal') s.t('cap.toggle.nonlethalTip'),
+      if (cap.kind == 'creatureAbility') creatureAbilityText((cap.data['granted'] as GrantedAction).ability, s),
+      if (cap.kind != 'creatureAbility' && cap.description != null) s.pick(cap.description),
+      if (cap.quantity != null) s.t('bar.usesLeft', {'n': '${cap.quantity}'}),
+      if (cap.kind == 'grant') '(${(cap.data['item'] as Map)['name']})',
+    ];
+    return lines.where((l) => l.trim().isNotEmpty).join('\n');
+  }
+
+  Widget _slot(Capability cap, {double size = 52}) {
+    final s = context.strings;
+    final costKind = TurnResourceIcon.kindFor(cap.cost);
+    final value = _value(cap);
+    final dim = cap.blocked && !cap.isActive;
+    final active = cap.isActive;
+    return Builder(builder: (ctx) {
+      return Padding(
+        padding: const EdgeInsets.all(2),
+        child: Tooltip(
+          message: _tooltip(s, cap),
+          waitDuration: const Duration(milliseconds: 350),
+          child: InkWell(
+            key: ValueKey('cap-${cap.id}'),
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => _tap(cap),
+            onLongPress: () => _slotMenu(ctx, cap),
+            onSecondaryTap: () => _slotMenu(ctx, cap),
+            child: Container(
+              decoration: active
+                  ? BoxDecoration(
+                      borderRadius: BorderRadius.circular(9),
+                      boxShadow: [BoxShadow(color: HubColors.gold.withValues(alpha: 0.7), blurRadius: 10)],
+                      border: Border.all(color: HubColors.gold, width: 1.6),
+                    )
+                  : null,
+              child: Opacity(
+                opacity: dim ? 0.4 : 1,
+                child: Stack(children: [
+                  _icon(cap, size),
+                  if (value != null)
+                    Positioned(
+                      left: 3,
+                      bottom: 2,
+                      child: Text(value,
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white, shadows: [Shadow(blurRadius: 3)])),
+                    ),
+                  if (costKind != null)
+                    Positioned(right: 2, top: 2, child: TurnResourceIcon(kind: costKind, available: !dim, size: 14)),
+                  if (cap.quantity != null)
+                    Positioned(
+                      right: 2,
+                      bottom: 1,
+                      child: Text('×${cap.quantity}',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white, shadows: [Shadow(blurRadius: 3)])),
+                    ),
+                  if (cap.kind == 'grant' && cap.data['item'] is Map<String, dynamic>)
+                    Positioned(left: 3, top: 3, child: Icon(itemIcon(cap.data['item'] as Map<String, dynamic>), size: 12, color: Colors.white70)),
+                  if (cap.kind == 'reaction')
+                    Positioned(
+                      left: 3,
+                      top: 3,
+                      child: Icon(
+                        switch (cap.data['mode']) { 'auto' => Icons.flash_auto, 'off' => Icons.block, _ => Icons.help_outline },
+                        size: 13,
+                        color: Colors.white70,
+                      ),
+                    ),
+                  if (cap.kind == 'toggle')
+                    Positioned(
+                      left: 3,
+                      bottom: 2,
+                      child: Icon(active ? Icons.toggle_on : Icons.toggle_off, size: 16, color: active ? HubColors.gold : Colors.white54),
+                    ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+
+  /// Duas fileiras (coluna por coluna), como a hotbar do BG3.
+  Widget _rows(List<Capability> caps) {
+    final slots = [for (final x in caps) _slot(x)];
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 0; i < slots.length; i += 2)
+        Column(mainAxisSize: MainAxisSize.min, children: [
+          slots[i],
+          if (i + 1 < slots.length) slots[i + 1] else const SizedBox(width: 56, height: 56),
+        ]),
+    ]);
+  }
+
+  String _regionLabel(AppStrings s, HotbarRegion r) {
+    if (r != HotbarRegion.classTab) return s.t('cap.region.${r.name}');
+    if (_creature) return s.t('bestiary.abilities');
+    final cls = e.classById(c!.classId);
+    return cls == null ? s.t('cap.region.classTab') : s.pick(cls['name']);
+  }
+
+  IconData _regionIcon(HotbarRegion r) => switch (r) {
+        HotbarRegion.common => Icons.sports_martial_arts,
+        HotbarRegion.classTab => Icons.auto_awesome,
+        HotbarRegion.items => Icons.backpack_outlined,
+        HotbarRegion.special => Icons.star_outline,
+        HotbarRegion.passives => Icons.shield_moon_outlined,
+      };
+
+  /// Grupos da aba da classe: habilidades, truques, círculos, foco, inatas,
+  /// na ordem.
+  List<String> _groupsOf(List<Capability> caps) {
+    final set = {for (final x in caps) x.kind == 'spell' ? x.group! : 'class'};
+    int order(String g) => switch (g) {
+          'class' => 0,
+          'cantrip' => 1,
+          'focus' => 98,
+          'innate' => 99,
+          _ => 1 + (int.tryParse(g.split(':').last) ?? 50),
+        };
+    return set.toList()..sort((a, b) => order(a).compareTo(order(b)));
+  }
+
+  String _groupLabel(AppStrings s, String g) {
+    if (g == 'class') return s.t('cap.group.abilities');
+    if (g == 'cantrip') return s.t('spell.cantrips');
+    if (g == 'innate') return s.t('anc.innateSpells');
+    if (g == 'focus') {
+      final label = e.focusCfg(c?.classId)?['label'];
+      return label == null ? s.t('spell.focus') : s.pick(label);
+    }
+    final n = g.split(':').last;
+    return s.t(e.spellCfg['model'] == 'ranks' ? 'spell.rankN' : 'spell.levelN', {'n': n});
+  }
+
+  Widget _region(AppStrings s, HotbarRegion r, List<Capability> caps) {
+    final collapsed = _collapsed.contains(r.name) && _nav == 'all';
+    Widget body;
+    if (collapsed) {
+      body = const SizedBox(width: 4, height: 112);
+    } else if (r == HotbarRegion.classTab) {
+      final groups = _groupsOf(caps);
+      final g = groups.contains(_group) ? _group : groups.first;
+      body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (groups.length > 1)
+          Wrap(spacing: 4, children: [
+            for (final x in groups)
+              InkWell(
+                key: ValueKey('group-$x'),
+                onTap: () => setState(() => _group = x),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: x == g ? HubColors.gold.withValues(alpha: 0.25) : null,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: HubColors.gold.withValues(alpha: x == g ? 0.9 : 0.3)),
+                  ),
+                  child: Text(_groupLabel(s, x), style: const TextStyle(fontSize: 10)),
+                ),
+              ),
+          ]),
+        _rows([for (final x in caps) if ((x.kind == 'spell' ? x.group : 'class') == g) x]),
+      ]);
+    } else {
+      body = _rows(caps);
+    }
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      InkWell(
+        onTap: _nav == 'all' && !_locked ? () => _toggleCollapsed(r) : null,
+        child: Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: 2),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(_regionIcon(r), size: 12, color: HubColors.textMuted),
+            if (!collapsed) ...[
+              const SizedBox(width: 3),
+              Text(_regionLabel(s, r), style: const TextStyle(fontSize: 10, color: HubColors.textMuted, fontWeight: FontWeight.w700)),
+            ],
+            if (_nav == 'all' && !_locked)
+              Icon(collapsed ? Icons.chevron_right : Icons.chevron_left, size: 12, color: HubColors.textMuted),
+          ]),
+        ),
+      ),
+      body,
+    ]);
+  }
+
+  Widget _resourceBar(AppStrings s, List<HotbarResource> res) {
+    Widget chip(String id, Widget child, String tip) {
+      final on = _filter == id;
+      return Tooltip(
+        message: '$tip\n${s.t(on ? 'cap.filterClear' : 'cap.filterHint')}',
+        child: InkWell(
+          key: ValueKey('res-$id'),
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => setState(() => _filter = on ? null : id),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+            margin: const EdgeInsets.symmetric(horizontal: 2),
+            decoration: BoxDecoration(
+              color: on ? HubColors.gold.withValues(alpha: 0.25) : Colors.black.withValues(alpha: 0.3),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: HubColors.gold.withValues(alpha: on ? 0.9 : 0.25)),
+            ),
+            child: child,
+          ),
+        ),
+      );
+    }
+
+    return Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      for (final r in res)
+        switch (r.id) {
+          'action' || 'reaction' => chip(
+              r.id,
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                for (var i = 0; i < r.total; i++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 1),
+                    child: TurnResourceIcon(kind: r.id, available: i < r.left, size: 18),
+                  ),
+              ]),
+              s.t('cap.res.${r.id}', {'n': '${r.left}', 'total': '${r.total}'})),
+          'focus' => chip(
+              r.id,
+              Text('${_groupLabel(s, 'focus')} ${r.left}/${r.total}', style: const TextStyle(fontSize: 11, color: Color(0xFFB9A6FF))),
+              s.t('spell.focus')),
+          _ => chip(
+              r.id,
+              Text('${r.rank}º ${r.left}/${r.total}',
+                  style: TextStyle(fontSize: 11, color: r.left > 0 ? const Color(0xFFB9A6FF) : HubColors.textMuted)),
+              _groupLabel(s, 'rank:${r.rank}')),
+        },
+    ]);
+  }
+
+  /// Navegação embaixo: categorias (regiões com algo), personalizada e trava.
+  Widget _nav2(AppStrings s, Set<HotbarRegion> regions) {
+    Widget tab(String id, String label) {
+      final on = _nav == id;
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: InkWell(
+          key: ValueKey('nav-$id'),
+          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
+          onTap: () => setState(() => _nav = id),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+            decoration: BoxDecoration(
+              color: on ? HubColors.panelLight : HubColors.panel.withValues(alpha: 0.9),
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
+              border: Border.all(color: HubColors.gold.withValues(alpha: on ? 0.9 : 0.35)),
+            ),
+            child: Text(label, style: TextStyle(fontSize: 11, fontWeight: on ? FontWeight.w800 : null, color: on ? HubColors.gold : null)),
+          ),
+        ),
+      );
+    }
+
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      tab('all', s.t('cap.nav.all')),
+      for (final r in HotbarRegion.values)
+        if (regions.contains(r)) tab(r.name, _regionLabel(s, r)),
+      tab('custom', s.t('cap.nav.custom')),
+      IconButton(
+        key: const ValueKey('hotbar-lock'),
+        visualDensity: VisualDensity.compact,
+        tooltip: s.t(_locked ? 'cap.unlock' : 'cap.lock'),
+        icon: Icon(_locked ? Icons.lock : Icons.lock_open, size: 16, color: _locked ? HubColors.gold : HubColors.textMuted),
+        onPressed: () {
+          if (_locked) {
+            _state.remove('locked');
+          } else {
+            _state['locked'] = true;
+          }
+          widget.onChanged();
+          setState(() {});
+        },
+      ),
+    ]);
+  }
+
+  /// Sub-aba: troca a hotbar pela escolha do passo atual.
+  Widget _subTab(AppStrings s) {
+    final cap = _pending!;
+    final step = cap.steps[_step];
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      IconButton(
+        key: const ValueKey('subtab-back'),
+        tooltip: s.t('common.cancel'),
+        icon: const Icon(Icons.arrow_back, color: HubColors.gold),
+        onPressed: () => setState(() {
+          if (_step > 0) {
+            _step--;
+          } else {
+            _pending = null;
+          }
+        }),
+      ),
+      _icon(cap, 44),
+      const SizedBox(width: 8),
+      Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(_capName(s, cap), style: const TextStyle(fontWeight: FontWeight.w800, color: HubColors.gold)),
+        Text('${s.t('cap.step.${step.kind.name}')} (${_step + 1}/${cap.steps.length})',
+            style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+      ]),
+      Container(width: 2, height: 64, margin: const EdgeInsets.symmetric(horizontal: 10), color: _divider),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final o in step.options)
+          FilledButton.tonal(
+            key: ValueKey('opt-${o.id}'),
+            onPressed: o.enabled ? () => _choose(o) : null,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(o.key != null ? s.t(o.key!, o.args) : s.pick(o.name)),
+              if (TurnResourceIcon.kindFor(o.cost) case final k?) ...[
+                const SizedBox(width: 6),
+                TurnResourceIcon(kind: k, available: true, size: 16),
+              ],
+            ]),
+          ),
+      ]),
+    ]);
+  }
+
+  Widget _portrait() {
+    final s = context.strings;
+    final double ratio;
+    final String tip;
+    File? file;
+    String? fallback;
+    if (_creature) {
+      final hp = (cr['hpNow'] as num?) ?? (cr['hp'] as num?) ?? 1;
+      final max = (cr['hp'] as num?) ?? 1;
+      ratio = (hp / max).clamp(0.0, 1.0).toDouble();
+      tip = '$_name\n$hp/$max';
+      final img = widget.token!.image;
+      file = img != null && File(img).existsSync() ? File(img) : null;
+      fallback = Bestiary.levelLabel(cr);
+    } else {
+      final ch = c!;
+      final max = e.maxHp(ch);
+      ratio = max <= 0 ? 0.0 : (ch.hp / max).clamp(0.0, 1.0);
+      tip = '${ch.name}\n${ch.hp}/$max';
+      // Close do retrato da ficha; sem ele, a imagem do token.
+      for (final p in [ch.portraitImage, ch.tokenImage]) {
+        if (p != null && File(p).existsSync()) {
+          file = File(p);
+          break;
+        }
+      }
+      fallback = ch.name.trim().split(RegExp(r'\s+')).take(2).map((w) => w.isEmpty ? '' : w[0]).join().toUpperCase();
+    }
+    return Tooltip(
+      message: '$tip\n${s.t('cap.portraitHint')}',
+      child: GestureDetector(
+        onDoubleTap: widget.onOpenSheet ?? (_creature ? () => showCreatureSheet(context, cr, onRoll: widget.onRollExpr ?? (_, _) {}) : null),
+        child: SizedBox(
+          width: 84,
+          height: 84,
+          child: Stack(alignment: Alignment.center, children: [
+            SizedBox.expand(
+              child: CircularProgressIndicator(
+                value: ratio,
+                strokeWidth: 5,
+                color: Color.lerp(HubColors.ember, const Color(0xFF4CAF50), ratio),
+                backgroundColor: Colors.black54,
+              ),
+            ),
+            Container(
+              width: 70,
+              height: 70,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _creature ? Color(widget.token!.color) : HubColors.goldDeep,
+                border: Border.all(color: HubColors.gold.withValues(alpha: 0.6)),
+                image: file != null ? DecorationImage(image: FileImage(file), fit: BoxFit.cover, alignment: Alignment.topCenter) : null,
+              ),
+              alignment: Alignment.center,
+              child: file == null
+                  ? Text(fallback, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800, fontSize: 20))
+                  : null,
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// Relógio do turno à direita. Em turnos/combate (PF2e/SF2e), passar o
+  /// mouse acende o relógio por dentro e mostra o ícone de movimento:
+  /// clicar faz Caminhar. Embaixo, o movimento que resta e Encerrar turno.
+  Widget _clock(AppStrings s) {
+    final turn = widget.mode != TableMode.exploration;
+    final strideOk = turn; // só PF2e/SF2e no hub: Caminhar é uma ação
+    final hot = strideOk && (_clockHover || !_desktop);
+    final left = ((_used['moveLeft'] as num?) ?? 0).toInt();
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      MouseRegion(
+        onEnter: (_) => setState(() => _clockHover = true),
+        onExit: (_) => setState(() => _clockHover = false),
+        cursor: strideOk ? SystemMouseCursors.click : MouseCursor.defer,
+        child: Tooltip(
+          message: strideOk ? s.t('cap.clockStride') : '',
+          child: GestureDetector(
+            key: const ValueKey('hotbar-clock'),
+            onTap: strideOk ? _stride : null,
+            child: Stack(alignment: Alignment.center, children: [
+              TurnClock(mode: widget.mode, combat: widget.combat, characterName: _name, size: 84),
+              if (hot && _clockHover)
+                IgnorePointer(
+                  child: Container(
+                    width: 84,
+                    height: 84,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(colors: [
+                        const Color(0xFF6FE38A).withValues(alpha: 0.55),
+                        const Color(0xFF6FE38A).withValues(alpha: 0.05),
+                      ]),
+                    ),
+                    child: const Icon(Icons.directions_walk, size: 34, color: Colors.white),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      ),
+      if (turn)
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.directions_walk, size: 13, color: left > 0 ? const Color(0xFF6FE38A) : HubColors.textMuted),
+            const SizedBox(width: 2),
+            Text(s.t('move.squares', {'n': '$left'}), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+          ]),
+        ),
+      if (turn && widget.myTurn && widget.onEndTurn != null)
+        TextButton.icon(
+          key: const ValueKey('hotbar-endturn'),
+          style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+          onPressed: widget.onEndTurn,
+          icon: const Icon(Icons.skip_next, size: 16),
+          label: Text(s.t('bar.endTurn'), style: const TextStyle(fontSize: 12)),
+        ),
+    ]);
+  }
+
+  /// Efeitos em uso (ampulheta = esperando o mestre), escondido, cobertura.
+  Widget? _effects(AppStrings s) {
+    final ch = c;
+    if (ch == null) return null;
+    final chips = <Widget>[
+      if (ch.tags.contains('hiding')) _chip(Icons.visibility_off, s.t('hide.hiding'), s.t('hide.tip'), () => ch.tags.remove('hiding')),
+      if (ch.tags.contains('taking_cover')) _chip(Icons.shield_moon, s.t('cover.taking'), s.t('cover.tip'), () => ch.tags.remove('taking_cover')),
+      for (final fx in ch.activeEffects)
+        _chip(
+          fx['pending'] == true ? Icons.hourglass_top : Icons.bolt,
+          '${fx['name']}',
+          [
+            if (fx['pending'] == true) s.t('feat.pending'),
+            ...describeEffects(Map<String, dynamic>.from((fx['effects'] as Map?) ?? const {}), pt: s.language.name == 'pt'),
+          ].join('\n'),
+          () => ch.activeEffects.remove(fx),
+        ),
+    ];
+    if (chips.isEmpty) return null;
+    return ConstrainedBox(constraints: const BoxConstraints(maxWidth: 260), child: Wrap(spacing: 4, runSpacing: 2, children: chips));
+  }
+
+  Widget _chip(IconData icon, String label, String tip, VoidCallback remove) => Tooltip(
+        message: tip,
+        child: InputChip(
+          visualDensity: VisualDensity.compact,
+          avatar: Icon(icon, size: 14),
+          label: Text(label, style: const TextStyle(fontSize: 11)),
+          onDeleted: () {
+            remove();
+            widget.onChanged();
+            setState(() {});
+          },
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final toggle = widget.collapsible
+        ? IconButton.filledTonal(
+            tooltip: s.t(_open ? 'bar.hide' : 'bar.show'),
+            icon: Icon(_open ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_up),
+            onPressed: () => setState(() => _open = !_open),
+          )
+        : null;
+    // Computador: botão direito com uma ação selecionada (sub-aba aberta ou
+    // mira na mesa) desseleciona em vez de abrir o menu do atalho.
+    return Listener(
+      onPointerDown: (ev) {
+        _swallowSecondary = false;
+        if (ev.kind != PointerDeviceKind.mouse || (ev.buttons & kSecondaryMouseButton) == 0) return;
+        if (_pending != null) {
+          _swallowSecondary = true;
+          setState(() => _pending = null);
+        } else if (widget.onCancelSelection?.call() ?? false) {
+          _swallowSecondary = true;
+          setState(() {});
+        }
+      },
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ?toggle,
+        if (_open) _bar(context),
+      ]),
+    );
+  }
+
+  Widget _bar(BuildContext context) {
+    final s = context.strings;
+    final all = _capabilities().where((x) => x.visible).toList();
+    final shown = filterByResource(all, _filter);
+    final byRegion = <HotbarRegion, List<Capability>>{};
+    for (final x in shown) {
+      byRegion.putIfAbsent(x.region, () => []).add(x);
+    }
+    final res = _resources();
+    final List<Widget> sections;
+    if (_nav == 'custom') {
+      final custom = _custom;
+      final list = [for (final id in custom) ?shown.where((x) => x.id == id).firstOrNull];
+      sections = [
+        list.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(s.t('cap.customEmpty'), style: const TextStyle(color: HubColors.textMuted, fontSize: 12)),
+              )
+            : _rows(list),
+      ];
+    } else {
+      sections = [
+        for (final r in HotbarRegion.values)
+          if ((_nav == 'all' || _nav == r.name) && (byRegion[r]?.isNotEmpty ?? false)) _region(s, r, byRegion[r]!),
+      ];
+      if (sections.isEmpty) {
+        sections.add(Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(s.t('bar.noneHere'), style: const TextStyle(color: HubColors.textMuted, fontSize: 12)),
+        ));
+      }
+    }
+
+    final body = _pending != null
+        ? _subTab(s)
+        : Scrollbar(
+            controller: _scroll,
+            thumbVisibility: _desktop,
+            child: SingleChildScrollView(
+              controller: _scroll,
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                for (var k = 0; k < sections.length; k++) ...[
+                  if (k > 0) Container(width: 2, height: 112, margin: const EdgeInsets.symmetric(horizontal: 6), color: _divider),
+                  sections[k],
+                ],
+              ]),
+            ),
+          );
+
+    final panel = Container(
+      constraints: const BoxConstraints(minWidth: 300),
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 2),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [HubColors.panelLight.withValues(alpha: 0.95), HubColors.panel.withValues(alpha: 0.98)],
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: (_creature ? HubColors.ember : HubColors.gold).withValues(alpha: 0.55), width: 1.4),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 18)],
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        _resourceBar(s, res),
+        const SizedBox(height: 2),
+        widget.myTurn || _pending != null
+            ? body
+            : Stack(alignment: Alignment.center, children: [
+                IgnorePointer(child: Opacity(opacity: 0.35, child: body)),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)),
+                  child: Text(s.t('turn.waitYourTurn'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ]),
+      ]),
+    );
+
+    final effects = _effects(s);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+        _portrait(),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ?effects,
+            panel,
+            _nav2(s, {for (final x in all) x.region}),
+          ]),
+        ),
+        const SizedBox(width: 6),
+        Column(mainAxisSize: MainAxisSize.min, children: [
+          if (_history.isNotEmpty)
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: s.t('undo.myAction'),
+              onPressed: () {
+                _history.removeLast()();
+                setState(() {});
+              },
+              icon: const Icon(Icons.undo, size: 18),
+            ),
+          _clock(s),
+        ]),
+      ]),
+    );
+  }
+}

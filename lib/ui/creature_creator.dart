@@ -46,7 +46,6 @@ Map<String, dynamic> buildCreature({
   required String role,
   required bool npc,
 }) {
-  final paizo = bestiary.paizo;
   final peers = bestiary.creatures.where((c) => ((c['level'] as num?) ?? 0) == level).toList();
   final pool = peers.length >= 3
       ? peers
@@ -94,9 +93,7 @@ Map<String, dynamic> buildCreature({
           .first;
 
   final lvl = level.round().clamp(-1, 24);
-  Map<String, int> attrs;
-  if (paizo) {
-    final t = _attrTable[lvl]!;
+  final t = _attrTable[lvl]!;
     final (str, dex, con, intl, wis, cha) = switch (role) {
       'brute' => (t[0], t[3], t[1], t[3], t[3], t[3]),
       'soldier' => (t[1], t[2], t[1], t[3], t[2], t[3]),
@@ -106,19 +103,12 @@ Map<String, dynamic> buildCreature({
       'skill_paragon' => (t[2], t[1], t[3], t[1], t[2], t[1]),
       _ => (t[1], t[2], t[2], t[2], t[2], t[2]),
     };
-    attrs = {'str': str, 'dex': dex, 'con': con, 'int': intl, 'wis': wis, 'cha': cha};
-  } else {
-    final base = pct(pool.map((c) => ((c['attrs'] as Map?)?['str'] as num?) ?? 0), 0.5);
-    attrs = {for (final a in ['str', 'dex', 'con', 'int', 'wis', 'cha']) a: base};
-  }
+  final attrs = {'str': str, 'dex': dex, 'con': con, 'int': intl, 'wis': wis, 'cha': cha};
 
-  int perception;
-  Map<String, int> skills;
-  if (paizo) {
-    final p = _percTable[lvl]!;
-    perception = role == 'sniper' ? p[1] : (role == 'brute' ? p[3] : p[2]);
-    final sk = _skillTable[lvl]!;
-    skills = switch (role) {
+  final p = _percTable[lvl]!;
+  final perception = role == 'sniper' ? p[1] : (role == 'brute' ? p[3] : p[2]);
+  final sk = _skillTable[lvl]!;
+  final skills = switch (role) {
       'brute' || 'soldier' => {'athletics': sk[1]},
       'sniper' => {'stealth': sk[1], 'survival': sk[2]},
       'skirmisher' => {'acrobatics': sk[1], 'athletics': sk[2]},
@@ -126,17 +116,12 @@ Map<String, dynamic> buildCreature({
       'skill_paragon' => {'deception': sk[0], 'stealth': sk[1], 'thievery': sk[1]},
       _ => {'athletics': sk[2], 'arcana': sk[2]},
     };
-  } else {
-    perception = pct(pool.map((c) => (c['perception'] as num?) ?? 10), role == 'sniper' ? 0.75 : 0.5);
-    skills = {};
-  }
 
   int save(String id) => pct(pool.map((c) => ((c['saves'] as Map?)?[id] as num?) ?? 0), tier(id));
   return {
     'id': 'custom_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}',
     'name': {'en': name, 'pt': name},
     'level': level,
-    if (!paizo) 'cr': level,
     'size': 'Medium',
     'traits': [if (npc) 'Humanoid'],
     'rarity': 'unique',
@@ -146,10 +131,10 @@ Map<String, dynamic> buildCreature({
     'hp': max(1, pct(pool.map((c) => (c['hp'] as num?) ?? 1), tier('hp'))),
     'ac': pct(pool.map((c) => (c['ac'] as num?) ?? 10), tier('ac')),
     'perception': perception,
-    'saves': paizo ? {'fortitude': save('fortitude'), 'reflex': save('reflex'), 'will': save('will')} : <String, int>{},
+    'saves': {'fortitude': save('fortitude'), 'reflex': save('reflex'), 'will': save('will')},
     'attrs': attrs,
-    'speed': paizo ? '25 feet' : 'walk 30 ft.',
-    'speedFt': paizo ? 25 : 30,
+    'speed': '25 feet',
+    'speedFt': 25,
     'skills': skills,
     'senses': '',
     'languages': npc ? 'Common' : '',
@@ -195,8 +180,6 @@ class _CreatureEditorState extends State<_CreatureEditor> {
   late num _level = (widget.initial?['level'] as num?) ?? 1;
   late final _name = TextEditingController(text: widget.initial == null ? '' : Bestiary.nameOf(widget.initial!));
   int _rev = 0;
-
-  bool get paizo => widget.bestiary.paizo;
 
   @override
   void initState() {
@@ -263,7 +246,7 @@ class _CreatureEditorState extends State<_CreatureEditor> {
             ),
             const SizedBox(height: 8),
             Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.end, children: [
-              _num(paizo ? s.t('bestiary.level') : s.t('bestiary.cr'), _level, (v) => _level = v),
+              _num(s.t('bestiary.level'), _level, (v) => _level = v),
               SizedBox(
                 width: 220,
                 child: DropdownButtonFormField<String>(
@@ -287,8 +270,7 @@ class _CreatureEditorState extends State<_CreatureEditor> {
               _num(s.t('bestiary.hpShort'), _c['hp'] as num?, (v) => _c['hp'] = v),
               _num(s.t('bestiary.acShort'), _c['ac'] as num?, (v) => _c['ac'] = v),
               _num(s.t('bestiary.perception'), _c['perception'] as num?, (v) => _c['perception'] = v, width: 110),
-              if (paizo)
-                for (final k in ['fortitude', 'reflex', 'will'])
+              for (final k in ['fortitude', 'reflex', 'will'])
                   _num(s.t('bestiary.save.$k'), saves[k] as num?, (v) => saves[k] = v),
             ]),
             SectionTitle(s.t('cc.attributes')),
@@ -375,7 +357,6 @@ class _CreatureEditorState extends State<_CreatureEditor> {
             if (_name.text.trim().isEmpty) return;
             _c['name'] = {'en': _name.text.trim(), 'pt': _name.text.trim()};
             _c['level'] = _level;
-            if (!paizo) _c['cr'] = _level;
             _c['role'] = _role;
             _c['npc'] = widget.npc;
             _c['custom'] = true;

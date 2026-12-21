@@ -18,10 +18,9 @@ O app verifica se há versão nova ao abrir e só atualiza se você confirmar. N
 
 ## Sistemas incluídos
 
-- **D&D 5e:** regras do System Reference Document 5.1 (CC-BY-4.0), via dnd5eapi.co.
 - **Pathfinder 2e** e **Starfinder 2e:** regras compatíveis sob a ORC License da Paizo, com dados do Archives of Nethys. Textos resumidos com palavras próprias.
 
-Este projeto não é afiliado à Wizards of the Coast nem à Paizo Inc.
+Este projeto não é afiliado à Paizo Inc.
 
 ## Desenvolvimento
 

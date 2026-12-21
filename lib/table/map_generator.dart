@@ -30,6 +30,7 @@ MapGenResult generateMap(TableMap map, String mode, {int? seed}) {
   map.explored.clear();
   map.liquids.clear();
   map.elev = null;
+  map.reliefShapes.clear();
   map.cliffTiles.clear();
   map.bridges.clear();
   map.ramps.clear();
@@ -393,7 +394,7 @@ MapGenResult _dungeon(TableMap map, Random rnd) {
           walk.remove(y * w + x); // só voando ou levado pelo mestre
           continue;
         }
-        map.setElev(y * w + x, -4);
+        map.setElev(y * w + x, TableMap.abyssLevel);
         map.cliffTiles[y * w + x] = 'relief/rock';
         walk.remove(y * w + x);
       }
@@ -532,7 +533,7 @@ MapGenResult _cave(TableMap map, Random rnd) {
       _addRiver(map, rivers[rnd.nextInt(rivers.length)], pts, _c * (0.45 + rnd.nextDouble() * 0.3), level: 0, only: floor);
     }
   }
-  // Abismos (perigo): poços de abismo (-4) no meio do piso, longe das bordas.
+  // Abismos (perigo): poços de abismo no meio do piso, longe das bordas.
   final chasms = min(3, inner.length ~/ 40);
   final walk = {...floor};
   for (var i = 0; i < chasms; i++) {
@@ -541,7 +542,7 @@ MapGenResult _cave(TableMap map, Random rnd) {
     var k = c;
     for (var s = 0; s < size; s++) {
       if (!inner.contains(k) || map.cells.liquidCover[k] > 0) break;
-      map.setElev(k, -4);
+      map.setElev(k, TableMap.abyssLevel);
       map.cliffTiles[k] = cliff;
       walk.remove(k);
       final (dx, dy) = const [(1, 0), (-1, 0), (0, 1), (0, -1)][rnd.nextInt(4)];

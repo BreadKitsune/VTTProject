@@ -1,6 +1,6 @@
-import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hub_augusto_vtt/core/settings.dart';
 import 'package:hub_augusto_vtt/games/game_system.dart';
@@ -8,7 +8,7 @@ import 'package:hub_augusto_vtt/rules/character.dart';
 import 'package:hub_augusto_vtt/rules/rules_engine.dart';
 import 'package:hub_augusto_vtt/saves/save_repository.dart';
 import 'package:hub_augusto_vtt/ui/campaign_screen.dart';
-import 'package:hub_augusto_vtt/ui/sheet/action_bar.dart';
+import 'package:hub_augusto_vtt/ui/sheet/attribute_menu.dart';
 import 'package:hub_augusto_vtt/ui/sheet/character_sheet.dart';
 import 'package:hub_augusto_vtt/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,13 +17,23 @@ import 'catalog_wizard_driver.dart';
 import 'game_data.dart';
 
 void main() {
-  for (final id in ['dnd5e', 'pf2e']) {
+  for (final id in ['pf2e']) {
     for (final size in [const Size(1600, 1000), const Size(420, 900), const Size(860, 400)]) {
       testWidgets('ficha $id renderiza e rola em ${size.width.toInt()}px', (tester) async {
         SharedPreferences.setMockInitialValues({'language': 'pt', 'dice3d': false});
+        // Áudio da mesa sem plugin nativo no teste.
+        final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        for (final ch in ['xyz.luan/audioplayers.global', 'xyz.luan/audioplayers']) {
+          messenger.setMockMethodCallHandler(MethodChannel(ch), (_) async => null);
+          addTearDown(() => messenger.setMockMethodCallHandler(MethodChannel(ch), null));
+        }
+        for (final ch in ['xyz.luan/audioplayers.global/events', 'xyz.luan/audioplayers/events/table_a', 'xyz.luan/audioplayers/events/table_b']) {
+          messenger.setMockStreamHandler(EventChannel(ch), MockStreamHandler.inline(onListen: (_, _) {}));
+          addTearDown(() => messenger.setMockStreamHandler(EventChannel(ch), null));
+        }
         final settings = await AppSettings.load();
         final system = GameSystem.fromJson(
-          gameJson('$id', 'system.json') as Map<String, dynamic>,
+          gameJson(id, 'system.json'),
           source: GameSource.bundled,
           origin: id,
         );
@@ -122,9 +132,7 @@ void main() {
         expect((save.campaign['characters'] as List).length, 1);
 
         if (size.width > 1000) {
-          // Mestre sem token selecionado: sem hotbar.
-          expect(find.byType(ActionBar), findsNothing);
-          // Menu do atributo FOR (o mesmo que a hotbar abre em "Testes").
+          // Menu do atributo FOR (o mesmo que o anel do token abre em "Rolar").
           final sheetW = tester.widget<CharacterSheet>(find.byType(CharacterSheet).first);
           showAttributeMenu(tester.element(find.byType(CharacterSheet).first),
               engine: sheetW.engine,
@@ -135,9 +143,8 @@ void main() {
           await tester.pump(const Duration(milliseconds: 400));
           final dialog = find.byType(AlertDialog);
           expect(find.descendant(of: dialog, matching: find.text('Atletismo')), findsOneWidget);
-          // Muda o grau de Atletismo para o 2º (5e: Proficiente; PF2e: Treinado).
-          final rankLetter = id == 'dnd5e' ? 'P' : 'T';
-          await tester.tap(find.descendant(of: dialog, matching: find.text(rankLetter)).last);
+          // Muda o grau de Atletismo para o 2º (Treinado).
+          await tester.tap(find.descendant(of: dialog, matching: find.text('T')).last);
           await tester.pump();
           expect(save.campaign['characters'], isNotEmpty);
           final chars = save.campaign['characters'] as List;
@@ -197,7 +204,9 @@ void main() {
           expect(find.text('Condições'), findsWidgets);
           await tester.tap(find.byKey(const ValueKey('side-map')));
           await tester.pump(const Duration(milliseconds: 300));
-          expect(find.text('Relevo atual'), findsOneWidget);
+          await tester.pump(const Duration(milliseconds: 300));
+          // O editor de mapas é só a hotbar de desenho, embaixo da mesa.
+          expect(find.byKey(const ValueKey('dh-topic-map')), findsOneWidget);
           expect(tester.takeException(), isNull);
         }
 

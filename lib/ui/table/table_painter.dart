@@ -87,6 +87,7 @@ class TablePainter extends CustomPainter {
     if (part != TablePart.top && !map.hasSpace) {
       canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF14111A));
     }
+    if (part != TablePart.top) paintMapBackground(canvas, map);
     final full = map.pixelSize;
     TileTextures.tints = map.tints;
     final (img, scale) = _staticImage('${map.layerSig}|${TileTextures.instance.loaded}|$dm|${part.name}', full, (c) {
@@ -103,6 +104,25 @@ class TablePainter extends CustomPainter {
     if (part != TablePart.base) _paintDynamic(canvas);
   }
 
+  /// Imagem importada por baixo de tudo (recortada na grade).
+  static void paintMapBackground(Canvas canvas, TableMap map) {
+    final b = map.background;
+    if (b == null) return;
+    final img = TileTextures.instance.file(b.path);
+    if (img == null) return;
+    if (b.imgW == 0) {
+      b.imgW = img.width;
+      b.imgH = img.height;
+    }
+    canvas.save();
+    canvas.clipRect(map.pixelRect);
+    canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), b.rect,
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..color = Colors.white.withValues(alpha: b.opacity));
+    canvas.restore();
+  }
+
   void _paintBase(Canvas canvas) {
 
     for (var y = 0; y < map.height; y++) {
@@ -112,7 +132,7 @@ class TablePainter extends CustomPainter {
         if (t != null && (map.floors.isEmpty || !_special(t))) _drawTile(canvas, x, y, t);
       }
     }
-    paintLayers(canvas, map);
+    paintLayers(canvas, map, dm: dm);
     if (map.floors.isNotEmpty) {
       for (final e in map.tiles.entries) {
         final t = tileById(e.value, map.customTiles);
@@ -126,9 +146,11 @@ class TablePainter extends CustomPainter {
 
     // Grade (quadrados ou hexágonos).
     final grid = Paint()
-      ..color = Colors.white.withValues(alpha: 0.07)
+      ..color = Colors.white.withValues(alpha: map.gridAlpha)
       ..strokeWidth = 1;
-    if (map.hex) {
+    if (map.gridAlpha <= 0) {
+      // Sem grade.
+    } else if (map.hex) {
       grid.style = PaintingStyle.stroke;
       for (var y = 0; y < map.height; y++) {
         for (var x = 0; x < map.width; x++) {

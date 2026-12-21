@@ -110,19 +110,18 @@ class GrantedAction {
         'shape': action['shape'] ?? 'single',
       });
 
-  /// Recarga (5e): o d6 precisa cair num destes valores para voltar.
+  /// Recarga: o d6 precisa cair num destes valores para voltar.
   List<int> get recharge => [for (final v in ((action['recharge'] as List?) ?? const [])) (v as num).toInt()];
 }
 
 /// Dano de área depois da resistência: rolado uma vez para a área e ajustado
-/// pelo resultado de cada alvo. 5e: sucesso tira metade (ou tudo, sem
-/// [halfOnSave]). PF2e/SF2e ([paizo]): sucesso crítico 0, sucesso metade,
-/// falha inteiro, falha crítica dobro.
-int saveDamage(int base, Degree degree, {required bool paizo, bool halfOnSave = true}) => switch (degree) {
-      Degree.criticalSuccess => paizo ? 0 : (halfOnSave ? base ~/ 2 : 0),
+/// pelo resultado de cada alvo: sucesso crítico 0, sucesso metade (0 sem
+/// [halfOnSave]), falha inteiro, falha crítica dobro.
+int saveDamage(int base, Degree degree, {bool halfOnSave = true}) => switch (degree) {
+      Degree.criticalSuccess => 0,
       Degree.success => halfOnSave ? base ~/ 2 : 0,
       Degree.failure => base,
-      Degree.criticalFailure => paizo ? base * 2 : base,
+      Degree.criticalFailure => base * 2,
     };
 
 /// Marca a ação de recarga como gasta (a criatura rola o d6 no começo de

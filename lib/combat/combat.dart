@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../core/dice.dart';
+import '../games/bestiary.dart';
 import '../rules/ancestry_rules.dart';
 import '../rules/character.dart';
 import '../rules/rules_engine.dart';
@@ -8,7 +9,7 @@ import '../rules/rules_engine.dart';
 /// Base do combate e da interação entre tokens. Um [Combatant] é qualquer
 /// coisa que pode atacar e ser atacada: a ficha de um personagem ou uma
 /// criatura do bestiário. O [CombatResolver] aplica as regras do sistema
-/// (5e: acerto/crítico no 20; Paizo: graus de sucesso com ±10) e devolve
+/// (graus de sucesso com ±10; 20 natural sobe e 1 natural desce) e devolve
 /// resultados prontos para o histórico da mesa e para animações futuras.
 abstract class Combatant {
   String get id;
@@ -55,8 +56,6 @@ class CharacterCombatant extends Combatant {
   int saveBonus(String saveId) {
     final def = [...engine.saves, ...engine.otherChecks].where((d) => d['id'] == saveId).firstOrNull;
     if (def != null) return engine.save(character, def).total;
-    // 5e: salvaguarda por atributo.
-    if (engine.system.attributes.any((a) => a['id'] == saveId)) return engine.modifier(character, saveId);
     return 0;
   }
 
@@ -82,10 +81,9 @@ class CharacterCombatant extends Combatant {
 
 /// Criatura do bestiário (dados do token) como combatente.
 class CreatureCombatant extends Combatant {
-  CreatureCombatant(this.tokenId, this.creature, {this.paizo = true});
+  CreatureCombatant(this.tokenId, this.creature);
   final String tokenId;
   final Map<String, dynamic> creature;
-  final bool paizo;
 
   @override
   String get id => tokenId;
@@ -94,9 +92,9 @@ class CreatureCombatant extends Combatant {
   @override
   int get ac {
     final base = (creature['ac'] as num?)?.toInt() ?? 10;
-    // Desprevenido (off-guard, Paizo): -2 na CA.
-    final off = paizo && ((creature['conditions'] as Map?)?['off_guard'] ?? 0) as num > 0;
-    return off ? base - 2 : base;
+    // Desprevenido (off-guard): -2 na CA.
+    final off = ((creature['conditions'] as Map?)?['off_guard'] ?? 0) as num > 0;
+    return (off ? base - 2 : base) + creatureGmBonus(creature, 'ac');
   }
   @override
   int get maxHp => (creature['hp'] as num?)?.toInt() ?? 1;
@@ -120,11 +118,11 @@ class CreatureCombatant extends Combatant {
     final weak = creature['weaknesses'];
     if (res is Map && res.containsKey(t)) {
       final v = res[t];
-      out = v is num ? max(0, out - v.toInt()) : out ~/ 2; // Paizo: valor fixo; 5e: metade
+      out = v is num ? max(0, out - v.toInt()) : out ~/ 2; // valor fixo (sem valor: metade)
     }
     if (weak is Map && weak.containsKey(t)) {
       final v = weak[t];
-      out = v is num ? out + v.toInt() : out * 2; // Paizo: valor fixo; 5e: dobro
+      out = v is num ? out + v.toInt() : out * 2; // valor fixo (sem valor: dobro)
     }
     return out;
   }
@@ -145,7 +143,7 @@ class CreatureCombatant extends Combatant {
   }
 }
 
-/// Grau de sucesso (Paizo) ou acerto/erro (5e).
+/// Grau de sucesso.
 enum Degree { criticalFailure, failure, success, criticalSuccess }
 
 class AttackResult {
@@ -168,17 +166,11 @@ class SaveResult {
 }
 
 class CombatResolver {
-  CombatResolver({required this.paizo, DiceRoller? roller}) : roller = roller ?? DiceRoller();
-  final bool paizo;
+  CombatResolver({DiceRoller? roller}) : roller = roller ?? DiceRoller();
   final DiceRoller roller;
 
   /// Grau de sucesso de [total] contra [dc] com o d20 natural [natural].
   Degree degreeOf(int total, int dc, int natural) {
-    if (!paizo) {
-      if (natural == 20) return Degree.criticalSuccess;
-      if (natural == 1) return Degree.criticalFailure;
-      return total >= dc ? Degree.success : Degree.failure;
-    }
     var d = total >= dc + 10
         ? Degree.criticalSuccess
         : total >= dc
@@ -213,8 +205,8 @@ class CombatResolver {
   }
 
   /// Salvaguarda do alvo contra [dc]. Com [damage], aplica o dano pelo
-  /// resultado: Paizo "básica" (crítico 0, sucesso ½, falha inteiro, falha
-  /// crítica dobro); 5e com [halfOnSave] (sucesso ½, falha inteiro).
+  /// resultado da salvaguarda básica (crítico 0, sucesso ½, falha inteiro,
+  /// falha crítica dobro); sem [halfOnSave], sucesso não sofre dano.
   SaveResult save(Combatant target, {required String saveId, required int dc, String? damage, String? damageType, bool halfOnSave = true, bool apply = true}) {
     final r = roller.roll(_d20(target.saveBonus(saveId)));
     final degree = degreeOf(r.total, dc, _natural(r));
@@ -222,10 +214,10 @@ class CombatResolver {
     if (damage != null) {
       final base = roller.roll(damage).total;
       amount = switch (degree) {
-        Degree.criticalSuccess => paizo ? 0 : (halfOnSave ? base ~/ 2 : 0),
+        Degree.criticalSuccess => 0,
         Degree.success => halfOnSave ? base ~/ 2 : 0,
         Degree.failure => base,
-        Degree.criticalFailure => paizo ? base * 2 : base,
+        Degree.criticalFailure => base * 2,
       };
       amount = target.adjustDamage(amount, damageType);
       if (apply && amount > 0) target.takeDamage(amount);

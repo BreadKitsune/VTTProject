@@ -25,10 +25,16 @@ Path _polyPath(List<Offset> pts, {bool close = true}) {
   return p;
 }
 
-void paintFloorShape(Canvas canvas, FloorShape f, {Paint? override}) {
+void paintFloorShape(Canvas canvas, FloorShape f, {Paint? override, bool dm = false, bool clearEmpty = false}) {
+  final def = override == null ? tileDef(f.tile) : null;
+  // Zona invisível: só o mestre vê (cor translúcida).
+  if (def != null && def.hidden && !dm) return;
   final paint = override ??
-      (f.tile.isEmpty
-          ? (Paint()..color = _bg)
+      (def != null && def.hidden
+          ? (Paint()..color = Color(def.color).withValues(alpha: 0.3))
+          : f.tile.isEmpty
+          // Borracha: com imagem de fundo, abre até a imagem.
+          ? (clearEmpty ? (Paint()..blendMode = BlendMode.clear) : (Paint()..color = _bg))
           // Vazio: abre um buraco no chão (o espaço aparece por baixo).
           : f.tile == spaceTile
               ? (Paint()..blendMode = BlendMode.clear)
@@ -61,8 +67,24 @@ void paintFloorShape(Canvas canvas, FloorShape f, {Paint? override}) {
   }
 }
 
-void paintWall(Canvas canvas, WallLine w, {double opacity = 1}) {
+void paintWall(Canvas canvas, WallLine w, {double opacity = 1, bool dm = false}) {
   final path = _polyPath(w.path, close: false);
+  final def = tileDef(w.tile);
+  if (def != null && def.hidden) {
+    // Muro invisível: o mestre vê uma linha tracejada; os jogadores, nada.
+    if (!dm && opacity >= 1) return;
+    final dash = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = max(3.0, w.width * 0.45)
+      ..strokeCap = StrokeCap.butt
+      ..color = Color(def.color).withValues(alpha: 0.85 * opacity);
+    for (final metric in path.computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += 14) {
+        canvas.drawPath(metric.extractPath(d, min(d + 8, metric.length)), dash);
+      }
+    }
+    return;
+  }
   final glass = w.seeThrough;
   canvas.drawPath(
     path,
@@ -115,6 +137,44 @@ void paintDoor(Canvas canvas, DoorObj d, {bool showState = false, double opacity
   final dir = d.b - d.a;
   final len = dir.distance;
   if (len < 1) return;
+  if (d.plain) {
+    _plainDoor(canvas, d, opacity);
+  } else {
+    _texturedDoor(canvas, d, dir, len, opacity);
+  }
+  if (showState && d.locked) {
+    final c = d.mid;
+    canvas.drawCircle(c, 7, Paint()..color = Colors.black.withValues(alpha: 0.8));
+    final tp = TextPainter(
+      text: const TextSpan(text: '🔒', style: TextStyle(fontSize: 9)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
+  }
+}
+
+/// Porta simples (mapa de imagem): fechada é um muro marrom; aberta, um
+/// pontilhado branco no lugar (dá para clicar e fechar de novo).
+void _plainDoor(Canvas canvas, DoorObj d, double opacity) {
+  if (!d.open) {
+    canvas.drawLine(d.a, d.b, Paint()
+      ..strokeWidth = d.width
+      ..strokeCap = StrokeCap.square
+      ..color = const Color(0xFF8B5A2B).withValues(alpha: opacity));
+    canvas.drawLine(d.a, d.b, Paint()
+      ..strokeWidth = max(1.5, d.width * 0.25)
+      ..color = const Color(0xFF5A3A1A).withValues(alpha: opacity));
+    return;
+  }
+  final dir = d.b - d.a, len = dir.distance, u = dir / len;
+  final dot = Paint()..color = Colors.white.withValues(alpha: 0.85 * opacity);
+  final r = max(1.6, d.width * 0.16);
+  for (var t = 0.0; t <= len; t += r * 4) {
+    canvas.drawCircle(d.a + u * t, r, dot);
+  }
+}
+
+void _texturedDoor(Canvas canvas, DoorObj d, Offset dir, double len, double opacity) {
   final ang = atan2(dir.dy, dir.dx);
   final swingAng = d.side * -pi / 2; // gira para o lado de abertura
   if (!d.isDouble) {
@@ -137,15 +197,6 @@ void paintDoor(Canvas canvas, DoorObj d, {bool showState = false, double opacity
       canvas.drawArc(Rect.fromCircle(center: d.b, radius: r), start2, pi / 2, false, arc);
     }
   }
-  if (showState && d.locked) {
-    final c = d.mid;
-    canvas.drawCircle(c, 7, Paint()..color = Colors.black.withValues(alpha: 0.8));
-    final tp = TextPainter(
-      text: const TextSpan(text: '🔒', style: TextStyle(fontSize: 9)),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
-  }
 }
 
 /// Chão, muros e portas do mapa (abaixo da grade, da luz e da névoa).
@@ -153,8 +204,15 @@ void paintLayers(Canvas canvas, TableMap map, {bool dm = false}) {
   // Nada é pintado fora da grade.
   canvas.save();
   canvas.clipRect(map.pixelRect);
-  for (final f in map.floors) {
-    paintFloorShape(canvas, f);
+  // Cada camada numa folha própria: a borracha (transparente) só abre a
+  // própria camada e deixa ver as de baixo.
+  for (final layer in map.floorsByLayer) {
+    if (layer.isEmpty) continue;
+    canvas.saveLayer(map.pixelRect, Paint());
+    for (final f in layer) {
+      paintFloorShape(canvas, f, dm: dm, clearEmpty: true);
+    }
+    canvas.restore();
   }
   canvas.restore();
 }
@@ -163,7 +221,7 @@ void paintWallsAndDoors(Canvas canvas, TableMap map, {bool dm = false}) {
   canvas.save();
   canvas.clipRect(map.pixelRect);
   for (final w in map.walls) {
-    paintWall(canvas, w);
+    paintWall(canvas, w, dm: dm);
   }
   for (final d in map.doors) {
     paintDoor(canvas, d, showState: dm);
@@ -329,6 +387,9 @@ class MapDrawSession extends ChangeNotifier {
           dragA = tool == 'rect' ? snap(p, step: TableMap.cell) : snap(p);
           dragB = dragA;
         }
+      case 'calibrate':
+        // Caixa livre sobre um quadrado da imagem (sem encaixe).
+        if (pts.isEmpty) dragA = dragB = p;
       default:
         _pendingTap = p;
     }
@@ -399,6 +460,14 @@ class MapDrawSession extends ChangeNotifier {
           final a = pts.first;
           pts.clear();
           if ((a - p).distance > 4) _commitShape(a, p);
+        }
+      case 'calibrate':
+        if (pts.isEmpty) {
+          pts.add(raw);
+        } else {
+          final a = pts.first;
+          pts.clear();
+          if ((a - raw).distance > 4) _commitShape(a, raw);
         }
       case 'ramp':
         final c = cellCenter(raw);
@@ -475,6 +544,14 @@ class MapDrawSession extends ChangeNotifier {
   }
 
   void _commitShape(Offset a, Offset b) {
+    if (tool == 'calibrate') {
+      ctl.pushUndo();
+      map.calibrateBackground(Rect.fromPoints(a, b));
+      ctl.setTool(TableTool.move);
+      onMessage?.call('bg.calibrated');
+      _changed();
+      return;
+    }
     if (area) {
       _commitFloor(tool == 'rect'
           ? FloorShape(id: TableMap.newId(), tile: areaTile, kind: 'rect', pts: [a, b])
@@ -664,13 +741,16 @@ class MapDrawSession extends ChangeNotifier {
       case EditLayer.liquid:
         addLiquidPart(map, f, ctl.liquidTile, TableMap.newId());
       case EditLayer.relief:
-        // Camada de rampas: a borracha só tira as rampas.
-        map.removeRampsIn(f);
+        // Relevo é um desenho próprio: muda só a altura, sem repintar o chão.
+        if (tool == 'erase') {
+          map.removeRampsIn(f);
+          map.applyRelief(f, level: 0, tile: ctl.reliefTile, erase: true);
+        } else {
+          map.applyRelief(f, level: ctl.reliefLevel ?? 0, tile: ctl.reliefTile);
+        }
       default:
+        f.layer = ctl.drawLayer;
         map.floors.add(f);
-        // O chão leva o relevo atual (a borracha do chão não mexe no relevo).
-        final lv = ctl.reliefLevel;
-        if (lv != null && f.tile.isNotEmpty) map.applyRelief(f, level: lv, tile: ctl.reliefTile);
     }
     _changed();
   }
@@ -744,11 +824,15 @@ class MapDrawOverlay extends CustomPainter {
     }
 
     // Retângulo / círculo (arrastando ou no 2º toque).
-    final a = s.dragA ?? (s.pts.isNotEmpty && (s.tool == 'rect' || s.tool == 'circle') ? s.pts.first : null);
+    final boxTool = s.tool == 'rect' || s.tool == 'circle' || s.tool == 'calibrate';
+    final a = s.dragA ?? (s.pts.isNotEmpty && boxTool ? s.pts.first : null);
     final b = s.dragB ?? (a != null ? h : null);
-    if (a != null && b != null && (s.tool == 'rect' || s.tool == 'circle')) {
+    if (a != null && b != null && boxTool) {
       final bb = s.tool == 'rect' && s.dragB == null ? s.snap(b, step: TableMap.cell) : b;
-      if (s.tool == 'rect') {
+      if (s.tool == 'calibrate') {
+        canvas.drawRect(Rect.fromPoints(a, bb), Paint()..color = const Color(0x334FC3F7));
+        canvas.drawRect(Rect.fromPoints(a, bb), gold);
+      } else if (s.tool == 'rect') {
         final r = Rect.fromPoints(a, bb);
         if (s.area) canvas.drawRect(r, fill);
         canvas.drawRect(r, gold);
@@ -840,7 +924,9 @@ class MapDrawOverlay extends CustomPainter {
     if (tool == 'erase') return Colors.black.withValues(alpha: 0.45);
     if (ctl.layer == EditLayer.liquid) return Color(tileDef(ctl.liquidTile)?.color ?? 0xFF2B5C8A).withValues(alpha: 0.6);
     final lv = ctl.reliefLevel ?? 0;
-    return (lv >= 0 ? Colors.white : Colors.black).withValues(alpha: 0.12 + 0.08 * lv.abs());
+    if (lv == TableMap.bridgeBrush) return HubColors.gold.withValues(alpha: 0.35);
+    final n = lv <= TableMap.abyssLevel ? 4 : min(lv.abs(), 4);
+    return (lv >= 0 ? Colors.white : Colors.black).withValues(alpha: 0.12 + 0.08 * n);
   }
 
   /// Números de nível nas casas e o rascunho da rampa.
@@ -851,7 +937,7 @@ class MapDrawOverlay extends CustomPainter {
         final e = map.elevAt(x, y);
         final bridge = map.isBridge(x, y);
         if (e == 0 && !bridge) continue;
-        final label = bridge ? '⌒' : (e <= -4 ? '∞' : (e > 0 ? '+$e' : '$e'));
+        final label = bridge ? '⌒' : (e <= TableMap.abyssLevel ? '∞' : (e > 0 ? '+$e' : '$e'));
         tp.text = TextSpan(
             text: label,
             style: TextStyle(

@@ -97,6 +97,8 @@ Map<String, dynamic> compendiumToInventory(RulesEngine e, AppStrings s, Map<Stri
     'use': ?_useWithConditions(e, i),
     if (i['starship'] == true) 'starship': true,
     if (i['tags'] is List) 'tags': List.of(i['tags'] as List),
+    // Fonte de luz (tocha, lamparina, lanterna): alcance, chama e acesa.
+    if (i['light'] is Map) 'light': Map<String, dynamic>.from(i['light'] as Map),
     'capacityBonus': ?i['capacityBonus'],
     if (i['capacityInfinite'] == true) 'capacityInfinite': true,
   };

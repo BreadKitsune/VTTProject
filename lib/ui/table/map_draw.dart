@@ -746,9 +746,22 @@ class MapDrawSession extends ChangeNotifier {
           map.removeRampsIn(f);
           map.applyRelief(f, level: 0, tile: ctl.reliefTile, erase: true);
         } else {
-          map.applyRelief(f, level: ctl.reliefLevel ?? 0, tile: ctl.reliefTile);
+          map.applyRelief(f, level: ctl.reliefLevel ?? 0, tile: ctl.reliefTile, bridgeHeight: ctl.bridgeHeight);
         }
       default:
+        // Escuridão mágica: vira casas de efeito (sem duração); a borracha
+        // com ela escolhida apaga só a escuridão.
+        if (ctl.layer == EditLayer.floor && ctl.floorTile == magicDarkTile) {
+          final cells = map.cellsUnder(f);
+          if (tool == 'erase') {
+            cells.forEach(map.darkCells.remove);
+          } else {
+            map.addFx('dark', cells);
+          }
+          ctl.save();
+          ctl.touch();
+          return;
+        }
         f.layer = ctl.drawLayer;
         map.floors.add(f);
     }

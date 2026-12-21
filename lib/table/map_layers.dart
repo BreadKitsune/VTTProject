@@ -35,6 +35,9 @@ enum TileLayer { floor, wall, door, liquid, relief }
 /// Tags de geração (modos do gerador aleatório).
 const genModes = ['cidade', 'masmorra', 'caverna', 'laboratorio', 'gruta', 'tundra', 'deserto'];
 
+/// Textura de chão que pinta escuridão mágica (casas de efeito, sem chão).
+const magicDarkTile = 'floor/magic_darkness';
+
 class TileDef {
   const TileDef(this.id, this.pt, this.en, this.color,
       {this.gen = const {},
@@ -131,6 +134,8 @@ const tileCatalog = <TileDef>[
   TileDef('floor/snow', 'Neve fofa', 'Soft snow', 0xFFDCE4F0, gen: {'tundra'}),
   // Vazio: o chão some e aparece o espaço (estrelas em parallax). Intransitável.
   TileDef(spaceTile, 'Vazio (espaço)', 'Void (space)', 0xFF070814),
+  // Escuridão mágica: não vira chão, vai para as casas de efeito do mapa.
+  TileDef(magicDarkTile, 'Escuridão mágica', 'Magical darkness', 0xFF050308, hidden: true),
   // Zonas invisíveis (regras por cima de mapas importados).
   TileDef('floor/zone_difficult', 'Zona: terreno difícil', 'Zone: difficult terrain', 0xFFD9A441, difficult: true, hidden: true),
   TileDef('floor/zone_blocked', 'Zona: intransitável', 'Zone: impassable', 0xFFE5533D, blocks: true, hidden: true),

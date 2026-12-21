@@ -54,7 +54,7 @@ import 'hotbar/game_hotbar.dart';
 import '../rules/shared_stash.dart';
 import 'music_panel.dart';
 import 'table/maps_list_panel.dart';
-import 'world/star_extras.dart' show addSectorPoint, resolveSectorOverlap, sectorAnchor;
+import 'world/star_extras.dart' show addSectorPoint, bakeSectorCuts, resolveSectorOverlap, sectorAnchor, sectorArmed;
 import 'world/world_map.dart';
 import 'world/world_panel.dart';
 import 'game_settings_panel.dart';
@@ -228,7 +228,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   // ---------------------------------------------------------------- Mapa-mundi e músicas
 
-  late final WorldState _world = WorldState(_campaign);
+  // Setores recortados antes da 1.11.1.0: os cantos passam a seguir a borda.
+  late final WorldState _world = WorldState(_campaign)..sectors.forEach(bakeSectorCuts);
   bool get _starMap => widget.system.raw['worldMap'] == 'stars' || widget.system.id == 'sf2e';
   bool _dmWorldView = false;
   String? _worldSelected;
@@ -239,6 +240,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
   Future<void> _setDrawingRegion(String? id) async {
     final prev = _drawingRegion;
     sectorAnchor.value = null;
+    sectorArmed.value = null;
     setState(() => _drawingRegion = id);
     if (prev == null || prev == id) return;
     final sec = _world.sectors.where((x) => x['id'] == prev).firstOrNull;
@@ -2313,8 +2315,17 @@ class _CampaignScreenState extends State<CampaignScreen> {
     final info = SpellInfo(sp);
     final heals = info.healDice != null;
     final tok = _tokenOf(c);
+    final sid = '${sp['id'] ?? ''}';
+    // Magias de disfarce: quem conjura fica com a condição Disfarce (máscara).
+    if (disguiseSpells.contains(sid) && _engine.conditionDef('disguised') != null) {
+      _engine.setConditionValue(c, 'disguised', 1);
+      _changed();
+    }
     if (tok == null || (!info.needsTarget && !heals)) return false;
     final name = s.pick(sp['name']);
+    // Escuridão mágica / névoa: a área fica no mapa pelos turnos da magia.
+    final fx = areaFxSpells[sid];
+    final fxRounds = spellRounds(sp['duration']);
     final dc = _engine.spellDc(c) ?? 10;
     final atkBonus = _engine.spellAttack(c) ?? 0;
     final resolver = CombatResolver(roller: _roller);
@@ -2385,6 +2396,12 @@ class _CampaignScreenState extends State<CampaignScreen> {
       areaShape: info.areaShape,
       needsSight: _spellNeedsSight(sp),
       onCancel: refund,
+      onAreaCells: fx == null
+          ? null
+          : (cells) {
+              _table.map.addFx(fx, cells, rounds: fxRounds);
+              _table.save();
+            },
       rollModeFor: info.isAttack && !touch ? (t) => _heightMode(tok, t, 0) : null,
       blockReason: info.isAttack && touch ? (t) => _meleeBlock(tok, t) : null,
       chance: chance,

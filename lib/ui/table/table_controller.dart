@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'dart:ui' show Offset;
+import 'dart:ui' show Offset, Rect;
 
 import 'package:flutter/foundation.dart';
 
@@ -160,6 +160,9 @@ class TableController extends ChangeNotifier {
     m.bridges
       ..clear()
       ..addAll(old.bridges);
+    m.bridgeLevels
+      ..clear()
+      ..addAll(old.bridgeLevels);
     m.ramps
       ..clear()
       ..addAll(old.ramps);
@@ -292,6 +295,16 @@ class TableController extends ChangeNotifier {
     }
     return m;
   }
+
+  /// Seleção manual do grid sobre a imagem (caixa de uma casa, px do mapa).
+  Rect? gridPick;
+
+  /// Altura da ponte do pincel de ponte (null = a das bordas, automática).
+  int? bridgeHeight;
+
+  /// Mestre: altura de onde olha o mapa (pontes acima dela ficam só como
+  /// sombra). Null = vê tudo.
+  int? viewLevel;
 
   /// Camada de desenho ativa ('' = Base): o chão novo vai para ela.
   String drawLayer = '';

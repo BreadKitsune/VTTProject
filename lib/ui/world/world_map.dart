@@ -303,13 +303,17 @@ class _WorldMapViewState extends State<WorldMapView> with TickerProviderStateMix
                 size: starSpace,
                 child: Stack(clipBehavior: Clip.none, children: [
                   Positioned.fill(
-                    child: GestureDetector(
+                    child: MouseRegion(
+                      onHover: drawing ? (e) => hoverSector(w, widget.drawingRegion, e.localPosition) : null,
+                      onExit: drawing ? (_) => hoverSector(w, widget.drawingRegion, null) : null,
+                      child: GestureDetector(
                       key: const ValueKey('star-space'),
                       behavior: HitTestBehavior.opaque,
                       onTapUp: (d) => _starTap(d.localPosition),
                       onDoubleTapDown: drawing || w.sectors.isEmpty ? null : (d) => _doubleAt = d.localPosition,
                       onDoubleTap: drawing || w.sectors.isEmpty ? null : () => _starDouble(context),
                       child: const RepaintBoundary(child: CustomPaint(painter: _StarfieldPainter())),
+                    ),
                     ),
                   ),
                   if (w.sectors.isNotEmpty)

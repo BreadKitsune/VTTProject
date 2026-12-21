@@ -24,7 +24,9 @@ import '../../table/table_map.dart';
 import '../bestiary_panel.dart';
 import '../theme.dart';
 import 'liquid_layer.dart';
+import 'magic_fx_layer.dart';
 import 'draw_hotbar.dart';
+import 'grid_pick.dart';
 import 'map_draw.dart';
 import 'space_backdrop.dart';
 import 'table_controller.dart';
@@ -218,7 +220,11 @@ class _TableViewState extends State<TableView> {
       _pathTimer = Timer(Duration(milliseconds: wait), () {
         if (!mounted) return;
         void step() {
-          if (mounted && widget.mode == TableMode.exploration && _dragToken == null && !TurnClock.paused) _stepPaths();
+          if (mounted && widget.mode == TableMode.exploration && _dragToken == null && !TurnClock.paused) {
+            _stepPaths();
+            // Efeitos de magia contam os turnos pelo mesmo relógio (6 s).
+            if (map.hasFx && map.tickFx()) ctl.save();
+          }
         }
 
         step();
@@ -495,13 +501,82 @@ class _TableViewState extends State<TableView> {
     return map.tokens.where((t) => t.characterId != null);
   }
 
-  /// Tokens de personagem: a tocha acende quando uma está equipada na ficha.
+  /// Altura de onde se olha o mapa (pontes mais altas viram penumbra). Mestre:
+  /// a escolhida no seletor de altitude. Jogador: o token dele selecionado,
+  /// ou o mais alto dos seus.
+  int? _viewLevel(TableMap m) {
+    if (m.bridges.isEmpty) return null;
+    if (widget.isDm && !_playerView) return ctl.viewLevel;
+    final mine = m.tokens.where((t) => _characterOf(t)?.owner == widget.playerName || (widget.isDm && t.isPlayer)).toList();
+    if (mine.isEmpty) return null;
+    final sel = mine.where((t) => t.id == _selectedToken).firstOrNull;
+    if (sel != null) return m.tokenLevel(sel);
+    return mine.map(m.tokenLevel).reduce(max);
+  }
+
+  /// Tokens de personagem: a luz vem das fontes acesas equipadas na ficha
+  /// (tocha, lamparina, lanterna). Com luz na mão, ninguém fica escondido.
   void _syncTorches() {
     for (final t in map.tokens) {
+      _syncSenses(t);
       if (t.characterId == null) continue;
       final ch = _characterOf(t);
-      if (ch != null) t.torch = holdsTorch(ch);
+      if (ch == null) continue;
+      t.torch = false;
+      t.itemLight = ch.heldLight;
+      if (t.itemLight > 0) ch.tags.remove('hiding');
     }
+  }
+
+  /// Visões especiais que a criatura (bestiário) ou a ficha (ancestralidade,
+  /// talentos) dizem ter entram sozinhas no token. O mestre pode aumentar o
+  /// alcance no menu do token, mas não deixar abaixo do que a ficha dá.
+  void _syncSenses(MapToken t) {
+    final ch = _characterOf(t);
+    final senses = ch != null
+        ? [for (final x in widget.engine.sensesOf(ch)) ('${x['sense']}', (x['range'] as num?) == null ? null : (x['range'] as num) / 1.5 * 5)]
+        : parseSensesText('${t.creature?['senses'] ?? ''}');
+    if (senses.isEmpty) return;
+    final s = sightFromSenses(senses);
+    t.darkvision = max(t.darkvision, s.dark);
+    t.devilSight = max(t.devilSight, s.devil);
+    t.trueSight = max(t.trueSight, s.truth);
+  }
+
+  /// Visão verdadeira desfaz na hora o disfarce de quem entra no alcance.
+  void _trueSightReveal() {
+    final seers = map.tokens.where((t) => t.trueSight > 0).toList();
+    if (seers.isEmpty) return;
+    var changed = false;
+    for (final t in map.tokens) {
+      if (!seers.any((v) => v.id != t.id && map.within(v.x, v.y, t.x, t.y, v.trueSight))) continue;
+      final ch = _characterOf(t);
+      final cr = t.creature;
+      if (ch != null && ch.condition('disguised') != null) {
+        widget.engine.setConditionValue(ch, 'disguised', 0);
+      } else if (ch == null && cr != null && ((cr['conditions'] as Map?)?.containsKey('disguised') ?? false)) {
+        cr['conditions'] = Map<String, dynamic>.from(cr['conditions'] as Map)..remove('disguised');
+      } else {
+        continue;
+      }
+      changed = true;
+      widget.onLog({'label': t.name, 'expr': context.tr('sight.disguiseBroken'), 'total': '👁', 'detail': ''});
+    }
+    if (changed) WidgetsBinding.instance.addPostFrameCallback((_) => ctl.save());
+  }
+
+  /// Personagem na água: tochas e lamparinas a óleo acesas apagam (cristais
+  /// e lanternas não). Registra no histórico e salva depois do quadro.
+  void _douseInWater() {
+    var changed = false;
+    for (final t in map.tokens) {
+      if (t.characterId == null || !map.waterAt(t.x, t.y)) continue;
+      final ch = _characterOf(t);
+      if (ch == null || douseFlames(ch) == 0) continue;
+      changed = true;
+      widget.onLog({'label': t.name, 'expr': context.tr('light.doused'), 'total': '💧', 'detail': ''});
+    }
+    if (changed) WidgetsBinding.instance.addPostFrameCallback((_) => ctl.save());
   }
 
   /// Nível de luz por casa (null com o mapa claro). Cache por versão do mapa e
@@ -515,6 +590,11 @@ class _TableViewState extends State<TableView> {
     _lightKey = key;
     return _lightCache = lightLevels(map);
   }
+
+  /// Luz em cima do token: quem leva uma luz acesa está sempre em luz plena
+  /// (nunca na meia-luz que permite o ataque surpresa).
+  String _bandOf(MapToken t) =>
+      map.ambient == Ambient.bright || t.light > 0 ? 'bright' : lightBand(_lightAt(t.x, t.y));
 
   int _lightAt(int x, int y) {
     final l = _lightNow();
@@ -537,13 +617,22 @@ class _TableViewState extends State<TableView> {
   bool _beingEdited(MapToken t, {bool ignoreSelection = false}) =>
       _editing || t.id == _menuToken || (!ignoreSelection && widget.isDm && t.id == _selectedToken);
 
+  /// Casas vistas só pela visão no escuro (preto e branco), junto da visão.
+  Set<int>? _monoCache;
+
+  /// Casas na visão verdadeira (cor normal mesmo no escuro).
+  Set<int>? _clearCache;
+
   Set<int>? _visibleNow() {
     if (!map.fog) return null;
     final viewers = _viewers.toList();
     if (viewers.isEmpty) return _playerView ? <int>{} : null;
-    final key = '${map.layerSig}|${map.fog}|${ctl.activeId}|${viewers.map((t) => '${t.id}@${t.x},${t.y},${t.darkvision}').join(';')}|$_lightKey';
+    final key =
+        '${map.layerSig}|${map.fog}|${map.fxSig}|${ctl.activeId}|${viewers.map((t) => '${t.id}@${t.x},${t.y},${t.darkvision},${t.magicSight}').join(';')}|$_lightKey';
     if (key == _visKey && _visCache != null) return _visCache;
-    final v = visibleCells(map, viewers, light: _lightNow());
+    final v = visibleCells(map, viewers, light: _lightNow(), lowLight: _nightVision);
+    _monoCache = monoCells(map, viewers, v, _lightNow());
+    _clearCache = trueSightCells(map, viewers, v);
     map.explored.addAll(v);
     _visKey = key;
     _visPolys = map.walls.isEmpty && map.doors.isEmpty
@@ -1057,6 +1146,39 @@ class _TableViewState extends State<TableView> {
     if (moved) ctl.save();
   }
 
+  /// Patrulha no modo turnos: cada trecho até o próximo ponto gasta uma
+  /// ação (3 por turno, menos as que a criatura já usou) e anda no máximo o
+  /// deslocamento do token, em linha reta, sem atravessar o que bloqueia
+  /// (nada de teletransporte). Ponto longe demais: chega mais perto.
+  void _patrolTurn() {
+    final perTurn = ((widget.engine.system.combat['actions'] as List?) ?? const [])
+            .whereType<Map>()
+            .where((d) => d['id'] == 'action')
+            .map((d) => (d['perTurn'] as num?)?.toInt())
+            .firstOrNull ??
+        3;
+    var moved = false;
+    for (final t in map.tokens) {
+      if (t.path.length < 2 || _isPlayerToken(t) || t.id == _dragToken) continue;
+      final speed = max(1, _speedSquares(t) ?? 5);
+      final used = t.creature == null ? null : _creatureUsed(t);
+      var left = perTurn - ((used?['action'] as num?)?.toInt() ?? 0);
+      while (left > 0) {
+        final i = (t.pathIndex + 1) % t.path.length;
+        final goal = t.path[i];
+        final step = patrolStep(map, t, goal, speed, ok: (x, y) => _fits(t, x, y), free: (x, y) => !_occupied(t, x, y));
+        if (step == null) break;
+        t.x = step.x;
+        t.y = step.y;
+        if (step == goal) t.pathIndex = i;
+        left--;
+        if (used != null) used['action'] = ((used['action'] as num?)?.toInt() ?? 0) + 1;
+        moved = true;
+      }
+    }
+    if (moved) ctl.save();
+  }
+
   void _selectToken(MapToken t) {
     // Clicar num token fora do grupo desfaz a seleção múltipla.
     if (!_multi.contains(t.id)) _multi.clear();
@@ -1215,6 +1337,8 @@ class _TableViewState extends State<TableView> {
     if (order.isEmpty) return;
     ctl.beforeTurn?.call();
     final ending = ((_combat['current'] as int?) ?? 0).clamp(0, order.length - 1);
+    // Fim do turno do Mundo (o mestre passou): quem patrulha anda agora.
+    if ((order[ending] as Map)['world'] == true && widget.mode == TableMode.turns) _patrolTurn();
     _endSurprise(order[ending] as Map);
     // Fim do turno: condições que caem sozinhas e efeitos "até o fim do
     // turno" (os do próprio turno de quem acabou e os de reação de todos).
@@ -1233,24 +1357,18 @@ class _TableViewState extends State<TableView> {
     if (cur >= order.length) {
       cur = 0;
       _combat['round'] = ((_combat['round'] as int?) ?? 1) + 1;
+      if (map.hasFx) map.tickFx();
     }
     _combat['current'] = cur;
     _tickGmBonuses();
     final entry = order[cur] as Map;
     if (entry['world'] == true) {
-      // Turno do Mundo: tudo que não é jogador age de uma vez.
-      _stepPaths();
+      // Turno do Mundo: tudo que não é jogador age; o mestre faz o que
+      // precisa e passa o turno (aí a patrulha anda e a vez volta aos
+      // jogadores).
       _resetCreatures(map.tokens.where(_isCreature));
       widget.onLog({'label': context.tr('turn.world'), 'expr': context.tr('turn.worldActs'), 'total': '🌍', 'detail': ''});
       ctl.save();
-      // Modo turnos é organização da exploração: com jogadores na ordem, a
-      // vez volta sozinha para eles depois do Mundo; sem jogadores, o mestre
-      // pula o turno quando quiser.
-      if (order.any((e) => (e as Map)['world'] != true)) {
-        Future<void>.delayed(const Duration(milliseconds: 700), () {
-          if (mounted && widget.mode == TableMode.turns) _nextTurn();
-        });
-      }
       return;
     }
     _focusCurrent();
@@ -1468,7 +1586,7 @@ class _TableViewState extends State<TableView> {
       final c = _characterOf(t)!;
       final seenBefore = ((watch[t.id] as List?) ?? const []).map((x) => '$x').toSet();
       final now = <String>{};
-      final band = map.ambient == Ambient.bright ? 'bright' : lightBand(_lightAt(t.x, t.y));
+      final band = _bandOf(t);
       var revealed = false;
       for (final v in map.tokens) {
         if (v.id == t.id || _friendlySide(v) || _isDown(v) || (v.creature == null && v.characterId == null)) continue;
@@ -2095,8 +2213,10 @@ class _TableViewState extends State<TableView> {
         return;
       }
       final inside = _areaTargets(req, a, center);
+      final cells = req.onAreaCells == null ? null : _areaCells(req, a, center);
       _areaCenter = _areaHover = null;
       ctl.finishTargeting();
+      if (cells != null) req.onAreaCells!({for (final p in cells) map.key(p.x, p.y)});
       req.onConfirm(inside);
       return;
     }
@@ -2215,8 +2335,13 @@ class _TableViewState extends State<TableView> {
     _rulerCache = null;
     final s = context.strings;
     final m = map;
+    _douseInWater();
+    _trueSightReveal();
+    if (map.ambient == Ambient.bright) _syncTorches();
     final light = _lightNow();
     final visible = _visibleNow();
+    final mono = visible == null ? null : _monoCache;
+    final clear = visible == null ? null : _clearCache;
     final screen = _vp.scene(margin: 160);
     _shownSig = _onScreenSig();
     final selected = m.tokens.where((t) => t.id == _selectedToken).firstOrNull;
@@ -2360,12 +2485,22 @@ class _TableViewState extends State<TableView> {
                                               sightPolys: visible == null || part == TablePart.base ? null : _visPolys,
                                               dm: widget.isDm && !_playerView,
                                               part: part,
+                                              viewLevel: part == TablePart.base ? null : _viewLevel(m),
+                                              mono: part == TablePart.base ? null : mono,
+                                              clear: part == TablePart.base ? null : clear,
                                             ),
                                           ),
                                         ),
                                   ]),
                                 ),
                               ),
+                              // Escuridão mágica e névoa (fumaça animada).
+                              if (m.hasFx)
+                                Positioned.fill(
+                                  child: IgnorePointer(
+                                    child: MagicFxLayer(map: m, version: ctl.version, visible: visible, dm: widget.isDm && !_playerView),
+                                  ),
+                                ),
                               if (widget.isDm && !ctl.playerView && selected != null && selected.path.isNotEmpty)
                                 Positioned.fill(
                                   child: IgnorePointer(child: CustomPaint(painter: _PathPainter(map: m, token: selected))),
@@ -2421,6 +2556,7 @@ class _TableViewState extends State<TableView> {
                               for (final t in areaHits) _chanceLabel(t),
                               ..._floats(m),
                               if (selected != null && _ringShown(selected)) _ringLayer(selected),
+                              if (widget.isDm && ctl.gridPick != null) GridPickOverlay(ctl: ctl, transform: _transform),
                               if (_dragToken != null && _dragStart != null)
                                 ValueListenableBuilder<Offset?>(valueListenable: _dragPosN, builder: (_, p, _) => p == null ? const SizedBox.shrink() : _ruler(m)),
                               ..._pingMarkers(m),
@@ -2528,6 +2664,9 @@ class _TableViewState extends State<TableView> {
                   Positioned(left: 8, top: 8, child: _initiativePanel(s, order)),
                 // Relógio de turnos sempre à vista: o mestre em todos os modos;
                 // o jogador em turnos/combate (na exploração ele está na hotbar).
+                // Mestre: de que altura olha o mapa (pontes acima viram sombra).
+                if (widget.isDm && !ctl.editMode && map.bridges.isNotEmpty)
+                  Positioned(right: 8, top: 88, child: _altitudeControl(s)),
                 if (widget.isDm || widget.mode != TableMode.exploration)
                   Positioned(
                     right: 8,
@@ -2657,15 +2796,6 @@ class _TableViewState extends State<TableView> {
                 style: const TextStyle(fontFamily: headingFont, color: HubColors.gold),
               ),
             ),
-          if (widget.isDm && ctl.tool != TableTool.move)
-            Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: ActionChip(
-                avatar: const Icon(Icons.pan_tool_alt_outlined, size: 18),
-                label: Text(s.t('table.backToMove')),
-                onPressed: () => ctl.setTool(TableTool.move),
-              ),
-            ),
           const SizedBox(width: 8),
           // Iluminação do mapa: sol (claro), meio sol (penumbra), sol apagado (escuro).
           Tooltip(
@@ -2718,7 +2848,7 @@ class _TableViewState extends State<TableView> {
     final ring = hp == null
         ? (c == null ? dispositionColor(t.attitude) : Colors.black54)
         : (down ? Colors.black : Color.lerp(const Color(0xFFE5332A), const Color(0xFF4CD964), hp)!);
-    final band = map.ambient == Ambient.bright ? 'bright' : lightBand(_lightAt(t.x, t.y));
+    final band = _bandOf(t);
     final avatar = Container(
       width: hp == null ? box - 6 : box - 13,
       height: hp == null ? box - 6 : box - 13,
@@ -3195,6 +3325,51 @@ class _TableViewState extends State<TableView> {
         ),
       );
 
+  /// Seletor de altitude do mestre (abaixo do relógio de turnos).
+  Widget _altitudeControl(AppStrings s) {
+    final lv = ctl.viewLevel;
+    void set(int? v) => setState(() => ctl.viewLevel = v?.clamp(TableMap.minLevel, TableMap.maxLevel));
+    return Material(
+      key: const ValueKey('altitude-view'),
+      color: HubColors.panel.withValues(alpha: 0.92),
+      borderRadius: BorderRadius.circular(12),
+      elevation: 3,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            tooltip: s.t('altitude.down'),
+            icon: const Icon(Icons.keyboard_arrow_down, size: 18),
+            onPressed: () => set((lv ?? 0) - 1),
+          ),
+          Tooltip(
+            message: s.t('altitude.hint'),
+            child: InkWell(
+              key: const ValueKey('altitude-all'),
+              onTap: () => set(lv == null ? 0 : null),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.layers_outlined, size: 16, color: HubColors.gold),
+                  const SizedBox(width: 4),
+                  Text(lv == null ? s.t('altitude.all') : s.t('altitude.level', {'n': '$lv'}),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                ]),
+              ),
+            ),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            tooltip: s.t('altitude.up'),
+            icon: const Icon(Icons.keyboard_arrow_up, size: 18),
+            onPressed: () => set((lv ?? 0) + 1),
+          ),
+        ]),
+      ),
+    );
+  }
+
   /// Botões do anel, em sentido horário a partir do topo.
   List<RingAction> _ringActions(MapToken t) {
     final s = context.strings;
@@ -3636,6 +3811,14 @@ class _TableViewState extends State<TableView> {
       }),
       stepper(s.t('table.darkvision'), t.darkvision, (v) {
         t.darkvision = v;
+        changed();
+      }),
+      stepper(s.t('table.devilSight'), t.devilSight, (v) {
+        t.devilSight = v;
+        changed();
+      }),
+      stepper(s.t('table.trueSight'), t.trueSight, (v) {
+        t.trueSight = v;
         changed();
       }),
       SwitchListTile(

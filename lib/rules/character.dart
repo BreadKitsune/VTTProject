@@ -168,6 +168,9 @@ class Character {
   /// Tem uma tocha equipada (na mão)?
   bool get holdsTorchItem => equippedItems.any(isTorchItem);
 
+  /// Maior alcance de luz das fontes acesas equipadas (0 = nenhuma).
+  int get heldLight => equippedItems.map((i) => lightOf(i)).whereType<LightSpec>().where((l) => l.lit).fold(0, (a, l) => max(a, l.radius));
+
   /// Itens equipados em algum espaço.
   Iterable<Map<String, dynamic>> get equippedItems =>
       equipped.values.toSet().map(item).whereType<Map<String, dynamic>>();
@@ -297,6 +300,75 @@ bool isTorchItem(Map item) {
 
 /// Personagem com tocha equipada (acende a luz do token).
 bool holdsTorch(Character c) => c.holdsTorchItem;
+
+/// Fonte de luz de um item: alcance (casas), se é chama (apaga na água e
+/// precisa de óleo e isqueiro para reacender) e se está acesa.
+typedef LightSpec = ({int radius, bool flame, bool lit});
+
+/// Alcance da tocha (luz plena em 6 m).
+const torchLight = 4;
+
+/// Fonte de luz do item (`light: {radius, flame, lit}`). Tochas antigas
+/// (pelo nome ou etiqueta) contam como tocha acesa. Null = não ilumina.
+LightSpec? lightOf(Map item) {
+  final l = item['light'];
+  if (l is Map) {
+    return (radius: (l['radius'] as num?)?.toInt() ?? torchLight, flame: l['flame'] == true, lit: l['lit'] != false);
+  }
+  if (isTorchItem(item)) return (radius: torchLight, flame: true, lit: true);
+  return null;
+}
+
+/// Acende ou apaga a fonte de luz do item (cria o `light` das tochas antigas).
+void setLit(Map item, bool lit) {
+  final l = lightOf(item);
+  if (l == null) return;
+  item['light'] = {'radius': l.radius, 'flame': l.flame, 'lit': lit};
+}
+
+/// Óleo (reacende chamas): etiqueta `oil` ou o nome "óleo/oil" num item comum.
+bool isOilItem(Map item) {
+  final tags = ((item['tags'] as List?) ?? const []).map((e) => '$e');
+  if (tags.contains('oil')) return true;
+  return RegExp(r'^(oil|óleo|frasco de óleo)\b', caseSensitive: false).hasMatch('${item['name'] ?? ''}'.trim()) &&
+      !'${item['name']}'.toLowerCase().contains(' of ');
+}
+
+/// Isqueiro (pederneira, caixa de isca, isqueiro).
+bool isLighterItem(Map item) {
+  final tags = ((item['tags'] as List?) ?? const []).map((e) => '$e');
+  if (tags.contains('lighter')) return true;
+  return RegExp(r'flint and steel|tindertwig|tinderbox|isqueiro|pederneira', caseSensitive: false).hasMatch('${item['name'] ?? ''}');
+}
+
+/// Reacende a chama de [item] gastando 1 óleo; precisa de óleo e isqueiro no
+/// inventário. Devolve false se faltar algum.
+bool relightWithOil(Character c, Map<String, dynamic> item) {
+  final oil = c.inventory.where(isOilItem).firstOrNull;
+  if (oil == null || !c.inventory.any(isLighterItem)) return false;
+  final q = (oil['qty'] as num?)?.toInt() ?? 1;
+  if (q <= 1) {
+    c.inventory.remove(oil);
+  } else {
+    oil['qty'] = q - 1;
+  }
+  setLit(item, true);
+  return true;
+}
+
+/// Entrou na água: as chamas acesas que o personagem leva apagam. Devolve
+/// quantas apagaram.
+int douseFlames(Character c) {
+  var n = 0;
+  for (final i in c.inventory) {
+    final l = lightOf(i);
+    if (l != null && l.flame && l.lit) {
+      setLit(i, false);
+      n++;
+    }
+  }
+  return n;
+}
 
 /// Criatura do compêndio de tipo humanoide (pode levar tocha).
 bool isHumanoid(Map? creature) =>

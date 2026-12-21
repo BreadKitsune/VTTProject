@@ -11,6 +11,7 @@ import '../../table/table_map.dart';
 import '../theme.dart';
 import '../widgets/hub_widgets.dart';
 import 'draw_hotbar.dart';
+import 'grid_pick.dart' show initialGridPick;
 import 'table_controller.dart';
 import 'table_view.dart' show ambientIcon;
 import 'tile_textures.dart';
@@ -1103,6 +1104,19 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
                   label: Text(s.t('bg.calibrate')),
                   selected: controller.tool == TableTool.draw && controller.shapeTool == 'calibrate',
                   onSelected: (_) => controller.setShapeTool('calibrate'),
+                ),
+              ),
+              Tooltip(
+                message: s.t('bg.gridPickTip'),
+                child: ChoiceChip(
+                  key: const ValueKey('bg-grid-pick'),
+                  avatar: const Icon(Icons.grid_goldenratio, size: 18),
+                  label: Text(s.t('bg.gridPick')),
+                  selected: controller.gridPick != null,
+                  onSelected: (_) {
+                    controller.gridPick = controller.gridPick == null ? initialGridPick(m) : null;
+                    controller.touch();
+                  },
                 ),
               ),
             ]),

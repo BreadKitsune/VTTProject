@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.11.1.0
+
+### Principais adições
+- **Iluminação:** tocha, lamparina a óleo, lamparina de cristal, frasco de óleo e isqueiro no Pathfinder; lanterna e lanterna de cristal no Starfinder (categoria Iluminação do catálogo). Equipadas na mão, acesas, iluminam em volta do token: luz plena até o alcance (tocha/lanterna 4, lamparina 6, cristal 8) e penumbra por mais 7 quadrados, também na penumbra do ambiente. Na água, tocha e lamparina a óleo apagam; para reacender, óleo (gasta 1) e isqueiro, pelo inventário. Cristais e lanternas nunca apagam. Com luz acesa não dá para se esconder (nem fazer ataque furtivo), e o token fica sempre em luz plena (sem a meia-luz).
+- **Ícones:** itens de iluminação com ícone próprio (tocha apagada quando apaga); item equipado continua com o próprio ícone; luz acesa ganha uma lâmpada brilhando no canto.
+- **Visão:** visão no escuro mostra o que está sem luz em preto e branco; na penumbra a visão comum vai até 8 quadrados (visão na penumbra vê tudo). O mestre dá visão do diabo e visão verdadeira (com alcance) a qualquer token. A visão verdadeira enxerga o escuro em cor normal e desfaz na hora o disfarce de quem entra no alcance. Criaturas do bestiário e fichas (ancestralidade, talentos) com visão no escuro, visão no escuro maior (também vê na escuridão mágica), visão do diabo ou visão verdadeira já entram com elas no token.
+- **Escuridão mágica e névoa:** textura "Escuridão mágica" no chão do modo de desenho; as magias Escuridão, Névoa e Nuvem Tóxica deixam a área no mapa pelos turnos da magia (6 s cada na exploração, uma rodada nos turnos). Escuridão é preta com fumaça e só a visão do diabo/verdadeira atravessa; ninguém vê através da névoa; dentro, sem visão especial, só a casa ao lado, e quem está dentro fica oculto.
+- **Condição Disfarçado** (máscara): aplicada por Disfarce Ilusório e Manto do Enganador.
+- **Turno do Mundo:** não volta sozinho para os jogadores; o mestre passa o turno. Aí a patrulha anda: cada trecho gasta uma ação e vai no máximo o deslocamento do token, sem teletransporte.
+- **Ícones dos itens do PF2e** (100 ícones): armas, armaduras, escudos, alquimia, poções, pergaminhos, ferramentas e acessórios. Variações (runas, materiais, nomes próprios) usam o ícone do item mais parecido.
+- **Suprimentos com ícone pelo estilo do jogo:** medieval no Pathfinder, sci-fi no Starfinder.
+- **Hotbar de desenho mais enxuta:** a ferramenta (pincel, retângulo, polígono, círculo...) é escolhida no mesmo pop-up da textura; acima da hotbar aparece a ferramenta ativa (camada · ferramenta · textura). Tamanho do pincel e altura do terreno continuam com botões próprios. Sair do desenho é só pelo X vermelho (o botão "Voltar a mover" saiu).
+- **Pontes com altura:** no botão de altura do terreno, a ponte ganha uma altura própria (ou a das bordas). Só quem está na altura da ponte ou acima a vê; embaixo, aparece a sombra dela. O mestre escolhe de que altura olha o mapa no seletor abaixo do relógio de turnos.
+- **Selecionar o grid à mão** no mapa importado: arraste uma casa (quadrado ou hexágono) sobre uma casa da imagem e puxe os cantos; linhas fracas mostram o grid pela imagem toda. O grid fica do mesmo tamanho e a imagem estica.
+- **Setores do mapa estelar:** nome no meio do setor (também em formas côncavas); o setor cortado passa a ter os cantos na borda nova; prévia do círculo, retângulo e semicírculo antes do 2º clique; o canto vizinho acende ao passar o mouse e o clique encaixa nele (no celular, o 1º toque destaca e o 2º confirma).
+
 ## 1.11.0.0
 
 ### Principais adições

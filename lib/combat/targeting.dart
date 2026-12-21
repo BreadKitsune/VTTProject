@@ -35,7 +35,12 @@ class TargetRequest {
     this.blockReason,
     this.onCancel,
     this.jump,
+    this.onAreaCells,
   });
+
+  /// Área confirmada: as casas (chaves do mapa), para efeitos que ficam no
+  /// chão (escuridão, névoa).
+  final void Function(Set<int> cells)? onAreaCells;
 
   /// Salto: em vez de alvo, escolhe a casa de chegada.
   final JumpSpec? jump;

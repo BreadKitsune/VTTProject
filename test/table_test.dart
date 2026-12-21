@@ -34,7 +34,10 @@ void main() {
     hero.lightRadius = 4;
     final withTorch = visibleCells(m, [hero]);
     expect(withTorch.contains(m.key(13, 10)), isTrue);
-    expect(withTorch.contains(m.key(16, 10)), isFalse);
+    // Luz carregada: plena até o alcance e penumbra por mais 7 casas.
+    expect(withTorch.contains(m.key(16, 10)), isTrue);
+    hero.lightRadius = 1;
+    expect(visibleCells(m, [hero]).contains(m.key(19, 10)), isFalse);
 
     hero.lightRadius = 0;
     hero.darkvision = 6;

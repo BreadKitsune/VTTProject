@@ -89,6 +89,33 @@ void main() {
     expect(back.floors.where((f) => f.layer == 'l2').length, 2);
   });
 
+  test('ponte com altura: nível próprio, só sobre casas mais baixas', () {
+    final m = blank();
+    m.applyRelief(rect('', 0, 0, 3, 1), level: TableMap.bridgeBrush, tile: 'relief/rock', bridgeHeight: 14);
+    expect(m.isBridge(1, 0), isTrue);
+    expect(m.bridgeTop(1, 0), 14);
+    expect(m.levelsAt(1, 0), [0, 14]);
+    final back = roundTrip(m);
+    expect(back.bridgeTop(1, 0), 14);
+    // Sem altura: só sobre relevo negativo (como antes).
+    m.applyRelief(rect('', 5, 5, 6, 6), level: TableMap.bridgeBrush, tile: 'relief/rock');
+    expect(m.isBridge(5, 5), isFalse);
+  });
+
+  test('grid à mão: a casa escolhida vira uma casa do grid', () {
+    final m = blank();
+    m.background = MapBackground(path: 'x.png', imgW: 1000, imgH: 1000);
+    // Na imagem, uma casa mede 40x50 px e começa em (100, 200).
+    m.calibrateBackground(const ui.Rect.fromLTWH(100, 200, 40, 50));
+    final b = m.background!;
+    expect(b.pxPerSquareX, closeTo(40, 0.01));
+    expect(b.pxPerSquareY, closeTo(50, 0.01));
+    // O canto da casa escolhida cai num canto do grid.
+    final x = b.x + 100 * b.sx, y = b.y + 200 * b.sy;
+    expect(x % c, closeTo(0, 0.01));
+    expect(y % c, closeTo(0, 0.01));
+  });
+
   test('porta simples: vale no mapa de imagem, alcance de 3 m', () {
     expect(tileDef('door/plain')!.forImage, isTrue);
     expect(tileDef('door/wooden')!.forImage, isFalse);

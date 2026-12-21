@@ -280,8 +280,11 @@ class _InventoryGridState extends State<InventoryGrid> {
             boxShadow: glow ? [BoxShadow(color: _green.withValues(alpha: 0.55), blurRadius: 14)] : null,
           ),
           child: Row(children: [
-            Icon(item != null ? itemIcon(item) : itemIcon({'tags': e.slotAccepts(slot)}),
-                size: 22, color: item != null || baseArmor != null ? HubColors.gold : HubColors.textMuted),
+            // Equipado continua com o próprio ícone; luz acesa ganha a lâmpada.
+            if (item != null)
+              LitBadge(lit: lightOf(item)?.lit ?? false, child: itemIconWidget(item, size: 22))
+            else
+              Icon(itemIcon({'tags': e.slotAccepts(slot)}), size: 22, color: baseArmor != null ? HubColors.gold : HubColors.textMuted),
             const SizedBox(width: 6),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -309,6 +312,50 @@ class _InventoryGridState extends State<InventoryGrid> {
     );
   }
 
+  /// Opções da fonte de luz: apagar; ligar (cristal/lanterna); reacender a
+  /// chama (gasta 1 óleo e precisa de isqueiro).
+  List<PopupMenuEntry<String>> _lightEntries(AppStrings s, Map<String, dynamic>? item) {
+    final l = item == null ? null : lightOf(item);
+    if (l == null) return const [];
+    final canRelight = c.inventory.any(isOilItem) && c.inventory.any(isLighterItem);
+    PopupMenuItem<String> row(String v, IconData icon, String label, {bool enabled = true}) => PopupMenuItem<String>(
+          value: v,
+          enabled: enabled,
+          height: 38,
+          child: Row(children: [
+            Icon(icon, size: 18, color: enabled ? const Color(0xFFFFD27A) : HubColors.textMuted),
+            const SizedBox(width: 10),
+            Expanded(child: Text(label)),
+          ]),
+        );
+    return [
+      if (l.lit)
+        row('light:off', Icons.lightbulb_outline, s.t('light.off'))
+      else if (!l.flame)
+        row('light:on', Icons.lightbulb, s.t('light.on'))
+      else
+        row('light:relight', Icons.local_fire_department, s.t(canRelight ? 'light.relight' : 'light.needOil'), enabled: canRelight),
+      const PopupMenuDivider(),
+    ];
+  }
+
+  bool _lightAction(AppStrings s, String chosen, Map<String, dynamic>? item) {
+    if (!chosen.startsWith('light:') || item == null) return false;
+    switch (chosen) {
+      case 'light:off':
+        setLit(item, false);
+      case 'light:on':
+        setLit(item, true);
+      case 'light:relight':
+        if (!relightWithOil(c, item)) return true;
+    }
+    // Acender revela quem estava escondido.
+    if (lightOf(item)?.lit ?? false) c.tags.remove('hiding');
+    widget.onChanged();
+    setState(() {});
+    return true;
+  }
+
   Future<void> _slotMenu(BuildContext context, Map<String, dynamic> slot) async {
     final s = context.strings;
     final id = slot['id'] as String;
@@ -321,6 +368,7 @@ class _InventoryGridState extends State<InventoryGrid> {
       context: context,
       position: RelativeRect.fromRect(origin & (box?.size ?? Size.zero), Offset.zero & overlay.size),
       items: [
+        ..._lightEntries(s, c.item(c.equipped[id])),
         PopupMenuItem(value: '', child: Text(s.t('inv.unequip'))),
         for (final i in candidates)
           PopupMenuItem(value: 'item:${i['id']}', child: Text('${i['name']}', style: const TextStyle(color: HubColors.gold))),
@@ -329,6 +377,7 @@ class _InventoryGridState extends State<InventoryGrid> {
       ],
     );
     if (chosen == null) return;
+    if (_lightAction(s, chosen, c.item(c.equipped[id]))) return;
     if (chosen.startsWith('item:')) {
       final item = c.item(chosen.substring(5));
       if (item != null) _equip(slot, item);
@@ -541,6 +590,7 @@ class _InventoryGridState extends State<InventoryGrid> {
           height: 30,
           child: Text(shownItemName(s, item), style: const TextStyle(fontWeight: FontWeight.w800, color: HubColors.gold)),
         ),
+        ..._lightEntries(s, item),
         if (consumable)
           entry('consume', tool ? Icons.healing : Icons.restaurant_menu, s.t(tool ? 'inv.treatWounds' : 'inv.consume')),
         if (slot != null)
@@ -572,6 +622,7 @@ class _InventoryGridState extends State<InventoryGrid> {
       ],
     );
     if (!mounted) return;
+    if (chosen != null && _lightAction(s, chosen, item)) return;
     switch (chosen) {
       case 'consume':
         _useItem(s, item);

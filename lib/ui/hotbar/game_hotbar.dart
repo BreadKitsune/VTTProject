@@ -467,6 +467,11 @@ class _GameHotbarState extends State<GameHotbar> {
       _say('cover.none');
       return;
     }
+    // Com uma luz acesa na mão não dá para se esconder (nem atacar furtivo).
+    if (id == 'hide' && (c?.heldLight ?? 0) > 0) {
+      _say('hide.lit');
+      return;
+    }
     // Andar num modo: Caminhar volta a andar; Voar/Escavar/Nadar/Escalar
     // passam para o modo (ação livre de troca) antes de gastar.
     final mode = id == 'stride' ? 'walk' : a['moveMode'] as String?;

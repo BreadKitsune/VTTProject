@@ -125,6 +125,9 @@ class MapToken {
     this.elev,
     this.fly = false,
     this.torch = false,
+    this.itemLight = 0,
+    this.devilSight = 0,
+    this.trueSight = 0,
   }) : path = path ?? [];
 
   /// Nível de relevo em que o token está (importa nas pontes). Null = o da casa.
@@ -156,8 +159,20 @@ class MapToken {
   /// Raio da tocha: luz plena em 6 m (4 quadrados).
   static const torchRadius = 4;
 
-  /// Luz efetiva do token (a maior entre a configurada e a da tocha).
-  int get light => max(lightRadius, torch ? torchRadius : 0);
+  /// Luz das fontes acesas equipadas na ficha (tocha, lamparina, lanterna).
+  int itemLight;
+
+  /// Visão do diabo e visão verdadeira (casas): enxergam na escuridão
+  /// mágica. A verdadeira também vê através de disfarces e ilusões.
+  int devilSight;
+  int trueSight;
+
+  /// Alcance que atravessa a escuridão mágica (o maior dos dois).
+  int get magicSight => max(devilSight, trueSight);
+
+  /// Luz efetiva do token (a maior entre a configurada, a tocha do anel e
+  /// as fontes equipadas).
+  int get light => max(max(lightRadius, torch ? torchRadius : 0), itemLight);
 
   /// Escondido dos jogadores (só o mestre vê).
   bool hidden;
@@ -228,6 +243,9 @@ class MapToken {
         'elev': ?elev,
         if (fly) 'fly': true,
         if (torch) 'torch': true,
+        if (itemLight > 0) 'itemLight': itemLight,
+        if (devilSight > 0) 'devilSight': devilSight,
+        if (trueSight > 0) 'trueSight': trueSight,
       };
 
   factory MapToken.fromJson(Map<String, dynamic> j) => MapToken(
@@ -254,6 +272,9 @@ class MapToken {
         elev: (j['elev'] as num?)?.toInt(),
         fly: j['fly'] == true,
         torch: j['torch'] == true,
+        itemLight: (j['itemLight'] as num?)?.toInt() ?? 0,
+        devilSight: (j['devilSight'] as num?)?.toInt() ?? 0,
+        trueSight: (j['trueSight'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -300,6 +321,10 @@ class TableMap {
     this.elev,
     Map<int, String>? cliffTiles,
     Set<int>? bridges,
+    Map<int, int>? bridgeLevels,
+    Map<int, int>? darkCells,
+    Map<int, int>? fogCells,
+    this.fxClock = 0,
     List<Ramp>? ramps,
     List<ReliefShape>? reliefShapes,
     List<DrawLayer>? drawLayers,
@@ -310,6 +335,9 @@ class TableMap {
         liquids = liquids ?? [],
         cliffTiles = cliffTiles ?? {},
         bridges = bridges ?? {},
+        bridgeLevels = bridgeLevels ?? {},
+        darkCells = darkCells ?? {},
+        fogCells = fogCells ?? {},
         ramps = ramps ?? [],
         reliefShapes = reliefShapes ?? [],
         drawLayers = drawLayers ?? [],
@@ -356,6 +384,47 @@ class TableMap {
 
   /// Pontes: casas negativas pintadas com +3 (passagem no nível do chão).
   final Set<int> bridges;
+
+  /// Altura escolhida pelo mestre para a ponte (casa → nível). Sem entrada,
+  /// a ponte fica no nível das bordas.
+  final Map<int, int> bridgeLevels;
+
+  /// Escuridão mágica e névoa por casa: valor = volta do [fxClock] em que
+  /// acaba (0 = até o mestre apagar). Escuridão: só visão do diabo ou
+  /// verdadeira enxerga; névoa: ninguém vê através. Dentro, sem visão
+  /// especial, só se vê a casa ao lado.
+  final Map<int, int> darkCells;
+  final Map<int, int> fogCells;
+
+  /// Relógio dos efeitos de magia: +1 a cada turno (6 s na exploração, uma
+  /// rodada nos turnos/combate).
+  int fxClock;
+
+  bool get hasFx => darkCells.isNotEmpty || fogCells.isNotEmpty;
+
+  /// Assinatura dos efeitos (cache da visão).
+  String get fxSig => hasFx ? '${darkCells.length}:${fogCells.length}:${darkCells.keys.fold(0, (a, b) => a ^ b * 31)}:${fogCells.keys.fold(0, (a, b) => a ^ b * 17)}' : '';
+
+  /// Põe escuridão ([kind] 'dark') ou névoa ('fog') nas casas, por [rounds]
+  /// turnos (null = até apagar).
+  void addFx(String kind, Iterable<int> cells, {int? rounds}) {
+    final int until = rounds == null ? 0 : fxClock + max(1, rounds);
+    final m = kind == 'fog' ? fogCells : darkCells;
+    for (final k in cells) {
+      m[k] = until;
+    }
+  }
+
+  /// Passa um turno: efeitos com duração que acabaram somem. Devolve true se
+  /// algo sumiu.
+  bool tickFx() {
+    fxClock++;
+    if (!hasFx) return false;
+    final before = darkCells.length + fogCells.length;
+    darkCells.removeWhere((_, v) => v > 0 && v <= fxClock);
+    fogCells.removeWhere((_, v) => v > 0 && v <= fxClock);
+    return darkCells.length + fogCells.length != before;
+  }
   final List<Ramp> ramps;
 
   /// Formas de relevo como foram desenhadas (o desenho segue a forma; as
@@ -430,6 +499,8 @@ class TableMap {
 
   /// Nível de cima de uma ponte: o maior nível dos vizinhos que não são ponte.
   int bridgeTop(int x, int y) {
+    final fixed = bridgeLevels[key(x, y)];
+    if (fixed != null) return fixed;
     var top = 0;
     var found = false;
     for (final (dx, dy) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
@@ -534,21 +605,31 @@ class TableMap {
     return hit;
   }
 
-  void applyRelief(FloorShape f, {required int level, required String tile, bool erase = false}) {
+  /// [bridgeHeight]: altura da ponte (só com [bridgeBrush]); ela passa por
+  /// cima de qualquer casa mais baixa. Sem altura, só sobre relevo negativo.
+  void applyRelief(FloorShape f, {required int level, required String tile, bool erase = false, int? bridgeHeight}) {
     final hit = cellsUnder(f);
     for (final k in hit) {
       if (erase) {
         setElev(k, 0);
         cliffTiles.remove(k);
         bridges.remove(k);
+        bridgeLevels.remove(k);
       } else if (level == bridgeBrush) {
-        if ((elev?[k] ?? 0) < 0) {
+        final e = elev?[k] ?? 0;
+        if (bridgeHeight != null ? e < bridgeHeight : e < 0) {
           bridges.add(k);
           cliffTiles[k] = tile;
+          if (bridgeHeight != null) {
+            bridgeLevels[k] = bridgeHeight;
+          } else {
+            bridgeLevels.remove(k);
+          }
         }
       } else {
         setElev(k, level);
         bridges.remove(k);
+        bridgeLevels.remove(k);
         if (level != 0) {
           cliffTiles[k] = tile;
         } else {
@@ -576,6 +657,13 @@ class TableMap {
   /// Tile da casa com a propriedade "morte" (ou abismo): quem é empurrado
   /// para cá cai e morre.
   bool deadlyAt(int x, int y) => elevAt(x, y) <= abyssLevel || (tileAt(x, y)?.deadly ?? false);
+
+  /// Casa com água (rio, mar, pântano): apaga chamas de quem entra.
+  bool waterAt(int x, int y) {
+    if (!inside(x, y)) return false;
+    bool wet(String? id) => id != null && RegExp(r"water|ocean|bog|agua|água").hasMatch(id);
+    return wet(cells.liquidTile[key(x, y)]) || wet(tileAt(x, y)?.id);
+  }
 
   /// Assinatura de tudo que é desenhado fixo no mapa (tiles, chão, muros,
   /// portas, grade, tamanho). Mapas iguais (ex.: recarregados a cada
@@ -873,9 +961,13 @@ class TableMap {
     final oldElev = elev;
     final oldCliff = Map.of(cliffTiles);
     final oldBridges = Set.of(bridges);
+    final oldBridgeLv = Map.of(bridgeLevels);
     tiles.clear();
     cliffTiles.clear();
     bridges.clear();
+    bridgeLevels.clear();
+    darkCells.clear();
+    fogCells.clear();
     width = w;
     height = h;
     old.forEach((k, v) {
@@ -898,6 +990,10 @@ class TableMap {
       final x = k % oldW, y = k ~/ oldW;
       if (inside(x, y)) bridges.add(key(x, y));
     }
+    oldBridgeLv.forEach((k, v) {
+      final x = k % oldW, y = k ~/ oldW;
+      if (inside(x, y)) bridgeLevels[key(x, y)] = v;
+    });
     ramps.removeWhere((r) => !inside(r.ax, r.ay) || !inside(r.bx, r.by));
     explored.clear();
     final ns = pixelSize;
@@ -937,6 +1033,9 @@ class TableMap {
         if (drawLayers.isNotEmpty) 'drawLayers': [for (final l in drawLayers) l.toJson()],
         if (background != null) 'bg': background!.toJson(),
         if (gridAlpha != defaultGridAlpha) 'gridAlpha': gridAlpha,
+        if (darkCells.isNotEmpty) 'dark': [for (final e in darkCells.entries) ...[e.key, e.value]],
+        if (fogCells.isNotEmpty) 'fogFx': [for (final e in fogCells.entries) ...[e.key, e.value]],
+        if (fxClock > 0) 'fxClock': fxClock,
       };
 
   Map<String, dynamic> _reliefJson() => {
@@ -944,9 +1043,16 @@ class TableMap {
         if (elev != null) 'e2': String.fromCharCodes([for (final v in elev!) 0x30 + v - abyssLevel]),
         if (cliffTiles.isNotEmpty) 'c': {for (final e in cliffTiles.entries) '${e.key}': e.value},
         if (bridges.isNotEmpty) 'b': bridges.toList(),
+        if (bridgeLevels.isNotEmpty) 'bl': [for (final e in bridgeLevels.entries) ...[e.key, e.value]],
         if (ramps.isNotEmpty) 'r': [for (final r in ramps) r.toJson()],
         if (reliefShapes.isNotEmpty) 's': [for (final r in reliefShapes) r.toJson()],
       };
+
+  /// Lista plana [k, v, k, v...] → mapa.
+  static Map<int, int> _pairs(Object? raw) {
+    final l = raw is List ? raw : const [];
+    return {for (var i = 0; i + 1 < l.length; i += 2) (l[i] as num).toInt(): (l[i + 1] as num).toInt()};
+  }
 
   /// Relevo salvo: 'e2' (faixa nova) ou 'e' (antigo, -4 = abismo a +3).
   static Int8List? _elevFrom(Map? relief, int n) {
@@ -1016,6 +1122,7 @@ class TableMap {
           for (final e in (((j['relief'] as Map?)?['c'] as Map?) ?? const {}).entries) int.parse('${e.key}'): '${e.value}',
         },
         bridges: {for (final b in (((j['relief'] as Map?)?['b'] as List?) ?? const [])) (b as num).toInt()},
+        bridgeLevels: _pairs((j['relief'] as Map?)?['bl']),
         reliefShapes: [
           for (final r in (((j['relief'] as Map?)?['s'] as List?) ?? const [])) ?ReliefShape.fromJson(r),
         ],
@@ -1026,6 +1133,9 @@ class TableMap {
         background: MapBackground.fromJson(j['bg']),
         drawLayers: [for (final l in ((j['drawLayers'] as List?) ?? const [])) ?DrawLayer.fromJson(l)],
         gridAlpha: (j['gridAlpha'] as num?)?.toDouble() ?? defaultGridAlpha,
+        darkCells: _pairs(j['dark']),
+        fogCells: _pairs(j['fogFx']),
+        fxClock: (j['fxClock'] as num?)?.toInt() ?? 0,
       );
 
   // ---------- Imagem de fundo
@@ -1053,6 +1163,9 @@ class TableMap {
     reliefShapes.clear();
     cliffTiles.clear();
     bridges.clear();
+    bridgeLevels.clear();
+    darkCells.clear();
+    fogCells.clear();
     ramps.clear();
     tiles.clear();
     walls.removeWhere((w) => !(tileDef(w.tile)?.hidden ?? false));
@@ -1102,11 +1215,19 @@ class TableMap {
   void calibrateBackground(Rect box) {
     final b = background;
     if (b == null || box.width < 4 || box.height < 4) return;
-    final u = (box.left - b.x) / b.sx, v = (box.top - b.y) / b.sy;
-    b.sx = b.sx * cell / box.width;
-    b.sy = b.sy * cell / box.height;
-    b.x = (box.left / cell).round() * cell - u * b.sx;
-    b.y = (box.top / cell).round() * cell - v * b.sy;
+    // Tamanho de uma casa (quadrado ou hexágono): o grid não muda, a imagem estica.
+    final p = polygon(0, 0);
+    final cw = hex ? p.map((q) => q.dx).reduce(max) - p.map((q) => q.dx).reduce(min) : cell;
+    final ch = hex ? p.map((q) => q.dy).reduce(max) - p.map((q) => q.dy).reduce(min) : cell;
+    final u = (box.center.dx - b.x) / b.sx, v = (box.center.dy - b.y) / b.sy;
+    b.sx = b.sx * cw / box.width;
+    b.sy = b.sy * ch / box.height;
+    // O centro da caixa cai no centro da casa mais perto.
+    final now = Offset(b.x + u * b.sx, b.y + v * b.sy);
+    final c = cellAt(now);
+    final target = center(c.x, c.y);
+    b.x += target.dx - now.dx;
+    b.y += target.dy - now.dy;
   }
 }
 
@@ -1321,8 +1442,11 @@ Uint8List lightLevels(TableMap map) {
   for (final l in map.lights) {
     seed(l.x, l.y, l.radius);
   }
+  // Luz carregada (tocha, lamparina, lanterna, luz do token): plena até o
+  // alcance em casas e penumbra por mais 7 depois (antes o alcance virava
+  // o nível da luz, e uma tocha não clareava nada na penumbra do ambiente).
   for (final t in map.tokens) {
-    if (t.light > 0) seed(t.x, t.y, t.light);
+    if (t.light > 0) seed(t.x, t.y, min(15, t.light + 7));
   }
   for (final e in map.tiles.entries) {
     final lv = tileById(e.value, map.customTiles)?.light ?? 0;
@@ -1484,27 +1608,95 @@ Set<int> litCells(TableMap map) {
   return lit;
 }
 
+/// Visões especiais (casas) lidas dos sentidos de uma criatura ou ficha:
+/// "darkvision", "greater darkvision" (também enxerga na escuridão mágica),
+/// "truesight 60 feet", "devil's sight". Sem alcance escrito: visão no
+/// escuro e do diabo 24 casas (36 m), verdadeira 12 (18 m).
+({int dark, int devil, int truth}) sightFromSenses(Iterable<(String sense, num? feet)> senses) {
+  var dark = 0, devil = 0, truth = 0;
+  int sq(num? feet, int fallback) => feet == null ? fallback : max(1, (feet / 5).floor());
+  for (final (raw, feet) in senses) {
+    final s = raw.toLowerCase().replaceAll('_', ' ').replaceAll('-', ' ');
+    if (RegExp(r'true ?sight|true ?seeing|visão verdadeira').hasMatch(s)) truth = max(truth, sq(feet, 12));
+    if (RegExp(r"devil'?s? ?sight|visão do diabo|see in magical darkness").hasMatch(s)) devil = max(devil, sq(feet, 24));
+    if (RegExp(r'greater darkvision|visão no escuro maior').hasMatch(s)) {
+      devil = max(devil, sq(feet, 24));
+      dark = max(dark, sq(feet, 24));
+    } else if (RegExp(r'darkvision|visão no escuro').hasMatch(s)) {
+      dark = max(dark, sq(feet, 24));
+    }
+  }
+  return (dark: dark, devil: devil, truth: truth);
+}
+
+/// Sentidos escritos ("darkvision, truesight 60 feet") → (sentido, pés).
+List<(String, num?)> parseSensesText(String text) => [
+      for (final part in text.split(RegExp(r'[,;]')))
+        if (part.trim().isNotEmpty)
+          (part.trim(), num.tryParse(RegExp(r'(\d+)\s*(feet|ft|pés)').firstMatch(part)?[1] ?? '')),
+    ];
+
+/// Próxima parada da patrulha rumo a [goal]: anda em linha reta no máximo
+/// [speed] casas, para antes do que não cabe ([ok]) e só fica numa casa
+/// livre ([free]). Null = não sai do lugar.
+Point<int>? patrolStep(TableMap map, MapToken t, Point<int> goal, int speed,
+    {required bool Function(int x, int y) ok, required bool Function(int x, int y) free}) {
+  final line = map.line(t.x, t.y, goal.x, goal.y);
+  Point<int>? stop;
+  for (var j = 1; j < line.length; j++) {
+    final p = line[j];
+    if (map.distance(t.x, t.y, p.x, p.y) > speed || !ok(p.x, p.y)) break;
+    if (free(p.x, p.y)) stop = p;
+  }
+  return stop;
+}
+
+/// Alcance (casas) da visão comum na penumbra: mais longe, só o que uma
+/// fonte de luz clareia acima da penumbra do ambiente.
+const dimSightRange = 8;
+
 /// Quadrados que os [viewers] enxergam agora. Com luz plena, tudo em linha de
-/// visão (até [maxRange]); na penumbra/escuro, só o que está iluminado ou
-/// dentro da visão no escuro de cada token.
-Set<int> visibleCells(TableMap map, Iterable<MapToken> viewers, {int maxRange = 60, Uint8List? light}) {
+/// visão (até [maxRange]). Na penumbra, a visão comum vai até
+/// [dimSightRange] (quem tem visão na penumbra, [lowLight], vê tudo); no
+/// escuro, só o que está iluminado ou dentro da visão no escuro de cada
+/// token. Escuridão mágica e névoa tapam a visão (a escuridão não tapa
+/// quem tem visão do diabo/verdadeira no alcance); dentro delas, sem visão
+/// especial, só se vê a casa ao lado.
+Set<int> visibleCells(TableMap map, Iterable<MapToken> viewers,
+    {int maxRange = 60, Uint8List? light, bool Function(MapToken v)? lowLight}) {
   final levels = map.ambient == Ambient.bright ? null : (light ?? lightLevels(map));
+  final ambientBase = map.ambient == Ambient.dim ? 7 : 0;
   final visible = <int>{};
   final relief = map.hasRelief;
+  final fx = map.hasFx;
   for (final v in viewers) {
     final r = maxRange;
     final lv = relief ? map.tokenLevel(v) : 0;
+    final night = lowLight?.call(v) ?? false;
     // Relevo só esconde algo de quem está perto do pé de um desnível.
     final nearCliff = relief && _nearHigher(map, v.x, v.y, lv);
+    final through = v.magicSight;
+    bool obscured(int x, int y) {
+      final k = map.key(x, y);
+      if (map.fogCells.containsKey(k)) return true;
+      return map.darkCells.containsKey(k) && !(through > 0 && map.within(v.x, v.y, x, y, through));
+    }
+
+    final blind = fx && obscured(v.x, v.y);
     for (var y = max(0, v.y - r); y <= min(map.height - 1, v.y + r); y++) {
       for (var x = max(0, v.x - r); x <= min(map.width - 1, v.x + r); x++) {
         final k = map.key(x, y);
         if (visible.contains(k)) continue;
         bool near(int radius) => map.within(v.x, v.y, x, y, radius);
+        final adjacent = near(1); // sempre se enxerga a casa ao lado
+        if (fx && !adjacent && (blind || obscured(x, y) || _fxBlocks(map, v.x, v.y, x, y, obscured))) continue;
+        final lvl = levels == null ? 15 : levels[k];
         final seenByLight = levels == null ||
-            levels[k] > 0 ||
+            adjacent ||
+            lvl >= 8 ||
+            (lvl > 0 && (night || lvl > ambientBase || near(dimSightRange))) ||
             (v.darkvision > 0 && near(v.darkvision)) ||
-            near(1); // sempre se enxerga a casa ao lado
+            (v.trueSight > 0 && near(v.trueSight));
         if (!seenByLight) continue;
         if (nearCliff && _cliffHides(map, v.x, v.y, lv, x, y)) continue;
         if (cellSeen(map, v.x, v.y, x, y)) visible.add(k);
@@ -1512,6 +1704,42 @@ Set<int> visibleCells(TableMap map, Iterable<MapToken> viewers, {int maxRange = 
     }
   }
   return visible;
+}
+
+/// Alguma casa no meio do caminho (sem contar as pontas) tapa a visão?
+bool _fxBlocks(TableMap map, int x0, int y0, int x1, int y1, bool Function(int x, int y) obscured) {
+  final path = map.line(x0, y0, x1, y1);
+  for (var i = 1; i < path.length - 1; i++) {
+    if (obscured(path[i].x, path[i].y)) return true;
+  }
+  return false;
+}
+
+/// Casas no alcance da visão verdadeira de algum token: vistas como em luz
+/// plena (cor normal, sem escurecer).
+Set<int> trueSightCells(TableMap map, Iterable<MapToken> viewers, Set<int> visible) {
+  final ts = viewers.where((v) => v.trueSight > 0).toList();
+  if (ts.isEmpty) return const {};
+  return {
+    for (final k in visible)
+      if (ts.any((v) => map.within(v.x, v.y, k % map.width, k ~/ map.width, v.trueSight))) k,
+  };
+}
+
+/// Casas vistas só pela visão no escuro (sem luz nenhuma): ficam em preto e
+/// branco. As da visão verdadeira ficam de fora (cor normal).
+Set<int> monoCells(TableMap map, Iterable<MapToken> viewers, Set<int> visible, Uint8List? light) {
+  if (light == null) return const {};
+  final dv = viewers.where((v) => v.darkvision > 0).toList();
+  if (dv.isEmpty) return const {};
+  final out = <int>{};
+  for (final k in visible) {
+    if (light[k] > 0) continue;
+    final x = k % map.width, y = k ~/ map.width;
+    if (viewers.any((v) => v.trueSight > 0 && map.within(v.x, v.y, x, y, v.trueSight))) continue;
+    if (dv.any((v) => map.within(v.x, v.y, x, y, v.darkvision) && !map.within(v.x, v.y, x, y, 1))) out.add(k);
+  }
+  return out;
 }
 
 /// Há uma casa mais alta (até 7 casas: maior desnível possível) perto do token?

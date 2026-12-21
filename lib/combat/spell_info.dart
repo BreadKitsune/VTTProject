@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:material_ui/material_ui.dart';
 
 /// Leitura dos dados de combate de uma magia/ação, nos três sistemas:
@@ -64,6 +66,22 @@ class SpellInfo {
 
   /// Precisa escolher um alvo (ataque, salvaguarda com alvo, ou área a distância).
   bool get needsTarget => isAttack || saveId != null || damageDice != null || hasArea;
+}
+
+/// Magias que disfarçam quem conjura (condição Disfarce).
+const disguiseSpells = {'illusory_disguise', 'focus_deceiver_s_cloak'};
+
+/// Magias que deixam escuridão mágica ('dark') ou névoa ('fog') na área.
+const areaFxSpells = {'darkness': 'dark', 'mist': 'fog', 'toxic_cloud': 'fog'};
+
+/// Duração da magia em turnos (6 s cada); sem duração conhecida, 10 (1 min).
+int spellRounds(Object? duration) {
+  if (duration is num && duration > 0) return max(1, (duration / 6).round());
+  final m = RegExp(r'(\d+)\s*(round|rodada|minute|minuto|hour|hora)').firstMatch('${duration ?? ''}'.toLowerCase());
+  if (m == null) return 10;
+  final n = int.parse(m[1]!);
+  final u = m[2]!;
+  return u.startsWith('r') ? n : (u.startsWith('min') ? n * 10 : n * 600);
 }
 
 /// Cor de cada tipo de dano (para destacar nos textos e nos resultados).

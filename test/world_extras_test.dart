@@ -153,11 +153,18 @@ void main() {
     w.sectors.add(x);
     sectorTool.value = 'poly';
     // Perto do canto (0.5, 0.1) do Pacto: encaixa nele.
+    // 1º toque perto do canto só destaca; o 2º confirma.
+    addSectorPoint(w, x, const Offset(0.505, 0.105));
+    expect(sectorPoints(x), isEmpty);
+    expect(sectorArmed.value, px(0.5, 0.1));
     addSectorPoint(w, x, const Offset(0.505, 0.105));
     expect(sectorPoints(x).single, px(0.5, 0.1));
     // Canto (0.1, 0.5): o caminho segue a borda pelo canto (0.1, 0.1) ou (0.5, 0.5).
+    // Com o mouse em cima, o canto já vem destacado: um clique basta.
+    hoverSector(w, 'n', px(0.1, 0.5));
     addSectorPoint(w, x, const Offset(0.1, 0.5));
     expect(sectorPoints(x).length, 3);
+    hoverSector(w, 'n', null);
   });
 
   test('setores sobrepostos: novo corta, anterior corta ou remove', () {
@@ -186,5 +193,22 @@ void main() {
     w.sectors.add(x);
     applySectorOverlap(w, x, [w.sectors.first], 'remove');
     expect(w.sectors.length, 1);
+  });
+
+  test('setor cortado: os cantos seguem a borda nova e o nome fica dentro', () {
+    final w = WorldState(campaign());
+    final old = w.sectors.first; // quadrado 0.1..0.5
+    final bite = <String, dynamic>{'id': 'b', 'name': 'Mordida', 'points': [[0.3, 0.2], [0.6, 0.2], [0.6, 0.4], [0.3, 0.4]]};
+    w.sectors.add(bite);
+    applySectorOverlap(w, bite, [old], 'new');
+    expect(old['cut'], isNull); // virou contorno de verdade
+    final pts = sectorPoints(old);
+    expect(pts.length, 8); // 4 cantos + 2 da mordida + 2 cruzamentos
+    expect(pts.any((p) => (p - px(0.3, 0.2)).distance < 0.01), isTrue);
+    expect(pts.any((p) => (p - px(0.5, 0.2)).distance < 0.01), isTrue);
+    expect(sectorContains(old, px(0.4, 0.3)), isFalse);
+    expect(sectorContains(old, px(0.2, 0.3)), isTrue);
+    final path = sectorPath(old)!;
+    expect(path.contains(sectorLabelPoint(old, path)), isTrue);
   });
 }

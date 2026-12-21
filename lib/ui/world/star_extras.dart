@@ -274,8 +274,8 @@ List<Offset> _vertsOf(Map s) => [...sectorPoints(s), for (final c in sectorCuts(
 
 /// Encaixa o ponto (px) no canto mais perto dos outros setores; senão, na
 /// borda mais perto. Raio de 1,5% da largura do mapa.
-Offset snapSectorPoint(WorldState w, Map sector, Offset p) {
-  const r = 36.0;
+/// Canto de outro setor perto do ponto (px), ou null.
+Offset? nearSectorVertex(WorldState w, Map? sector, Offset p, {double r = _snapR}) {
   Offset? best;
   var bd = r;
   for (final s in w.sectors) {
@@ -285,8 +285,31 @@ Offset snapSectorPoint(WorldState w, Map sector, Offset p) {
       if (d < bd) (best, bd) = (v, d);
     }
   }
+  return best;
+}
+
+const _snapR = 48.0;
+
+/// Mouse sobre o mapa desenhando um setor: guarda a posição (prévia das
+/// formas) e destaca o canto vizinho que um clique vai usar.
+void hoverSector(WorldState w, String? drawingId, Offset? pos) {
+  sectorHover.value = pos;
+  final sector = w.sectors.where((s) => s['id'] == drawingId).firstOrNull;
+  sectorArmed.value = pos == null || sector == null || !sectorSnap.value ? null : nearSectorVertex(w, sector, pos);
+}
+
+/// Posição do mouse no mapa estelar (px) enquanto desenha.
+final sectorHover = ValueNotifier<Offset?>(null);
+
+/// Canto vizinho destacado: o próximo clique perto dele encaixa nele. No
+/// celular (sem mouse), o 1º toque destaca e o 2º confirma.
+final sectorArmed = ValueNotifier<Offset?>(null);
+
+Offset snapSectorPoint(WorldState w, Map sector, Offset p) {
+  const r = _snapR;
+  Offset? best = nearSectorVertex(w, sector, p);
   if (best != null) return best;
-  bd = r * 0.7;
+  var bd = r * 0.7;
   for (final s in w.sectors) {
     if (identical(s, sector)) continue;
     for (final ring in [sectorPoints(s), ...sectorCuts(s)]) {
@@ -335,7 +358,15 @@ List<double> _norm(Offset p) => [p.dx / starSpace.width, p.dy / starSpace.height
 /// a forma ficou pronta (retângulo, círculo e semicírculo fecham no 2º clique).
 bool addSectorPoint(WorldState w, Map<String, dynamic> sector, Offset norm) {
   var p = Offset(norm.dx * starSpace.width, norm.dy * starSpace.height);
-  if (sectorSnap.value) p = snapSectorPoint(w, sector, p);
+  if (sectorSnap.value) {
+    final v = nearSectorVertex(w, sector, p);
+    if (v != null && sectorArmed.value != v) {
+      // Toque perto de um canto: destaca primeiro; o próximo toque confirma.
+      sectorArmed.value = v;
+      return false;
+    }
+    p = v ?? snapSectorPoint(w, sector, p);
+  }
   final tool = sectorTool.value;
   if (tool == 'poly') {
     final pts = sectorPoints(sector);
@@ -414,14 +445,123 @@ void applySectorOverlap(WorldState w, Map<String, dynamic> sector, List<Map<Stri
     case 'new':
       for (final o in hits) {
         o['cut'] = [...((o['cut'] as List?) ?? const []), outline(sector)];
-        if (empty(o)) w.sectors.remove(o);
+        if (empty(o)) {
+          w.sectors.remove(o);
+        } else {
+          bakeSectorCuts(o);
+        }
       }
     case 'old':
       sector['cut'] = [...((sector['cut'] as List?) ?? const []), for (final o in hits) outline(o)];
-      if (empty(sector)) w.sectors.remove(sector);
+      if (empty(sector)) {
+        w.sectors.remove(sector);
+      } else {
+        bakeSectorCuts(sector);
+      }
     default:
       w.sectors.remove(sector);
   }
+}
+
+/// Recorte que deixa uma peça só (sem furo): os cantos passam a seguir a
+/// borda nova (os do recorte e os cruzamentos), e o recorte some. Com furo
+/// ou peças separadas, fica o contorno com o recorte.
+void bakeSectorCuts(Map<String, dynamic> sector) {
+  final path = sectorPath(sector);
+  if (path == null || sectorCuts(sector).isEmpty) return;
+  final contours = path.computeMetrics().toList();
+  if (contours.length != 1) return;
+  // Cantos possíveis: os dos anéis e os cruzamentos entre eles.
+  final rings = [sectorPoints(sector), ...sectorCuts(sector)];
+  final cand = <Offset>[for (final r in rings) ...r];
+  for (var i = 0; i < rings.length; i++) {
+    for (var j = i + 1; j < rings.length; j++) {
+      cand.addAll(_crossings(rings[i], rings[j]));
+    }
+  }
+  final m = contours.single;
+  final n = max(16, (m.length / 2).ceil());
+  final dense = [for (var i = 0; i < n; i++) m.getTangentForOffset(m.length * i / n)!.position];
+  final simple = _simplify([...dense, dense.first], 1.2)..removeLast();
+  final out = <Offset>[];
+  for (final q in simple) {
+    Offset? best;
+    var bd = 4.0;
+    for (final c in cand) {
+      final d = (c - q).distance;
+      if (d < bd) (best, bd) = (c, d);
+    }
+    final v = best ?? q;
+    if (out.isEmpty || (out.last - v).distance > 0.5) out.add(v);
+  }
+  if (out.length > 2 && (out.first - out.last).distance <= 0.5) out.removeLast();
+  if (out.length < 3) return;
+  sector['points'] = [for (final q in out) _norm(q)];
+  sector.remove('cut');
+}
+
+/// Cruzamentos entre as arestas de dois anéis.
+List<Offset> _crossings(List<Offset> a, List<Offset> b) {
+  final out = <Offset>[];
+  for (var i = 0; i < a.length; i++) {
+    final p = a[i], r = a[(i + 1) % a.length] - p;
+    for (var j = 0; j < b.length; j++) {
+      final q = b[j], s = b[(j + 1) % b.length] - q;
+      final den = r.dx * s.dy - r.dy * s.dx;
+      if (den.abs() < 1e-9) continue;
+      final qp = q - p;
+      final t = (qp.dx * s.dy - qp.dy * s.dx) / den, u = (qp.dx * r.dy - qp.dy * r.dx) / den;
+      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) out.add(p + r * t);
+    }
+  }
+  return out;
+}
+
+/// Douglas–Peucker: tira os pontos a menos de [eps] px da reta.
+List<Offset> _simplify(List<Offset> pts, double eps) {
+  if (pts.length < 3) return pts;
+  var idx = 0;
+  var dmax = 0.0;
+  final a = pts.first, b = pts.last, ab = b - a;
+  final len = ab.distance;
+  for (var i = 1; i < pts.length - 1; i++) {
+    final d = len == 0 ? (pts[i] - a).distance : ((pts[i] - a).dx * ab.dy - (pts[i] - a).dy * ab.dx).abs() / len;
+    if (d > dmax) (idx, dmax) = (i, d);
+  }
+  if (dmax <= eps) return [a, b];
+  final left = _simplify(pts.sublist(0, idx + 1), eps), right = _simplify(pts.sublist(idx), eps);
+  return [...left..removeLast(), ...right];
+}
+
+/// Ponto para o nome do setor: o mais afastado das bordas dentro dele
+/// (no "pac-man", fica no corpo e não no vão). Guardado por contorno.
+final Map<String, Offset> _labelCache = {};
+Offset sectorLabelPoint(Map sector, Path path) {
+  final key = '${sector['points']}|${sector['cut']}';
+  final hit = _labelCache[key];
+  if (hit != null) return hit;
+  final b = path.getBounds();
+  final edge = <Offset>[
+    for (final m in path.computeMetrics())
+      for (var i = 0; i < 64; i++) m.getTangentForOffset(m.length * i / 64)!.position,
+  ];
+  var best = b.center;
+  var bd = -1.0;
+  for (var y = 1; y < 20; y++) {
+    for (var x = 1; x < 20; x++) {
+      final p = Offset(b.left + b.width * x / 20, b.top + b.height * y / 20);
+      if (!path.contains(p)) continue;
+      var d = double.infinity;
+      for (final e in edge) {
+        d = min(d, (e - p).distanceSquared);
+      }
+      // Leve preferência pelo centro do contorno.
+      d -= (p - b.center).distanceSquared * 0.02;
+      if (d > bd) (best, bd) = (p, d);
+    }
+  }
+  if (_labelCache.length > 200) _labelCache.clear();
+  return _labelCache[key] = best;
 }
 
 /// Setor no ponto (o de cima, se houver mais de um).
@@ -494,7 +634,8 @@ class SectorPainter extends CustomPainter {
                 shadows: const [Shadow(blurRadius: 6)]),
           ),
         )..layout();
-        tp.paint(canvas, Offset(b.center.dx - tp.width / 2, b.top + 8));
+        final at = sectorLabelPoint(s, path);
+        tp.paint(canvas, at - Offset(tp.width / 2, tp.height / 2));
       } else {
         canvas.drawPoints(ui.PointMode.polygon, pts, Paint()
           ..strokeWidth = 2
@@ -515,7 +656,30 @@ class SectorPainter extends CustomPainter {
       }
     }
     final anchor = sectorAnchor.value;
-    if (drawing != null && anchor != null) canvas.drawCircle(anchor, 7, Paint()..color = Colors.white);
+    if (drawing != null && anchor != null) {
+      canvas.drawCircle(anchor, 7, Paint()..color = Colors.white);
+      // Prévia da forma até o mouse, antes do 2º clique.
+      final hover = sectorHover.value;
+      if (hover != null && (hover - anchor).distance > 4) {
+        final pre = Path()..addPolygon(sectorShape(sectorTool.value, anchor, sectorArmed.value ?? hover), true);
+        canvas.drawPath(pre, Paint()..color = Colors.white.withValues(alpha: 0.08));
+        canvas.drawPath(pre, Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = Colors.white.withValues(alpha: 0.7));
+      }
+    }
+    // Canto vizinho destacado (o clique encaixa nele).
+    final armed = sectorArmed.value;
+    if (drawing != null && armed != null) {
+      canvas.drawCircle(armed, 14, Paint()
+        ..color = const Color(0xFFFFE066).withValues(alpha: 0.35)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+      canvas.drawCircle(armed, 8, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = const Color(0xFFFFE066));
+    }
   }
 
   @override

@@ -139,6 +139,8 @@ class ConditionIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final path = conditionIconPath(id);
+    // Disfarce: máscara.
+    if (id == 'disguised') return Icon(Icons.theater_comedy, size: size, color: color);
     if (path == null) return Icon(Icons.blur_on, size: size, color: color);
     return Image.asset(path, width: size, height: size, color: color, colorBlendMode: BlendMode.modulate, filterQuality: FilterQuality.medium);
   }

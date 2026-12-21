@@ -27,7 +27,20 @@ class TablePainter extends CustomPainter {
     this.sightPolys,
     this.dm = false,
     this.part = TablePart.all,
+    this.viewLevel,
+    this.mono,
+    this.clear,
   }) : super(repaint: TileTextures.instance);
+
+  /// Casas na visão verdadeira: sem escuridão (cor normal).
+  final Set<int>? clear;
+
+  /// Casas vistas só pela visão no escuro: menos escuras e em preto e branco.
+  final Set<int>? mono;
+
+  /// Altura de quem olha: pontes acima dela viram só uma sombra (penumbra).
+  /// Null = vê todas.
+  final int? viewLevel;
 
   /// Parte desenhada: com líquidos, a mesa vira duas camadas (chão embaixo;
   /// relevo, grade, muros, luz e névoa em cima) e os líquidos animados ficam
@@ -170,20 +183,59 @@ class TablePainter extends CustomPainter {
   }
 
   void _paintDynamic(Canvas canvas) {
+    // Pontes acima de quem olha: no lugar da ponte, só a penumbra embaixo dela
+    // (dá para ver que há algo lá em cima).
+    final vl = viewLevel;
+    if (vl != null && map.bridges.isNotEmpty) {
+      final shadow = Paint()
+        ..color = Colors.black.withValues(alpha: 0.7)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
+      final edge = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = Colors.white.withValues(alpha: 0.12);
+      for (final k in map.bridges) {
+        final x = k % map.width, y = k ~/ map.width;
+        if (map.bridgeTop(x, y) <= vl) continue;
+        final r = Rect.fromLTWH(x * cellSize, y * cellSize, cellSize, cellSize);
+        canvas.drawRect(r.inflate(2), shadow);
+        canvas.drawRect(r.deflate(3), edge);
+      }
+    }
     // Escuridão por nível de luz (estilo Minecraft): 15 = claro, 0 = escuro.
     final lv = light;
     if (lv != null) {
       final shade = Paint();
       for (var y = 0; y < map.height; y++) {
         for (var x = 0; x < map.width; x++) {
-          final v = lv[map.key(x, y)];
+          final k = map.key(x, y);
+          final v = lv[k];
           if (v >= 15) continue;
-          shade.color = Colors.black.withValues(alpha: (15 - v) / 15 * 0.72);
+          // Visão no escuro: enxerga como na penumbra (o cinza vem depois).
+          if (clear != null && clear!.contains(k)) continue;
+          final dark = mono != null && mono!.contains(k) ? 0.3 : (15 - v) / 15 * 0.72;
+          shade.color = Colors.black.withValues(alpha: dark);
           if (map.hex) {
             canvas.drawPath(Path()..addPolygon(map.polygon(x, y), true), shade);
           } else {
             canvas.drawRect(Rect.fromLTWH(x * cellSize, y * cellSize, cellSize + 0.5, cellSize + 0.5), shade);
           }
+        }
+      }
+    }
+
+    // Visão no escuro: tira a cor (saturação do cinza por cima do mapa).
+    final mc = mono;
+    if (mc != null && mc.isNotEmpty) {
+      final gray = Paint()
+        ..color = const Color(0xFF808080)
+        ..blendMode = BlendMode.saturation;
+      for (final k in mc) {
+        final x = k % map.width, y = k ~/ map.width;
+        if (map.hex) {
+          canvas.drawPath(Path()..addPolygon(map.polygon(x, y), true), gray);
+        } else {
+          canvas.drawRect(Rect.fromLTWH(x * cellSize, y * cellSize, cellSize + 0.5, cellSize + 0.5), gray);
         }
       }
     }
@@ -359,6 +411,9 @@ class TablePainter extends CustomPainter {
       old.hoverCell != hoverCell ||
       old.dm != dm ||
       old.part != part ||
+      old.viewLevel != viewLevel ||
+      !identical(old.mono, mono) ||
+      !identical(old.clear, clear) ||
       !identical(old.sightPolys, sightPolys) ||
       !identical(old.light, light);
 }

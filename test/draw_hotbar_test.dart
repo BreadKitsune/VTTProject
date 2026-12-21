@@ -38,11 +38,17 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('dh-layer-wall')));
       await tester.pumpAndSettle();
       expect(ctl.layer, EditLayer.wall);
+      // A ferramenta fica no pop-up de textura (a hotbar só mostra a atual).
+      expect(find.byKey(const ValueKey('dh-tool-curve')), findsNothing);
+      await tester.ensureVisible(find.byKey(const ValueKey('dh-texture')));
+      await tester.tap(find.byKey(const ValueKey('dh-texture')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('dh-tool-curve')), findsOneWidget);
-      await tester.ensureVisible(find.byKey(const ValueKey('dh-tool-poly')));
       await tester.tap(find.byKey(const ValueKey('dh-tool-poly')));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(ctl.shapeTool, 'poly');
+      // Nome da ferramenta ativa acima da hotbar.
+      expect(find.textContaining('Muros · Polígono'), findsOneWidget);
 
       // Zonas: vidro invisível vira o muro atual.
       await tester.ensureVisible(find.byKey(const ValueKey('dh-zones')));

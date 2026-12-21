@@ -54,6 +54,30 @@ Widget? customItemIcon(Map item, double size) {
   return SizedBox(width: size, height: size, child: img);
 }
 
+/// Lâmpada brilhando no canto de cima à esquerda: fonte de luz acesa.
+class LitBadge extends StatelessWidget {
+  const LitBadge({super.key, required this.lit, required this.child, this.size = 12});
+  final bool lit;
+  final Widget child;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!lit) return child;
+    return Stack(clipBehavior: Clip.none, children: [
+      child,
+      Positioned(
+        left: -size * 0.35,
+        top: -size * 0.35,
+        child: Icon(Icons.lightbulb, size: size, color: const Color(0xFFFFE27A), shadows: const [
+          Shadow(color: Color(0xFFFFC23A), blurRadius: 8),
+          Shadow(color: Color(0xFFFFC23A), blurRadius: 3),
+        ]),
+      ),
+    ]);
+  }
+}
+
 /// Ícone do item: o próprio/do pacote, senão o genérico pelo tipo.
 Widget itemIconWidget(Map item, {double size = 24, Color color = HubColors.gold}) =>
     customItemIcon(item, size) ?? Icon(itemIcon(Map<String, dynamic>.from(item)), color: color, size: size);

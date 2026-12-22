@@ -508,7 +508,7 @@ class _InventoryGridState extends State<InventoryGrid> {
                 for (final t in e.itemTags(item))
                   Chip(visualDensity: VisualDensity.compact, label: Text(s.t('tag.$t'), style: const TextStyle(fontSize: 10))),
               ]),
-              if (item['use'] is Map || e.isConsumable(item))
+              if (!e.isAttackItem(item) && (item['use'] is Map || e.isConsumable(item)))
                 Align(
                   alignment: Alignment.centerLeft,
                   child: FilledButton.tonalIcon(
@@ -564,7 +564,9 @@ class _InventoryGridState extends State<InventoryGrid> {
   Future<void> _cellMenu(BuildContext context, Map<String, dynamic> item) async {
     final s = context.strings;
     final tool = (item['use'] as Map?)?['treatWounds'] == true;
-    final consumable = tool || e.isConsumable(item);
+    // Arma com dano nunca é "consumida": a que se gasta (bomba) ataca.
+    final strike = e.spentOnAttack(item);
+    final consumable = tool || (e.isConsumable(item) && !e.isAttackItem(item));
     final slot = _bestSlot(item);
     final shared = SharedInventory.current;
     final qty = (item['qty'] as num?)?.toInt() ?? 1;
@@ -595,6 +597,9 @@ class _InventoryGridState extends State<InventoryGrid> {
         ..._lightEntries(s, item),
         if (consumable)
           entry('consume', tool ? Icons.healing : Icons.restaurant_menu, s.t(tool ? 'inv.treatWounds' : 'inv.consume')),
+        if (strike)
+          entry('strike', Icons.gps_fixed, s.t('inv.strike'),
+              trailing: const TurnResourceIcon(kind: 'action', available: true, size: 18)),
         if (slot != null)
           entry('equip', Icons.back_hand_outlined, s.t('inv.equipIn', {'slot': s.pick(slot['name']).split(' (').first})),
         entry('throw', Icons.sports_handball, s.t('inv.throw'),
@@ -632,6 +637,8 @@ class _InventoryGridState extends State<InventoryGrid> {
         _equip(slot!, item);
       case 'throw':
         _throw(s, item);
+      case 'strike':
+        _throw(s, item, strike: true);
       case 'discard':
         await _discard(s, item);
       case 'describe':
@@ -674,11 +681,12 @@ class _InventoryGridState extends State<InventoryGrid> {
 
   /// Arremessa uma unidade: fecha a ficha para mirar no mapa; o item some
   /// depois do ataque, acertando ou não.
-  void _throw(AppStrings s, Map<String, dynamic> item) {
+  /// [strike]: ataque com o item (bomba, granada), pelo Golpe da arma.
+  void _throw(AppStrings s, Map<String, dynamic> item, {bool strike = false}) {
     final hook = InventoryGrid.throwItem;
     if (hook == null) return;
-    final atk = e.throwAttack(c, item);
-    final label = s.t('inv.thrown', {'item': '${item['name']}'});
+    final atk = strike ? e.itemAttack(c, item) : e.throwAttack(c, item);
+    final label = s.t(strike ? 'inv.struck' : 'inv.thrown', {'item': '${item['name']}'});
     if (ModalRoute.of(context) is RawDialogRoute) Navigator.of(context).pop();
     hook(c, atk, label, () {
       _takeOne(item);
@@ -741,7 +749,7 @@ class _InventoryGridState extends State<InventoryGrid> {
   Future<void> _itemMenu(Map<String, dynamic> item) async {
     if (item['kind'] == 'reading') return showReadingItem(context, item);
     final s = context.strings;
-    final consumable = e.isConsumable(item);
+    final consumable = e.isConsumable(item) && !e.isAttackItem(item);
     final tool = item['use'] is Map && (item['use'] as Map)['treatWounds'] == true;
     await showDialog<void>(
       context: context,

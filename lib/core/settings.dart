@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'frame_stats.dart';
 import 'l10n.dart';
 import 'platform.dart';
 
@@ -44,6 +45,8 @@ class AppSettings extends ChangeNotifier {
   late double _sfxVolume;
   String? _sfxDice;
   String? _sfxCrit;
+  late bool _showFps;
+  late int _fpsCap;
 
   static Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -77,7 +80,28 @@ class AppSettings extends ChangeNotifier {
     s._sfxVolume = prefs.getDouble('sfxVolume') ?? 0.8;
     s._sfxDice = prefs.getString('sfxDice');
     s._sfxCrit = prefs.getString('sfxCrit');
+    s._showFps = prefs.getBool('showFps') ?? false;
+    // Desktop sem limite (taxa do monitor); celular em 30 para poupar bateria.
+    s._fpsCap = prefs.getInt('fpsCap') ?? (isMobile ? 30 : 0);
+    FrameCap.fps = s._fpsCap;
     return s;
+  }
+
+  /// Contador de FPS no canto da tela.
+  bool get showFps => _showFps;
+  set showFps(bool v) {
+    _showFps = v;
+    _prefs.setBool('showFps', v);
+    notifyListeners();
+  }
+
+  /// Limite das animações: 0 = taxa do monitor (VSync), 30 ou 60.
+  int get fpsCap => _fpsCap;
+  set fpsCap(int v) {
+    _fpsCap = v;
+    FrameCap.fps = v;
+    _prefs.setInt('fpsCap', v);
+    notifyListeners();
   }
 
   AppLanguage get language => _language;
@@ -305,4 +329,8 @@ class AppSettingsScope extends InheritedNotifier<AppSettings> {
   static AppSettings of(BuildContext context) => context
       .dependOnInheritedWidgetOfExactType<AppSettingsScope>()!
       .notifier!;
+
+  /// Sem escopo (testes de um widget só): null.
+  static AppSettings? maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<AppSettingsScope>()?.notifier;
 }

@@ -420,7 +420,10 @@ class TablePainter extends CustomPainter {
 
 /// Régua de movimento: linha do quadrado inicial até o atual com a distância.
 class RulerPainter extends CustomPainter {
-  RulerPainter({required this.from, required this.to, required this.label, required this.overLimit, this.below = false});
+  RulerPainter({required this.from, required this.to, required this.label, required this.overLimit, this.below = false, this.color});
+
+  /// Cor favorita de quem mede (null = dourado).
+  final Color? color;
 
   final Offset from;
   final Offset to;
@@ -432,7 +435,7 @@ class RulerPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final color = overLimit ? HubColors.ember : HubColors.gold;
+    final color = overLimit ? HubColors.ember : (this.color ?? HubColors.gold);
     final p = Paint()
       ..color = color
       ..strokeWidth = 3
@@ -442,7 +445,7 @@ class RulerPainter extends CustomPainter {
     final tp = TextPainter(
       text: TextSpan(
         text: label,
-        style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800, fontSize: 14),
+        style: TextStyle(color: color.computeLuminance() > 0.4 ? Colors.black : Colors.white, fontWeight: FontWeight.w800, fontSize: 14),
       ),
       textDirection: TextDirection.ltr,
     )..layout();

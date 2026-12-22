@@ -1,5 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hub_augusto_vtt/core/identity.dart';
 import 'package:hub_augusto_vtt/net/net_session.dart';
+
+/// ID público de quem entra sem perfil carregado (testes): sai do nome.
+String idOf(String name) => UserProfile.publicIdOf(UserProfile.anonymousToken(name));
 
 void main() {
   test('mestre hospeda, jogador entra, troca ações e estados', () async {
@@ -38,12 +42,12 @@ void main() {
     expect(client.welcome['campaignName'], 'Teste');
     expect(((client.welcome['campaign'] as Map)['characters'] as List).single['name'], 'Tora');
     await Future<void>.delayed(const Duration(milliseconds: 100));
-    expect(host.players.value, ['Ana']);
+    expect(host.players.value, [idOf('Ana')]);
 
     // Jogador -> mestre.
     client.send({'log': [{'label': 'Ana · d20', 'total': 17}]});
     await Future<void>.delayed(const Duration(milliseconds: 200));
-    expect(actions.single.$1, 'Ana');
+    expect(actions.single.$1, idOf('Ana'));
     expect((actions.single.$2['log'] as List).single['total'], 17);
 
     // Mestre -> jogador.
@@ -81,11 +85,11 @@ void main() {
     final a = await ClientSession.connect(address: '127.0.0.1:${host.port}', name: 'Ana', code: 'KICK2345', password: '1234');
     final b = await ClientSession.connect(address: '127.0.0.1:${host.port}', name: 'Beto', code: 'KICK2345', password: '1234');
     await Future<void>.delayed(const Duration(milliseconds: 100));
-    await host.kick('Ana');
+    await host.kick(idOf('Ana'));
     await a.closed.timeout(const Duration(seconds: 3));
     expect(a.endReason, 'kicked');
     expect(a.closedByUser, isFalse);
-    expect(host.players.value, ['Beto']);
+    expect(host.players.value, [idOf('Beto')]);
     await host.stop();
     await b.closed.timeout(const Duration(seconds: 3));
     expect(b.endReason, 'closing');

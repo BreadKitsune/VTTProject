@@ -1,3 +1,4 @@
+import '../../core/identity.dart';
 import '../../games/translations.dart';
 import 'dart:convert';
 
@@ -94,7 +95,11 @@ Map<String, dynamic> compendiumToInventory(RulesEngine e, AppStrings s, Map<Stri
     if (i['grade'] != null) 'grade': i['grade'],
     if (i['effectsPending'] == true) 'effectsPending': true,
     'wUnit': '${e.inventoryCfg['weightUnit'] ?? ''}',
-    'use': ?_useWithConditions(e, i),
+    // Arma com dano nunca ganha "usar" (o resumo de uma bengala-espada
+    // citava "oculto" e virava consumível); o dano vai junto para bombas.
+    if (!e.isAttackItem(i)) 'use': ?_useWithConditions(e, i),
+    if (kind == 'weapon' && '${i['damage'] ?? ''}'.isNotEmpty) 'damage': RegExp(r'\d+d\d+').firstMatch('${i['damage']}')?[0],
+    'damageType': ?i['damageType'],
     if (i['starship'] == true) 'starship': true,
     if (i['tags'] is List) 'tags': List.of(i['tags'] as List),
     // Fonte de luz (tocha, lamparina, lanterna): alcance, chama e acesa.
@@ -102,6 +107,31 @@ Map<String, dynamic> compendiumToInventory(RulesEngine e, AppStrings s, Map<Stri
     'capacityBonus': ?i['capacityBonus'],
     if (i['capacityInfinite'] == true) 'capacityInfinite': true,
   };
+}
+
+/// Armas do compêndio já nas fichas (de antes das bases novas): ganham a
+/// base e o dano, viram arma e perdem o "usar" que as fazia consumíveis.
+/// Devolve true se mudou algo.
+bool repairWeaponItems(RulesEngine e, ItemCatalog cat, Iterable<Character> characters) {
+  var changed = false;
+  for (final c in characters) {
+    for (final item in c.inventory) {
+      final entry = item['compendiumId'] == null ? null : cat.byId('${item['compendiumId']}');
+      if (entry == null || !e.isAttackItem(entry)) continue;
+      void put(String k, Object? v) {
+        if (v == null || item[k] == v) return;
+        item[k] = v;
+        changed = true;
+      }
+
+      put('kind', 'weapon');
+      if (e.weaponBase(entry['baseId']) != null) put('baseId', entry['baseId']);
+      put('damage', RegExp(r'\d+d\d+').firstMatch('${entry['damage'] ?? ''}')?.group(0));
+      put('damageType', entry['damageType']);
+      if (item.remove('use') != null) changed = true;
+    }
+  }
+  return changed;
 }
 
 /// Efeito de uso do item do compêndio, com as condições negativas que o
@@ -595,7 +625,7 @@ class _CompendiumItemDialogState extends State<_CompendiumItemDialog> {
             },
             itemBuilder: (_) => [
               for (final c in widget.characters)
-                PopupMenuItem(value: c, child: Text(c.owner == 'DM' ? c.name : '${c.name} (${c.owner})')),
+                PopupMenuItem(value: c, child: Text(c.owner == 'DM' ? c.name : '${c.name} (${PlayerNames.of(c.owner)})')),
             ],
             child: Padding(
               padding: const EdgeInsets.all(8),

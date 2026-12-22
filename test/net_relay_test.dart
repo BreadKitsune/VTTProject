@@ -1,10 +1,14 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hub_augusto_vtt/core/identity.dart';
 import 'package:hub_augusto_vtt/net/net_session.dart';
 import 'package:hub_augusto_vtt/net/relay.dart';
 
 /// Caminho reserva (servidor público): passa quando nada direto passa.
+/// ID público de quem entra sem perfil carregado (testes): sai do nome.
+String idOf(String name) => UserProfile.publicIdOf(UserProfile.anonymousToken(name));
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -34,8 +38,8 @@ void main() {
     expect((client.welcome['campaign'] as Map)['notes'], 'x' * 70000);
     client.send({'roll': 17});
     await Future<void>.delayed(const Duration(milliseconds: 200));
-    expect(got, ['Ana:17']);
-    expect(host.players.value, ['Ana']);
+    expect(got, ['${idOf('Ana')}:17']);
+    expect(host.players.value, [idOf('Ana')]);
     // Atualização do mestre chega.
     campaign['notes'] = 'nova';
     host.broadcastState(campaign);
@@ -76,7 +80,7 @@ void main() {
     addTearDown(b.close);
     await a.closed.timeout(const Duration(seconds: 5));
     await Future<void>.delayed(const Duration(milliseconds: 100));
-    expect(host.players.value, ['Ana']);
+    expect(host.players.value, [idOf('Ana')]);
   });
 
   // Servidores públicos de verdade (rede): só com HUB_RELAY_LIVE=1.

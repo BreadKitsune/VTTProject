@@ -21,6 +21,8 @@ class SaveGame {
     required this.createdAt,
     required this.updatedAt,
     Map<String, dynamic>? campaign,
+    this.thumbnail,
+    this.lastOpenedAt,
   }) : campaign = campaign ?? _emptyCampaign();
 
   static const saveVersion = 1;
@@ -31,6 +33,23 @@ class SaveGame {
   Map<String, dynamic> systemSnapshot;
   final DateTime createdAt;
   DateTime updatedAt;
+
+  /// Imagem da campanha (arquivo em `saves/thumbs/`); null = ícone do jogo.
+  String? thumbnail;
+
+  /// Última vez que o mestre abriu a mesa.
+  DateTime? lastOpenedAt;
+
+  /// Jogadores (IDs) que já entraram nesta campanha. Saves antigos, sem a
+  /// lista, contam os donos das fichas.
+  int get knownPlayers {
+    final p = campaign['players'];
+    if (p is Map && p.isNotEmpty) return p.length;
+    return {
+      for (final c in ((campaign['characters'] as List?) ?? const []).whereType<Map>())
+        if ('${c['owner'] ?? 'DM'}' != 'DM') '${c['owner']}',
+    }.length;
+  }
 
   /// Estado da campanha: personagens, mapas, itens e inimigos
   /// personalizados, log de rolagens etc.
@@ -65,6 +84,8 @@ class SaveGame {
         createdAt: DateTime.parse(json['createdAt'] as String),
         updatedAt: DateTime.parse(json['updatedAt'] as String),
         campaign: Map<String, dynamic>.from((json['campaign'] as Map?) ?? {}),
+        thumbnail: json['thumbnail'] as String?,
+        lastOpenedAt: DateTime.tryParse('${json['lastOpenedAt'] ?? ''}'),
       );
 
   Map<String, dynamic> toJson() => {
@@ -74,6 +95,8 @@ class SaveGame {
         'systemId': systemId,
         'createdAt': createdAt.toIso8601String(),
         'updatedAt': updatedAt.toIso8601String(),
+        if (thumbnail != null) 'thumbnail': thumbnail,
+        if (lastOpenedAt != null) 'lastOpenedAt': lastOpenedAt!.toIso8601String(),
         'systemSnapshot': systemSnapshot,
         'campaign': campaign,
       };
@@ -119,6 +142,30 @@ class SaveRepository {
     final dir = await folder();
     final f = File(p.join(dir.path, '${game.id}.json'));
     if (await f.exists()) await f.delete();
+    final t = await thumbFile(game);
+    if (t != null && await t.exists()) await t.delete();
+  }
+
+  /// Arquivo da imagem da campanha (null = sem imagem própria).
+  Future<File?> thumbFile(SaveGame game) async {
+    final name = game.thumbnail;
+    if (name == null || name.isEmpty) return null;
+    return File(p.join((await folder()).path, 'thumbs', p.basename(name)));
+  }
+
+  /// Guarda a imagem da campanha (PNG já reduzido) e marca no save.
+  Future<void> setThumbnail(SaveGame game, List<int>? png) async {
+    final old = await thumbFile(game);
+    if (old != null && await old.exists()) await old.delete();
+    if (png == null) {
+      game.thumbnail = null;
+      return;
+    }
+    final dir = Directory(p.join((await folder()).path, 'thumbs'));
+    if (!await dir.exists()) await dir.create(recursive: true);
+    final name = '${game.id}_${DateTime.now().millisecondsSinceEpoch}.png';
+    await File(p.join(dir.path, name)).writeAsBytes(png, flush: true);
+    game.thumbnail = name;
   }
 }
 

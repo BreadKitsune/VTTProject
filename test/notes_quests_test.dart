@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hub_augusto_vtt/core/identity.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hub_augusto_vtt/core/campaign_view.dart';
@@ -40,6 +41,9 @@ Map<String, dynamic> _campaign() => {
       },
     };
 
+/// ID público de quem entra sem perfil carregado (testes): sai do nome.
+String idOf(String name) => UserProfile.publicIdOf(UserProfile.anonymousToken(name));
+
 void main() {
   test('visão do jogador tira o que é só do mestre', () {
     final c = _campaign();
@@ -64,6 +68,9 @@ void main() {
 
   test('mestre manda a cada jogador só a visão dele', () async {
     final campaign = _campaign();
+    // Pela rede, as anotações ficam pelo ID público de quem entrou.
+    final notes = (campaign['notebook'] as Map)['players'] as Map;
+    notes[idOf('Ana')] = notes.remove('Ana');
     final host = HostSession(
       openRouter: false,
       p2p: false,
@@ -78,7 +85,7 @@ void main() {
     addTearDown(ana.close);
     final w = ana.welcome['campaign'] as Map;
     expect(w.containsKey('dmNotebook'), isFalse);
-    expect(((w['notebook'] as Map)['players'] as Map).keys, ['Ana']);
+    expect(((w['notebook'] as Map)['players'] as Map).keys, [idOf('Ana')]);
     expect((w['rollLog'] as List).any((e) => e['hidden'] == true), isFalse);
 
     // Nova rolagem oculta + anotação escondida: não chegam ao jogador.

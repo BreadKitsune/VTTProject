@@ -12,12 +12,13 @@ import '../core/app_version.dart';
 import '../core/l10n.dart';
 import '../core/menu_music.dart';
 import '../core/platform.dart';
-import 'game_select_screen.dart';
+import 'start_game_screen.dart';
 import 'join_game_screen.dart';
 import 'settings_screen.dart';
 import 'theme.dart';
 import 'update_dialog.dart';
 import 'widgets/arcane_background.dart';
+import 'widgets/confirm.dart';
 import 'widgets/hub_widgets.dart';
 
 /// Linha do tempo da introdução, em milissegundos.
@@ -146,6 +147,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   Future<void> _quit() async {
+    if (!await AppExitGuard.confirm(context)) return;
     if (isDesktop) {
       LastServer.clear();
       await ServicesBinding.instance.exitApplication(AppExitType.required);
@@ -347,7 +349,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 MenuButton(
                   icon: Icons.casino,
                   label: context.tr('menu.start'),
-                  onPressed: () => _open(GameSelectScreen(music: widget.music)),
+                  onPressed: () => _open(StartGameScreen(music: widget.music)),
                 ),
                 const SizedBox(height: 14),
                 MenuButton(

@@ -52,7 +52,7 @@ class _SheetListTile extends StatelessWidget {
                     style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800)),
           ),
           title: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: c.owner == 'DM' ? null : Text(c.owner, style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+          subtitle: c.owner == 'DM' ? null : PlayerNameText(c.owner),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             if (levelUp) const Icon(Icons.upgrade, size: 18, color: HubColors.gold),
             IconButton(
@@ -269,6 +269,13 @@ class _DicePanel extends StatelessWidget {
                             ),
                           ),
                         Flexible(child: Text(e['label'] as String? ?? '${e['expr']}')),
+                        // Quem rolou, na cor da pessoa (só em partida multiplayer).
+                        if (PlayerNames.multiplayer && e['player'] is String) ...[
+                          const SizedBox(width: 6),
+                          e['player'] == 'DM'
+                              ? Text(s.t('dice.byDm'), style: const TextStyle(fontSize: 11, color: HubColors.gold, fontWeight: FontWeight.w600))
+                              : Flexible(child: PlayerNameText('${e['player']}', showOffline: false)),
+                        ],
                       ]),
                       subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text([
@@ -432,8 +439,8 @@ class _HostDialogState extends State<_HostDialog> {
                   valueListenable: _session!.pings,
                   builder: (context, pings, _) => RosterList(
                     entries: [
-                      (name: s.t('net.dmYou'), ping: null, dm: true),
-                      for (final pl in players) (name: pl, ping: pings[pl], dm: false),
+                      (id: 'DM', name: s.t('net.dmYou'), ping: null, dm: true),
+                      for (final pl in players) (id: pl, name: _session!.nameOf(pl) ?? PlayerNames.of(pl), ping: pings[pl], dm: false),
                     ],
                     onKick: (name) => _session!.kick(name),
                   ),
@@ -526,8 +533,10 @@ class _HostDialogState extends State<_HostDialog> {
 /// Lista da sala: mestre primeiro, jogadores abaixo, com o ping de cada um.
 class RosterList extends StatelessWidget {
   const RosterList({super.key, required this.entries, this.onKick});
-  final List<({String name, int? ping, bool dm})> entries;
-  final void Function(String name)? onKick;
+  final List<({String id, String name, int? ping, bool dm})> entries;
+
+  /// Remove o jogador (pelo ID).
+  final void Function(String id)? onKick;
 
   static Color pingColor(int? ms) => ms == null
       ? HubColors.textMuted
@@ -545,8 +554,16 @@ class RosterList extends StatelessWidget {
         ListTile(
           dense: true,
           contentPadding: EdgeInsets.zero,
-          leading: Icon(e.dm ? Icons.shield_moon : Icons.person, color: e.dm ? HubColors.gold : HubColors.text),
-          title: Text(e.name, style: TextStyle(fontWeight: e.dm ? FontWeight.w700 : FontWeight.w500)),
+          leading: e.dm
+              ? const Icon(Icons.shield_moon, color: HubColors.gold)
+              : PlayerAvatar(
+                  avatar: PlayerDirectory.avatarOf(PlayerNames.campaign ?? const {}, e.id),
+                  name: e.name,
+                  color: PlayerNames.colorOf(e.id)),
+          title: Text(e.name,
+              style: TextStyle(
+                  fontWeight: e.dm ? FontWeight.w700 : FontWeight.w500,
+                  color: e.dm || PlayerNames.colorOf(e.id) == null ? null : Color(PlayerNames.colorOf(e.id)!))),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.network_cell, size: 16, color: pingColor(e.ping)),
             const SizedBox(width: 4),
@@ -556,7 +573,7 @@ class RosterList extends StatelessWidget {
               IconButton(
                 tooltip: s.t('net.kick'),
                 icon: const Icon(Icons.person_remove, size: 18),
-                onPressed: () => onKick!(e.name),
+                onPressed: () => onKick!(e.id),
               ),
           ]),
         ),

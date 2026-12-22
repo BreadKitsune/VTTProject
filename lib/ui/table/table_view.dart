@@ -2078,6 +2078,7 @@ class _TableViewState extends State<TableView> {
       child: IgnorePointer(
         child: CustomPaint(
           painter: RulerPainter(
+            color: Color(AppSettingsScope.of(context).pingColor),
             from: m.center(a.x, a.y),
             to: m.center(b.x, b.y),
             label: _distanceLabel(_squares(a, b)),
@@ -3194,6 +3195,7 @@ class _TableViewState extends State<TableView> {
       child: IgnorePointer(
         child: CustomPaint(
           painter: RulerPainter(
+            color: Color(AppSettingsScope.of(context).pingColor),
             from: _centerAt(t, start.x, start.y),
             to: _centerAt(t, cell.x, cell.y),
             label: label,

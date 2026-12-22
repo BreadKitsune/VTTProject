@@ -1,5 +1,6 @@
 import '../games/translations.dart';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -11,13 +12,15 @@ import '../games/game_system.dart';
 import '../saves/save_repository.dart';
 import 'campaign_screen.dart';
 import 'theme.dart';
+import 'widgets/campaign_thumb.dart';
 import 'widgets/hub_widgets.dart';
 
 /// Lista os sistemas encontrados nas pastas "games" e os jogos salvos.
 class GameSelectScreen extends StatefulWidget {
-  const GameSelectScreen({super.key, required this.music});
+  const GameSelectScreen({super.key, this.music});
 
-  final MenuMusic music;
+  /// Música do Hub (pausa ao abrir a mesa); null nos testes.
+  final MenuMusic? music;
 
   @override
   State<GameSelectScreen> createState() => _GameSelectScreenState();
@@ -33,12 +36,6 @@ class _GameSelectScreenState extends State<GameSelectScreen> {
 
   void _reload() => setState(() => _catalog = _games.loadAll(force: true));
 
-  IconData _iconFor(GameType t) => switch (t) {
-        GameType.rpg => Icons.auto_stories,
-        GameType.vtt => Icons.grid_on,
-        GameType.wargame => Icons.military_tech,
-      };
-
   Color _colorOf(GameSystem s) {
     final hex = s.accentColor?.replaceFirst('#', '');
     final v = hex == null ? null : int.tryParse(hex, radix: 16);
@@ -51,60 +48,17 @@ class _GameSelectScreenState extends State<GameSelectScreen> {
           SnackBar(content: Text(context.tr('games.typeLater'))));
       return;
     }
-    final controller =
-        TextEditingController(text: context.tr('games.campaignDefault'));
-    final name = await showDialog<String>(
+    final res = await showDialog<(String, Uint8List?)>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(ctx.tr('games.newCampaign')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 60,
-          decoration: InputDecoration(labelText: ctx.tr('games.campaignName')),
-          onSubmitted: (v) => Navigator.pop(ctx, v),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(ctx.tr('common.cancel'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, controller.text),
-              child: Text(ctx.tr('common.confirm'))),
-        ],
-      ),
+      builder: (ctx) => _NewCampaignDialog(system: system),
     );
-    if (name == null || !mounted) return;
-    final save = SaveGame.create(
-        system, name.trim().isEmpty ? context.tr('games.campaignDefault') : name.trim());
+    if (res == null || !mounted) return;
+    final (name, png) = res;
+    final save = SaveGame.create(system, name.trim().isEmpty ? context.tr('games.campaignDefault') : name.trim());
+    if (png != null) await _saves.setThumbnail(save, png);
     await _saves.save(save);
     if (!mounted) return;
-    await _openCampaign(save, system);
-  }
-
-  Future<void> _openCampaign(SaveGame save, GameSystem system) async {
-    widget.music.pause();
-    await Navigator.push(
-      context,
-      fadeRoute(CampaignScreen(save: save, system: system, saves: _saves)),
-    );
-  }
-
-  Future<void> _showSaves(GameCatalog catalog) async {
-    final saves = await _saves.list();
-    if (!mounted) return;
-    final picked = await showDialog<SaveGame>(
-      context: context,
-      builder: (ctx) => _SavesDialog(saves: saves, repository: _saves),
-    );
-    if (picked == null || !mounted) return;
-    var system = catalog.byId(picked.systemId);
-    if (system == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(context.tr('saves.missingSystem', {'id': picked.systemId}))));
-      system = picked.snapshotSystem();
-    }
-    await _openCampaign(picked, system);
+    await openCampaign(context, widget.music, _saves, save, system);
   }
 
   Future<void> _openFolder(String path) async {
@@ -152,14 +106,6 @@ class _GameSelectScreenState extends State<GameSelectScreen> {
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                       children: [
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: OutlinedButton.icon(
-                            onPressed: () => _showSaves(catalog!),
-                            icon: const Icon(Icons.history),
-                            label: Text(context.tr('games.loadSaved')),
-                          ),
-                        ),
                         if (catalog!.systems.isEmpty)
                           Padding(
                             padding: const EdgeInsets.all(32),
@@ -180,7 +126,6 @@ class _GameSelectScreenState extends State<GameSelectScreen> {
                                     title: strings.pick(s.name),
                                     description: strings.pick(s.description),
                                     color: _colorOf(s),
-                                    icon: _iconFor(s.type),
                                     onTap: () => _startNew(s),
                                   ),
                               ],
@@ -223,7 +168,6 @@ class _SystemCard extends StatelessWidget {
     required this.title,
     required this.description,
     required this.color,
-    required this.icon,
     required this.onTap,
   });
 
@@ -231,7 +175,6 @@ class _SystemCard extends StatelessWidget {
   final String title;
   final String description;
   final Color color;
-  final IconData icon;
   final VoidCallback onTap;
 
   @override
@@ -258,7 +201,7 @@ class _SystemCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Icon(icon, color: color, size: 28),
+                    GameIcon(systemId: system.id, system: system, size: 40),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -303,75 +246,82 @@ class _SystemCard extends StatelessWidget {
   }
 }
 
-class _SavesDialog extends StatefulWidget {
-  const _SavesDialog({required this.saves, required this.repository});
-
-  final List<SaveGame> saves;
-  final SaveRepository repository;
-
-  @override
-  State<_SavesDialog> createState() => _SavesDialogState();
+/// Abre a mesa do mestre (marca a última abertura no save).
+Future<void> openCampaign(BuildContext context, MenuMusic? music, SaveRepository saves, SaveGame save, GameSystem system) async {
+  save.lastOpenedAt = DateTime.now();
+  music?.pause();
+  await Navigator.push(context, fadeRoute(CampaignScreen(save: save, system: system, saves: saves)));
 }
 
-class _SavesDialogState extends State<_SavesDialog> {
-  late final List<SaveGame> _saves = List.of(widget.saves);
+/// Nome e imagem da campanha nova (sem imagem: ícone do jogo).
+class _NewCampaignDialog extends StatefulWidget {
+  const _NewCampaignDialog({required this.system});
+  final GameSystem system;
 
-  String _fmt(DateTime d) {
-    String two(int v) => v.toString().padLeft(2, '0');
-    return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
+  @override
+  State<_NewCampaignDialog> createState() => _NewCampaignDialogState();
+}
+
+class _NewCampaignDialogState extends State<_NewCampaignDialog> {
+  late final _name = TextEditingController(text: context.tr('games.campaignDefault'));
+  Uint8List? _png;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
   }
 
-  Future<void> _delete(SaveGame s) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        content: Text(ctx.tr('saves.deleteConfirm', {'name': s.campaignName})),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(ctx.tr('common.cancel'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(ctx.tr('saves.delete'))),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    await widget.repository.delete(s);
-    setState(() => _saves.remove(s));
-  }
+  void _ok() => Navigator.pop(context, (_name.text, _png));
 
   @override
   Widget build(BuildContext context) {
+    final s = context.strings;
     return AlertDialog(
-      title: Text(context.tr('saves.title')),
+      title: Text(s.t('games.newCampaign')),
       content: SizedBox(
-        width: 480,
-        child: _saves.isEmpty
-            ? Text(context.tr('saves.none'))
-            : ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final s in _saves)
-                    ListTile(
-                      leading: const Icon(Icons.bookmark, color: HubColors.gold),
-                      title: Text(s.campaignName),
-                      subtitle: Text(
-                          '${s.systemSnapshot['shortName'] ?? s.systemId} · ${context.tr('saves.lastSaved', {'date': _fmt(s.updatedAt)})}'),
-                      onTap: () => Navigator.pop(context, s),
-                      trailing: IconButton(
-                        tooltip: context.tr('saves.delete'),
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () => _delete(s),
-                      ),
-                    ),
-                ],
-              ),
+        width: 420,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+            key: const ValueKey('new-campaign-name'),
+            controller: _name,
+            autofocus: true,
+            maxLength: 60,
+            decoration: InputDecoration(labelText: s.t('games.campaignName')),
+            onSubmitted: (_) => _ok(),
+          ),
+          const SizedBox(height: 8),
+          Row(children: [
+            CampaignThumb(systemId: widget.system.id, system: widget.system, bytes: _png, size: 110),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(s.t('games.thumb'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                Text(s.t(_png == null ? 'games.thumbDefault' : 'games.thumbCustom'),
+                    style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 4, children: [
+                  OutlinedButton.icon(
+                    key: const ValueKey('new-campaign-thumb'),
+                    onPressed: () async {
+                      final png = await pickImagePng();
+                      if (png != null && mounted) setState(() => _png = png);
+                    },
+                    icon: const Icon(Icons.image_outlined, size: 18),
+                    label: Text(s.t('games.thumbPick')),
+                  ),
+                  if (_png != null)
+                    TextButton(onPressed: () => setState(() => _png = null), child: Text(s.t('games.thumbRemove'))),
+                ]),
+              ]),
+            ),
+          ]),
+        ]),
       ),
       actions: [
-        TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(context.tr('common.close'))),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(s.t('common.cancel'))),
+        FilledButton(key: const ValueKey('new-campaign-ok'), onPressed: _ok, child: Text(s.t('common.confirm'))),
       ],
     );
   }

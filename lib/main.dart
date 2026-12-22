@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'core/error_log.dart';
+import 'core/frame_stats.dart';
+import 'core/identity.dart';
 import 'core/l10n.dart';
 import 'core/last_server.dart';
 import 'core/menu_music.dart';
@@ -14,6 +16,7 @@ import 'core/screen_diag.dart';
 import 'core/settings.dart';
 import 'ui/home_screen.dart';
 import 'ui/theme.dart';
+import 'ui/widgets/confirm.dart';
 import 'ui/widgets/error_indicator.dart';
 import 'ui/widgets/safe_build.dart';
 
@@ -24,10 +27,15 @@ Future<void> main() async {
   // Parte da tela que falhar ao montar vira um aviso (não um quadro cinza).
   installBrokenPartWidget();
   final settings = await AppSettings.load();
+  // Perfil do aparelho (ID secreto gerado na primeira abertura).
+  final profile = await UserProfile.load();
+  if (profile.configured) settings.pingColor = profile.color;
   // Login do último servidor só vale enquanto o app está aberto.
   LastServer.clear();
   AppLifecycleListener(
+    // X da janela: confirma antes de fechar (e a mesa do mestre salva).
     onExitRequested: () async {
+      if (!await AppExitGuard.confirm(HubApp.navigatorKey.currentContext)) return AppExitResponse.cancel;
       LastServer.clear();
       return AppExitResponse.exit;
     },
@@ -39,6 +47,10 @@ Future<void> main() async {
     await SystemChrome.setPreferredOrientations(
         [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
   }
+
+  // Diagnóstico de desempenho: HUB_FPS_LOG=<arquivo> grava o FPS por segundo.
+  final fpsLog = Platform.environment['HUB_FPS_LOG'];
+  if (fpsLog != null && fpsLog.isNotEmpty) FrameStats.instance.logTo(fpsLog);
 
   runApp(HubApp(settings: settings, music: MenuMusic(settings)));
 
@@ -90,6 +102,7 @@ class HubApp extends StatelessWidget {
             Positioned.fill(child: _scaled(context, child)),
             // Aviso de erro em qualquer tela, no canto inferior esquerdo.
             ErrorIndicator(navigatorKey: navigatorKey),
+            if (settings.showFps) const Positioned(top: 0, left: 0, child: SafeArea(child: FpsCounter())),
           ]),
         ),
       ),

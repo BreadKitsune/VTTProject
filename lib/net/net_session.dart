@@ -9,6 +9,7 @@ import 'package:flutter/services.dart' show AssetManifest, rootBundle;
 import 'package:path/path.dart' as p;
 
 import '../core/app_version.dart';
+import '../core/identity.dart';
 import '../games/game_repository.dart';
 import 'client_cache.dart';
 import 'dht.dart';
@@ -37,7 +38,10 @@ String generateRoomCode() {
 }
 
 class _Player {
-  _Player(this.name, this.socket);
+  _Player(this.id, this.name, this.socket);
+
+  /// ID público (dono das fichas e anotações) e nome para mostrar.
+  final String id;
   final String name;
   final Link socket;
 
@@ -157,10 +161,18 @@ class HostSession {
   Map<String, dynamic> _viewOf(Map<String, dynamic> campaign, String player) =>
       viewFor == null ? campaign : viewFor!(campaign, player);
 
-  /// Ação de um jogador (já autenticado).
+  /// Ação de um jogador (já autenticado), pelo ID público dele.
   final void Function(String player, Map<String, dynamic> message) onAction;
 
+  /// Quem entrou (ID público + perfil `{name, color, avatar?}`), antes das
+  /// boas-vindas: o mestre registra e migra os dados do nome antigo.
+  void Function(String id, Map<String, dynamic> profile)? onJoin;
+
+  /// IDs públicos de quem está na sala.
   final ValueNotifier<List<String>> players = ValueNotifier(const []);
+
+  /// Nome de quem está na sala (null: não está).
+  String? nameOf(String id) => _clients.where((c) => c.id == id).firstOrNull?.name;
   final List<_Player> _clients = [];
 
   /// Ping de cada jogador (ms), atualizado a cada 3 s.
@@ -401,7 +413,7 @@ class HostSession {
         if (msg['type'] != 'hello') error = 'protocol';
         if (msg['code'] != code) error = 'code';
         if (msg['password'] != password) error = 'password';
-        if (name.isEmpty || name.toUpperCase() == 'DM') error = 'name';
+        if (name.isEmpty || name.length > 40 || name.toUpperCase() == 'DM') error = 'name';
         if (error == null && locked) error = 'locked';
         // Versões diferentes não entram: regras e formato da mesa podem mudar.
         if (error == null && '${msg['version'] ?? ''}' != appVersion) error = 'version';
@@ -410,16 +422,27 @@ class HostSession {
           socket.close();
           return;
         }
-        // Mesmo nome (com o código e a senha certos): é o jogador voltando
+        // ID público pelo resumo do ID secreto do aparelho. Sem resumo válido
+        // (falha do perfil), o ID sai do nome, como antes.
+        final token = msg['token'];
+        final id = UserProfile.validToken(token) ? UserProfile.publicIdOf(token as String) : UserProfile.legacyIdOf(name);
+        // Mesmo ID (com o código e a senha certos): é o jogador voltando
         // depois de uma queda que o mestre ainda não percebeu. A conexão
-        // antiga sai e a nova entra (antes dava "nome em uso").
-        for (final old in _clients.where((c) => c.name.toLowerCase() == name.toLowerCase()).toList()) {
+        // antiga sai e a nova entra.
+        for (final old in _clients.where((c) => c.id == id).toList()) {
           _clients.remove(old);
           unawaited(old.socket.close());
         }
-        me = _Player(name, socket);
+        try {
+          onJoin?.call(id, {
+            'name': name,
+            if (msg['color'] is num) 'color': msg['color'],
+            if (msg['avatar'] is String) 'avatar': msg['avatar'],
+          });
+        } catch (_) {} // registrar o perfil não pode impedir a entrada
+        me = _Player(id, name, socket);
         _clients.add(me!);
-        players.value = _clients.map((c) => c.name).toList();
+        players.value = _clients.map((c) => c.id).toList();
         final w = Map<String, dynamic>.from(welcome());
         // Regras: o app do jogador (mesma versão) já traz os sistemas. Manda só
         // o id e a impressão digital; o arquivo inteiro só se ele pedir.
@@ -428,7 +451,7 @@ class HostSession {
           w['systemRef'] = system['id'];
           w['systemHash'] = fingerprint(jsonEncode(system));
         }
-        final camp = _viewOf(Map<String, dynamic>.from((w['campaign'] as Map?) ?? const {}), name);
+        final camp = _viewOf(Map<String, dynamic>.from((w['campaign'] as Map?) ?? const {}), id);
         // Cache do jogador: as partes da campanha que ele já tem iguais
         // (itens, mapas, fichas...) não vão de novo, só a lista delas.
         final known = ((msg['cache'] as Map?)?['${w['campaignId'] ?? ''}'] as Map?) ?? const {};
@@ -448,7 +471,7 @@ class HostSession {
         // Boas-vindas leves (sem arquivos): pela internet, mandar imagens e
         // músicas junto estourava o tempo de espera do jogador. Os arquivos
         // vão numa oferta (caminho + SHA-256): o jogador só pede o que não tem.
-        socket.add(jsonEncode({'type': 'welcome', 'you': name, ...w}));
+        socket.add(jsonEncode({'type': 'welcome', 'you': id, 'youName': name, ...w}));
         _offerAssets(me!, camp);
         return;
       }
@@ -456,7 +479,7 @@ class HostSession {
         final t = (msg['t'] as num?)?.toInt();
         if (t != null) {
           me!.ping = DateTime.now().millisecondsSinceEpoch - t;
-          pings.value = {for (final c in _clients) if (c.ping != null) c.name: c.ping!};
+          pings.value = {for (final c in _clients) if (c.ping != null) c.id: c.ping!};
         }
         return;
       }
@@ -466,7 +489,7 @@ class HostSession {
       }
       if (msg['type'] == 'needParts') {
         // Cache do jogador incompleto: manda as partes que faltaram.
-        final camp = _viewOf(Map<String, dynamic>.from((welcome()['campaign'] as Map?) ?? const {}), me!.name);
+        final camp = _viewOf(Map<String, dynamic>.from((welcome()['campaign'] as Map?) ?? const {}), me!.id);
         final keys = ((msg['keys'] as List?) ?? const []).map((k) => '$k').where(camp.containsKey);
         socket.add(jsonEncode({'type': 'patch', 'set': {for (final k in keys) k: camp[k]}, 'remove': const []}));
         return;
@@ -476,12 +499,12 @@ class HostSession {
         socket.add(jsonEncode({'type': 'system', 'system': welcome()['system']}));
         return;
       }
-      onAction(me!.name, msg);
+      onAction(me!.id, msg);
     }, onDone: () {
       if (me != null) {
         _clients.remove(me);
-        players.value = _clients.map((c) => c.name).toList();
-        pings.value = {for (final c in _clients) if (c.ping != null) c.name: c.ping!};
+        players.value = _clients.map((c) => c.id).toList();
+        pings.value = {for (final c in _clients) if (c.ping != null) c.id: c.ping!};
       }
     }, onError: (_) {});
   }
@@ -588,7 +611,7 @@ class HostSession {
     for (final c in List.of(_clients)) {
       try {
         // Visão do jogador: só as partes trocadas pelo filtro são codificadas de novo.
-        final view = _viewOf(campaign, c.name);
+        final view = _viewOf(campaign, c.id);
         final enc = identical(view, campaign)
             ? encoded
             : {for (final e in view.entries) e.key: identical(e.value, campaign[e.key]) ? encoded[e.key]! : jsonEncode(e.value)};
@@ -606,7 +629,7 @@ class HostSession {
     final now = DateTime.now().millisecondsSinceEpoch;
     final roster = jsonEncode({
       'type': 'roster',
-      'players': [for (final c in _clients) {'name': c.name, 'ping': c.ping}],
+      'players': [for (final c in _clients) {'id': c.id, 'name': c.name, 'ping': c.ping}],
     });
     for (final c in List.of(_clients)) {
       try {
@@ -616,16 +639,16 @@ class HostSession {
     }
   }
 
-  /// Remove um jogador da mesa.
-  Future<void> kick(String name) async {
-    for (final c in _clients.where((c) => c.name == name).toList()) {
+  /// Remove um jogador da mesa (pelo ID público).
+  Future<void> kick(String id) async {
+    for (final c in _clients.where((c) => c.id == id).toList()) {
       try {
         c.socket.add(jsonEncode({'type': 'kicked'}));
       } catch (_) {}
       await c.socket.close();
       _clients.remove(c);
     }
-    players.value = _clients.map((c) => c.name).toList();
+    players.value = _clients.map((c) => c.id).toList();
   }
 
   Future<void> stop() async {
@@ -662,7 +685,12 @@ class ClientSession {
 
   final Link _socket;
   UdpMux? _mux;
+
+  /// Nome com que entrou (para mostrar).
   final String name;
+
+  /// ID público dado pelo mestre (dono das fichas e anotações).
+  String get id => '${welcome['you'] ?? name}';
 
   /// Como chegou ao mestre: lan, direct, ipv6 ou relay (servidor reserva).
   String route = 'lan';
@@ -973,9 +1001,14 @@ class ClientSession {
   }) async {
     // Cache: o que o jogador já tem das últimas campanhas (impressões digitais).
     final cache = await ClientCache.knownParts();
+    // Identidade: só o resumo do ID secreto (nunca o secreto), cor e foto.
+    final profile = UserProfile.loaded ? UserProfile.instance : null;
     socket.add(jsonEncode({
       'type': 'hello',
       'name': name,
+      'token': profile?.token ?? UserProfile.anonymousToken(name),
+      if (profile != null) 'color': profile.color,
+      if (profile?.avatar != null) 'avatar': profile!.avatar,
       'code': code,
       'password': password,
       'version': appVersion,

@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/frame_stats.dart';
 import '../theme.dart';
 
 /// Fundo animado: névoa colorida, brasas subindo e dados (d20) flutuando.
@@ -27,11 +28,10 @@ class _ArcaneBackgroundState extends State<ArcaneBackground>
   @override
   void initState() {
     super.initState();
-    // ~30 quadros por segundo bastam para a névoa e as brasas, e cortam pela
-    // metade o custo do fundo enquanto um menu fica aberto.
+    // Segue o limite de FPS das configurações (sem limite = taxa do monitor).
     var last = Duration.zero;
     _ticker = createTicker((d) {
-      if (d - last < const Duration(milliseconds: 32)) return;
+      if (d - last < FrameCap.interval) return;
       last = d;
       _time.value = 12 + d.inMicroseconds / 1e6;
     });

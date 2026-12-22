@@ -816,10 +816,12 @@ class _GameHotbarState extends State<GameHotbar> {
     final s = context.strings;
     final ch = c!;
     final item = cap.data['item'] as Map<String, dynamic>;
-    if (how == 'throw') {
+    if (how == 'throw' || how == 'strike') {
       final hook = widget.onThrow;
       if (hook == null) return;
-      hook(e.throwAttack(ch, item), s.t('inv.thrown', {'item': '${item['name']}'}), () {
+      final strike = how == 'strike';
+      hook(strike ? e.itemAttack(ch, item) : e.throwAttack(ch, item),
+          s.t(strike ? 'inv.struck' : 'inv.thrown', {'item': '${item['name']}'}), () {
         takeOneItem(e, ch, item);
         widget.onChanged();
       });

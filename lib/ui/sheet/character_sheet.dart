@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/identity.dart';
 import '../../core/image_store.dart';
 import '../../core/l10n.dart';
 import '../../rules/character.dart';
@@ -301,6 +302,11 @@ class _Header extends StatelessWidget {
           children: [
             if (e.classes.isNotEmpty) fixed(s.t('sheet.class'), classesLabel(s, e, c)),
             if (e.ancestries.isNotEmpty) fixed(s.t('sheet.ancestry'), ancestryLabel(s, e, c)),
+            // Dono por ID (jogador que entrou): o nome do perfil, trocado pelo
+            // menu "entregar ficha". Nomes antigos e o mestre seguem editáveis.
+            if (PlayerDirectory.isId(c.owner))
+              fixed(s.t('sheet.owner'), PlayerNames.of(c.owner))
+            else
             SizedBox(
               width: 160,
               child: TextFormField(

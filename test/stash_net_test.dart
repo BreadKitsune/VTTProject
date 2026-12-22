@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hub_augusto_vtt/core/identity.dart';
 import 'package:hub_augusto_vtt/net/net_session.dart';
 import 'package:hub_augusto_vtt/rules/character.dart';
 import 'package:hub_augusto_vtt/rules/shared_stash.dart';
@@ -9,11 +10,14 @@ import 'package:hub_augusto_vtt/rules/shared_stash.dart';
 /// mesmo tempo; o mestre aplica na ordem de chegada (como a mesa faz em
 /// `_applyPlayerAction`) e retransmite. Só uma retirada entra; reconectar e
 /// reenviar não duplica.
+/// ID público de quem entra sem perfil carregado (testes): sai do nome.
+String idOf(String name) => UserProfile.publicIdOf(UserProfile.anonymousToken(name));
+
 void main() {
   test('retiradas concorrentes pela rede e reenvio após reconexão', () async {
     final chars = [
-      Character(id: 'a', name: 'Ana', owner: 'Ana'),
-      Character(id: 'b', name: 'Beto', owner: 'Beto'),
+      Character(id: 'a', name: 'Ana', owner: idOf('Ana')),
+      Character(id: 'b', name: 'Beto', owner: idOf('Beto')),
     ];
     final campaign = <String, dynamic>{'tableMode': 'exploration'};
     stashOf(campaign)['items'] = [

@@ -709,12 +709,15 @@ class ActionManager {
       if (!(item['use'] is Map || e.isConsumable(item))) continue;
       if ((item['use'] as Map?)?['treatWounds'] == true) continue; // fora do combate
       final qty = (item['qty'] as num?)?.toInt() ?? 1;
+      // Arma que se gasta (bomba, granada): ataque com o item, sem "consumir".
+      final strike = e.isAttackItem(item);
+      if (strike && !e.spentOnAttack(item)) continue;
       final cap = Capability(
         id: 'item:${item['id']}',
         kind: 'item',
         name: item['name'],
         origin: CapOrigin.consumable,
-        natures: {CapNature.itemUse, if ((item['use'] as Map?)?['heal'] != null) CapNature.healing},
+        natures: {strike ? CapNature.attack : CapNature.itemUse, if ((item['use'] as Map?)?['heal'] != null) CapNature.healing},
         region: HotbarRegion.items,
         cost: 1,
         resources: {'action'},
@@ -722,8 +725,12 @@ class ActionManager {
         recovery: CapRecovery.none,
         steps: [
           CapStep(SubTabKind.form, [
-            const CapOption('consume', key: 'inv.consume', cost: 1),
-            const CapOption('throw', key: 'inv.throw', cost: 1),
+            if (strike)
+              const CapOption('strike', key: 'inv.strike', cost: 1)
+            else ...[
+              const CapOption('consume', key: 'inv.consume', cost: 1),
+              const CapOption('throw', key: 'inv.throw', cost: 1),
+            ],
           ]),
         ],
         data: {'item': item},

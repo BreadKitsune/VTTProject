@@ -78,6 +78,10 @@ import 'widgets/rgb_border.dart';
 import 'widgets/turn_clock.dart' show TurnClock;
 import 'theme.dart';
 import 'widgets/hub_widgets.dart';
+import 'widgets/confirm.dart';
+import 'widgets/player_name.dart';
+import '../core/identity.dart';
+import '../core/image_resize.dart';
 import '../net/client_cache.dart';
 
 part 'campaign_panels.dart';
@@ -165,12 +169,27 @@ class _CampaignScreenState extends State<CampaignScreen> {
   @override
   void initState() {
     super.initState();
+    // Fechar o app com a mesa aberta: o texto da confirmação muda e o mestre salva.
+    AppExitGuard.context = widget.isDm ? 'dm' : 'player';
+    if (widget.isDm) unawaited(_loadThumb());
+    _publishOnline();
+    AppExitGuard.beforeExit = () async {
+      if (!mounted || !widget.isDm) return;
+      _sync();
+      await widget.saves.save(widget.save);
+    };
     creatureGlossary = widget.system.mapOf('creatureAbilityGlossary');
     // Compêndio de criaturas em memória: tokens antigos pegam dele as ações
     // das habilidades (ex.: sopro) que ainda não tinham.
     unawaited(Bestiary.load(widget.system.id).then((_) {
       if (mounted) setState(() {});
     }).catchError((Object _) {}));
+    // Mestre: armas antigas das fichas viram ataques (nunca consumíveis).
+    if (widget.isDm) {
+      unawaited(ItemCatalog.load(widget.system.id).then((cat) {
+        if (mounted && repairWeaponItems(_engine, cat, _characters)) _changed();
+      }).catchError((Object _) {}));
+    }
     _characters = ((_campaign['characters'] as List?) ?? const [])
         .whereType<Map>()
         .map((m) => _readCharacter(Map<String, dynamic>.from(m)))
@@ -208,6 +227,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     final client = widget.client;
     if (client != null) {
       _clientSub = client.states.listen(_applyRemoteState);
+      client.roster.addListener(_publishOnline);
       WidgetsBinding.instance.addPostFrameCallback((_) => _checkPlayerSheet());
       client.closed.then((_) {
         if (!mounted || client.closedByUser) return;
@@ -710,7 +730,152 @@ class _CampaignScreenState extends State<CampaignScreen> {
       'campaignName': widget.save.campaignName,
       // Identifica a campanha para o cache do jogador.
       'campaignId': widget.save.id,
+      // Imagem pequena para a lista de campanhas visitadas do jogador.
+      'thumb': ?_thumbSmall,
     };
+  }
+
+  /// Mestre: jogadores que já entraram, com a opção de apagar os dados deles.
+  Widget _knownPlayers() {
+    final s = context.strings;
+    final players = PlayerDirectory.of(_campaign);
+    if (players.isEmpty) {
+      return Text(s.t('gs.playersNone'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted));
+    }
+    String seen(Object? iso) {
+      final d = DateTime.tryParse('${iso ?? ''}')?.toLocal();
+      if (d == null) return '';
+      String two(int v) => v.toString().padLeft(2, '0');
+      return '${two(d.day)}/${two(d.month)}/${d.year}';
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(s.t('gs.playersHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+      for (final id in players.keys.toList())
+        ListTile(
+          key: ValueKey('known-$id'),
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: PlayerAvatar(avatar: PlayerDirectory.avatarOf(_campaign, id), name: _nameOf(id), color: PlayerDirectory.colorOf(_campaign, id)),
+          title: PlayerNameText(id, style: const TextStyle(fontSize: 14)),
+          subtitle: Text(s.t('gs.playerInfo', {
+            'n': '${_characters.where((c) => c.owner == id).length}',
+            'date': seen((players[id] as Map?)?['lastSeen']),
+          })),
+          trailing: IconButton(
+            key: ValueKey('forget-$id'),
+            tooltip: s.t('gs.playerForget'),
+            icon: const Icon(Icons.person_remove_outlined),
+            onPressed: () => _forgetPlayers([id]),
+          ),
+        ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          key: const ValueKey('forget-all'),
+          onPressed: () => _forgetPlayers(players.keys.toList()),
+          icon: const Icon(Icons.delete_sweep_outlined),
+          label: Text(s.t('gs.playersForgetAll')),
+        ),
+      ),
+    ]);
+  }
+
+  /// Apaga os dados dos jogadores: fichas voltam ao mestre, anotações saem.
+  /// Quem está conectado continua na sala e é registrado de novo.
+  Future<void> _forgetPlayers(List<String> ids) async {
+    final s = context.strings;
+    final ok = await confirmDialog(
+      context,
+      title: s.t('gs.playerForget'),
+      message: s.t('gs.playerForgetText', {'names': ids.map(_nameOf).join(', ')}),
+      confirm: s.t('gs.playerForgetOk'),
+      danger: true,
+      confirmKey: const ValueKey('forget-ok'),
+    );
+    if (!ok || !mounted) return;
+    final players = PlayerDirectory.of(_campaign);
+    final notes = NotebookPanel.mapIn(_notebook, 'players');
+    final online = _host?.players.value ?? const <String>[];
+    for (final id in ids) {
+      if (!online.contains(id)) players.remove(id);
+      notes.remove(id);
+      for (final c in _characters.where((c) => c.owner == id)) {
+        c.owner = 'DM';
+      }
+    }
+    _changed();
+  }
+
+  /// Mestre: registra quem entrou (ID público) na campanha. Saves de antes
+  /// do ID: as fichas e anotações do nome dele passam para o ID.
+  void _registerPlayer(String id, Map<String, dynamic> profile) {
+    _sync();
+    final migrated = PlayerDirectory.register(
+      _campaign,
+      id,
+      profile,
+      ownsLegacy: (name) => !PlayerDirectory.isId(name) && _legacyOwned(name),
+      migrate: (name) => _migrateOwner(name, id),
+    );
+    if (migrated != null) _sync();
+    // As boas-vindas já levam isto; os outros recebem no próximo envio.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _changed();
+    });
+  }
+
+  bool _legacyOwned(String name) {
+    final n = name.trim().toLowerCase();
+    return _characters.any((c) => c.owner.trim().toLowerCase() == n) ||
+        NotebookPanel.mapIn(_notebook, 'players').keys.any((k) => k.trim().toLowerCase() == n);
+  }
+
+  /// Passa o que era do nome [from] para o ID [to].
+  void _migrateOwner(String from, String to) {
+    final n = from.trim().toLowerCase();
+    for (final c in _characters) {
+      if (c.owner.trim().toLowerCase() == n) c.owner = to;
+    }
+    final notes = NotebookPanel.mapIn(_notebook, 'players');
+    for (final k in notes.keys.where((k) => k.trim().toLowerCase() == n).toList()) {
+      final moved = notes.remove(k);
+      final cur = notes[to];
+      notes[to] = [...(cur is List ? cur : const []), ...(moved is List ? moved : const [])];
+    }
+  }
+
+  /// Quem está conectado, para os nomes em cinza (offline).
+  void _publishOnline() {
+    PlayerNames.source = () => _campaign;
+    PlayerNames.multiplayer = _host != null || widget.client != null;
+    final ids = _host != null
+        ? {..._host!.players.value}
+        : {for (final r in widget.client?.roster.value ?? const <Map<String, dynamic>>[]) '${r['id'] ?? r['name']}'};
+    if (widget.client != null) ids.add(widget.playerName);
+    if (!(ids.length == PlayerNames.online.value.length && ids.containsAll(PlayerNames.online.value))) PlayerNames.online.value = ids;
+  }
+
+  /// Mestre: marca a última vez que cada conectado foi visto.
+  void _touchLastSeen() {
+    final players = PlayerDirectory.of(_campaign);
+    final now = DateTime.now().toIso8601String();
+    for (final id in _host?.players.value ?? const <String>[]) {
+      final e = players[id];
+      if (e is Map) e['lastSeen'] = now;
+    }
+  }
+
+  /// Imagem da campanha reduzida (base64) para as boas-vindas.
+  String? _thumbSmall;
+
+  Future<void> _loadThumb() async {
+    try {
+      final f = await widget.saves.thumbFile(widget.save);
+      if (f == null || !await f.exists()) return;
+      final png = await resizeToPng(await f.readAsBytes(), max: 96);
+      if (png != null) _thumbSmall = base64Encode(png);
+    } catch (_) {}
   }
 
   /// Mestre: jogadores que pediram para esperar uma ficha.
@@ -718,8 +883,15 @@ class _CampaignScreenState extends State<CampaignScreen> {
   bool _askedSheet = false;
   bool _waitingForSheet = false;
 
-  bool _hasOwnSheet(String player) => _characters.any(
-      (c) => c.owner == player || c.name.trim().toLowerCase() == player.trim().toLowerCase());
+  /// Nome para mostrar de um jogador (ID público) ou dono antigo (nome).
+  String _nameOf(String id) {
+    if (widget.client != null && id == widget.playerName) return widget.client!.name;
+    return _host?.nameOf(id) ?? PlayerDirectory.nameOf(_campaign, id);
+  }
+
+  bool _sameName(Character c, String player) => c.name.trim().toLowerCase() == _nameOf(player).trim().toLowerCase();
+
+  bool _hasOwnSheet(String player) => _characters.any((c) => c.owner == player || _sameName(c, player));
 
   /// Jogador sem ficha: pergunta se cria uma ou espera a do mestre.
   Future<void> _checkPlayerSheet() async {
@@ -811,15 +983,15 @@ class _CampaignScreenState extends State<CampaignScreen> {
     var changed = false;
     for (final player in _host?.players.value ?? const <String>[]) {
       if (_characters.any((c) => c.owner == player)) continue;
-      final match = _characters
-          .where((c) => c.owner == 'DM' && c.name.trim().toLowerCase() == player.trim().toLowerCase())
-          .firstOrNull;
+      final match = _characters.where((c) => c.owner == 'DM' && _sameName(c, player)).firstOrNull;
       if (match != null) {
         match.owner = player;
         changed = true;
       }
     }
     _waitingPlayers.retainWhere((p) => _host?.players.value.contains(p) ?? false);
+    _publishOnline();
+    _touchLastSeen();
     if (_rest != null) {
       _updateRest(); // quem saiu do jogo sai do pedido
       changed = true;
@@ -838,9 +1010,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
   /// Jogador: mostra "Você recebeu X" para os itens novos que o mestre deu.
   void _checkGifts() {
     final fresh = <(Character, Map<String, dynamic>)>[];
-    final me = widget.playerName.trim().toLowerCase();
     for (final c in _characters) {
-      if (c.owner != widget.playerName && c.name.trim().toLowerCase() != me) continue;
+      if (c.owner != widget.playerName && !_sameName(c, widget.playerName)) continue;
       for (final it in c.inventory) {
         final g = it['gift'];
         if (g == null) continue;
@@ -1279,7 +1450,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.badge_outlined, color: HubColors.gold, size: 36),
         title: Text(s.t('player.requestTitle')),
-        content: Text(s.t('player.requestText', {'player': player, 'name': name})),
+        content: Text(s.t('player.requestText', {'player': _nameOf(player), 'name': name})),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('player.deny'))),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('player.allow'))),
@@ -1351,12 +1522,14 @@ class _CampaignScreenState extends State<CampaignScreen> {
           child: ValueListenableBuilder<List<Map<String, dynamic>>>(
             valueListenable: client.roster,
             builder: (context, roster, _) {
-              final me = roster.where((r) => r['name'] == client.name).firstOrNull;
+              bool isMe(Map r) => (r['id'] ?? r['name']) == (r['id'] == null ? client.name : client.id);
+              final me = roster.where(isMe).firstOrNull;
               return RosterList(entries: [
-                (name: s.t('net.dm'), ping: (me?['ping'] as num?)?.toInt(), dm: true),
+                (id: 'DM', name: s.t('net.dm'), ping: (me?['ping'] as num?)?.toInt(), dm: true),
                 for (final r in roster)
                   (
-                    name: r['name'] == client.name ? s.t('net.you', {'name': '${r['name']}'}) : '${r['name']}',
+                    id: '${r['id'] ?? r['name']}',
+                    name: isMe(r) ? s.t('net.you', {'name': '${r['name']}'}) : '${r['name']}',
                     ping: (r['ping'] as num?)?.toInt(),
                     dm: false,
                   ),
@@ -1372,7 +1545,12 @@ class _CampaignScreenState extends State<CampaignScreen> {
   /// Mestre: entrega a ficha a um jogador conectado (ou devolve ao mestre).
   Future<void> _giveSheet(Character c) async {
     final s = context.strings;
-    final players = _host?.players.value ?? const <String>[];
+    // Conectados primeiro; depois quem já entrou e está offline.
+    final online = _host?.players.value ?? const <String>[];
+    final players = [
+      ...online,
+      for (final id in PlayerDirectory.of(_campaign).keys) if (!online.contains(id)) id,
+    ];
     final choice = await showDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
@@ -1382,7 +1560,12 @@ class _CampaignScreenState extends State<CampaignScreen> {
           for (final pl in players)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(ctx, pl),
-              child: ListTile(dense: true, leading: const Icon(Icons.person), title: Text(pl), selected: c.owner == pl),
+              child: ListTile(
+                dense: true,
+                leading: PlayerAvatar(avatar: PlayerDirectory.avatarOf(_campaign, pl), name: _nameOf(pl), color: PlayerDirectory.colorOf(_campaign, pl)),
+                title: PlayerNameText(pl, style: const TextStyle(fontSize: 14)),
+                selected: c.owner == pl,
+              ),
             ),
           if (c.owner != 'DM')
             SimpleDialogOption(
@@ -1437,6 +1620,10 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   @override
   void dispose() {
+    AppExitGuard.context = null;
+    AppExitGuard.beforeExit = null;
+    PlayerNames.clear();
+    widget.client?.roster.removeListener(_publishOnline);
     if (identical(SharedInventory.current, _shared)) SharedInventory.current = null;
     if (_portraitPanel) {
       SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
@@ -1494,7 +1681,12 @@ class _CampaignScreenState extends State<CampaignScreen> {
   // ---------------------------------------------------------------- Dados
 
   void _log(Map<String, dynamic> entry) {
-    final e = {...entry, 'at': DateTime.now().toIso8601String(), if (_isDm && _hiddenRolls && entry['public'] != true) 'hidden': true}..remove('public');
+    final e = {
+      ...entry,
+      'at': DateTime.now().toIso8601String(),
+      'player': _isDm ? 'DM' : widget.playerName,
+      if (_isDm && _hiddenRolls && entry['public'] != true) 'hidden': true,
+    }..remove('public');
     setState(() {
       _rollLog.insert(0, e);
       if (_rollLog.length > 100) _rollLog.removeRange(100, _rollLog.length);
@@ -1823,7 +2015,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: Text(s.t('feat.askTitle', {'player': player, 'name': '${fx['name']}'})),
+        title: Text(s.t('feat.askTitle', {'player': _nameOf(player), 'name': '${fx['name']}'})),
         content: Text('${c.name}\n${lines.map((l) => '• $l').join('\n')}'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('feat.deny'))),
@@ -2152,6 +2344,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
     );
     if (ok == true) {
       settings.pingColor = color.toARGB32();
+      // A cor do alerta é a cor favorita do perfil (régua e nome nas rolagens).
+      unawaited(UserProfile.instance.update(color: settings.pingColor));
       if (mounted) setState(() {});
     }
   }
@@ -2970,15 +3164,19 @@ class _CampaignScreenState extends State<CampaignScreen> {
               password: password,
               welcome: _welcome,
               onAction: _applyPlayerAction,
-            )..viewFor = playerCampaignView;
+            )
+              ..viewFor = playerCampaignView
+              ..onJoin = _registerPlayer;
             await h.start();
             h.players.addListener(_onPlayersChanged);
             setState(() => _host = h);
+            _publishOnline();
             return h;
           },
           onStop: () async {
             await _host?.stop();
             setState(() => _host = null);
+            _publishOnline();
           },
         ),
       );
@@ -3114,7 +3312,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
           catalog: () async => (await ItemCatalog.load(widget.system.id)).items,
         );
       case 'settings':
-        return GameSettingsPanel(isDm: _isDm, systemId: widget.system.id);
+        return GameSettingsPanel(isDm: _isDm, systemId: widget.system.id, players: _isDm ? _knownPlayers() : null);
       case 'maps':
         return MapsListPanel(controller: _table);
       case 'world':
@@ -3599,9 +3797,15 @@ class _CampaignScreenState extends State<CampaignScreen> {
       }
     }
 
-    return HubScaffold(
+    // Sair da mesa pede confirmação (voltar, gesto do Android, Esc).
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_confirmLeave());
+      },
+      child: HubScaffold(
       inGame: true,
-      title: '${widget.save.campaignName} · ${sys.shortName}${_isDm ? '' : ' · ${widget.playerName}'}',
+      title: '${widget.save.campaignName} · ${sys.shortName}${_isDm ? '' : ' · ${_nameOf(widget.playerName)}'}',
       maxWidth: 4000,
       actions: [
         if (_isDm)
@@ -3739,7 +3943,22 @@ class _CampaignScreenState extends State<CampaignScreen> {
             ),
           ),
       ]),
+    ));
+  }
+
+  /// Mestre saindo da mesa ou jogador saindo da partida: confirma antes.
+  Future<void> _confirmLeave() async {
+    final s = context.strings;
+    final hosting = _isDm && (_host?.players.value.isNotEmpty ?? false);
+    final ok = await confirmDialog(
+      context,
+      title: s.t(_isDm ? 'leave.dmTitle' : 'leave.playerTitle'),
+      message: s.t(_isDm ? (hosting ? 'leave.dmHosting' : 'leave.dm') : 'leave.player'),
+      confirm: s.t('leave.confirm'),
+      danger: true,
+      confirmKey: const ValueKey('leave-confirm'),
     );
+    if (ok && mounted) Navigator.pop(context);
   }
 
   Widget _buildSheets(BuildContext context, bool wide) {

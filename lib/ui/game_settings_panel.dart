@@ -15,7 +15,10 @@ import 'widgets/hub_widgets.dart';
 /// Configurações dentro do jogo (mestre e jogadores, salvas neste aparelho):
 /// som, visual dos dados 3D, mesa e interface. Novas opções entram aqui.
 class GameSettingsPanel extends StatelessWidget {
-  const GameSettingsPanel({super.key, this.isDm = false, this.systemId});
+  const GameSettingsPanel({super.key, this.isDm = false, this.systemId, this.players});
+
+  /// Mestre: jogadores que já entraram na campanha (remover os dados).
+  final Widget? players;
 
   /// Sistema aberto (para listar as traduções disponíveis).
   final String? systemId;
@@ -75,6 +78,7 @@ class GameSettingsPanel extends StatelessWidget {
           value: st.askFall,
           onChanged: (v) => st.askFall = v,
         ),
+        if (players != null) ...[SectionTitle(s.t('gs.players')), players!],
       ],
       SectionTitle(s.t('settings.audio')),
       _slider(s.t('settings.masterVolume'), st.masterVolume, (v) => st.masterVolume = v),

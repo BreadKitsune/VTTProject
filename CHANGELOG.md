@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.12.3.3
+
+### Principais adições
+- **Perfil e ID por aparelho no multiplayer:** na primeira abertura o app gera um ID secreto único e guarda num arquivo de usuário. Ao entrar numa partida vai só um resumo dele, e as fichas, anotações e rolagens ficam presas a esse ID, não ao nome: dá para trocar de nome e voltar à campanha com tudo. Na primeira entrada no multiplayer aparece o perfil (foto, nome de usuário e cor favorita), que substitui o campo de nome. A cor favorita pinta a régua, os alertas no mapa e o nome nas rolagens de dados. Saves antigos migram sozinhos (os dados do nome passam ao ID na primeira entrada). Jogador offline com ficha aparece com o nome cinza e um ícone de offline. Nas Configurações: perfil e lista de campanhas visitadas (nome e imagem). Na aba de configurações da mesa, o mestre vê quem já entrou e pode remover os dados de um jogador ou de todos (com confirmação).
+- **Iniciar Jogo com três caminhos:** "Criar nova mesa" (escolha do jogo, nome e agora uma imagem da campanha; sem imagem, o ícone do jogo, Pathfinder 2e ou Starfinder 2e), "Carregar mesa anterior" (imagem, nome, última abertura e quantos jogadores já entraram; carregar e apagar pedem confirmação; sem mesas salvas, só o botão de voltar) e "Jogo Rápido" (por enquanto avisa que ainda não há jogos de início rápido).
+- **Confirmações:** fechar o app pelo X da janela ou pelo Sair do menu, o mestre sair da mesa e o jogador sair da partida multiplayer pedem confirmação. Com a mesa aberta, o mestre salva a campanha antes de fechar.
+- **Armas dos catálogos completas:** 244 armas do PF2e (armas de fogo como bacamarte, pistola de pederneira, arcabuz e mosquete, e exóticas como katana e bengala-espada) e 23 do SF2e ganharam as regras de ataque que faltavam. Toda arma com dano vira ataque, nunca "consumir": a bengala-espada não é mais consumível, e bombas e granadas atacam pelo Golpe e gastam uma unidade. Armas mágicas que estavam como equipamento sem dano (ex.: Acessório do Infiltrador) viraram armas. As fichas antigas são corrigidas ao abrir a mesa.
+- **Desempenho e FPS:** novas opções em Configurações > Desempenho: limite de quadros das animações (sem limite com VSync, 60 ou 30) e contador de FPS no canto da tela. As animações e o relógio da mesa andam pelo relógio do sistema, nunca pelo FPS.
+
 ## 1.12.1.1
 
 ### Principais adições

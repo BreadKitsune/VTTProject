@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -5,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../core/identity.dart';
 import '../core/l10n.dart';
 import '../core/last_server.dart';
 import '../games/game_system.dart';
@@ -13,6 +15,7 @@ import '../core/app_version.dart';
 import '../net/net_session.dart';
 import '../saves/save_repository.dart';
 import 'campaign_screen.dart';
+import 'profile_dialog.dart';
 import 'theme.dart';
 import 'widgets/hub_widgets.dart';
 import '../net/client_cache.dart';
@@ -27,29 +30,31 @@ class JoinGameScreen extends StatefulWidget {
 
 class _JoinGameScreenState extends State<JoinGameScreen> {
   final _form = GlobalKey<FormState>();
-  final _name = TextEditingController();
   final _code = TextEditingController();
   final _password = TextEditingController();
   final _address = TextEditingController();
   bool _hasAddress = false;
 
-  /// Últimos 5 nomes usados (arquivo temporário).
-  List<String> _recentNames = const [];
-
   @override
   void initState() {
     super.initState();
-    ClientCache.recentNames().then((n) {
-      if (!mounted) return;
-      setState(() {
-        _recentNames = n;
-        if (_name.text.isEmpty && n.isNotEmpty) _name.text = n.first;
+    // Primeira vez no multiplayer: pede nome, foto e cor (o nome digitado
+    // antes vira o do perfil).
+    if (!UserProfile.instance.configured) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final u = UserProfile.instance;
+        if (u.name.isEmpty) {
+          final names = await ClientCache.recentNames();
+          if (names.isNotEmpty) u.name = names.first;
+        }
+        if (!mounted) return;
+        final ok = await showProfileDialog(context, firstTime: true);
+        if (!ok && mounted) Navigator.maybePop(context);
       });
-    });
+    }
     // Último servidor desta sessão do app (apagado ao fechar o app).
     final last = LastServer.load();
     if (last != null) {
-      _name.text = last['name'] ?? '';
       _code.text = last['code'] ?? '';
       _password.text = last['password'] ?? '';
       _address.text = last['address'] ?? '';
@@ -71,10 +76,14 @@ class _JoinGameScreenState extends State<JoinGameScreen> {
       (v ?? '').length >= 4 ? null : s.t('join.err.password');
 
   void _connect() {
+    final name = UserProfile.instance.name.trim();
+    if (validateName(name, context.strings) != null) {
+      showProfileDialog(context, firstTime: !UserProfile.instance.configured);
+      return;
+    }
     if (!_form.currentState!.validate()) return;
-    ClientCache.rememberName(_name.text.trim());
     LastServer.save(
-      name: _name.text.trim(),
+      name: name,
       code: _code.text.trim(),
       password: _password.text,
       address: _address.text.trim(),
@@ -82,7 +91,7 @@ class _JoinGameScreenState extends State<JoinGameScreen> {
     Navigator.pushReplacement(
       context,
       fadeRoute(AssetLoadingScreen(
-        name: _name.text.trim(),
+        name: name,
         code: _code.text.trim(),
         password: _password.text,
         address: _address.text.trim().isEmpty ? null : _address.text.trim(),
@@ -107,25 +116,7 @@ class _JoinGameScreenState extends State<JoinGameScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TextFormField(
-                    controller: _name,
-                    maxLength: 24,
-                    decoration: InputDecoration(
-                      labelText: s.t('join.name'),
-                      prefixIcon: const Icon(Icons.person),
-                      suffixIcon: _recentNames.isEmpty
-                          ? null
-                          : PopupMenuButton<String>(
-                              tooltip: s.t('join.recentNames'),
-                              icon: const Icon(Icons.arrow_drop_down),
-                              onSelected: (n) => setState(() => _name.text = n),
-                              itemBuilder: (_) => [
-                                for (final n in _recentNames) PopupMenuItem(value: n, child: Text(n)),
-                              ],
-                            ),
-                    ),
-                    validator: (v) => validateName(v, s),
-                  ),
+                  const ProfileCard(showVisited: false),
                   const SizedBox(height: 8),
                   TextFormField(
                     controller: _code,
@@ -308,6 +299,13 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
         updatedAt: DateTime.now(),
         campaign: Map<String, dynamic>.from(welcome['campaign'] as Map),
       );
+      // Campanhas visitadas (perfil): nome e imagem.
+      unawaited(UserProfile.instance.visit(
+        id: '${welcome['campaignId'] ?? widget.code}',
+        name: save.campaignName,
+        system: system.id,
+        thumb: welcome['thumb'] is String ? welcome['thumb'] as String : null,
+      ));
       // Pequena pausa para os assets recém-gravados estarem prontos (evita "piscar").
       await Future<void>.delayed(const Duration(milliseconds: 250));
       if (!mounted) return;
@@ -318,7 +316,7 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
           system: system,
           saves: SaveRepository(folder: Directory(p.join(tmp.path, 'HubAugusto', 'remote_saves'))),
           isDm: false,
-          playerName: widget.name,
+          playerName: client.id,
           client: client,
         )),
       );

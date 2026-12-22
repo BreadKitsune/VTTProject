@@ -1,3 +1,4 @@
+import '../../core/identity.dart';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -103,7 +104,7 @@ class _ChestDialogState extends State<ChestDialog> {
       moves = [(StashPlace.character(to.id), 1)];
     } else {
       final targets = [
-        for (final c in to == null ? pool : [to]) (StashPlace.character(c.id), c.owner == 'DM' ? c.name : '${c.name} (${c.owner})'),
+        for (final c in to == null ? pool : [to]) (StashPlace.character(c.id), c.owner == 'DM' ? c.name : '${c.name} (${PlayerNames.of(c.owner)})'),
       ];
       moves = await showTransferDialog(context,
           title: s.t('chest.take'), sourceLabel: chest.label(_pt(s)), item: item, available: qtyOf(item), targets: targets, single: true, even: true);

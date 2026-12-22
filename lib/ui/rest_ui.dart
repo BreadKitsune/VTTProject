@@ -1,3 +1,4 @@
+import '../core/identity.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/l10n.dart';
@@ -136,7 +137,7 @@ Future<void> showRestDialog(
       dense: true,
       contentPadding: EdgeInsets.zero,
       leading: Icon(Icons.backpack_outlined, color: n > 0 ? HubColors.gold : HubColors.ember),
-      title: Text(isDm ? '${c.name} (${c.owner})' : c.name),
+      title: Text(isDm ? '${c.name} (${PlayerNames.of(c.owner)})' : c.name),
       subtitle: Text(n > 0 ? s.t('rest.supplies', {'n': '$n'}) : s.t('rest.noSupplies'),
           style: TextStyle(color: n > 0 ? HubColors.textMuted : HubColors.ember)),
     );

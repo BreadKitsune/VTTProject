@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/frame_stats.dart';
+
 import '../../core/l10n.dart';
 import '../../rules/rules_engine.dart' show TableMode;
 import '../theme.dart';
@@ -14,18 +16,34 @@ class ClockTick extends ChangeNotifier {
   static final instance = ClockTick._();
   Timer? _timer;
   int _listeners = 0;
+  int _mode = -1; // limite de FPS em uso (0 = quadros do monitor)
 
   @override
   void addListener(VoidCallback listener) {
     super.addListener(listener);
-    if (_listeners++ == 0) {
-      _timer = Timer.periodic(const Duration(milliseconds: 33), (_) {
-        // Janela minimizada/escondida: nada na tela, nada a animar.
-        final s = WidgetsBinding.instance.lifecycleState;
-        if (s == AppLifecycleState.hidden || s == AppLifecycleState.paused) return;
-        notifyListeners();
-      });
-    }
+    if (_listeners++ == 0) _start();
+  }
+
+  void _start() {
+    _stop();
+    _mode = FrameCap.fps;
+    // Batida pelo relógio no limite escolhido; sem limite, na taxa do
+    // monitor (os quadros saem sempre no VSync).
+    _timer = Timer.periodic(FrameCap.beat, (_) => _beat());
+  }
+
+  void _stop() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  void _beat() {
+    // Limite trocado nas configurações: troca o compasso.
+    if (FrameCap.fps != _mode) return _start();
+    // Janela minimizada/escondida: nada na tela, nada a animar.
+    final s = WidgetsBinding.instance.lifecycleState;
+    if (s == AppLifecycleState.hidden || s == AppLifecycleState.paused) return;
+    notifyListeners();
   }
 
   @override
@@ -33,8 +51,7 @@ class ClockTick extends ChangeNotifier {
     super.removeListener(listener);
     if (--_listeners <= 0) {
       _listeners = 0;
-      _timer?.cancel();
-      _timer = null;
+      _stop();
     }
   }
 }

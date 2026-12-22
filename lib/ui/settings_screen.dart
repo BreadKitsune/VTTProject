@@ -5,6 +5,7 @@ import '../core/temp_cleaner.dart';
 import '../core/platform.dart';
 import '../core/settings.dart';
 import 'credits_screen.dart';
+import 'profile_dialog.dart';
 import 'theme.dart';
 import 'update_dialog.dart';
 import 'widgets/hub_widgets.dart';
@@ -21,6 +22,8 @@ class SettingsScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
         children: [
+          SectionTitle(context.tr('profile.section')),
+          const ProfileCard(),
           SectionTitle(context.tr('settings.uiScale')),
           Builder(builder: (context) {
             final st = AppSettingsScope.of(context);
@@ -91,6 +94,38 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ],
+          SectionTitle(context.tr('settings.performance')),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(context.tr('settings.fpsCap')),
+                  const SizedBox(height: 8),
+                  SegmentedButton<int>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(value: 0, label: Text(context.tr('settings.fpsVsync'))),
+                      const ButtonSegment(value: 60, label: Text('60')),
+                      const ButtonSegment(value: 30, label: Text('30')),
+                    ],
+                    selected: {s.fpsCap},
+                    onSelectionChanged: (v) => s.fpsCap = v.first,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(context.tr('settings.fpsHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+                  SwitchListTile(
+                    key: const ValueKey('settings-show-fps'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(context.tr('settings.showFps')),
+                    value: s.showFps,
+                    onChanged: (v) => s.showFps = v,
+                  ),
+                ],
+              ),
+            ),
+          ),
           SectionTitle(context.tr('settings.audio')),
           Card(
             child: Padding(

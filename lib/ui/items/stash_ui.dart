@@ -1,3 +1,4 @@
+import '../../core/identity.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -250,7 +251,7 @@ Future<void> runItemTransfer(
   final mode = shared.mode().name;
   final others = [
     for (final c in shared.characters())
-      if (c.id != from.id) (StashPlace.character(c.id), c.owner == 'DM' ? c.name : '${c.name} (${c.owner})'),
+      if (c.id != from.id) (StashPlace.character(c.id), c.owner == 'DM' ? c.name : '${c.name} (${PlayerNames.of(c.owner)})'),
   ];
   final (title, targets, even, single, kind) = switch (action) {
     'split' => (s.t('stash.split'), [(source, from.name)], false, true, StashOpKind.split),
@@ -318,7 +319,7 @@ class _StashPanelState extends State<StashPanel> {
 
   List<(StashPlace, String)> _ownTargets() => [
         for (final c in sh.characters())
-          if (sh.controlsChar(c)) (StashPlace.character(c.id), c.owner == 'DM' ? c.name : '${c.name} (${c.owner})'),
+          if (sh.controlsChar(c)) (StashPlace.character(c.id), c.owner == 'DM' ? c.name : '${c.name} (${PlayerNames.of(c.owner)})'),
       ];
 
   Future<void> _withdraw(Map<String, dynamic> item, {bool party = false}) async {
@@ -328,7 +329,7 @@ class _StashPanelState extends State<StashPanel> {
     final revs = currentRevs(sh.context(), const StashPlace.stash());
     final mode = sh.mode().name;
     final targets = party
-        ? [for (final c in sh.characters()) (StashPlace.character(c.id), c.owner == 'DM' ? c.name : '${c.name} (${c.owner})')]
+        ? [for (final c in sh.characters()) (StashPlace.character(c.id), c.owner == 'DM' ? c.name : '${c.name} (${PlayerNames.of(c.owner)})')]
         : _ownTargets();
     if (targets.isEmpty) return showStashResult(context, 'stash.err.target', '');
     final moves = await showTransferDialog(context,

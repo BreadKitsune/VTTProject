@@ -196,7 +196,8 @@ class HubScaffold extends StatelessWidget {
                       ? IconButton(
                           tooltip: context.tr('common.back'),
                           icon: const Icon(Icons.arrow_back),
-                          onPressed: () => Navigator.pop(context),
+                          // maybePop: telas com confirmação (a mesa) podem segurar.
+                          onPressed: () => Navigator.maybePop(context),
                         )
                       : null,
                   actions: actions,

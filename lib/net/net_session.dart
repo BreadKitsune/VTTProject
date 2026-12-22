@@ -13,6 +13,7 @@ import '../games/game_repository.dart';
 import 'client_cache.dart';
 import 'dht.dart';
 import 'link.dart';
+import 'relay.dart';
 import 'udp_link.dart';
 import 'upnp.dart';
 
@@ -53,6 +54,33 @@ class _Player {
 
 /// Impressão digital (FNV-1a) de um texto: compara as regras do mestre com as
 /// que o jogador já tem no app, sem mandar o arquivo inteiro.
+/// SHA-256 de um arquivo lido em pedaços (PDFs grandes não vão inteiros
+/// para a memória).
+String fileSha256(File f) {
+  final out = _DigestSink();
+  final input = sha256.startChunkedConversion(out);
+  final raf = f.openSync();
+  try {
+    while (true) {
+      final chunk = raf.readSync(1024 * 1024);
+      if (chunk.isEmpty) break;
+      input.add(chunk);
+    }
+  } finally {
+    raf.closeSync();
+  }
+  input.close();
+  return out.value.toString();
+}
+
+class _DigestSink implements Sink<Digest> {
+  late Digest value;
+  @override
+  void add(Digest data) => value = data;
+  @override
+  void close() {}
+}
+
 String fingerprint(String text) {
   var h = 0x811c9dc5;
   for (final b in utf8.encode(text)) {
@@ -87,7 +115,18 @@ class HostSession {
     required this.onAction,
     this.openRouter = true,
     this.p2p = true,
+    this.relayEndpoints,
   });
+
+  /// Servidores do caminho reserva (null: os públicos, se [p2p]).
+  final List<RelayEndpoint>? relayEndpoints;
+
+  /// Caminho reserva por servidor público: off, starting, ready ou failed.
+  final ValueNotifier<String> relayStatus = ValueNotifier('off');
+  RelayHost? _relay;
+
+  /// Túnel direto por IPv6 (passa pelo CGNAT do IPv4).
+  UdpMux? _mux6;
 
   /// Aceita jogadores pela internet sem abrir porta: anúncio na DHT pública
   /// pelo código da partida + túnel UDP direto. Desligado nos testes.
@@ -110,6 +149,13 @@ class HostSession {
 
   /// Dados enviados a quem entra: `{system, campaign}`.
   final Map<String, dynamic> Function() welcome;
+
+  /// O que cada jogador pode receber da campanha (tira o que é só do
+  /// mestre). Sem filtro, todos recebem a campanha inteira.
+  Map<String, dynamic> Function(Map<String, dynamic> campaign, String player)? viewFor;
+
+  Map<String, dynamic> _viewOf(Map<String, dynamic> campaign, String player) =>
+      viewFor == null ? campaign : viewFor!(campaign, player);
 
   /// Ação de um jogador (já autenticado).
   final void Function(String player, Map<String, dynamic> message) onAction;
@@ -163,6 +209,35 @@ class HostSession {
       routerStatus.value = 'failed';
     }
     unawaited(_startP2P());
+    if (p2p || relayEndpoints != null) unawaited(_startRelay());
+  }
+
+  /// Caminho reserva (servidores MQTT públicos) + túnel IPv6 direto: o
+  /// jogador entra mesmo com CGNAT, firewall ou roteador fechado.
+  Future<void> _startRelay() async {
+    relayStatus.value = 'starting';
+    try {
+      _mux6 = await UdpMux.bind(port: port, v6: true)
+        ..hostKey = UdpMux.roomKey(code, password)
+        ..onAccept = _handleLink;
+    } catch (_) {}
+    if (_server == null) return;
+    final relay = RelayHost(code: code, password: password, endpoints: relayEndpoints, onAccept: _handleLink)
+      ..candidates = (() async => {'v6': await globalIPv6(), 'ws': port, if (_mux6 != null) 'u6': _mux6!.port})
+      ..onPlayerCandidates = (pc) {
+        // Abre o caminho do IPv6 até o jogador (ele faz o mesmo).
+        final p = (pc['u6'] as num?)?.toInt();
+        if (p == null || _mux6 == null) return;
+        for (final a in ((pc['v6'] as List?) ?? const []).take(4)) {
+          final addr = InternetAddress.tryParse('$a');
+          if (addr == null) continue;
+          for (var i = 0; i < 16; i++) {
+            Future<void>.delayed(Duration(milliseconds: 300 * i), () => _mux6?.punch(addr, p));
+          }
+        }
+      };
+    relay.status.addListener(() => relayStatus.value = relay.status.value);
+    _relay = relay..start();
   }
 
   /// Túnel direto: escuta UDP, anuncia na DHT e abre o caminho no roteador
@@ -327,7 +402,6 @@ class HostSession {
         if (msg['code'] != code) error = 'code';
         if (msg['password'] != password) error = 'password';
         if (name.isEmpty || name.toUpperCase() == 'DM') error = 'name';
-        if (_clients.any((c) => c.name.toLowerCase() == name.toLowerCase())) error = 'nameTaken';
         if (error == null && locked) error = 'locked';
         // Versões diferentes não entram: regras e formato da mesa podem mudar.
         if (error == null && '${msg['version'] ?? ''}' != appVersion) error = 'version';
@@ -335,6 +409,13 @@ class HostSession {
           socket.add(jsonEncode({'type': 'reject', 'reason': error, 'hostVersion': appVersion}));
           socket.close();
           return;
+        }
+        // Mesmo nome (com o código e a senha certos): é o jogador voltando
+        // depois de uma queda que o mestre ainda não percebeu. A conexão
+        // antiga sai e a nova entra (antes dava "nome em uso").
+        for (final old in _clients.where((c) => c.name.toLowerCase() == name.toLowerCase()).toList()) {
+          _clients.remove(old);
+          unawaited(old.socket.close());
         }
         me = _Player(name, socket);
         _clients.add(me!);
@@ -347,7 +428,7 @@ class HostSession {
           w['systemRef'] = system['id'];
           w['systemHash'] = fingerprint(jsonEncode(system));
         }
-        final camp = Map<String, dynamic>.from((w['campaign'] as Map?) ?? const {});
+        final camp = _viewOf(Map<String, dynamic>.from((w['campaign'] as Map?) ?? const {}), name);
         // Cache do jogador: as partes da campanha que ele já tem iguais
         // (itens, mapas, fichas...) não vão de novo, só a lista delas.
         final known = ((msg['cache'] as Map?)?['${w['campaignId'] ?? ''}'] as Map?) ?? const {};
@@ -385,7 +466,7 @@ class HostSession {
       }
       if (msg['type'] == 'needParts') {
         // Cache do jogador incompleto: manda as partes que faltaram.
-        final camp = (welcome()['campaign'] as Map?) ?? const {};
+        final camp = _viewOf(Map<String, dynamic>.from((welcome()['campaign'] as Map?) ?? const {}), me!.name);
         final keys = ((msg['keys'] as List?) ?? const []).map((k) => '$k').where(camp.containsKey);
         socket.add(jsonEncode({'type': 'patch', 'set': {for (final k in keys) k: camp[k]}, 'remove': const []}));
         return;
@@ -420,17 +501,23 @@ class HostSession {
     return {for (final p in paths) if (p != null && p.isNotEmpty) p}.toList();
   }
 
-  /// SHA-256 de um arquivo (imagens e músicas até 25 MB), com cache.
+  /// Maior arquivo enviado aos jogadores (livros em PDF cabem).
+  static const maxAssetBytes = 400 * 1024 * 1024;
+
+  /// Acima disto o arquivo vai em partes (sem carregar tudo na memória).
+  static const assetChunk = 1024 * 1024;
+
+  /// SHA-256 de um arquivo (imagens, músicas, PDFs até 400 MB), com cache.
   String? _hashOf(String path) {
     try {
       final f = File(path);
       if (!f.existsSync()) return null;
       final st = f.statSync();
-      if (st.size > 25 * 1024 * 1024) return null;
+      if (st.size > maxAssetBytes) return null;
       final modified = st.modified.millisecondsSinceEpoch;
       final c = _hashes[path];
       if (c != null && c.size == st.size && c.modified == modified) return c.hash;
-      final hash = sha256.convert(f.readAsBytesSync()).toString();
+      final hash = fileSha256(f);
       _hashes[path] = (size: st.size, modified: modified, hash: hash);
       _byHash[hash] = path;
       return hash;
@@ -459,13 +546,34 @@ class HostSession {
       if (socket.isClosed) return;
       final path = _byHash[hash];
       if (path == null) continue;
-      // Túnel UDP: não empilha arquivos demais de uma vez.
-      while (socket is UdpLink && socket.backlog > 4 * 1024 * 1024 && !socket.isClosed) {
+      // Túnel UDP/servidor reserva: não empilha arquivos demais de uma vez.
+      while (socket.backlog > 4 * 1024 * 1024 && !socket.isClosed) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
       try {
-        final data = base64Encode(await File(path).readAsBytes());
-        socket.add(jsonEncode({'type': 'asset', 'path': path, 'hash': hash, 'data': data}));
+        final f = File(path);
+        final size = await f.length();
+        if (size <= 4 * assetChunk) {
+          final data = base64Encode(await f.readAsBytes());
+          socket.add(jsonEncode({'type': 'asset', 'path': path, 'hash': hash, 'data': data}));
+        } else {
+          // Arquivo grande (PDF): partes de 1 MB, em ordem, cedendo a vez.
+          final n = (size + assetChunk - 1) ~/ assetChunk;
+          final raf = await f.open();
+          try {
+            for (var i = 0; i < n; i++) {
+              if (socket.isClosed) return;
+              while (socket.backlog > 4 * 1024 * 1024 && !socket.isClosed) {
+                await Future<void>.delayed(const Duration(milliseconds: 100));
+              }
+              final bytes = await raf.read(assetChunk);
+              socket.add(jsonEncode({'type': 'assetPart', 'path': path, 'hash': hash, 'i': i, 'n': n, 'data': base64Encode(bytes)}));
+              await Future<void>.delayed(Duration.zero);
+            }
+          } finally {
+            await raf.close();
+          }
+        }
       } catch (_) {
         if (socket.isClosed) return;
       }
@@ -479,7 +587,12 @@ class HostSession {
     final encoded = {for (final e in campaign.entries) e.key: jsonEncode(e.value)};
     for (final c in List.of(_clients)) {
       try {
-        final diff = campaignPatch(campaign, encoded, c.sent);
+        // Visão do jogador: só as partes trocadas pelo filtro são codificadas de novo.
+        final view = _viewOf(campaign, c.name);
+        final enc = identical(view, campaign)
+            ? encoded
+            : {for (final e in view.entries) e.key: identical(e.value, campaign[e.key]) ? encoded[e.key]! : jsonEncode(e.value)};
+        final diff = campaignPatch(view, enc, c.sent);
         if (diff.set.isNotEmpty || diff.remove.isNotEmpty) {
           c.socket.add(jsonEncode({'type': 'patch', 'set': diff.set, 'remove': diff.remove}));
         }
@@ -520,6 +633,10 @@ class HostSession {
     _pingTimer?.cancel();
     _udp?.close();
     _dhtTimer?.cancel();
+    await _relay?.close();
+    _relay = null;
+    await _mux6?.close();
+    _mux6 = null;
     if (_mapped) {
       _mapped = false;
       unawaited(_upnp?.deletePortMapping(port));
@@ -546,6 +663,9 @@ class ClientSession {
   final Link _socket;
   UdpMux? _mux;
   final String name;
+
+  /// Como chegou ao mestre: lan, direct, ipv6 ou relay (servidor reserva).
+  String route = 'lan';
 
   /// Dados para tentar reconectar.
   late final String address;
@@ -642,21 +762,148 @@ class ClientSession {
     return _join(socket, host: host, name: name, code: code, password: password);
   }
 
-  /// Entra pela internet sem endereço: acha o mestre na DHT pelo código e
-  /// abre o túnel UDP direto (os dois roteadores abrem o caminho juntos).
-  static Future<ClientSession> connectP2P({
+  /// Entra pela internet só com o código e a senha. Tenta ao mesmo tempo:
+  /// - túnel UDP direto achado pela DHT pública (ping baixo);
+  /// - IPv6 direto (UDP ou WebSocket), que passa pelo CGNAT;
+  /// - caminho reserva por servidores públicos ([RelayClient]), que passa
+  ///   por qualquer NAT ou firewall, com ping maior.
+  /// Fica com o direto se ele abrir em até [directGrace]; senão, o reserva.
+  static Future<ClientSession> connectInternet({
     required String name,
     required String code,
     required String password,
     void Function(String step)? onStep,
+    List<RelayEndpoint>? relayEndpoints,
+    bool dht = true,
+    bool ipv6 = true,
+    Duration directGrace = const Duration(seconds: 12),
   }) async {
+    final key = UdpMux.roomKey(code, password);
+    final started = DateTime.now();
+    final cancel = Completer<void>();
+    UdpMux? mux6;
+    try {
+      if (ipv6) mux6 = await UdpMux.bind(v6: true);
+    } catch (_) {}
+    final v6 = mux6 == null ? const <String>[] : await HostSession.globalIPv6();
+    onStep?.call('search');
+    var rejected = false;
+    String? directError;
+    (UdpLink, UdpMux)? d;
+    (RelayLink, Map<String, dynamic>)? r;
+    var dDone = false, rDone = false, reached = false;
+    final dF = (dht ? _dhtTunnel(code, key, cancel.future, onStep: onStep) : Future<(UdpLink, UdpMux)?>.value(null))
+        .then<void>((v) => d = v, onError: (Object e) {
+      if (e is JoinRejected) rejected = true;
+      if (e is ConnectFailed) directError = e.kind;
+    }).whenComplete(() => dDone = true);
+    final rF = RelayClient.open(
+      code: code,
+      password: password,
+      endpoints: relayEndpoints,
+      candidates: {'v6': v6, if (mux6 != null) 'u6': mux6.port},
+      cancel: cancel.future,
+      reachedBroker: () => reached = true,
+    ).then<void>((v) => r = v, onError: (_) {}).whenComplete(() => rDone = true);
+
+    Link? link;
+    UdpMux? keepMux;
+    String route = 'relay';
+    await Future.any([dF, rF]);
+    if (d == null && !rDone) await rF;
+    if (d == null && r != null) {
+      // Caminho reserva aberto: antes de usar, tenta o IPv6 direto que o mestre contou.
+      onStep?.call('punch');
+      final viaV6 = ipv6 ? await _tryIPv6(r!.$2, key, mux6) : null;
+      if (viaV6 != null) {
+        link = viaV6;
+        route = 'ipv6';
+        if (viaV6 is UdpLink) keepMux = mux6;
+      } else if (!dDone) {
+        final left = directGrace - DateTime.now().difference(started);
+        if (left > Duration.zero) await dF.timeout(left, onTimeout: () {});
+      }
+    } else if (d == null && !dDone) {
+      await dF;
+    }
+    if (link == null && d != null) {
+      link = d!.$1;
+      keepMux = d!.$2;
+      route = 'direct';
+    }
+    if (link == null && r != null) link = r!.$1;
+    // Fecha o que sobrou.
+    if (!cancel.isCompleted) cancel.complete();
+    if (r != null && r!.$1 != link) unawaited(r!.$1.close());
+    unawaited(dF.then((_) {
+      final got = d;
+      if (got != null && got.$2 != keepMux) unawaited(got.$2.close());
+    }));
+    if (mux6 != null && mux6 != keepMux) unawaited(mux6.close());
+    if (link == null) {
+      if (rejected) throw JoinRejected('password');
+      throw ConnectFailed(reached || directError == 'p2pBlocked' ? 'p2pNotFound' : 'relayOffline', code);
+    }
+    try {
+      final session = await _join(link, host: link.remote, name: name, code: code, password: password);
+      session._mux = keepMux;
+      session.route = route;
+      return session;
+    } catch (_) {
+      await link.close();
+      await keepMux?.close();
+      rethrow;
+    }
+  }
+
+  /// IPv6 direto até o mestre (UDP com os dois lados abrindo o caminho, ou
+  /// WebSocket na porta da partida), em até 6 s.
+  static Future<Link?> _tryIPv6(Map<String, dynamic> host, Uint8List key, UdpMux? mux6) async {
+    final addrs = [for (final a in ((host['v6'] as List?) ?? const []).take(4)) InternetAddress.tryParse('$a')].whereType<InternetAddress>();
+    if (addrs.isEmpty) return null;
+    final u6 = (host['u6'] as num?)?.toInt();
+    final ws = (host['ws'] as num?)?.toInt();
+    final winner = Completer<Link?>();
+    final tries = <Future<void>>[];
+    for (final a in addrs) {
+      if (mux6 != null && u6 != null) {
+        tries.add(mux6.connect(a, u6, key, timeout: const Duration(seconds: 6)).then((l) {
+          if (!winner.isCompleted) {
+            winner.complete(l);
+          } else {
+            unawaited(l.close());
+          }
+        }, onError: (_) {}));
+      }
+      if (ws != null) {
+        tries.add(WebSocket.connect('ws://[${a.address}]:$ws').timeout(const Duration(seconds: 5)).then((s) {
+          s.pingInterval = const Duration(seconds: 5);
+          if (!winner.isCompleted) {
+            winner.complete(WebSocketLink(s, '[${a.address}]:$ws'));
+          } else {
+            unawaited(s.close());
+          }
+        }, onError: (_) {}));
+      }
+    }
+    unawaited(Future.wait(tries).then((_) {
+      if (!winner.isCompleted) winner.complete(null);
+    }));
+    return winner.future;
+  }
+
+  /// Túnel UDP direto achado pela DHT pública (os dois roteadores abrem o
+  /// caminho juntos). Para quando [cancel] terminar.
+  static Future<(UdpLink, UdpMux)?> _dhtTunnel(String code, Uint8List key, Future<void> cancel,
+      {void Function(String step)? onStep}) async {
     final mux = await UdpMux.bind();
+    var cancelled = false;
+    unawaited(cancel.then((_) => cancelled = true));
     try {
       final dht = DhtNode(mux);
       final room = DhtNode.roomHash(code);
-      final key = UdpMux.roomKey(code, password);
-      onStep?.call('search');
       var peers = await dht.lookup(room);
+      if (cancelled) throw ConnectFailed('cancelled', code);
       // Anuncia-se também: assim o mestre descobre este endereço e abre o caminho.
       await dht.announce(room);
       onStep?.call('punch');
@@ -676,9 +923,9 @@ class ClientSession {
 
       tryPeers(peers);
       final deadline = DateTime.now().add(const Duration(seconds: 40));
-      while (!winner.isCompleted && DateTime.now().isBefore(deadline)) {
-        await Future.any([winner.future, Future<void>.delayed(const Duration(seconds: 4))]);
-        if (winner.isCompleted) break;
+      while (!winner.isCompleted && !cancelled && DateTime.now().isBefore(deadline)) {
+        await Future.any([winner.future, cancel, Future<void>.delayed(const Duration(seconds: 4))]);
+        if (winner.isCompleted || cancelled) break;
         if (rejected) throw JoinRejected('password');
         peers = await dht.refresh(room);
         tryPeers(peers);
@@ -686,11 +933,8 @@ class ClientSession {
       if (!winner.isCompleted) {
         throw ConnectFailed(tried.isEmpty ? 'p2pNotFound' : 'p2pBlocked', code);
       }
-      final link = await winner.future;
       mux.onOther = null; // a DHT não é mais necessária
-      final session = await _join(link, host: link.remote, name: name, code: code, password: password);
-      session._mux = mux;
-      return session;
+      return (await winner.future, mux);
     } catch (_) {
       await mux.close();
       rethrow;
@@ -743,7 +987,12 @@ class ClientSession {
     ClientSession? session;
     Completer<Map<String, dynamic>>? pendingSystem;
     sub = socket.stream.listen((raw) {
-      final msg = jsonDecode(raw as String) as Map<String, dynamic>;
+      final Map<String, dynamic> msg;
+      try {
+        msg = jsonDecode(raw as String) as Map<String, dynamic>;
+      } catch (_) {
+        return; // mensagem quebrada: ignora em vez de derrubar a conexão
+      }
       if (!first.isCompleted) {
         first.complete(msg);
       } else if (msg['type'] == 'system' && pendingSystem != null && !pendingSystem.isCompleted) {
@@ -949,6 +1198,12 @@ class ClientSession {
       endReason = '${msg['type']}';
       return;
     }
+    if (msg['type'] == 'assetPart') {
+      if (!_saveAssetPart(msg)) return;
+      _assetTimer?.cancel();
+      _assetTimer = Timer(const Duration(milliseconds: 300), _reemit);
+      return;
+    }
     if (msg['type'] == 'asset') {
       _saveAsset('${msg['path']}', msg['hash'] as String?, '${msg['data']}');
       // Vários arquivos seguidos: reaplica o estado uma vez só, no fim.
@@ -982,6 +1237,36 @@ class ClientSession {
     final campaign = jsonDecode(raw) as Map<String, dynamic>;
     _rewrite(campaign);
     _emit(campaign);
+  }
+
+  /// Parte de um arquivo grande: vai para `<hash>.part`; na última, confere o
+  /// SHA-256 e vira o arquivo do cache. Devolve true quando terminou.
+  bool _saveAssetPart(Map<String, dynamic> msg) {
+    final remote = '${msg['path']}', hash = '${msg['hash']}';
+    final i = (msg['i'] as num?)?.toInt() ?? 0, n = (msg['n'] as num?)?.toInt() ?? 1;
+    final part = File(p.join(_assetDir.path, '$hash.part'));
+    try {
+      if (i == 0) {
+        part.writeAsBytesSync(base64Decode('${msg['data']}'));
+      } else {
+        if (!part.existsSync()) return false; // perdeu o começo: espera a próxima oferta
+        part.writeAsBytesSync(base64Decode('${msg['data']}'), mode: FileMode.append);
+      }
+      if (i < n - 1) return false;
+      if (fileSha256(part) != hash) {
+        part.deleteSync();
+        return false; // chegou corrompido
+      }
+      final local = _cacheFile(hash, remote);
+      part.renameSync(local);
+      _mapAsset(remote, local);
+      for (final other in _waiting.remove(hash) ?? const <String>{}) {
+        _mapAsset(other, local);
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Grava no cache um arquivo recebido (nome = SHA-256 do conteúdo).

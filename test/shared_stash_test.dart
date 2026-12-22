@@ -511,7 +511,7 @@ void main() {
           for (final i in ((jsonDecode(File('games/$s/_items.json').readAsStringSync()) as Map)['items'] as List).cast<Map<String, dynamic>>())
             '${i['id']}': i,
         };
-    final pt = (String s) => ((jsonDecode(File('games/$s/translations/pt.json').readAsStringSync()) as Map)['items'] as Map);
+    Map pt(String s) => ((jsonDecode(File('games/$s/translations/pt.json').readAsStringSync()) as Map)['items'] as Map);
 
     test('Pistola laser 30; equipamento de aventura e peças de nave fora do SF2e', () {
       final sf = byId('sf2e');

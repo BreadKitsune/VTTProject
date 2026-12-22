@@ -500,8 +500,10 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
                   ),
                   const SizedBox(width: 8),
                   Expanded(child: Text(t.name(pt), overflow: TextOverflow.ellipsis)),
+                  // Etiquetas encolhem em tela estreita (sem estourar a linha).
                   for (final tag in t.tags)
-                    Container(
+                    Flexible(
+                      child: Container(
                       margin: const EdgeInsets.only(left: 4),
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
@@ -509,8 +511,9 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(MapEditorPanel.tagLabel(s, tag),
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: 10, color: MapEditorPanel.tagColors[tag] ?? const Color(0xFFFFD27A))),
-                    ),
+                    )),
                   if (t.custom)
                     IconButton(
                       visualDensity: VisualDensity.compact,

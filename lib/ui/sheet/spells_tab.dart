@@ -9,6 +9,7 @@ import '../../rules/rules_engine.dart';
 import '../theme.dart';
 import '../widgets/hub_widgets.dart';
 import '../widgets/rule_term.dart';
+import '../widgets/safe_build.dart';
 import 'character_sheet.dart';
 
 /// Aba "Magias": CD e ataque de magia, espaços por nível/círculo (clique para
@@ -95,21 +96,26 @@ class SpellsTab extends StatelessWidget {
             c.slotsUsed['focus'] = used;
             sheet.onChanged();
           }),
-        Wrap(spacing: 8, children: [
-          OutlinedButton.icon(
-            onPressed: () {
-              e.rest(c, long: true);
-              sheet.onChanged();
-            },
-            icon: const Icon(Icons.bedtime_outlined),
-            label: Text(s.t('spell.longRest')),
-          ),
-        ]),
+        // Recuperar sem descanso: só o mestre (jogador descansa pelo Zzz).
+        if (sheet.isDm)
+          Wrap(spacing: 8, children: [
+            OutlinedButton.icon(
+              onPressed: () {
+                e.rest(c, long: true);
+                sheet.onChanged();
+              },
+              icon: const Icon(Icons.bedtime_outlined),
+              label: Text(s.t('spell.longRest')),
+            ),
+          ])
+        else
+          Text(s.t('spell.recoverByRest'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
       ],
       Row(children: [
         Expanded(child: SectionTitle(s.t('spell.known'))),
         TextButton.icon(
-          onPressed: () => _addSpell(context),
+          // Magias novas vêm da subida de nível (ou o mestre adiciona).
+          onPressed: sheet.buildLocked ? null : () => _addSpell(context),
           icon: const Icon(Icons.add),
           label: Text(s.t('spell.add')),
         ),
@@ -120,7 +126,7 @@ class SpellsTab extends StatelessWidget {
           padding: const EdgeInsets.only(top: 8, bottom: 2),
           child: Text(levelName(l), style: const TextStyle(color: HubColors.gold, fontWeight: FontWeight.w700)),
         ),
-        for (final (k, sp) in byLevel[l]!) _spellRow(context, k, sp, prepares),
+        for (final (k, sp) in byLevel[l]!) safeBuild('spell ${k['id']}', () => _spellRow(context, k, sp, prepares)),
       ],
     ]);
   }
@@ -157,8 +163,9 @@ class SpellsTab extends StatelessWidget {
         SizedBox(width: 150, child: Text(label)),
         for (var i = 0; i < total; i++)
           GestureDetector(
-            // Clicar num espaço disponível gasta; num gasto, recupera.
-            onTap: () => onSet(i < total - used ? used + 1 : used - 1),
+            // Clicar num espaço disponível gasta; num gasto, recupera (só o
+            // mestre: jogadores recuperam descansando).
+            onTap: i < total - used ? () => onSet(used + 1) : (sheet.isDm ? () => onSet(used - 1) : null),
             child: Container(
               width: 20,
               height: 20,
@@ -182,9 +189,9 @@ class SpellsTab extends StatelessWidget {
     final c = sheet.character;
     final level = ((sp['level'] as num?) ?? 0).toInt();
     final details = [
-      if ((sp['school'] as String?)?.isNotEmpty ?? false) sp['school'],
-      if ((sp['range'] as String?)?.isNotEmpty ?? false) sp['range'],
-      if ((sp['duration'] as String?)?.isNotEmpty ?? false) sp['duration'],
+      for (final f in const ['school', 'range'])
+        if (fieldText(sp[f]).isNotEmpty) fieldText(sp[f]),
+      if (spellDurationText(s, sp['duration']).isNotEmpty) spellDurationText(s, sp['duration']),
       if (sp['concentration'] == true) s.t('spell.concentration'),
       if (sp['ritual'] == true) s.t('spell.ritual'),
       if (SpellInfo(sp).saveId != null) '${s.t('spell.save')}: ${SpellInfo(sp).saveId}',
@@ -270,14 +277,15 @@ class SpellsTab extends StatelessWidget {
               });
             },
           ),
-          IconButton(
-            tooltip: s.t('saves.delete'),
-            icon: const Icon(Icons.close, size: 16),
-            onPressed: () {
-              c.spells.remove(k);
-              sheet.onChanged();
-            },
-          ),
+          if (!sheet.buildLocked)
+            IconButton(
+              tooltip: s.t('saves.delete'),
+              icon: const Icon(Icons.close, size: 16),
+              onPressed: () {
+                c.spells.remove(k);
+                sheet.onChanged();
+              },
+            ),
         ]),
       ),
     );

@@ -4,6 +4,7 @@ import '../core/l10n.dart';
 import '../games/bestiary.dart';
 import 'creature_creator.dart';
 import 'theme.dart';
+import 'widgets/creature_trait_chips.dart';
 import 'widgets/hub_widgets.dart';
 
 /// Dados arrastados do compêndio para o mapa (o mestre solta e vira token).
@@ -296,6 +297,20 @@ Future<void> showCreatureSheet(BuildContext context, Map<String, dynamic> c,
           ])),
         );
 
+  // Sentidos e deslocamentos: os conhecidos abrem a descrição com um toque.
+  Widget traits(String k, String text, String kind) => text.trim().isEmpty
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 6, right: 8),
+              child: Text(k, style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
+            ),
+            Expanded(child: CreatureTraitChips(text: text, kind: kind)),
+          ]),
+        );
+
   final saves = m(c['saves']);
   final attrs = m(c['attrs']);
   return showDialog<void>(
@@ -316,7 +331,8 @@ Future<void> showCreatureSheet(BuildContext context, Map<String, dynamic> c,
                   Chip(label: Text('$t', style: const TextStyle(fontSize: 11)), visualDensity: VisualDensity.compact),
             ]),
             const SizedBox(height: 8),
-            kv(s.t('bestiary.perception'), '${_signed((c['perception'] as num?) ?? 0)}; ${c['senses'] ?? ''}'),
+            kv(s.t('bestiary.perception'), _signed((c['perception'] as num?) ?? 0)),
+            traits(s.t('bestiary.senses'), '${c['senses'] ?? ''}', 'sense'),
             kv(s.t('bestiary.languages'), '${c['languages'] ?? ''}'),
             kv(s.t('bestiary.skills'), m(c['skills']).entries.map((e) => '${e.key} ${_signed(e.value as num)}').join(', ')),
             Wrap(spacing: 12, children: [
@@ -334,7 +350,7 @@ Future<void> showCreatureSheet(BuildContext context, Map<String, dynamic> c,
             kv(s.t('bestiary.immunities'), ((c['immunities'] as List?) ?? const []).join(', ')),
             kv(s.t('bestiary.resistances'), join(m(c['resistances']))),
             kv(s.t('bestiary.weaknesses'), join(m(c['weaknesses']))),
-            kv(s.t('bestiary.speed'), '${c['speed'] ?? ''}'),
+            traits(s.t('bestiary.speed'), '${c['speed'] ?? ''}', 'move'),
             const Divider(),
             for (final st in creatureStrikes(c, unarmedName: s.t('bar.unarmed')))
               Row(children: [

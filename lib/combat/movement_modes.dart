@@ -1,5 +1,6 @@
 import '../rules/ancestry_rules.dart';
 import '../rules/character.dart';
+import '../rules/creature_traits.dart';
 import '../rules/rules_engine.dart';
 import '../table/table_map.dart';
 
@@ -70,6 +71,14 @@ Map<String, int> parseSpeeds(String text) {
   final walk = RegExp(r'^\s*(?:walk\s+)?(\d+)\s*(?:ft|feet|foot)', caseSensitive: false).firstMatch(t);
   if (walk != null) out['walk'] = int.parse(walk[1]!);
   return out;
+}
+
+/// Características de movimento escritas no deslocamento da criatura
+/// (ex.: 'unfettered_movement', 'water_walk').
+Set<String> creatureMoveTraits(Map<String, dynamic>? cr) {
+  final text = '${cr?['speed'] ?? ''}';
+  if (text.isEmpty) return const {};
+  return {for (final m in creatureTraitsIn(text, kind: 'move')) if (m.trait != null) m.trait!.id};
 }
 
 /// Modo de movimento atual do token (null = andando).

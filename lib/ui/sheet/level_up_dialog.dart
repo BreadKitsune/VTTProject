@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../games/translations.dart';
 import '../../core/l10n.dart';
 import '../../rules/ancestry_rules.dart';
+import '../../rules/archetypes.dart';
 import '../../rules/catalog_build.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
@@ -45,6 +46,9 @@ class LevelUpChoices {
 
   /// Truques e magias novas (ids).
   final List<String> spells = [];
+
+  /// Perícias que sobem um grau (aumentos de perícia).
+  final List<String> skillIncreases = [];
 }
 
 /// Assistente de subir de nível: mostra as habilidades de classe do novo
@@ -186,6 +190,7 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
         if (_needsSubclass) 'subclass',
         if (_featTypes.isNotEmpty) 'feats',
         if (_boosts != null) 'boosts',
+        if (_skillUps > 0) 'skills',
         if (_spellPicks.$1 > 0 || _spellPicks.$2 > 0) 'spells',
       ];
 
@@ -199,6 +204,8 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
         return _featTypes.every((t) => _featSlots[t] != null);
       case 'boosts':
         return _spent == _boosts!.$1;
+      case 'skills':
+        return _skillPicks.length == _skillUps && _skillPicks.where((id) => (c.skillRanks[id] ?? 0) == 0).length >= _intTrained;
       case 'spells':
         return _newCantrips.length == _need(true) && _newSpells.length == _need(false);
     }
@@ -222,6 +229,7 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
           for (final type in _featTypes) _featRow(type, _featSlots[type], (f) => setState(() => _featSlots[type] = f)),
         ],
       'boosts' => _boostsStep(s),
+      'skills' => _skillsStep(s),
       'spells' => _spellsStep(s),
       _ => _featuresStep(s),
     };
@@ -267,6 +275,9 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
                     _ch.spells
                       ..clear()
                       ..addAll([..._newCantrips, ..._newSpells]);
+                    _ch.skillIncreases
+                      ..clear()
+                      ..addAll(_skillPicks);
                     Navigator.pop(context, _ch);
                   }
                 : null,
@@ -350,6 +361,65 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
           ]),
         ),
       ];
+
+  /// Aumentos de perícia deste nível (Paizo): um nos níveis da tabela (e
+  /// em todo nível para ladino/investigador), mais um "treinado" se a
+  /// Inteligência subir.
+  Map<String, dynamic> get _skillCfg => (_cfg['skillIncreases'] as Map?)?.cast<String, dynamic>() ?? const {};
+
+  int get _baseSkillUps {
+    final cfg = _skillCfg;
+    if (cfg.isEmpty) return 0;
+    if (((cfg['levels'] as List?) ?? const []).contains(_newLevel)) return 1;
+    final from = ((cfg['everyLevelFrom'] as Map?) ?? const {})[_ch.classId];
+    return from is num && _newClassLevel >= from ? 1 : 0;
+  }
+
+  int get _intTrained => _skillCfg.isNotEmpty && (_ch.attributeDelta['int'] ?? 0) > 0 ? 1 : 0;
+  int get _skillUps => _baseSkillUps + _intTrained;
+  final Set<String> _skillPicks = {};
+
+  /// Grau máximo que a perícia pode alcançar neste nível (mestre no 7º, lendário no 15º).
+  int _rankCap() {
+    final min = ((_skillCfg['minLevel'] as Map?) ?? const {});
+    var cap = e.ranks.length - 1;
+    for (var r = e.ranks.length - 1; r >= 1; r--) {
+      final need = min['$r'];
+      if (need is num && _newLevel < need) cap = r - 1;
+    }
+    return cap;
+  }
+
+  List<Widget> _skillsStep(AppStrings s) {
+    final cap = _rankCap();
+    final skills = [...e.system.skills]..sort((a, b) => s.pick(a['name']).compareTo(s.pick(b['name'])));
+    return [
+      SectionTitle(s.t('lvl.skillsTitle', {'n': '$_skillUps'})),
+      if (_intTrained > 0) Text(s.t('lvl.skillsInt'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+      Text(s.t('lvl.pointsLeft', {'n': '${_skillUps - _skillPicks.length}'}),
+          style: TextStyle(color: _skillUps == _skillPicks.length ? HubColors.textMuted : HubColors.gold)),
+      const SizedBox(height: 6),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final sk in skills)
+          Builder(builder: (context) {
+            final id = '${sk['id']}';
+            final rank = c.skillRanks[id] ?? 0;
+            final on = _skillPicks.contains(id);
+            final canRaise = rank < cap;
+            final after = (rank + 1).clamp(0, e.ranks.length - 1);
+            return FilterChip(
+              key: ValueKey('lvl-skill-$id'),
+              label: Text('${s.pick(sk['name'])}: ${s.pick(e.ranks[rank].name)}${on ? ' → ${s.pick(e.ranks[after].name)}' : ''}',
+                  style: const TextStyle(fontSize: 12)),
+              selected: on,
+              onSelected: !canRaise || (!on && _skillPicks.length >= _skillUps)
+                  ? null
+                  : (v) => setState(() => v ? _skillPicks.add(id) : _skillPicks.remove(id)),
+            );
+          }),
+      ]),
+    ];
+  }
 
   List<Widget> _boostsStep(AppStrings s) {
     final boosts = _boosts!;
@@ -497,6 +567,9 @@ void applyLevelUpChoices(RulesEngine e, Character c, LevelUpChoices ch) {
     c.scores[entry.key] = v;
   }
   c.feats.addAll(ch.feats);
+  for (final id in ch.skillIncreases) {
+    c.skillRanks[id] = ((c.skillRanks[id] ?? 0) + 1).clamp(0, e.ranks.length - 1);
+  }
   for (final id in ch.spells) {
     if (!c.spells.any((k) => k['id'] == id)) c.spells.add({'id': id, 'prepared': false});
   }
@@ -538,6 +611,11 @@ class _FeatPickerState extends State<_FeatPicker> {
   String _q = '';
   bool _anyType = false;
 
+  /// Talentos de arquétipo no lugar do talento de classe (ou de perícia).
+  bool _archetypes = false;
+  ArchetypeIndex? _arch;
+  bool get _archSlot => widget.type == 'class' || widget.type == 'skill';
+
   @override
   void initState() {
     super.initState();
@@ -551,7 +629,10 @@ class _FeatPickerState extends State<_FeatPicker> {
       final structured = [...e.ancestryFeatDefs, if (e.usesCatalogBuild) ...e.system.listOf('catalogFeats').where((f) => ((f['ancestryIds'] as List?) ?? const []).isEmpty && f['heritageIds'] == null)];
       final ids = {for (final f in structured) f['id']};
       final names = {for (final f in structured) originalText(f['name']).toLowerCase()};
-      setState(() => _all = [...structured, ...l.where((f) => !ids.contains(f['id']) && !names.contains(originalText(f['name']).toLowerCase()))]);
+      setState(() {
+        _all = [...structured, ...l.where((f) => !ids.contains(f['id']) && !names.contains(originalText(f['name']).toLowerCase()))];
+        _arch = ArchetypeIndex(l);
+      });
     });
   }
 
@@ -560,6 +641,11 @@ class _FeatPickerState extends State<_FeatPicker> {
     final c = widget.character;
     // Habilidades de classe/ancestralidade do catálogo não são talentos escolhíveis.
     if (const {'classfeature', 'ancestryfeature', 'bonus'}.contains(f['category'])) return false;
+    // Arquétipos: lista própria, nos espaços de talento de classe e de perícia.
+    if (_archetypes) {
+      return isArchetypeFeat(f) && (widget.type == 'class' || ((f['traits'] as List?) ?? const []).any((t) => '$t'.toLowerCase() == 'skill'));
+    }
+    if (isArchetypeFeat(f) && !_anyType && widget.type != 'any') return false;
     // Talento de outra ancestralidade estruturada: só com "todos os tipos".
     if (f['ancestryId'] != null && !e.featFitsAncestry(c, f)) return _anyType;
     if (_anyType || widget.type == 'any') return true;
@@ -627,7 +713,21 @@ class _FeatPickerState extends State<_FeatPicker> {
             decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: s.t('lvl.searchFeat'), isDense: true),
             onChanged: (v) => setState(() => _q = v),
           ),
-          if (widget.type != 'any')
+          if (_archSlot && (_arch?.dedications.isNotEmpty ?? false))
+            SwitchListTile(
+              key: const ValueKey('lvl-archetypes'),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.call_split, color: HubColors.gold),
+              title: Text(s.t('arch.show'), style: const TextStyle(fontSize: 12)),
+              subtitle: Text(s.t(widget.type == 'skill' ? 'arch.showSkillHint' : 'arch.showHint'), style: const TextStyle(fontSize: 11)),
+              value: _archetypes,
+              onChanged: (v) => setState(() {
+                _archetypes = v;
+                if (v) _anyType = false;
+              }),
+            ),
+          if (widget.type != 'any' && !_archetypes)
             SwitchListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
@@ -648,9 +748,15 @@ class _FeatPickerState extends State<_FeatPicker> {
                       final has = taken.contains(f['id']) && f['repeatable'] != true;
                       final check = structured ? e.canTakeFeat(c, f, widget.level) : const PrereqResult(true);
                       final locked = !unlocked && e.restricted(f);
-                      final blocked = has || !check.ok || locked;
+                      final archDed = isArchetypeFeat(f) ? _arch?.dedicationOf(f) : null;
+                      final archBlock = isArchetypeFeat(f)
+                          ? _arch?.blockReason(c, f, className: originalText(e.classById(c.classId)?['name']))
+                          : null;
+                      final blocked = has || !check.ok || locked || archBlock != null;
                       final reason = locked
                           ? s.t('anc.rareLocked')
+                          : archBlock != null
+                              ? s.t(archBlock, {'name': archDed == null ? '' : s.featName(_arch!.dedications[archDed]!)})
                           : check.outOfScope
                               ? s.t('anc.outOfScope')
                               : !check.ok && !has
@@ -675,6 +781,9 @@ class _FeatPickerState extends State<_FeatPicker> {
                               AncestryRecordInfo(record: f, padding: EdgeInsets.zero)
                             else if ('${f['prereq'] ?? ''}'.isNotEmpty)
                               Text('${s.t('lvl.prereq')}: ${f['prereq']}', style: const TextStyle(fontSize: 11)),
+                            if (archDed != null && _arch!.dedications[archDed] != null)
+                              Text(s.t('arch.of', {'name': s.featName(_arch!.dedications[archDed]!)}),
+                                  style: const TextStyle(fontSize: 11, color: HubColors.gold)),
                             if (params != null)
                               Text('${s.t('lvl.params')}: ${s.pick(params)}', style: const TextStyle(fontSize: 11, color: HubColors.gold)),
                             if (reason != null)
@@ -696,6 +805,8 @@ class _FeatPickerState extends State<_FeatPicker> {
                                 if (f['prereq'] != null && f['foundryUuid'] != null) 'prereq': f['prereq'],
                                 'params': ?params,
                                 'traits': f['traits'],
+                                'archetype': ?archDed,
+                                if (archDed != null && f['prereq'] != null) 'prereq': f['prereq'],
                                 if ('${f['actions'] ?? ''}'.isNotEmpty) 'actions': f['actions'],
                               }),
                         ),

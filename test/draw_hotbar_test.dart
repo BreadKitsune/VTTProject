@@ -27,7 +27,12 @@ void main() {
         settings: settings,
         child: MaterialApp(
           theme: buildHubTheme(),
-          home: Scaffold(body: Align(alignment: Alignment.bottomCenter, child: DrawHotbar(ctl: ctl, draw: draw))),
+          home: Scaffold(
+            body: Stack(children: [
+              Positioned(right: 8, top: 8, child: ActiveToolBadge(ctl: ctl)),
+              Align(alignment: Alignment.bottomCenter, child: DrawHotbar(ctl: ctl, draw: draw)),
+            ]),
+          ),
         ),
       ));
       expect(tester.takeException(), isNull);
@@ -38,17 +43,49 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('dh-layer-wall')));
       await tester.pumpAndSettle();
       expect(ctl.layer, EditLayer.wall);
-      // A ferramenta fica no pop-up de textura (a hotbar só mostra a atual).
+      // As ferramentas ficam num painel próprio (a hotbar só mostra a atual).
       expect(find.byKey(const ValueKey('dh-tool-curve')), findsNothing);
-      await tester.ensureVisible(find.byKey(const ValueKey('dh-texture')));
-      await tester.tap(find.byKey(const ValueKey('dh-texture')));
+      await tester.ensureVisible(find.byKey(const ValueKey('dh-tool')));
+      await tester.tap(find.byKey(const ValueKey('dh-tool')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('dh-tool-curve')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('dh-tool-poly')));
       await tester.pumpAndSettle();
       expect(ctl.shapeTool, 'poly');
-      // Nome da ferramenta ativa acima da hotbar.
+      // Nome da ferramenta ativa no canto superior direito.
       expect(find.textContaining('Muros · Polígono'), findsOneWidget);
+
+      // Reduzir: o painel some, a ferramenta segue ativa; tocar de novo volta.
+      await tester.tap(find.byKey(const ValueKey('dh-panel-min')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('dh-panel-tools')), findsNothing);
+      expect(ctl.tool, TableTool.draw);
+      await tester.tap(find.byKey(const ValueKey('dh-tool')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('dh-panel-tools')), findsOneWidget);
+
+      // Texturas num painel próprio.
+      await tester.ensureVisible(find.byKey(const ValueKey('dh-texture')));
+      await tester.tap(find.byKey(const ValueKey('dh-texture')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('dh-panel-textures')), findsOneWidget);
+
+      // X do painel: fecha e volta a só visualizar o mapa.
+      await tester.tap(find.byKey(const ValueKey('dh-panel-close')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('dh-panel-textures')), findsNothing);
+      expect(ctl.tool, TableTool.move);
+      expect(find.textContaining('Visualizar'), findsOneWidget);
+      // Botão de só visualizar e volta a desenhar pela camada.
+      await tester.ensureVisible(find.byKey(const ValueKey('dh-layer-wall')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('dh-layer-wall')));
+      await tester.pumpAndSettle();
+      expect(ctl.tool, TableTool.draw);
+      await tester.ensureVisible(find.byKey(const ValueKey('dh-view')));
+      await tester.tap(find.byKey(const ValueKey('dh-view')));
+      await tester.pumpAndSettle();
+      expect(ctl.tool, TableTool.move);
 
       // Zonas: vidro invisível vira o muro atual.
       await tester.ensureVisible(find.byKey(const ValueKey('dh-zones')));

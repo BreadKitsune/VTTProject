@@ -17,6 +17,7 @@ Future<void> showAttributeMenu(
   required String attributeId,
   required RollRequest onRoll,
   required VoidCallback onChanged,
+  bool locked = false,
 }) {
   return showDialog<void>(
     context: context,
@@ -53,10 +54,12 @@ Future<void> showAttributeMenu(
               _RankSelector(
                 engine: e,
                 rank: ranks[id] ?? 0,
-                onChanged: (r) {
-                  ranks[id] = r;
-                  changed();
-                },
+                onChanged: locked
+                    ? null
+                    : (r) {
+                        ranks[id] = r;
+                        changed();
+                      },
               )
             else
               const SizedBox(width: 4),
@@ -124,7 +127,7 @@ class _RankSelector extends StatelessWidget {
   const _RankSelector({required this.engine, required this.rank, required this.onChanged});
   final RulesEngine engine;
   final int rank;
-  final ValueChanged<int> onChanged;
+  final ValueChanged<int>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -136,7 +139,7 @@ class _RankSelector extends StatelessWidget {
           message: s.pick(ranks[i].name),
           child: InkWell(
             borderRadius: BorderRadius.circular(6),
-            onTap: () => onChanged(i),
+            onTap: onChanged == null ? null : () => onChanged!(i),
             child: Container(
               width: 24,
               height: 24,

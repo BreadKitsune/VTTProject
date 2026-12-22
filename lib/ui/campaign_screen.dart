@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:file_picker/file_picker.dart';
+import '../rules/pathbuilder_import.dart';
 import '../rules/sheet_file.dart';
 import '../audio/sfx.dart';
 import '../combat/feature_effects.dart';
@@ -45,6 +46,12 @@ import 'sheet/level_up_dialog.dart';
 import 'sheet/new_character_dialog.dart';
 import 'dice/dice3d.dart';
 import 'bestiary_panel.dart';
+import 'documents_panel.dart';
+import 'notes_quests.dart';
+import 'rest_ui.dart';
+import '../rules/rest_rules.dart';
+import '../rules/level_history.dart';
+import '../core/campaign_view.dart';
 import 'help_panel.dart';
 import 'items/item_compendium.dart';
 import 'items/chest_ui.dart';
@@ -54,7 +61,8 @@ import 'hotbar/game_hotbar.dart';
 import '../rules/shared_stash.dart';
 import 'music_panel.dart';
 import 'table/maps_list_panel.dart';
-import 'world/star_extras.dart' show addSectorPoint, bakeSectorCuts, resolveSectorOverlap, sectorAnchor, sectorArmed;
+import 'world/star_extras.dart' show ShapeSet, addSectorPoint, bakeSectorCuts, resolveSectorOverlap, resolveShapeOverlap, sectorAnchor, sectorArmed;
+import 'world/zones.dart' show currentZoneSpace, nodeAt, nodeList, validPath;
 import 'world/world_map.dart';
 import 'world/world_panel.dart';
 import 'game_settings_panel.dart';
@@ -235,6 +243,34 @@ class _CampaignScreenState extends State<CampaignScreen> {
   String? _worldSelected;
   String? _drawingRegion;
 
+  /// Mapa-mundi: zonas com mapa abertas, do mundo para dentro.
+  List<String> _worldPath = const [];
+
+  /// Onde o mestre está (`world.dmPath`, vai a todos). Jogadores vão junto
+  /// quando ele muda, podem descer mais, mas nunca subir acima dele.
+  List<String> get _dmWorldPath =>
+      validPath(_world.data, [for (final x in (_world.data['dmPath'] as List?) ?? const []) '$x']);
+  String? _dmPathSeen;
+
+  /// Caminho mostrado: o do mestre é o dele; o do jogador segue o mestre.
+  List<String> get _viewPath {
+    if (_isDm) return validPath(_world.data, _worldPath);
+    final dm = _dmWorldPath;
+    final key = dm.join('/');
+    if (key != _dmPathSeen) {
+      _dmPathSeen = key;
+      _worldPath = dm; // o mestre abriu outro mapa: todos vão para ele
+    }
+    final mine = validPath(_world.data, _worldPath);
+    return _startsWith(mine, dm) ? mine : dm;
+  }
+
+  static bool _startsWith(List<String> p, List<String> prefix) =>
+      p.length >= prefix.length && p.take(prefix.length).join('/') == prefix.join('/');
+
+  /// Mapa aberto agora no mapa-mundi (o mundo ou o de uma zona).
+  Map<String, dynamic> get _worldNode => nodeAt(_world.data, _viewPath);
+
   /// Liga/desliga o desenho de um contorno. Ao terminar um setor, confere se
   /// ele invadiu outro (o mestre escolhe quem corta quem).
   Future<void> _setDrawingRegion(String? id) async {
@@ -243,6 +279,17 @@ class _CampaignScreenState extends State<CampaignScreen> {
     sectorArmed.value = null;
     setState(() => _drawingRegion = id);
     if (prev == null || prev == id) return;
+    // Zona do mapa-mundi: mesma escolha de quem corta quem.
+    final zones = nodeList(_worldNode, 'regions');
+    final zone = _starMap ? null : zones.where((x) => x['id'] == prev).firstOrNull;
+    if (zone != null) {
+      if (await resolveShapeOverlap(context, ShapeSet(zones, currentZoneSpace), zone)) {
+        if (!zones.contains(zone) && _worldSelected == prev) _worldSelected = null;
+        setState(() {});
+      }
+      _changed();
+      return;
+    }
     final sec = _world.sectors.where((x) => x['id'] == prev).firstOrNull;
     if (sec == null) return;
     if (await resolveSectorOverlap(context, _world, sec)) {
@@ -252,12 +299,37 @@ class _CampaignScreenState extends State<CampaignScreen> {
     _changed();
   }
 
+  /// Entra/sai dos mapas das zonas (termina o desenho em andamento).
+  void _openWorldPath(List<String> p) {
+    if (_drawingRegion != null) _setDrawingRegion(null);
+    // Jogador: nunca acima de onde o mestre está.
+    if (!_isDm && !_startsWith(p, _dmWorldPath)) p = _dmWorldPath;
+    setState(() {
+      _worldPath = List.unmodifiable(p);
+      _worldSelected = null;
+    });
+    // Mestre: o mapa que ele abre é aberto para todos.
+    if (_isDm) {
+      _world.data['dmPath'] = List<String>.of(p);
+      _changed();
+    }
+  }
+
   late final MusicEngine _engine3 = MusicEngine(onComplete: _onTrackComplete, onNearEnd: _onTrackNearEnd)..init();
   bool? _musicConsent; // jogador: null = ainda não perguntado
   String? _waitUntilChange;
   Set<String> _downedPlayers = {};
   Set<String> _downedFoes = {};
   final _rnd = Random();
+
+  /// PDFs da campanha (livros, handouts): `[{id, title, path}]`.
+  List<Map<String, dynamic>> get _documents {
+    final raw = _campaign['documents'];
+    if (raw is List<Map<String, dynamic>>) return raw;
+    final list = [for (final d in (raw as List?) ?? const []) if (d is Map) Map<String, dynamic>.from(d)];
+    _campaign['documents'] = list;
+    return list;
+  }
 
   Map<String, dynamic> get _music =>
       (_campaign['music'] as Map<String, dynamic>?) ?? (_campaign['music'] = <String, dynamic>{});
@@ -453,6 +525,174 @@ class _CampaignScreenState extends State<CampaignScreen> {
   Timer? _broadcastTimer;
   final List<Map<String, dynamic>> _pendingLog = [];
 
+  /// Jogador: anotações editadas aqui que o mestre ainda não devolveu (um
+  /// estado do mestre que chegue antes não as apaga da tela).
+  List<Map<String, dynamic>>? _myNotesPending;
+  bool _myNotesDirty = false;
+
+  /// Mestre: rolagens ocultas (só ele vê no histórico).
+  bool _hiddenRolls = false;
+
+  /// Objetivo atual fechado nesta tela (`id|shownAt`).
+  String? _dismissedQuest;
+
+  /// Anotações: `{general: [...], players: {nome: [...]}}` (todos recebem
+  /// as gerais e só as próprias) e `dmNotebook` (só o mestre).
+  Map<String, dynamic> get _notebook => NotebookPanel.mapIn(_campaign, 'notebook');
+
+  List<Map<String, dynamic>> get _dmNotebook => NotebookPanel.notesIn(_campaign, 'dmNotebook');
+
+  /// Objetivos: `{items: [...], shown, shownAt}`.
+  Map<String, dynamic> get _quests => NotebookPanel.mapIn(_campaign, 'quests');
+
+  /// Jogador: as próprias anotações.
+  List<Map<String, dynamic>> get _myNotes => NotebookPanel.notesIn(NotebookPanel.mapIn(_notebook, 'players'), widget.playerName);
+
+  // ---------------------------------------------------------------- Descanso
+
+  /// Jogador: pedido/desistência de descanso que ainda vai ao mestre.
+  bool? _pendingRest;
+
+  /// Mestre: quando cada ficha descansou (a cópia antiga do jogador que
+  /// chegar logo depois não desfaz espaços de magia e suprimentos).
+  final Map<String, DateTime> _restedAt = {};
+
+  /// Pedido de descanso: `{requests: [jogadores], present: [jogadores na mesa]}`.
+  Map<String, dynamic>? get _rest => _campaign['rest'] is Map ? NotebookPanel.mapIn(_campaign, 'rest') : null;
+  List<String> get _restRequests => [for (final p in (_rest?['requests'] as List?) ?? const []) '$p'];
+
+  /// Mestre: personagens que descansariam agora (de jogadores conectados).
+  List<Character> get _restPeople => restParticipants(_characters, {...?_host?.players.value});
+
+  /// Mestre: atualiza o pedido (quem pediu continua só se estiver no jogo).
+  void _updateRest({String? player, bool? on}) {
+    final online = {...?_host?.players.value};
+    final req = [for (final p in _restRequests) if (online.contains(p)) p];
+    if (player != null) {
+      req.remove(player);
+      if (on == true && _mode == TableMode.exploration && online.contains(player)) req.add(player);
+    }
+    if (req.isEmpty) {
+      _campaign.remove('rest');
+    } else {
+      _campaign['rest'] = {
+        'requests': req,
+        'present': {for (final c in _restPeople) c.owner}.toList(),
+      };
+    }
+  }
+
+  /// Jogador: pede (ou desiste do) descanso.
+  void _requestRest(bool on) {
+    final req = _restRequests..remove(widget.playerName);
+    if (on) req.add(widget.playerName);
+    _campaign['rest'] = {...?_rest, 'requests': req};
+    _pendingRest = on;
+    _changed();
+  }
+
+  /// Mestre: faz o descanso dos personagens presentes.
+  void _doRest(RestKind kind) {
+    final s = context.strings;
+    if (kind != RestKind.supreme && _mode != TableMode.exploration) return;
+    // Supremo (total e gratuito): todos os personagens, com ou sem jogador.
+    final people = kind == RestKind.supreme ? List.of(_characters) : _restPeople;
+    if (people.isEmpty) return;
+    if (kind == RestKind.supplies && !anyoneHasSupplies(people)) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('rest.nobodyHasSupplies'))));
+      return;
+    }
+    final out = performRest(_engine, people, kind);
+    for (final c in people) {
+      _table.touchByDm(c.id);
+      _restedAt[c.id] = DateTime.now();
+    }
+    _campaign.remove('rest');
+    _log({
+      'label': s.t('rest.log.${kind.name}'),
+      'expr': [
+        for (final (c, hp, spent) in out.rested)
+          [s.t('rest.logHp', {'name': c.name, 'hp': '$hp'}), if (spent) s.t('rest.logSpent')].join(', '),
+      ].join(' · '),
+      'total': '💤',
+      'detail': out.noSupplies.isEmpty ? '' : s.t('rest.logMissing', {'names': out.noSupplies.map((c) => c.name).join(', ')}),
+      'public': true,
+    });
+    _changed();
+  }
+
+  void _rejectRest() {
+    _campaign.remove('rest');
+    _log({'label': context.strings.t('side.rest'), 'expr': context.strings.t('rest.rejected'), 'total': '💤', 'detail': '', 'public': true});
+    _changed();
+  }
+
+  void _openRest() => showRestDialog(
+        context,
+        isDm: _isDm,
+        exploration: _mode == TableMode.exploration,
+        me: widget.playerName,
+        requests: _restRequests,
+        participants: _isDm ? _restPeople : const [],
+        mine: _characters.where((c) => c.owner == widget.playerName).toList(),
+        onRequest: _requestRest,
+        onRest: _doRest,
+      );
+
+  Widget? _restBanner() {
+    final req = _restRequests;
+    if (req.isEmpty || _mode != TableMode.exploration) return null;
+    return RestBanner(
+      key: const ValueKey('rest-banner'),
+      requests: req,
+      present: [for (final p in (_rest?['present'] as List?) ?? const []) '$p'],
+      isDm: _isDm,
+      me: widget.playerName,
+      onJoin: _requestRest,
+      onAccept: () => _doRest(RestKind.supplies),
+      onReject: _rejectRest,
+    );
+  }
+
+  void _notesChanged() {
+    if (!_isDm) {
+      _myNotesPending = [for (final n in _myNotes) Map<String, dynamic>.from(n)];
+      _myNotesDirty = true;
+    }
+    _changed();
+  }
+
+  /// Objetivo na tela de todos (null = nenhum, ou fechado nesta tela).
+  Map<String, dynamic>? get _shownQuest {
+    final id = _quests['shown'];
+    if (id == null || '$id|${_quests['shownAt']}' == _dismissedQuest) return null;
+    return QuestsPanel.itemsOf(_quests).where((q) => q['id'] == id && (_isDm || q['secret'] != true)).firstOrNull;
+  }
+
+  Widget _withQuestBanner(Widget table) {
+    final q = _shownQuest;
+    final rest = _restBanner();
+    if (q == null && rest == null) return table;
+    return Stack(children: [
+      Positioned.fill(child: table),
+      Positioned(
+        top: 8,
+        left: 0,
+        right: 0,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (q != null)
+            QuestBanner(
+              key: ValueKey('quest-banner-${q['id']}'),
+              quest: q,
+              onClose: () => setState(() => _dismissedQuest = '${_quests['shown']}|${_quests['shownAt']}'),
+            ),
+          if (q != null && rest != null) const SizedBox(height: 8),
+          ?rest,
+        ]),
+      ),
+    ]);
+  }
+
   /// Jogador: dano/cura nos alvos e fim de turno, para o mestre aplicar.
   final List<Map<String, dynamic>> _pendingCombat = [];
   final Set<String> _uploaded = {};
@@ -580,6 +820,10 @@ class _CampaignScreenState extends State<CampaignScreen> {
       }
     }
     _waitingPlayers.retainWhere((p) => _host?.players.value.contains(p) ?? false);
+    if (_rest != null) {
+      _updateRest(); // quem saiu do jogo sai do pedido
+      changed = true;
+    }
     if (changed) {
       _changed();
     } else if (mounted) {
@@ -759,6 +1003,17 @@ class _CampaignScreenState extends State<CampaignScreen> {
             .map((m) => _readCharacter(Map<String, dynamic>.from(m))));
       _mode = TableMode.values.firstWhere((m) => m.name == _campaign['tableMode'], orElse: () => TableMode.exploration);
     });
+    // Anotações do jogador que ainda não voltaram do mestre ficam na tela.
+    final pending = _myNotesPending;
+    if (pending != null) {
+      if (jsonEncode(_myNotes) == jsonEncode(pending)) {
+        _myNotesPending = null;
+      } else {
+        _myNotes
+          ..clear()
+          ..addAll(pending);
+      }
+    }
     _table.reload(_campaign);
     _checkGifts();
     _resolveStashWaits();
@@ -803,6 +1058,17 @@ class _CampaignScreenState extends State<CampaignScreen> {
     if (msg['waiting'] == true && !_characters.any((c) => c.owner == player)) {
       setState(() => _waitingPlayers.add(player));
     }
+    // Anotações do jogador: só as dele.
+    final notes = msg['notebook'];
+    if (notes is List) {
+      NotebookPanel.mapIn(_notebook, 'players')[player] = [for (final n in notes) if (n is Map) Map<String, dynamic>.from(n)];
+      touched = true;
+    }
+    final restReq = msg['restRequest'];
+    if (restReq is bool) {
+      _updateRest(player: player, on: restReq);
+      touched = true;
+    }
     final newChar = msg['newCharacter'];
     if (newChar is Map) {
       final c = _readCharacter(Map<String, dynamic>.from(newChar));
@@ -825,6 +1091,18 @@ class _CampaignScreenState extends State<CampaignScreen> {
       incoming.tokenImage = mapImage(incoming.tokenImage, _characters[i].tokenImage);
       incoming.portraitImage = mapImage(incoming.portraitImage, _characters[i].portraitImage);
       _applyEffectDecisions(incoming);
+      // Mestre voltou o nível: a cópia antiga do jogador não desfaz.
+      if (resetCount(incoming) < resetCount(_characters[i])) copyBuild(_characters[i], incoming);
+      final rested = _restedAt[incoming.id];
+      if (rested != null && DateTime.now().difference(rested).inSeconds < 6) {
+        final cur = _characters[i];
+        incoming.slotsUsed
+          ..clear()
+          ..addAll(cur.slotsUsed);
+        incoming.inventory
+          ..removeWhere(isSupplies)
+          ..addAll(cur.inventory.where(isSupplies));
+      }
       // Mudança recente do mestre pelo anel ainda não chegou ao jogador:
       // a cópia dele não desfaz PV, condições, bônus do mestre e movimento.
       if (_table.dmOwns(incoming.id)) {
@@ -1138,12 +1416,16 @@ class _CampaignScreenState extends State<CampaignScreen> {
             if (ids.contains(t.characterId)) {'mapId': m.id, 'id': t.id, 'x': t.x, 'y': t.y, 'elev': ?t.elev},
       ],
       'log': List.of(_pendingLog),
+      if (_myNotesDirty) 'notebook': _myNotes,
+      if (_pendingRest != null) 'restRequest': _pendingRest,
       if (_pendingCombat.isNotEmpty) 'combat': List.of(_pendingCombat),
       if (_table.doorRequests.isNotEmpty) 'doors': List.of(_table.doorRequests),
     });
     _table.doorRequests.clear();
     _pendingLog.clear();
     _pendingCombat.clear();
+    _myNotesDirty = false;
+    _pendingRest = null;
   }
 
   @override
@@ -1186,6 +1468,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       _campaign['assetPaths'] = [
         ..._world.assetPaths,
         for (final t in _tracks) if (t['kind'] == 'file') '${t['source']}',
+        for (final d in _documents) if (d['path'] != null) '${d['path']}',
       ];
       _checkCombatMusic();
       _autoPlay();
@@ -1211,7 +1494,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
   // ---------------------------------------------------------------- Dados
 
   void _log(Map<String, dynamic> entry) {
-    final e = {...entry, 'at': DateTime.now().toIso8601String()};
+    final e = {...entry, 'at': DateTime.now().toIso8601String(), if (_isDm && _hiddenRolls && entry['public'] != true) 'hidden': true}..remove('public');
     setState(() {
       _rollLog.insert(0, e);
       if (_rollLog.length > 100) _rollLog.removeRange(100, _rollLog.length);
@@ -2333,6 +2616,11 @@ class _CampaignScreenState extends State<CampaignScreen> {
     final area = info.areaSquares;
     // Magia de toque (alcance de 1 casa) segue as regras do corpo a corpo.
     final touch = squares <= 1 && !info.hasArea;
+    // Bônus de dano de talentos (ex.: Queime! em magias de fogo). Truque:
+    // grau = metade do nível, arredondado para cima.
+    final rank = (slotLevel == null || slotLevel == 0) ? (c.level + 1) ~/ 2 : slotLevel;
+    final dmgBonus = info.damageDice == null ? 0 : _engine.damageModifier(c, on: 'spell', damageType: info.damageType, rank: rank);
+    final damageDice = info.damageDice == null || dmgBonus == 0 ? info.damageDice : '${info.damageDice}+$dmgBonus';
 
     void resolveOne(MapToken t, List<String> lines) {
       final cb = _combatantOf(t);
@@ -2342,7 +2630,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         final cover = touch ? 0 : _coverAc(tok, t);
         final res = resolver.attack(cb,
             bonus: atkBonus,
-            damage: info.damageDice ?? '0',
+            damage: damageDice ?? '0',
             damageType: info.damageType,
             apply: false,
             rollMode: touch ? 0 : _heightMode(tok, t, 0),
@@ -2353,13 +2641,13 @@ class _CampaignScreenState extends State<CampaignScreen> {
             '${res.hit ? ' · ${res.damage} ${_damageName(info.damageType)}' : ''}');
       } else if (info.saveId != null) {
         final res = resolver.save(cb,
-            saveId: info.saveId!, dc: dc, damage: info.damageDice, damageType: info.damageType, halfOnSave: info.halfOnSave, apply: false);
+            saveId: info.saveId!, dc: dc, damage: damageDice, damageType: info.damageType, halfOnSave: info.halfOnSave, apply: false);
         if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage);
         if (res.damage > 0) _float(t, '-${res.damage}', damageColor(info.damageType ?? ''));
         lines.add('${cb.name}: ${res.total} vs ${s.t('combat.dc')} $dc · ${_degreeText(res.degree, save: true)}'
             '${info.damageDice != null ? ' · ${res.damage} ${_damageName(info.damageType)}' : ''}');
       } else if (info.damageDice != null) {
-        final dmg = cb.adjustDamage(_roller.roll(info.damageDice!).total, info.damageType);
+        final dmg = cb.adjustDamage(_roller.roll(damageDice!).total, info.damageType);
         _applyToTarget(t, cb, damage: dmg);
         if (dmg > 0) _float(t, '-$dmg', damageColor(info.damageType ?? ''));
         lines.add('${cb.name}: $dmg ${_damageName(info.damageType)}');
@@ -2612,6 +2900,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
     // Assistente: habilidades, escolhas, talentos e aumentos de atributo.
     final choices = await showLevelUpDialog(context, engine: _engine, character: c, allowRestricted: _isDm);
     if (choices == null || !mounted) return;
+    // Guarda as escolhas deste nível (o mestre pode voltar com "Resetar Nível").
+    recordLevelSnapshot(c);
     final classChoice = choices.classId;
     final result = _engine.levelUp(c, _mode, classId: _engine.allowsMulticlass ? classChoice : null);
     applyLevelUpChoices(_engine, c, choices);
@@ -2656,6 +2946,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
   }
 
   Future<void> _setMode(TableMode mode) async {
+    // Pedido de descanso só vale na exploração.
+    if (mode != TableMode.exploration) _campaign.remove('rest');
     setState(() => _mode = mode);
     _music['combatState'] = 'normal';
     _sync();
@@ -2678,7 +2970,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
               password: password,
               welcome: _welcome,
               onAction: _applyPlayerAction,
-            );
+            )..viewFor = playerCampaignView;
             await h.start();
             h.players.addListener(_onPlayersChanged);
             setState(() => _host = h);
@@ -2695,7 +2987,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// Painéis da barra lateral. No desktop abrem como janelas flutuantes
   /// sobre a mesa; no celular, como painel ao lado da mesa (sem nova página).
-  static const _panels = ['sheets', 'rules', 'dice', 'bestiary', 'itemc', 'stash', 'help', 'settings', 'items', 'maps', 'map', 'world', 'music'];
+  static const _panels = ['sheets', 'rules', 'docs', 'notes', 'quests', 'rest', 'dice', 'bestiary', 'itemc', 'stash', 'help', 'settings', 'items', 'maps', 'map', 'world', 'music'];
   static const _dmPanels = {'items', 'maps', 'map', 'world', 'music'};
   final List<String> _openWindows = [];
   final Map<String, Rect> _windowRects = {};
@@ -2708,6 +3000,10 @@ class _CampaignScreenState extends State<CampaignScreen> {
         'sheets' => Icons.badge_outlined,
         'inventory' => Icons.backpack_outlined,
         'rules' => Icons.menu_book_outlined,
+        'docs' => Icons.picture_as_pdf_outlined,
+        'notes' => Icons.sticky_note_2_outlined,
+        'quests' => Icons.checklist,
+        'rest' => Icons.bedtime_outlined,
         'dice' => Icons.casino_outlined,
         'items' => Icons.auto_fix_high,
         'map' => Icons.palette_outlined,
@@ -2726,7 +3022,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// No celular, fichas e listas abrem em retrato (tela cheia); a mesa, o
   /// editor de mapa e o mapa-mundi ficam em paisagem.
-  static const _portraitPanels = {'sheets', 'rules', 'dice', 'bestiary', 'itemc', 'stash', 'help', 'items', 'maps', 'music', 'settings'};
+  static const _portraitPanels = {'sheets', 'rules', 'docs', 'notes', 'quests', 'dice', 'bestiary', 'itemc', 'stash', 'help', 'items', 'maps', 'music', 'settings'};
 
   bool get _phone => Platform.isAndroid || Platform.isIOS;
   bool get _portraitPanel => _phone && _mobilePanel != null && _portraitPanels.contains(_mobilePanel);
@@ -2744,6 +3040,10 @@ class _CampaignScreenState extends State<CampaignScreen> {
   }
 
   void _togglePanel(String id, {required bool desktop}) {
+    if (id == 'rest') {
+      _openRest(); // descanso abre uma janela, não um painel
+      return;
+    }
     if (!desktop) {
       _setMobilePanel(_mobilePanel == id ? null : id);
       return;
@@ -2754,6 +3054,11 @@ class _CampaignScreenState extends State<CampaignScreen> {
         return;
       }
       if (_openWindows.remove(id)) return;
+      // Entrar no desenho fecha as outras janelas da barra lateral.
+      if (id == 'map') {
+        _openWindows.clear();
+        _diceDocked = false;
+      }
       _openWindows.add(id);
     });
   }
@@ -2774,6 +3079,29 @@ class _CampaignScreenState extends State<CampaignScreen> {
         return _buildSheets(context, desktop);
       case 'rules':
         return RulesPanel(system: widget.system);
+      case 'docs':
+        return DocumentsPanel(
+          docs: _documents,
+          isDm: _isDm,
+          onChanged: _changed,
+          resolve: widget.client?.localAsset,
+        );
+      case 'notes':
+        return NotebookPanel(
+          notebook: _notebook,
+          hidden: _isDm ? _dmNotebook : const [],
+          isDm: _isDm,
+          player: widget.playerName,
+          onChanged: _notesChanged,
+        );
+      case 'quests':
+        return QuestsPanel(
+          quests: _quests,
+          isDm: _isDm,
+          onChanged: _changed,
+          dismissed: _quests['shown'] != null && _shownQuest == null,
+          onReopen: () => setState(() => _dismissedQuest = null),
+        );
       case 'dice':
         return _dicePanel();
       case 'items':
@@ -2800,6 +3128,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
           drawingRegion: _drawingRegion,
           onDraw: _setDrawingRegion,
           onChanged: _changed,
+          path: _worldPath,
+          onPath: _openWorldPath,
         );
       case 'music':
         return MusicPanel(music: _music, onPlay: _playTrack, onStop: _stopMusic, onChanged: _changed);
@@ -2838,6 +3168,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
         engine: _engine,
         onApplyEffect: _applyEffect,
         isDm: _isDm,
+        hiddenRolls: _hiddenRolls,
+        onHiddenRolls: (v) => setState(() => _hiddenRolls = v),
       );
 
   /// Mestre: a ficha pode ser arrastada para o mapa e vira o token do personagem.
@@ -3020,7 +3352,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     }
 
     final showWorld = _isDm ? _dmWorldView : _world.shown;
-    final table = showWorld
+    final tableBase = showWorld
         ? WorldMapView(
             key: ValueKey('world-${_world.data.hashCode}'),
             world: _world,
@@ -3040,16 +3372,36 @@ class _CampaignScreenState extends State<CampaignScreen> {
                 }
                 return;
               }
-              final r = _world.regions.where((x) => x['id'] == _drawingRegion).firstOrNull;
+              final node = _worldNode;
+              // Ponto de interesse: o clique põe o ponto no lugar.
+              final drawing = _drawingRegion ?? '';
+              if (drawing.startsWith('poi:')) {
+                final p = nodeList(node, 'pois').where((x) => x['id'] == drawing.substring(4)).firstOrNull;
+                if (p != null) {
+                  p['x'] = pt.dx;
+                  p['y'] = pt.dy;
+                }
+                _setDrawingRegion(null);
+                return;
+              }
+              final zones = nodeList(node, 'regions');
+              final r = zones.where((x) => x['id'] == _drawingRegion).firstOrNull;
               if (r == null) return;
-              final pts = ((r['points'] as List?) ?? const []).toList()..add([pt.dx, pt.dy]);
-              r['points'] = pts;
-              _changed();
+              // Zona: formas e ímã como nos setores; forma de 2 cliques fecha sozinha.
+              if (ShapeSet(zones, currentZoneSpace).addPoint(r, pt)) {
+                _setDrawingRegion(null);
+              } else {
+                _changed();
+              }
             },
             selectedId: _worldSelected,
             onSelect: (id) => setState(() => _worldSelected = id),
+            path: _viewPath,
+            floor: _isDm ? const [] : _dmWorldPath,
+            onPath: _openWorldPath,
           )
         : _tableViewCached(c);
+    final table = _withQuestBanner(tableBase);
 
     // Modo de edição: editor de mapas aberto. Tokens não respondem ao mestre
     // e o tempo da mesa para (para todos).
@@ -3106,7 +3458,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
                       ? HubColors.gold.withValues(alpha: 0.22)
                       : null,
                 ),
-                icon: Icon(_panelIcon(id), color: _dmPanels.contains(id) ? const Color(0xFFE8A0FF) : HubColors.gold),
+                icon: id == 'rest'
+                    ? Badge(isLabelVisible: _restRequests.isNotEmpty, label: Text('${_restRequests.length}'), child: const ZzzIcon())
+                    : Icon(_panelIcon(id), color: _dmPanels.contains(id) ? const Color(0xFFE8A0FF) : HubColors.gold),
                 onPressed: () => _togglePanel(id, desktop: desktop),
               ),
             ),
@@ -3353,7 +3707,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
                 ),
               const SizedBox(height: 6),
               Expanded(child: main),
-              bar,
+              // Desenhando, só a hotbar de desenho fica ativa.
+              if (!editMode) bar,
             ]),
           ),
           if (desktop && _diceDocked) ...[
@@ -3458,7 +3813,14 @@ class _CampaignScreenState extends State<CampaignScreen> {
     if (path == null || !mounted) return;
     try {
       final bytes = await File(path).readAsBytes();
-      final r = await SheetFile.decode(utf8.decode(bytes), (b, ext) => ImageStore.saveBytes(b, 'characters', ext));
+      final text = utf8.decode(bytes);
+      // JSON exportado pelo Pathbuilder 2e: vira ficha deste sistema.
+      final pb = _pathbuilderJson(text);
+      if (pb != null) {
+        await _importPathbuilder(pb);
+        return;
+      }
+      final r = await SheetFile.decode(text, (b, ext) => ImageStore.saveBytes(b, 'characters', ext));
       if (!mounted) return;
       if (r.systemId.isNotEmpty && r.systemId != widget.system.id) {
         final ok = await showDialog<bool>(
@@ -3473,28 +3835,71 @@ class _CampaignScreenState extends State<CampaignScreen> {
         );
         if (ok != true) return;
       }
-      final ch = r.character;
-      if (r.systemId == widget.system.id) _featText?.refresh(ch.feats);
-      if (!_isDm) {
-        ch.owner = widget.playerName;
-        setState(() {
-          _characters.add(ch);
-          _selectedId = ch.id;
-          _sync();
-        });
-        widget.client?.send({'uploads': _uploadsFor([ch]), 'newCharacter': _outgoing(ch)});
-        _sendToHost();
-      } else {
-        setState(() {
-          _characters.add(ch);
-          _selectedId = ch.id;
-        });
-        _changed();
-      }
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('sheet.imported', {'name': ch.name}))));
+      _addImported(r.character, sameSystem: r.systemId == widget.system.id);
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('sheet.importFailed'))));
     }
+  }
+
+  Map<String, dynamic>? _pathbuilderJson(String text) {
+    try {
+      final j = jsonDecode(text);
+      return j is Map<String, dynamic> && PathbuilderImport.matches(j) ? j : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Ficha do Pathbuilder: talentos e itens procurados nos catálogos.
+  Future<void> _importPathbuilder(Map<String, dynamic> json) async {
+    final s = context.strings;
+    final feats = await FeatCatalog.load(widget.system.id);
+    final items = (await ItemCatalog.load(widget.system.id)).items;
+    if (!mounted) return;
+    final r = PathbuilderImport.build(
+      _engine,
+      json,
+      owner: _isDm ? 'DM' : widget.playerName,
+      catalogFeats: feats,
+      item: (name, qty) {
+        final i = PathbuilderImport.find(items, name);
+        return i == null ? null : compendiumToInventory(_engine, s, i, qty: qty);
+      },
+    );
+    _addImported(r.character, sameSystem: true);
+    if (r.missing.isNotEmpty && mounted) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(s.t('sheet.pbMissingTitle')),
+          content: SingleChildScrollView(child: Text('${s.t('sheet.pbMissing')}\n\n• ${r.missing.join('\n• ')}')),
+          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.confirm')))],
+        ),
+      );
+    }
+  }
+
+  /// Ficha importada: o jogador fica com ela; o mestre põe na mesa.
+  void _addImported(Character ch, {required bool sameSystem}) {
+    final s = context.strings;
+    if (sameSystem) _featText?.refresh(ch.feats);
+    if (!_isDm) {
+      ch.owner = widget.playerName;
+      setState(() {
+        _characters.add(ch);
+        _selectedId = ch.id;
+        _sync();
+      });
+      widget.client?.send({'uploads': _uploadsFor([ch]), 'newCharacter': _outgoing(ch)});
+      _sendToHost();
+    } else {
+      setState(() {
+        _characters.add(ch);
+        _selectedId = ch.id;
+      });
+      _changed();
+    }
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('sheet.imported', {'name': ch.name}))));
   }
 
   /// Abre a ficha inteira numa janela (duplo clique na lista ou na hotbar).

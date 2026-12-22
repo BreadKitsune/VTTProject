@@ -38,6 +38,8 @@ import 'view_cull.dart';
 import '../widgets/turn_clock.dart';
 import '../sheet/attribute_menu.dart';
 import 'token_ring.dart';
+import 'sensed_marker.dart';
+import '../../rules/creature_traits.dart';
 
 export 'table_controller.dart' show TableController, TableTool;
 
@@ -189,6 +191,10 @@ class _TableViewState extends State<TableView> {
 
   String? _visKey;
   Set<int>? _visCache;
+
+  /// Sentidos de cada token que agem na mesa além da visão (preciso,
+  /// impreciso, sem visão), lidos em [_syncSenses].
+  final Map<String, List<TraitMention>> _tableSenses = {};
   List<List<Offset>>? _visPolys;
 
   /// Rascunho do editor de mapas por camadas (paleta).
@@ -536,6 +542,18 @@ class _TableViewState extends State<TableView> {
     final senses = ch != null
         ? [for (final x in widget.engine.sensesOf(ch)) ('${x['sense']}', (x['range'] as num?) == null ? null : (x['range'] as num) / 1.5 * 5)]
         : parseSensesText('${t.creature?['senses'] ?? ''}');
+    final table = ch != null
+        ? [
+            for (final (id, ft) in senses)
+              if (creatureTraitOf(id, kind: 'sense') case final tr? when const {SenseUse.precise, SenseUse.imprecise, SenseUse.blind}.contains(tr.use))
+                TraitMention(id, tr, ft?.round()),
+          ]
+        : tableSensesIn('${t.creature?['senses'] ?? ''}');
+    if (table.isEmpty) {
+      _tableSenses.remove(t.id);
+    } else {
+      _tableSenses[t.id] = table;
+    }
     if (senses.isEmpty) return;
     final s = sightFromSenses(senses);
     t.darkvision = max(t.darkvision, s.dark);
@@ -625,7 +643,8 @@ class _TableViewState extends State<TableView> {
 
   Set<int>? _visibleNow() {
     if (!map.fog) return null;
-    final viewers = _viewers.toList();
+    // Quem não tem visão não revela o mapa (só os outros sentidos dele).
+    final viewers = _viewers.where((t) => !_blindViewer(t)).toList();
     if (viewers.isEmpty) return _playerView ? <int>{} : null;
     final key =
         '${map.layerSig}|${map.fog}|${map.fxSig}|${ctl.activeId}|${viewers.map((t) => '${t.id}@${t.x},${t.y},${t.darkvision},${t.magicSight}').join(';')}|$_lightKey';
@@ -1012,8 +1031,13 @@ class _TableViewState extends State<TableView> {
 
   /// Custo do movimento em casas: distância + terreno difícil (quem voa não
   /// paga o terreno).
-  int _moveCost(MapToken t, Point<int> cell) =>
-      _squares(Point(t.x, t.y), cell) + (_flies(t) ? 0 : map.difficultExtra(t.x, t.y, cell.x, cell.y, footprint: t.footprint, swim: _moveMode(t) == 'swim'));
+  int _moveCost(MapToken t, Point<int> cell) {
+    final traits = creatureMoveTraits(t.creature);
+    if (_flies(t) || traits.contains('unfettered_movement')) return _squares(Point(t.x, t.y), cell);
+    return _squares(Point(t.x, t.y), cell) +
+        map.difficultExtra(t.x, t.y, cell.x, cell.y,
+            footprint: t.footprint, swim: _moveMode(t) == 'swim' || traits.contains('water_walk'));
+  }
 
   /// Tenta mover o token para [cell] seguindo as regras (muros, relevo,
   /// movimento do turno). Com as trapaças do mestre, vai para qualquer casa
@@ -1186,6 +1210,20 @@ class _TableViewState extends State<TableView> {
     if (t.characterId != null) widget.onSelectCharacter(t.characterId);
   }
 
+  /// Imagem só deste token: importar ou voltar à da ficha (outros tokens da
+  /// mesma criatura ou ficha não mudam).
+  Future<void> _imageMenu(BuildContext ctx, MapToken t) async {
+    final s = context.strings;
+    final v = await _menuAt<String>(ctx, [
+      PopupMenuItem(value: 'import', child: Text(s.t('table.importImage'))),
+      if (t.image != null) PopupMenuItem(value: 'clear', child: Text(s.t('table.clearImage'))),
+    ]);
+    if (v == null || !mounted) return;
+    if (v == 'import') return _importImage(t);
+    setState(() => t.image = null);
+    ctl.save();
+  }
+
   /// Importação de imagem para token: só o mestre (copiada para a pasta da campanha).
   Future<void> _importImage(MapToken t) async {
     if (!widget.isDm) return;
@@ -1197,9 +1235,11 @@ class _TableViewState extends State<TableView> {
     await dir.create(recursive: true);
     final dest = p.join(dir.path, '${TableMap.newId()}${p.extension(path)}');
     await File(path).copy(dest);
-    t.image = dest;
+    if (!mounted) return;
+    setState(() => t.image = dest);
     _imageExists.remove(dest);
     ctl.save();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.strings.t('table.imageOnlyThis', {'name': t.name}))));
   }
 
   int _squares(Point<int> a, Point<int> b) => map.distance(
@@ -2549,7 +2589,11 @@ class _TableViewState extends State<TableView> {
                                 ),
                               ..._chests(m, visible),
                               for (final t in m.tokens)
-                                if (_tokenShown(t, visible) && _tokenOnScreen(t, screen)) _token(t),
+                                if (_tokenOnScreen(t, screen))
+                                  if (_tokenShown(t, visible))
+                                    _token(t)
+                                  else if (!t.hidden && _sensed(t) == SenseUse.imprecise)
+                                    _sensedMarker(t),
                               if (ctl.targeting != null && _targetPick != null)
                                 for (final t in m.tokens.where((t) => t.id == _targetPick)) _chanceLabel(t),
                               // Prévia da área: chance de cada alvo dentro dela.
@@ -2667,7 +2711,11 @@ class _TableViewState extends State<TableView> {
                 // Mestre: de que altura olha o mapa (pontes acima viram sombra).
                 if (widget.isDm && !ctl.editMode && map.bridges.isNotEmpty)
                   Positioned(right: 8, top: 88, child: _altitudeControl(s)),
-                if (widget.isDm || widget.mode != TableMode.exploration)
+                // Desenhando: o tempo está parado, então o relógio dá lugar à
+                // ferramenta ativa.
+                if (widget.isDm && ctl.editMode)
+                  Positioned(right: 8, top: 8, child: ActiveToolBadge(ctl: ctl))
+                else if (widget.isDm || widget.mode != TableMode.exploration)
                   Positioned(
                     right: 8,
                     top: 8,
@@ -2745,9 +2793,65 @@ class _TableViewState extends State<TableView> {
     if (t.hidden) return false;
     // No escuro (luz 0) só aparecem aliados e tokens de jogadores.
     final ally = _isPlayerToken(t) || t.attitude == 'friendly';
-    if (!ally && map.ambient != Ambient.bright && _lightAt(t.x, t.y) == 0) return false;
+    if (!ally && map.ambient != Ambient.bright && _lightAt(t.x, t.y) == 0) return _sensed(t) == SenseUse.precise;
     if (visible == null) return true;
-    return visible.contains(map.key(t.x, t.y)) || _viewers.contains(t);
+    return visible.contains(map.key(t.x, t.y)) || _viewers.contains(t) || _sensed(t) == SenseUse.precise;
+  }
+
+  bool _blindViewer(MapToken v) => _tableSenses[v.id]?.any((m) => m.trait!.use == SenseUse.blind) ?? false;
+
+  /// Como os sentidos (não visuais) de quem olha percebem [t]: preciso
+  /// (aparece), impreciso (só o contorno) ou null.
+  SenseUse? _sensed(MapToken t) {
+    if (_tableSenses.isEmpty) return null;
+    SenseUse? best;
+    for (final v in _viewers) {
+      if (v.id == t.id) continue;
+      for (final m in _tableSenses[v.id] ?? const <TraitMention>[]) {
+        final tr = m.trait!;
+        final r = m.squares;
+        if (tr.use == SenseUse.blind || r == null || best == tr.use) continue;
+        if (!map.within(v.x, v.y, t.x, t.y, r) || !_senseReaches(tr.target, t)) continue;
+        if (tr.use == SenseUse.precise) return SenseUse.precise;
+        best = SenseUse.imprecise;
+      }
+    }
+    return best;
+  }
+
+  bool _senseReaches(SenseTarget target, MapToken t) {
+    final c = _characterOf(t);
+    final cr = t.creature;
+    String traits() => (c != null ? widget.engine.creatureTraitsOf(c).join(' ') : '${cr?['traits'] ?? ''}').toLowerCase();
+    switch (target) {
+      case SenseTarget.any:
+        return true;
+      case SenseTarget.ground:
+        return !_flies(t) && (t.elev == null || t.elev! <= map.elevAt(t.x, t.y));
+      case SenseTarget.living:
+        return !RegExp('construct').hasMatch(traits());
+      case SenseTarget.mind:
+        return !RegExp('mindless|sem mente').hasMatch(traits());
+      case SenseTarget.water:
+        return map.waterAt(t.x, t.y);
+      case SenseTarget.wounded:
+        if (c != null) return c.hp < widget.engine.maxHp(c);
+        final max = (cr?['hp'] as num?) ?? 0;
+        return ((cr?['hpNow'] as num?) ?? max) < max;
+    }
+  }
+
+  Widget _sensedMarker(MapToken t) {
+    final c = _tokenCenter(t);
+    final box = cellSize * t.footprint;
+    return Positioned(
+      key: ValueKey('sensed-${t.id}'),
+      left: c.dx - box / 2,
+      top: c.dy - box / 2,
+      width: box,
+      height: box,
+      child: const IgnorePointer(child: SensedMarker()),
+    );
   }
 
   Widget _toolbar(AppStrings s) {
@@ -3418,6 +3522,8 @@ class _TableViewState extends State<TableView> {
         ),
       if (move != null)
         RingAction(id: 'move', icon: Icons.directions_walk, badge: '$move', label: s.t('ring.move', {'n': '$move'}), onTap: (_) => _moveDialog(t)),
+      if (dm)
+        RingAction(id: 'image', icon: Icons.image_outlined, active: t.image != null, label: s.t('ring.image'), onTap: (ctx) => _imageMenu(ctx, t)),
       if (dm) RingAction(id: 'settings', icon: Icons.settings, label: s.t('ring.settings'), onTap: (_) => _tokenMenu(t)),
     ];
   }

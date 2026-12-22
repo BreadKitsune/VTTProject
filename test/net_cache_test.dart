@@ -135,4 +135,37 @@ void main() {
     expect(File(local!).readAsBytesSync(), bytes);
     expect(a.remoteOf(local), dmPath); // ao mandar a ficha de novo, vai o caminho do mestre
   });
+  test('PDF grande vai em partes e chega igual (documentos da campanha)', () async {
+    // 6,5 MB: acima de 4 MB vai em partes de 1 MB.
+    final bytes = List<int>.generate(6500 * 1024, (i) => (i * 31 + (i >> 10)) % 256);
+    final pdf = File(p.join(root.path, 'livro.pdf'))..writeAsBytesSync(bytes);
+    final campaign = <String, dynamic>{
+      'maps': [],
+      'documents': [
+        {'id': 'd1', 'title': 'Livro', 'path': pdf.path},
+      ],
+      'assetPaths': [pdf.path],
+    };
+    final host = HostSession(
+      openRouter: false,
+      p2p: false,
+      code: 'ABCD2345',
+      password: 'segredo',
+      welcome: () => {'system': {'id': 'pf2e'}, 'campaign': campaign, 'campaignName': 'Teste', 'campaignId': 'camp2'},
+      onAction: (_, _) {},
+    );
+    await host.start();
+    addTearDown(host.stop);
+    final a = await ClientSession.connect(address: '127.0.0.1:${host.port}', name: 'Ana', code: 'ABCD2345', password: 'segredo');
+    addTearDown(a.close);
+    for (var i = 0; i < 100 && a.localAsset(pdf.path) == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    final local = a.localAsset(pdf.path);
+    expect(local, isNotNull);
+    expect(fileSha256(File(local!)), fileSha256(pdf));
+    expect(File(local).lengthSync(), bytes.length);
+    expect(File('$local.part').existsSync(), isFalse);
+  });
+
 }

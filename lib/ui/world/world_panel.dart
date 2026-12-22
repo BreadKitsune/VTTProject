@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/hub_widgets.dart';
 import 'star_extras.dart';
 import 'world_map.dart';
+import 'zones.dart';
 
 /// Painel do mestre para o mapa-mundi (regiões) ou mapa estelar (planetas).
 class WorldPanel extends StatelessWidget {
@@ -23,7 +24,11 @@ class WorldPanel extends StatelessWidget {
     required this.drawingRegion,
     required this.onDraw,
     required this.onChanged,
+    this.path = const [],
+    this.onPath = _noPath,
   });
+
+  static void _noPath(List<String> _) {}
 
   final WorldState world;
   final bool stars;
@@ -34,6 +39,10 @@ class WorldPanel extends StatelessWidget {
   final String? drawingRegion;
   final ValueChanged<String?> onDraw;
   final VoidCallback onChanged;
+
+  /// Mapa-mundi: zonas com mapa abertas, do mundo para dentro.
+  final List<String> path;
+  final ValueChanged<List<String>> onPath;
 
   static const colors = [
     0xFF2B5C8A,
@@ -83,66 +92,128 @@ class WorldPanel extends StatelessWidget {
   // ---------------------------------------------------------------- Mapa-mundi
 
   List<Widget> _worldSection(BuildContext context, AppStrings s) {
-    final sel = world.regions.where((r) => r['id'] == selectedId).firstOrNull;
-    return [
-      SectionTitle(s.t('world.map')),
-      Row(
-        children: [
-          if (world.image != null && File(world.image!).existsSync())
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: Image.file(File(world.image!), width: 90, height: 60, fit: BoxFit.cover),
-              ),
-            ),
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: () async {
-                final dest = await ImageStore.pickAndImport('world');
-                if (dest == null) return;
-                world.data['image'] = dest;
+    final at = validPath(world.data, path);
+    final node = nodeAt(world.data, at);
+    final root = identical(node, world.data);
+    final zones = nodeList(node, 'regions');
+    final pois = nodeList(node, 'pois');
+    final sel = zones.where((r) => r['id'] == selectedId).firstOrNull;
+    final poi = pois.where((r) => r['id'] == selectedId).firstOrNull;
+    final image = root ? world.image : node['image'] as String?;
+
+    Widget colorDots(Map<String, dynamic> z) => Wrap(spacing: 5, runSpacing: 5, children: [
+          for (final c in zoneColors)
+            InkWell(
+              onTap: () {
+                z['color'] = c;
                 onChanged();
               },
-              icon: const Icon(Icons.image_outlined),
-              label: Text(s.t('world.importMap')),
+              child: Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: Color(c),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: z['color'] == c ? HubColors.gold : Colors.white24, width: z['color'] == c ? 3 : 1),
+                ),
+              ),
             ),
-          ),
-        ],
-      ),
-      SectionTitle(s.t('world.regions')),
-      for (final r in world.regions)
-        Card(
-          color: r['id'] == selectedId ? HubColors.panelLight : null,
-          child: ListTile(
-            dense: true,
-            leading: Icon(Icons.crop_square, color: r['id'] == selectedId ? HubColors.gold : HubColors.textMuted),
-            title: Text('${r['name'] ?? ''}'),
-            subtitle: Text(
-              '${((r['points'] as List?) ?? const []).length} ${s.t('world.points')}${r['image'] != null ? ' · ${s.t('world.hasMap')}' : ''}',
+        ]);
+
+    Widget iconPicker(Map<String, dynamic> z, String keyPrefix) => Wrap(spacing: 4, runSpacing: 4, children: [
+          for (final id in [null, ...zoneIconIds])
+            Tooltip(
+              message: id == null ? s.t('zone.noIcon') : s.t('zone.icon.$id'),
+              child: InkWell(
+                key: ValueKey('$keyPrefix-$id'),
+                borderRadius: BorderRadius.circular(6),
+                onTap: () {
+                  if (id == null) {
+                    z.remove('icon');
+                  } else {
+                    z['icon'] = id;
+                  }
+                  onChanged();
+                },
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: z['icon'] == id ? HubColors.gold : HubColors.panelLight, width: z['icon'] == id ? 2 : 1),
+                  ),
+                  child: id == null ? const Icon(Icons.block, size: 16, color: HubColors.textMuted) : ZoneIcon(id, size: 20),
+                ),
+              ),
             ),
-            onTap: () => onSelect(r['id'] as String),
+        ]);
+
+    return [
+      // ---------- Mapa aberto (o mundo ou o de uma zona) e o caminho até ele.
+      SectionTitle(root ? s.t('world.map') : '${s.t('zone.mapOf')} ${node['name'] ?? ''}'),
+      if (!root)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const ValueKey('zone-up'),
+            onPressed: () => onPath(at.sublist(0, at.length - 1)),
+            icon: const Icon(Icons.arrow_upward, size: 16),
+            label: Text(s.t('zone.up')),
           ),
         ),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
+      Row(children: [
+        if (image != null && File(image).existsSync())
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Image.file(File(image), width: 90, height: 60, fit: BoxFit.cover),
+            ),
+          ),
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: () async {
+              final dest = await ImageStore.pickAndImport('world');
+              if (dest == null) return;
+              node['image'] = dest;
+              onChanged();
+            },
+            icon: const Icon(Icons.image_outlined),
+            label: Text(s.t('world.importMap')),
+          ),
+        ),
+      ]),
+      // ---------- Zonas deste mapa
+      SectionTitle(s.t('world.regions')),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final z in zones)
+          ChoiceChip(
+            key: ValueKey('zone-chip-${z['id']}'),
+            avatar: ZoneIcon((z['icon'] as String?) ?? 'star', size: 16, color: Color((z['color'] as num?)?.toInt() ?? zoneColors.first)),
+            label: Text('${z['name'] ?? ''}${z['image'] != null ? ' ▸' : ''}'),
+            selected: z['id'] == selectedId,
+            onSelected: (_) => onSelect(z['id'] == selectedId ? null : z['id'] as String),
+          ),
+        ActionChip(
+          key: const ValueKey('zone-new'),
+          avatar: const Icon(Icons.add, size: 16),
+          label: Text(s.t('world.newRegion')),
           onPressed: () {
-            final r = {
+            final z = <String, dynamic>{
               'id': WorldState.newId(),
-              'name': '${s.t('world.region')} ${world.regions.length + 1}',
+              'name': '${s.t('world.region')} ${zones.length + 1}',
+              'color': zoneColors[zones.length % zoneColors.length],
               'points': <List<double>>[],
             };
-            world.regions.add(r);
-            onSelect(r['id'] as String);
-            onDraw(r['id'] as String);
+            zones.add(z);
+            onSelect(z['id'] as String);
+            onDraw(z['id'] as String);
             onView(true);
             onChanged();
           },
-          icon: const Icon(Icons.add),
-          label: Text(s.t('world.newRegion')),
         ),
-      ),
+      ]),
       if (sel != null) ...[
         const Divider(),
         TextFormField(
@@ -159,7 +230,7 @@ class WorldPanel extends StatelessWidget {
           key: ValueKey('rd-${sel['id']}'),
           initialValue: '${sel['description'] ?? ''}',
           minLines: 2,
-          maxLines: 5,
+          maxLines: 6,
           decoration: InputDecoration(labelText: s.t('planet.description'), isDense: true),
           onChanged: (v) {
             sel['description'] = v;
@@ -167,50 +238,184 @@ class WorldPanel extends StatelessWidget {
           },
         ),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            FilledButton.tonalIcon(
+        Text(s.t('world.sectorColor'), style: const TextStyle(color: HubColors.textMuted)),
+        colorDots(sel),
+        const SizedBox(height: 8),
+        Text(s.t('zone.iconLabel'), style: const TextStyle(color: HubColors.textMuted)),
+        iconPicker(sel, 'zone-icon'),
+        const SizedBox(height: 8),
+        // Forma do contorno e ímã nos cantos/bordas das zonas vizinhas.
+        ListenableBuilder(
+          listenable: Listenable.merge([shapeTool, shapeSnap]),
+          builder: (context, _) => Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            for (final (id, icon) in const [
+              ('poly', Icons.polyline_outlined),
+              ('rect', Icons.crop_square),
+              ('circle', Icons.circle_outlined),
+              ('semi', Icons.contrast),
+            ])
+              ChoiceChip(
+                key: ValueKey('zone-shape-$id'),
+                avatar: Icon(icon, size: 16),
+                label: Text(s.t('sector.shape.$id')),
+                selected: shapeTool.value == id,
+                onSelected: (_) {
+                  shapeTool.value = id;
+                  shapeAnchor.value = null;
+                },
+              ),
+            FilterChip(
+              avatar: const Icon(Icons.join_inner, size: 16),
+              label: Text(s.t('sector.snap')),
+              selected: shapeSnap.value,
+              tooltip: s.t('zone.snapHint'),
+              onSelected: (v) => shapeSnap.value = v,
+            ),
+          ]),
+        ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          FilledButton.tonalIcon(
+            key: const ValueKey('zone-draw'),
+            onPressed: () {
+              onView(true);
+              onDraw(drawingRegion == sel['id'] ? null : sel['id'] as String);
+            },
+            icon: Icon(drawingRegion == sel['id'] ? Icons.check : Icons.gesture),
+            label: Text(s.t(drawingRegion == sel['id'] ? 'world.finishOutline' : 'world.drawOutline')),
+          ),
+          OutlinedButton.icon(
+            onPressed: () {
+              sel['points'] = <List<double>>[];
+              sel.remove('cut');
+              onChanged();
+            },
+            icon: const Icon(Icons.layers_clear_outlined),
+            label: Text(s.t('world.clearOutline')),
+          ),
+          // Mapa próprio da zona: vira um mapa com sub-zonas e pontos.
+          OutlinedButton.icon(
+            key: const ValueKey('zone-map'),
+            onPressed: () async {
+              final dest = await ImageStore.pickAndImport('world');
+              if (dest == null) return;
+              sel['image'] = dest;
+              onChanged();
+            },
+            icon: const Icon(Icons.map_outlined),
+            label: Text(s.t(sel['image'] == null ? 'world.regionMap' : 'zone.changeMap')),
+          ),
+          if (sel['image'] != null) ...[
+            FilledButton.icon(
+              key: const ValueKey('zone-enter'),
               onPressed: () {
                 onView(true);
-                onDraw(drawingRegion == sel['id'] ? null : sel['id'] as String);
+                onSelect(null);
+                onPath([...at, sel['id'] as String]);
               },
-              icon: Icon(drawingRegion == sel['id'] ? Icons.check : Icons.gesture),
-              label: Text(s.t(drawingRegion == sel['id'] ? 'world.finishOutline' : 'world.drawOutline')),
-            ),
-            OutlinedButton.icon(
-              onPressed: () {
-                sel['points'] = <List<double>>[];
-                onChanged();
-              },
-              icon: const Icon(Icons.layers_clear_outlined),
-              label: Text(s.t('world.clearOutline')),
-            ),
-            OutlinedButton.icon(
-              onPressed: () async {
-                final dest = await ImageStore.pickAndImport('world');
-                if (dest == null) return;
-                sel['image'] = dest;
-                onChanged();
-              },
-              icon: const Icon(Icons.map_outlined),
-              label: Text(s.t('world.regionMap')),
+              icon: const Icon(Icons.zoom_in_map),
+              label: Text(s.t('zone.enter')),
             ),
             TextButton.icon(
               onPressed: () {
-                world.regions.remove(sel);
-                onSelect(null);
-                onDraw(null);
+                sel.remove('image');
                 onChanged();
               },
-              icon: const Icon(Icons.delete_outline, color: HubColors.ember),
-              label: Text(s.t('saves.delete'), style: const TextStyle(color: HubColors.ember)),
+              icon: const Icon(Icons.hide_image_outlined),
+              label: Text(s.t('zone.removeMap')),
             ),
           ],
-        ),
+          TextButton.icon(
+            onPressed: () {
+              zones.remove(sel);
+              onSelect(null);
+              onDraw(null);
+              onChanged();
+            },
+            icon: const Icon(Icons.delete_outline, color: HubColors.ember),
+            label: Text(s.t('saves.delete'), style: const TextStyle(color: HubColors.ember)),
+          ),
+        ]),
         const SizedBox(height: 6),
-        Text(s.t('world.outlineHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+        Text(s.t('zone.hint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+      ],
+      // ---------- Pontos de interesse deste mapa
+      SectionTitle(s.t('zone.pois')),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final p in pois)
+          ChoiceChip(
+            key: ValueKey('poi-chip-${p['id']}'),
+            avatar: ZoneIcon((p['icon'] as String?) ?? 'star', size: 16),
+            label: Text('${p['name'] ?? ''}'),
+            selected: p['id'] == selectedId,
+            onSelected: (_) => onSelect(p['id'] == selectedId ? null : p['id'] as String),
+          ),
+        ActionChip(
+          key: const ValueKey('poi-new'),
+          avatar: const Icon(Icons.add_location_alt_outlined, size: 16),
+          label: Text(s.t('zone.newPoi')),
+          onPressed: () {
+            final p = <String, dynamic>{
+              'id': WorldState.newId(),
+              'name': '${s.t('zone.poi')} ${pois.length + 1}',
+              'icon': 'star',
+              'x': 0.5,
+              'y': 0.5,
+            };
+            pois.add(p);
+            onSelect(p['id'] as String);
+            onDraw('poi:${p['id']}');
+            onView(true);
+            onChanged();
+          },
+        ),
+      ]),
+      if (poi != null) ...[
+        const Divider(),
+        TextFormField(
+          key: ValueKey('pn-${poi['id']}'),
+          initialValue: '${poi['name'] ?? ''}',
+          decoration: InputDecoration(labelText: s.t('inv.name'), isDense: true),
+          onChanged: (v) {
+            poi['name'] = v;
+            onChanged();
+          },
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          key: ValueKey('pd-${poi['id']}'),
+          initialValue: '${poi['description'] ?? ''}',
+          minLines: 2,
+          maxLines: 6,
+          decoration: InputDecoration(labelText: s.t('planet.description'), isDense: true),
+          onChanged: (v) {
+            poi['description'] = v;
+            onChanged();
+          },
+        ),
+        const SizedBox(height: 8),
+        iconPicker(poi, 'poi-icon'),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          FilledButton.tonalIcon(
+            onPressed: () {
+              onView(true);
+              onDraw(drawingRegion == 'poi:${poi['id']}' ? null : 'poi:${poi['id']}');
+            },
+            icon: const Icon(Icons.open_with),
+            label: Text(s.t('zone.movePoi')),
+          ),
+          TextButton.icon(
+            onPressed: () {
+              pois.remove(poi);
+              onSelect(null);
+              onDraw(null);
+              onChanged();
+            },
+            icon: const Icon(Icons.delete_outline, color: HubColors.ember),
+            label: Text(s.t('saves.delete'), style: const TextStyle(color: HubColors.ember)),
+          ),
+        ]),
       ],
     ];
   }

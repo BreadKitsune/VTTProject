@@ -140,7 +140,13 @@ class _DicePanel extends StatelessWidget {
     required this.engine,
     required this.onApplyEffect,
     this.isDm = false,
+    this.hiddenRolls = false,
+    this.onHiddenRolls,
   });
+
+  /// Mestre: as próximas rolagens ficam ocultas (só ele vê no histórico).
+  final bool hiddenRolls;
+  final ValueChanged<bool>? onHiddenRolls;
 
   final GameSystem system;
   final TextEditingController controller;
@@ -211,6 +217,23 @@ class _DicePanel extends StatelessWidget {
               const SizedBox(width: 8),
               FilledButton(onPressed: () => onRoll(controller.text), child: Text(s.t('campaign.roll'))),
             ]),
+            if (isDm && onHiddenRolls != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Tooltip(
+                    message: s.t('dice.hiddenHint'),
+                    child: FilterChip(
+                      key: const ValueKey('dice-hidden'),
+                      avatar: Icon(hiddenRolls ? Icons.visibility_off : Icons.visibility_outlined, size: 16),
+                      label: Text(s.t('dice.hidden')),
+                      selected: hiddenRolls,
+                      onSelected: onHiddenRolls,
+                    ),
+                  ),
+                ),
+              ),
             const SizedBox(height: 12),
             Expanded(
               child: ListView.builder(
@@ -236,7 +259,17 @@ class _DicePanel extends StatelessWidget {
                               style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: color)),
                         ),
                       ),
-                      title: Text(e['label'] as String? ?? '${e['expr']}'),
+                      title: Row(children: [
+                        if (e['hidden'] == true)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: Tooltip(
+                              message: s.t('dice.hiddenTag'),
+                              child: const Icon(Icons.visibility_off, size: 15, color: HubColors.textMuted),
+                            ),
+                          ),
+                        Flexible(child: Text(e['label'] as String? ?? '${e['expr']}')),
+                      ]),
                       subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text([
                           if (e['label'] != null) '${e['expr']}',
@@ -342,6 +375,23 @@ class _HostDialogState extends State<_HostDialog> {
                     Expanded(child: Text(s.t('net.p2p.$p2p'), style: const TextStyle(fontSize: 12))),
                   ]),
                 ),
+              ),
+              ValueListenableBuilder<String>(
+                valueListenable: _session!.relayStatus,
+                builder: (context, relay, _) => relay == 'off'
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Row(children: [
+                          Icon(
+                            relay == 'ready' ? Icons.cloud_done_outlined : (relay == 'starting' ? Icons.cloud_sync_outlined : Icons.cloud_off_outlined),
+                            size: 16,
+                            color: relay == 'ready' ? const Color(0xFF4CAF50) : (relay == 'starting' ? HubColors.textMuted : HubColors.ember),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(child: Text(s.t('net.relay.$relay'), style: const TextStyle(fontSize: 12))),
+                        ]),
+                      ),
               ),
               if (_ipv6.isNotEmpty) ...[
                 Text(s.t('net.ipv6'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),

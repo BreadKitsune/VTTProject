@@ -33,7 +33,9 @@ const ruleElementSupport = <String, String>{
   'ActorTraits': 'auto',
   'Strike': 'auto',
   'ChoiceSet': 'choice',
-  'FlatModifier': 'manual',
+  // Bônus fixos: testes, CA, Percepção, iniciativa, PV e dano (por tipo de
+  // dano e traço do item); os que dependem de alvo/situação ficam manuais.
+  'FlatModifier': 'auto',
   'Note': 'manual',
   'Immunity': 'manual',
   'Weakness': 'manual',
@@ -328,8 +330,20 @@ class FoundryCatalog {
         manual.add({'key': k, 'text': 'Unknown rule element $k', 'reason': 'unknown'});
         continue;
       }
-      final when = _when(r['predicate'], rollOptions);
-      final g = support == 'auto' && when != null ? _autoGrant(key, r, choiceByFlag, visiting) : null;
+      // Bônus de dano de itens com um traço (`item:trait:alchemical`): o
+      // traço vira requisito da concessão, o resto do predicado segue normal.
+      var pred = r['predicate'];
+      var rule = r;
+      if (k == 'FlatModifier' && pred is List) {
+        final itemTraits = [for (final p in pred) if (p is String && p.startsWith('item:trait:')) p.substring(11)];
+        if (itemTraits.isNotEmpty) {
+          final rest = [for (final p in pred) if (!(p is String && p.startsWith('item:trait:'))) p];
+          pred = rest.isEmpty ? null : rest;
+          rule = {...r, '_itemTraits': itemTraits};
+        }
+      }
+      final when = _when(pred, rollOptions);
+      final g = support == 'auto' && when != null ? _autoGrant(key, rule, choiceByFlag, visiting) : null;
       if (g != null) {
         report.rules['auto'] = report.rules['auto']! + 1;
         if (g.isEmpty) continue; // regra interna do Foundry sem efeito na ficha
@@ -482,6 +496,8 @@ class FoundryCatalog {
     }
 
     switch (k) {
+      case 'FlatModifier':
+        return flatModifierGrant(r);
       case 'ActiveEffectLike':
         final path = '${r['path']}';
         final mode = '${r['mode']}';
@@ -1269,3 +1285,81 @@ const foundryCatalogFiles = ['_ancestries.json', '_classes.json', '_backgrounds.
 
 /// Atributos válidos (para validação dos slots).
 List<String> get paizoAttributes => _attrs;
+
+/// Seletores do Foundry → alvo dos modificadores da ficha (`to`, `skills`).
+const _statSelectors = <String, Map<String, Object>>{
+  'saving-throw': {'to': ['saves']},
+  'fortitude': {'to': ['saves'], 'skills': ['fortitude']},
+  'reflex': {'to': ['saves'], 'skills': ['reflex']},
+  'will': {'to': ['saves'], 'skills': ['will']},
+  'ac': {'to': ['ac']},
+  'perception': {'to': ['checks'], 'skills': ['perception']},
+  'initiative': {'to': ['initiative']},
+  'skill-check': {'to': ['checks'], 'skillsOnly': true, 'exceptSkills': ['perception']},
+  'attack': {'to': ['attacks']},
+  'attack-roll': {'to': ['attacks']},
+  'strike-attack-roll': {'to': ['attacks']},
+};
+
+const _skillSlugs = {
+  'acrobatics', 'arcana', 'athletics', 'crafting', 'deception', 'diplomacy', 'intimidation', 'medicine', 'nature', //
+  'occultism', 'performance', 'religion', 'society', 'stealth', 'survival', 'thievery', 'computers', 'piloting',
+};
+
+/// Valor do Foundry → fórmula do app: `level` (do personagem), `rank` (grau
+/// da magia) e `itemLevel` (nível do item). Null = não sabemos calcular.
+Object? foundryValueFormula(Object? v) {
+  if (v is num) return v;
+  if (v is! String) return null;
+  final n = num.tryParse(v);
+  if (n != null) return n;
+  final f = v
+      .replaceAll('@actor.level', 'level')
+      .replaceAll('@spell.level', 'rank')
+      .replaceAll('@spell.rank', 'rank')
+      .replaceAll('@weapon.level', 'itemLevel')
+      .replaceAll('@item.level', 'itemLevel');
+  return f.contains('@') || f.contains('{') || f.contains('ternary') ? null : f;
+}
+
+/// FlatModifier → concessão `modifier` (testes, CA...), `hp` ou `damageMod`
+/// (dano por tipo, em golpes/magias/qualquer dano). Null = fica manual.
+List<Map<String, dynamic>>? flatModifierGrant(Map<String, dynamic> r) {
+  final value = foundryValueFormula(r['value']);
+  if (value == null) return null;
+  final type = r['type'] is String && r['type'] != 'untyped' ? '${r['type']}' : null;
+  final sel = [for (final x in (r['selector'] is List ? r['selector'] as List : [r['selector'] ?? r['selectors']])) if (x != null) '$x'];
+  final itemTraits = (r['_itemTraits'] as List?)?.cast<String>();
+  // Dano.
+  if (r['damageType'] != null || sel.any((x) => x.endsWith('damage'))) {
+    if (r['damageCategory'] != null) return null; // persistente/precisão/splash: mestre aplica
+    if (sel.length != 1) return null;
+    final on = switch (sel.first) {
+      'strike-damage' => 'strike',
+      'spell-damage' => 'spell',
+      'damage' => 'any',
+      _ => null,
+    };
+    if (on == null) return null;
+    return [
+      {
+        'type': 'damageMod',
+        'on': on,
+        'value': value,
+        'bonusType': ?type,
+        'damageType': ?r['damageType'],
+        'itemTraits': ?itemTraits,
+        if (r['slug'] != null) 'slug': '${r['slug']}',
+      },
+    ];
+  }
+  if (itemTraits != null) return null;
+  if (sel.length == 1 && sel.first == 'hp') return [{'type': 'hp', 'value': value}];
+  final out = <Map<String, dynamic>>[];
+  for (final x in sel) {
+    final target = _statSelectors[x] ?? (_skillSlugs.contains(x) ? {'to': ['checks'], 'skills': [x]} : null);
+    if (target == null) return null; // um seletor desconhecido: a regra toda fica manual
+    out.add({'type': 'modifier', ...target, 'amount': value, 'bonusType': ?type});
+  }
+  return out.isEmpty ? null : out;
+}

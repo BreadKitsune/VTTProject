@@ -260,7 +260,7 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
       final ClientSession client;
       if (address == null) {
         setState(() => _p2p = true);
-        client = await ClientSession.connectP2P(
+        client = await ClientSession.connectInternet(
           name: widget.name,
           code: widget.code,
           password: widget.password,
@@ -270,12 +270,22 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
         );
       } else {
         setState(() => _step = 1);
-        client = await ClientSession.connect(
-          address: address,
-          name: widget.name,
-          code: widget.code,
-          password: widget.password,
-        );
+        ClientSession? direct;
+        try {
+          direct = await ClientSession.connect(
+            address: address,
+            name: widget.name,
+            code: widget.code,
+            password: widget.password,
+          );
+        } on ConnectFailed catch (e) {
+          // Endereço barrado (porta fechada, firewall, CGNAT): entra pelo código
+          // e senha, pelo túnel direto ou pelo servidor reserva.
+          if (e.kind == 'notHub' || !mounted) rethrow;
+          setState(() => _p2p = true);
+          direct = await ClientSession.connectInternet(name: widget.name, code: widget.code, password: widget.password);
+        }
+        client = direct;
       }
       if (!mounted) return;
       client.joinAddress = widget.address;

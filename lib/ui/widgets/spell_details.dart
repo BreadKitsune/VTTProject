@@ -6,6 +6,21 @@ import '../../rules/rules_engine.dart';
 import '../theme.dart';
 import 'action_icon.dart';
 import 'cost_icons.dart';
+import 'safe_build.dart';
+
+/// Duração da magia como texto. No catálogo do PF2e ela vem em segundos
+/// (6 = 1 rodada, 600 = 10 minutos); texto fica como está.
+String spellDurationText(AppStrings s, Object? v) {
+  final secs = v is num ? v : null;
+  if (secs == null) return fieldText(v);
+  if (secs <= 0) return '';
+  String unit(String key, num n) => n == 1 ? s.t('dur.$key') : s.t('dur.${key}s', {'n': '$n'});
+  num whole(num x) => x == x.roundToDouble() ? x.round() : double.parse(x.toStringAsFixed(1));
+  if (secs < 60) return unit('round', whole(secs / 6));
+  if (secs < 3600) return unit('minute', whole(secs / 60));
+  if (secs < 86400) return unit('hour', whole(secs / 3600));
+  return unit('day', whole(secs / 86400));
+}
 
 /// Pop-up com tudo sobre uma magia (segurar o clique na ficha ou na hotbar):
 /// custo, alcance, área, duração, se é ataque ou salvaguarda (e o atributo),
@@ -68,7 +83,7 @@ Future<void> showSpellDetails(BuildContext context, RulesEngine e, Map<String, d
             row(s.t('spell.d.range'), '${sp['range'] ?? ''}'),
             if (info.hasArea) row(s.t('spell.d.area'), '${info.areaFeet} ft · ${s.t('area.${info.areaType}')}'),
             row(s.t('spell.d.target'), '${sp['target'] ?? ''}'),
-            row(s.t('spell.d.duration'), '${sp['duration'] ?? ''}'),
+            row(s.t('spell.d.duration'), spellDurationText(s, sp['duration'])),
             if (info.isAttack) row(s.t('spell.d.roll'), s.t('spell.d.attackRoll')),
             if (info.saveId != null)
               row(s.t('spell.d.roll'),
@@ -97,7 +112,7 @@ Future<void> showSpellDetails(BuildContext context, RulesEngine e, Map<String, d
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Wrap(spacing: 4, runSpacing: 4, children: [
-                  for (final t in (sp['traits'] as List))
+                  for (final t in (sp['traits'] as List? ?? const []))
                     Chip(visualDensity: VisualDensity.compact, label: Text('$t', style: const TextStyle(fontSize: 11))),
                 ]),
               ),

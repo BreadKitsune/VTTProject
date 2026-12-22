@@ -4,7 +4,9 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/error_log.dart';
 import '../../core/image_store.dart';
+import '../../core/json_util.dart';
 import '../../core/l10n.dart';
 import '../../games/translations.dart';
 import '../../core/name_generator.dart';
@@ -21,6 +23,8 @@ import 'proficiency_view.dart';
 import '../../rules/catalog_build.dart';
 
 part 'new_character_catalog.dart';
+part 'new_character_pf2e.dart';
+part 'new_character_sf2e.dart';
 
 /// Criação de personagem: nome, ancestralidade, classe, atributos (aumentos
 /// ou valores manuais), perícias, talentos, magias e equipamento.
@@ -45,6 +49,9 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
 
   /// Sistema com catálogos do compêndio (SF2e): assistente por rascunho.
   late final bool _cat = e.usesCatalogBuild;
+
+  /// Criador do Starfinder (o resto dos sistemas com catálogo usa o do Pathfinder).
+  late final bool _sf = e.system.id == 'sf2e';
   final Map<String, dynamic> _b = {'ancestryMode': 'standard'};
   Character? _bc;
   Character get _built => _bc ??= e.materializeBuild(_b, name: _name.text, owner: _ownerName);
@@ -309,18 +316,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
   static const _buildStages = {'ancestry', 'background', 'class', 'attributes', 'skills', 'feats'};
 
   List<String> get _steps => _cat
-      ? [
-          'name',
-          'ancestry',
-          'background',
-          'class',
-          'attributes',
-          'skills',
-          'feats',
-          if (_hasSpellStep) 'spells',
-          'equipment',
-          'summary',
-        ]
+      ? (_sf ? _sfSteps : _pfSteps)
       : [
         'name',
         if (e.ancestries.isNotEmpty) 'ancestry',
@@ -394,15 +390,10 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
     final last = _step >= steps.length - 1;
     final wide = MediaQuery.sizeOf(context).width > 760;
 
-    final body = switch (step) {
+    // Etapas próprias do sistema (cada um no seu arquivo); o resto é comum.
+    final own = !_cat ? null : (_sf ? _sfStep(step, s, wide) : _pfStep(step, s, wide));
+    final body = own ?? switch (step) {
       'name' => _nameStep(s),
-      'ancestry' when _cat => _catAncestryStep(s, wide),
-      'background' => _catBackgroundStep(s, wide),
-      'class' when _cat => _catClassStep(s, wide),
-      'attributes' when _cat => _catAttributesStep(s),
-      'skills' when _cat => _catSkillsStep(s),
-      'feats' when _cat => _catFeatsStep(s),
-      'summary' => _catSummaryStep(s),
       'ancestry' => _ancestryStep(s, wide),
       'class' => _classStep(s, wide),
       'attributes' => _generation(s),

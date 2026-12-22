@@ -5,6 +5,8 @@ import '../../rules/ancestry_rules.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
+import '../widgets/creature_trait_chips.dart';
+import '../../rules/creature_traits.dart';
 
 /// Nome de um sentido/modo/tamanho com tradução (cai no próprio ID).
 String ancestryTerm(AppStrings s, String group, String id) {
@@ -24,11 +26,14 @@ String meters(AppStrings s, num m) {
 /// concessões pedem. Cada mudança reaplica as concessões únicas.
 class AncestryChoicesEditor extends StatelessWidget {
   const AncestryChoicesEditor(
-      {super.key, required this.engine, required this.character, required this.onChanged, this.enabled = true, this.kinds});
+      {super.key, required this.engine, required this.character, required this.onChanged, this.enabled = true, this.locked = false, this.kinds});
   final RulesEngine engine;
   final Character character;
   final VoidCallback onChanged;
   final bool enabled;
+
+  /// Ficha de jogador: escolha já feita não muda (só as que faltam).
+  final bool locked;
 
   /// Só as escolhas destas origens ('ancestry', 'heritage', 'ability',
   /// 'feat', 'fallback'); null = todas.
@@ -59,7 +64,7 @@ class AncestryChoicesEditor extends StatelessWidget {
           title: Text('${s.pick(src.record['label'] ?? src.record['name'])}: ${_grantLabel(s, g)}', style: const TextStyle(fontSize: 13)),
           subtitle: Text(s.pick(g['confirm']), style: const TextStyle(fontSize: 11)),
           value: on,
-          onChanged: !enabled
+          onChanged: !enabled || (locked && on)
               ? null
               : (v) {
                   final key = 'confirm:${g['_key']}';
@@ -124,7 +129,7 @@ class AncestryChoicesEditor extends StatelessWidget {
                 style: const TextStyle(fontSize: 12),
               ),
               selected: ch.chosen.contains(o['id']),
-              onSelected: enabled ? (on) => pick('${o['id']}', on) : null,
+              onSelected: enabled && !(locked && ch.done) ? (on) => pick('${o['id']}', on) : null,
             ),
         ]),
       ]),
@@ -150,21 +155,36 @@ class AncestrySummary extends StatelessWidget {
           avatar: icon == null ? null : Icon(icon, size: 14, color: HubColors.gold),
           label: Text(text, style: const TextStyle(fontSize: 11)),
         );
+    // Sentido/deslocamento conhecido: toque abre o que é e o que faz no VTT.
+    Widget traitChip(String text, String id, String kind, IconData icon) {
+      final tr = creatureTraitOf(id, kind: kind);
+      if (tr == null) return chip(text, icon: icon);
+      return ActionChip(
+        key: ValueKey('trait-$id'),
+        visualDensity: VisualDensity.compact,
+        tooltip: s.t('trait.tapInfo'),
+        avatar: Icon(creatureTraitIcon(tr), size: 14, color: HubColors.gold),
+        label: Text(text, style: const TextStyle(fontSize: 11)),
+        onPressed: () => showCreatureTraitInfo(context, tr, detail: text),
+      );
+    }
     final size = e.sizeOf(c);
     final speeds = e.speedsOf(c);
     final notes = e.grantNotes(c);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Wrap(spacing: 6, runSpacing: 4, children: [
         if (size != null) chip('${s.t('anc.size')}: ${ancestryTerm(s, 'size', size)}', icon: Icons.straighten),
-        for (final m in speeds.entries) chip('${ancestryTerm(s, 'speed', m.key)} ${meters(s, m.value)}', icon: Icons.directions_run),
+        for (final m in speeds.entries) traitChip('${ancestryTerm(s, 'speed', m.key)} ${meters(s, m.value)}', m.key, 'move', Icons.directions_run),
         for (final sn in e.sensesOf(c))
-          chip(
+          traitChip(
             [
               ancestryTerm(s, 'sense', '${sn['sense']}'),
               if (sn['precision'] != 'precise') s.t('anc.imprecise'),
               if (sn['range'] != null) meters(s, sn['range'] as num),
             ].join(' '),
-            icon: Icons.visibility,
+            '${sn['sense']}',
+            'sense',
+            Icons.visibility,
           ),
         for (final r in e.resistancesOf(c).entries) chip('${s.t('anc.resist')} ${ancestryTerm(s, 'dmg', r.key)} ${r.value}', icon: Icons.shield),
         for (final t in e.creatureTraitsOf(c)) chip(t, icon: Icons.label_outline),

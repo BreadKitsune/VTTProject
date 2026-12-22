@@ -11,6 +11,7 @@ import '../widgets/hub_widgets.dart';
 import 'ancestry_panel.dart';
 import 'character_sheet.dart';
 import 'proficiency_view.dart';
+import '../widgets/safe_build.dart';
 
 /// Aba "Classe": só o que a classe concede: níveis por classe, subclasse,
 /// habilidades de classe liberadas e as próximas, e os talentos de classe.
@@ -73,7 +74,7 @@ class AbilitiesTab extends StatelessWidget {
                 children: [
                   AncestrySummary(engine: e, character: c),
                   const SizedBox(height: 8),
-                  AncestryChoicesEditor(engine: e, character: c, onChanged: sheet.onChanged),
+                  AncestryChoicesEditor(engine: e, character: c, onChanged: sheet.onChanged, locked: sheet.buildLocked),
                   if (sheet.isDm)
                     SwitchListTile(
                       dense: true,
@@ -131,7 +132,10 @@ class AbilitiesTab extends StatelessWidget {
             ),
           ),
         ],
-        if (c.feats.isNotEmpty) ...[SectionTitle(s.t('lvl.chosenFeats')), for (final raw in c.feats) _FeatCard(sheet: sheet, raw: raw)],
+        if (c.feats.isNotEmpty) ...[
+          SectionTitle(s.t('lvl.chosenFeats')),
+          for (final raw in c.feats) safeBuild('feat ${raw['id']}', () => _FeatCard(sheet: sheet, raw: raw)),
+        ],
         SectionTitle(e.allowsMulticlass ? s.t('class.extraFeats') : s.t('class.extraFeatsPaizo')),
         for (final f in c.features)
           Card(
@@ -141,24 +145,27 @@ class AbilitiesTab extends StatelessWidget {
               title: Text('${f['name']}'),
               subtitle: Text(
                 [
-                  if ((f['source'] as String?)?.isNotEmpty ?? false) '${f['source']}',
-                  if ((f['description'] as String?)?.isNotEmpty ?? false) '${f['description']}',
+                  if (fieldText(f['source']).isNotEmpty) fieldText(f['source']),
+                  if (fieldText(f['description']).isNotEmpty) fieldText(f['description']),
                 ].join(' · '),
               ),
-              onTap: () => _editFeature(context, f),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline, size: 18),
-                onPressed: () {
-                  c.features.remove(f);
-                  sheet.onChanged();
-                },
-              ),
+              onTap: sheet.buildLocked ? null : () => _editFeature(context, f),
+              trailing: sheet.buildLocked
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.delete_outline, size: 18),
+                      onPressed: () {
+                        c.features.remove(f);
+                        sheet.onChanged();
+                      },
+                    ),
             ),
           ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(onPressed: () => _editFeature(context, null), icon: const Icon(Icons.add), label: Text(s.t('class.addFeat'))),
-        ),
+        if (!sheet.buildLocked)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(onPressed: () => _editFeature(context, null), icon: const Icon(Icons.add), label: Text(s.t('class.addFeat'))),
+          ),
       ],
     );
   }

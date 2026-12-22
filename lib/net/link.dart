@@ -12,6 +12,9 @@ abstract class Link {
 
   /// De onde o outro lado fala (para mensagens de erro e logs).
   String get remote;
+
+  /// Bytes ainda esperando para sair (para não empilhar arquivos demais).
+  int get backlog;
 }
 
 class WebSocketLink implements Link {
@@ -28,4 +31,6 @@ class WebSocketLink implements Link {
   Future<void> close() => socket.close();
   @override
   bool get isClosed => socket.closeCode != null;
+  @override
+  int get backlog => 0;
 }

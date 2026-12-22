@@ -23,6 +23,7 @@ import '../games/translations.dart';
 import 'character.dart';
 import 'formula.dart';
 import 'rules_engine.dart';
+import 'sync_cache.dart';
 
 /// De onde vem uma concessão: a ancestralidade, a herança, uma habilidade,
 /// um talento ou a opção escolhida num deles.
@@ -419,6 +420,30 @@ extension AncestryRules on RulesEngine {
   /// Concessões ativas: (origem, concessão), já filtradas por `when`
   /// (interação condicional), `minLevel` e `confirm` (só com o "sim").
   List<(GrantSource, Map<String, dynamic>)> grants(Character c, [String? type]) {
+    final all = _cachedGrants(c);
+    return type == null ? all : [for (final x in all) if (x.$2['type'] == type) x];
+  }
+
+  /// [grants] é chamado por cada linha da ficha (perícias, salvamentos...).
+  /// O resultado fica guardado até o fim do trecho de código atual (some na
+  /// próxima microtarefa) e enquanto a ficha não mudar no básico (nível,
+  /// origem, talentos, escolhas); [syncGrants] também limpa.
+  List<(GrantSource, Map<String, dynamic>)> _cachedGrants(Character c) =>
+      syncCached(c, 'grants', sheetSignature(c), () => List<(GrantSource, Map<String, dynamic>)>.unmodifiable(_allGrants(c)));
+
+  /// Assinatura barata do que muda concessões e habilidades.
+  int sheetSignature(Character c) => Object.hash(
+      identityHashCode(this),
+      c.level,
+      c.ancestryId,
+      c.heritageId,
+      c.classId,
+      Object.hashAll(c.feats.map((f) => Object.hash(f['id'], f['level'], f['choices']?.toString()))),
+      Object.hashAll(c.choices.entries.map((e) => Object.hash(e.key, Object.hashAll(e.value)))),
+      Object.hashAll(c.classLevels.map((x) => Object.hash(x['classId'], x['level'], x['subclassId']))),
+      c.features.length);
+
+  List<(GrantSource, Map<String, dynamic>)> _allGrants(Character c) {
     final out = <(GrantSource, Map<String, dynamic>)>[];
     final sources = grantSources(c);
     final featIds = {
@@ -431,7 +456,6 @@ extension AncestryRules on RulesEngine {
       final list = ((s.record['grants'] as List?) ?? const []).whereType<Map>().toList();
       for (var i = 0; i < list.length; i++) {
         final g = Map<String, dynamic>.from(list[i]);
-        if (type != null && g['type'] != type) continue;
         if (((g['minLevel'] as num?) ?? 0) > c.level) continue;
         final when = g['when'];
         if (when is Map && !_whenOk(c, s, when, featIds)) continue;
@@ -475,6 +499,63 @@ extension AncestryRules on RulesEngine {
       }
     }
     return out;
+  }
+
+  // ------------------------------------------------------------ bônus fixos
+
+  /// Bônus fixos de talentos/habilidades (`modifier`, do FlatModifier):
+  /// entram nas rolagens como os efeitos das condições (mesmas regras de
+  /// tipo: status/circunstância/item não somam entre si).
+  List<(String, int, Map, String)> grantModifierSources(Character c) => [
+        for (final (s, g) in grants(c, 'modifier'))
+          (
+            'feat:${s.record['name'] is Map ? (s.record['name'] as Map)['en'] ?? '' : s.record['name'] ?? ''}',
+            1,
+            {
+              'modifiers': [
+                {
+                  'to': g['to'],
+                  'skills': ?g['skills'],
+                  'skillsOnly': ?g['skillsOnly'],
+                  'exceptSkills': ?g['exceptSkills'],
+                  'type': ?g['bonusType'],
+                  'amount': _evalGrant(c, g['amount']),
+                },
+              ],
+            },
+            'grant:${g['_key']}',
+          ),
+      ];
+
+  /// Bônus de dano das concessões `damageMod` (ex.: Queime! do goblin: magias
+  /// e itens alquímicos de fogo). [on] é 'strike' ou 'spell'; vale a
+  /// concessão do mesmo tipo de dano (ou sem tipo), com os traços pedidos.
+  /// Bônus do mesmo tipo (status, circunstância, item) não somam: fica o maior.
+  num damageModifier(Character c,
+      {required String on, String? damageType, Iterable<String> traits = const [], num itemLevel = 0, num rank = 1}) {
+    final typed = <String, num>{};
+    num untyped = 0;
+    final have = {for (final t in traits) t.toLowerCase()};
+    for (final (_, g) in grants(c, 'damageMod')) {
+      if (g['on'] != 'any' && g['on'] != on) continue;
+      final dt = g['damageType'];
+      if (dt != null && dt != damageType) continue;
+      final need = ((g['itemTraits'] as List?) ?? const []).map((x) => '$x'.toLowerCase());
+      if (!need.every(have.contains)) continue;
+      num v;
+      try {
+        v = Formula.eval('${g['value']}', {'level': c.level, 'rank': rank, 'itemLevel': itemLevel});
+      } on FormulaException {
+        continue;
+      }
+      final t = g['bonusType'] as String?;
+      if (t == null) {
+        untyped += v;
+      } else if (v > (typed[t] ?? 0)) {
+        typed[t] = v;
+      }
+    }
+    return untyped + typed.values.fold<num>(0, (a, b) => a + b);
   }
 
   num _evalGrant(Character c, Object? v) {
@@ -647,7 +728,7 @@ extension AncestryRules on RulesEngine {
         'name': skill?['name'] ?? {'en': 'Lore', 'pt': 'Conhecimento'},
         'rank': rank,
         'bonus': modifier(c, 'int') + profFor(c, rank),
-        'source': [for (final x in sources) originalText(x)].toSet().join(', '),
+        'source': {for (final x in sources) originalText(x)}.join(', '),
       },
     ];
   }
@@ -878,6 +959,7 @@ extension AncestryRules on RulesEngine {
   /// Pode ser chamado a qualquer momento: nunca duplica.
   /// [itemName]: nome do item na língua da interface.
   void syncGrants(Character c, {String Function(Map<String, dynamic> base)? itemName}) {
+    clearSyncCache();
     final desired = <String, (GrantSource, Map<String, dynamic>)>{};
     final replaced = <String>{};
     for (final (_, g) in grants(c)) {

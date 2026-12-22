@@ -15,11 +15,14 @@ import 'core/settings.dart';
 import 'ui/home_screen.dart';
 import 'ui/theme.dart';
 import 'ui/widgets/error_indicator.dart';
+import 'ui/widgets/safe_build.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Registro em memória para o aviso de erro (triângulo vermelho).
   ErrorLog.instance.install();
+  // Parte da tela que falhar ao montar vira um aviso (não um quadro cinza).
+  installBrokenPartWidget();
   final settings = await AppSettings.load();
   // Login do último servidor só vale enquanto o app está aberto.
   LastServer.clear();

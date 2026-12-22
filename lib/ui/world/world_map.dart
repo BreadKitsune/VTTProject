@@ -7,6 +7,7 @@ import '../../core/l10n.dart';
 import '../theme.dart';
 import '../widgets/hub_widgets.dart';
 import 'star_extras.dart';
+import 'zones.dart';
 
 /// Mapa-mundi (imagem importada + regiões contornadas) ou mapa estelar
 /// (Starfinder: planetas gerados por ruído e rotas de hiperespaço).
@@ -47,10 +48,10 @@ class WorldState {
 
   static String newId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36);
 
-  /// Imagens usadas (para enviar aos jogadores).
+  /// Imagens usadas (para enviar aos jogadores), com os mapas das zonas.
   List<String> get assetPaths => [
         ?image,
-        for (final r in regions) ?r['image'] as String?,
+        ...nodeImages(data),
         for (final p in planets) ?p['image'] as String?,
       ];
 }
@@ -86,6 +87,9 @@ class WorldMapView extends StatefulWidget {
     this.onRegionPoint,
     this.selectedId,
     this.onSelect,
+    this.path = const [],
+    this.floor = const [],
+    this.onPath,
   });
 
   final WorldState world;
@@ -102,13 +106,19 @@ class WorldMapView extends StatefulWidget {
   final String? selectedId;
   final ValueChanged<String?>? onSelect;
 
+  /// Mapa-mundi: zonas com mapa abertas, do mundo para dentro.
+  final List<String> path;
+  final ValueChanged<List<String>>? onPath;
+
+  /// Jogador: mapa onde o mestre está (não sobe acima dele).
+  final List<String> floor;
+
   @override
   State<WorldMapView> createState() => _WorldMapViewState();
 }
 
 class _WorldMapViewState extends State<WorldMapView> with TickerProviderStateMixin {
   String? _hover;
-  String? _laneFrom;
 
   /// Setor destacado por um clique (outro clique no mesmo desmarca).
   String? _sector;
@@ -195,59 +205,160 @@ class _WorldMapViewState extends State<WorldMapView> with TickerProviderStateMix
     if (widget.stars) return _buildStars(context);
     final s = context.strings;
     final w = widget.world;
-    return LayoutBuilder(builder: (context, box) {
-      final size = Size(box.maxWidth, box.maxHeight);
-      final img = _local(w.image);
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Stack(children: [
-          Positioned.fill(
-            child: InteractiveViewer(
-              minScale: 0.5,
-              maxScale: 6,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (d) => _tap(context, d.localPosition, size),
-                child: SizedBox.fromSize(
-                  size: size,
-                  child: Stack(fit: StackFit.expand, children: [
-                    if (img != null)
-                      Image.file(File(img), fit: BoxFit.contain)
-                    else
-                      Container(
-                        color: HubColors.panel,
-                        alignment: Alignment.center,
-                        child: Text(s.t('world.noImage'), style: const TextStyle(color: HubColors.textMuted)),
-                      ),
-                    CustomPaint(
-                      painter: _WorldOverlayPainter(
-                        world: w,
-                        stars: widget.stars,
-                        selected: widget.selectedId ?? _hover,
-                        drawing: widget.drawingRegion,
-                        laneFrom: _laneFrom,
+    final path = validPath(w.data, widget.path);
+    final node = nodeAt(w.data, path);
+    final img = _local(node == w.data ? w.image : node['image'] as String?);
+    if (nodeList(node, 'regions').isNotEmpty && !_pulse.isAnimating) _pulse.repeat();
+    final drawing = widget.drawingRegion;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: FutureBuilder<Size?>(
+        future: imageSizeOf(img),
+        builder: (context, snap) {
+          final space = zoneSpace(snap.data);
+          currentZoneSpace = space;
+          final set = ShapeSet(nodeList(node, 'regions'), space);
+          final pois = nodeList(node, 'pois');
+          final k = space.width / 2400;
+          return Stack(children: [
+            const Positioned.fill(child: ColoredBox(color: HubColors.background)),
+            Positioned.fill(
+              child: InteractiveViewer(
+                key: ValueKey('zone-view-${path.join('/')}'),
+                minScale: 0.5,
+                maxScale: 8,
+                child: Center(
+                  child: FittedBox(
+                    child: SizedBox.fromSize(
+                      key: const ValueKey('zone-space'),
+                      size: space,
+                      child: MouseRegion(
+                        onHover: drawing != null ? (e) => set.hover(drawing, e.localPosition) : null,
+                        onExit: drawing != null ? (_) => set.hover(drawing, null) : null,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTapUp: (d) => _zoneTap(set, d.localPosition),
+                          onDoubleTapDown: (d) => _doubleAt = d.localPosition,
+                          onDoubleTap: () => _zoneDouble(context, set, path),
+                          child: Stack(clipBehavior: Clip.none, children: [
+                            Positioned.fill(
+                              child: img != null
+                                  ? Image.file(File(img), fit: BoxFit.fill)
+                                  : Container(
+                                      color: HubColors.panel,
+                                      alignment: Alignment.center,
+                                      child: Text(s.t('world.noImage'), style: TextStyle(color: HubColors.textMuted, fontSize: 28 * k)),
+                                    ),
+                            ),
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: ListenableBuilder(
+                                  listenable: Listenable.merge([shapeAnchor, shapeHover, shapeArmed]),
+                                  builder: (context, _) => CustomPaint(
+                                    painter: ZonePainter(set: set, anim: _pulse, highlighted: widget.selectedId ?? _hover, drawing: drawing),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            for (final p in pois) _poi(context, p, space, k),
+                          ]),
+                        ),
                       ),
                     ),
-                  ]),
+                  ),
                 ),
               ),
             ),
+            Positioned(
+              left: 8,
+              top: 8,
+              child: ZoneHierarchy(
+                root: w.data,
+                path: path,
+                rootName: s.t('zone.world'),
+                floor: widget.floor,
+                onPath: (p) {
+                  setState(() => _hover = null);
+                  widget.onPath?.call(p);
+                },
+              ),
+            ),
+            if (drawing != null)
+              Positioned(
+                right: 10,
+                top: 10,
+                child: Chip(
+                  avatar: const Icon(Icons.gesture, size: 16),
+                  label: Text(s.t(drawing.startsWith('poi:') ? 'zone.placePoi' : 'world.drawing')),
+                ),
+              ),
+          ]);
+        },
+      ),
+    );
+  }
+
+  /// Ponto de interesse: ícone com o nome embaixo; dois cliques mostram o que é.
+  Widget _poi(BuildContext context, Map<String, dynamic> p, Size space, double k) {
+    final size = 46.0 * max(k, 0.5);
+    final at = Offset(((p['x'] as num?) ?? 0.5) * space.width, ((p['y'] as num?) ?? 0.5) * space.height);
+    return Positioned(
+      left: at.dx - 80 * max(k, 0.5),
+      top: at.dy - size / 2,
+      width: 160 * max(k, 0.5),
+      child: GestureDetector(
+        key: ValueKey('poi-${p['id']}'),
+        onDoubleTap: () => showPoiInfo(context, p),
+        onTap: () => setState(() => _hover = p['id'] as String?),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: HubColors.panel.withValues(alpha: 0.85),
+              shape: BoxShape.circle,
+              border: Border.all(color: _hover == p['id'] ? Colors.white : HubColors.gold, width: 2 * max(k, 0.6)),
+              boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 6)],
+            ),
+            alignment: Alignment.center,
+            child: ZoneIcon((p['icon'] as String?) ?? 'star', size: size * 0.6),
           ),
-          if (widget.drawingRegion != null)
-            Positioned(
-              left: 10,
-              top: 10,
-              child: Chip(avatar: const Icon(Icons.gesture, size: 16), label: Text(s.t('world.drawing'))),
-            ),
-          if (_laneFrom != null)
-            Positioned(
-              left: 10,
-              top: 10,
-              child: Chip(avatar: const Icon(Icons.timeline, size: 16), label: Text(s.t('world.pickLaneEnd'))),
-            ),
+          Text('${p['name'] ?? ''}',
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 20 * max(k, 0.5), fontWeight: FontWeight.w700, color: Colors.white, shadows: const [Shadow(blurRadius: 4), Shadow(blurRadius: 2)])),
         ]),
-      );
-    });
+      ),
+    );
+  }
+
+  /// Um clique: marca o canto da zona sendo desenhada, ou destaca/desmarca
+  /// a zona clicada.
+  void _zoneTap(ShapeSet set, Offset pos) {
+    if (widget.drawingRegion != null) {
+      widget.onRegionPoint?.call(Offset(pos.dx / set.space.width, pos.dy / set.space.height));
+      return;
+    }
+    final z = set.at(pos);
+    final next = z == null || z['id'] == (widget.selectedId ?? _hover) ? null : z['id'] as String;
+    setState(() => _hover = next);
+    widget.onSelect?.call(next);
+  }
+
+  /// Dois cliques numa zona: com mapa, entra nele; sem, mostra a descrição.
+  void _zoneDouble(BuildContext context, ShapeSet set, List<String> path) {
+    final at = _doubleAt;
+    if (at == null || widget.drawingRegion != null) return;
+    final z = set.at(at);
+    if (z == null) return;
+    if (z['image'] != null) {
+      setState(() => _hover = null);
+      widget.onSelect?.call(null);
+      widget.onPath?.call([...path, z['id'] as String]);
+    } else {
+      showZoneInfo(context, z);
+    }
   }
 
   /// Clique no mapa estelar: marca canto do setor sendo desenhado, ou
@@ -432,55 +543,6 @@ class _WorldMapViewState extends State<WorldMapView> with TickerProviderStateMix
       ]),
     );
   }
-
-  Map<String, dynamic>? _regionAt(Offset pos, Size size) {
-    for (final r in widget.world.regions.reversed) {
-      final pts = ((r['points'] as List?) ?? const [])
-          .map((e) => Offset(((e as List)[0] as num) * size.width, (e[1] as num) * size.height))
-          .toList();
-      if (pts.length < 3) continue;
-      if ((Path()..addPolygon(pts, true)).contains(pos)) return r;
-    }
-    return null;
-  }
-
-  void _tap(BuildContext context, Offset pos, Size size) {
-    final norm = Offset(pos.dx / size.width, pos.dy / size.height);
-    if (widget.drawingRegion != null) {
-      widget.onRegionPoint?.call(norm);
-      return;
-    }
-    final r = _regionAt(pos, size);
-    setState(() => _hover = r?['id'] as String?);
-    widget.onSelect?.call(r?['id'] as String?);
-    if (r != null) showRegionPopup(context, r, resolve: _local);
-  }
-
-}
-
-/// Pop-up da região: imagem do mapa da região, nome e descrição.
-Future<void> showRegionPopup(BuildContext context, Map<String, dynamic> r, {String? Function(String?)? resolve}) {
-  final img = resolve?.call(r['image'] as String?) ?? r['image'] as String?;
-  return showDialog<void>(
-    context: context,
-    builder: (ctx) => Dialog(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 900, maxHeight: 760),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Text('${r['name'] ?? ''}',
-                style: const TextStyle(fontFamily: headingFont, fontSize: 22, color: HubColors.gold)),
-          ),
-          if (img != null && File(img).existsSync())
-            Flexible(child: InteractiveViewer(maxScale: 5, child: Image.file(File(img), fit: BoxFit.contain))),
-          if ((r['description'] as String?)?.isNotEmpty ?? false)
-            Padding(padding: const EdgeInsets.all(12), child: Text('${r['description']}')),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('common.close'))),
-        ]),
-      ),
-    ),
-  );
 }
 
 /// Ficha do planeta para os jogadores (roleplay).
@@ -708,12 +770,9 @@ class _StarfieldPainter extends CustomPainter {
 }
 
 class _WorldOverlayPainter extends CustomPainter {
-  _WorldOverlayPainter({required this.world, required this.stars, this.selected, this.drawing, this.laneFrom});
+  _WorldOverlayPainter({required this.world, required this.stars});
   final WorldState world;
   final bool stars;
-  final String? selected;
-  final String? drawing;
-  final String? laneFrom;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -738,36 +797,6 @@ class _WorldOverlayPainter extends CustomPainter {
           }
         } else {
           canvas.drawLine(pa, pb, paint);
-        }
-      }
-      return;
-    }
-    for (final r in world.regions) {
-      final pts = ((r['points'] as List?) ?? const []).map((e) => at((e as List)[0], e[1])).toList();
-      if (pts.isEmpty) continue;
-      final isSel = r['id'] == selected || r['id'] == drawing;
-      final path = Path()..addPolygon(pts, r['id'] != drawing);
-      if (isSel) {
-        canvas.drawPath(path, Paint()..color = HubColors.gold.withValues(alpha: 0.12));
-        canvas.drawPath(
-          path,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 6
-            ..color = HubColors.gold.withValues(alpha: 0.35)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-        );
-      }
-      canvas.drawPath(
-        path,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = isSel ? 3 : 1.6
-          ..color = isSel ? HubColors.gold : Colors.white.withValues(alpha: 0.75),
-      );
-      if (r['id'] == drawing) {
-        for (final p in pts) {
-          canvas.drawCircle(p, 4, Paint()..color = HubColors.gold);
         }
       }
     }

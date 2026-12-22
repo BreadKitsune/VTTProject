@@ -16,6 +16,8 @@ import '../widgets/action_icon.dart';
 import '../widgets/rule_term.dart';
 import 'item_quick_editor.dart';
 import 'proficiency_view.dart';
+import '../widgets/safe_build.dart';
+import '../../rules/rest_rules.dart';
 
 const _green = Color(0xFF4CD964);
 
@@ -157,7 +159,7 @@ class _InventoryGridState extends State<InventoryGrid> {
         describeItem(s, e, item),
         if (item['weight'] != null) '${item['weight']} $_unit',
         if (item['invested'] == true) s.t('inv.invested'),
-        if ((item['notes'] as String?)?.isNotEmpty ?? false) '${item['notes']}',
+        if (fieldText(item['notes']).isNotEmpty) fieldText(item['notes']),
       ].join('\n');
 
   @override
@@ -831,6 +833,18 @@ String applyItemUse(AppStrings s, RulesEngine e, Character c, Map<String, dynami
       c.conditions.removeWhere((x) => x.id == id);
       parts.add(s.t('inv.conditionRemoved', {'cond': s.pick(e.conditionDef(id)?['name'] ?? id)}));
     }
+  }
+  // Item do mestre que recupera recursos (o único jeito fora do descanso).
+  switch (use['restore']) {
+    case 'rest':
+      final hp = applyRest(e, c);
+      parts.add(s.t('inv.restoredRest', {'n': '$hp'}));
+    case 'supreme':
+      applyRest(e, c, supreme: true);
+      parts.add(s.t('inv.restoredSupreme'));
+    case 'spells':
+      e.rest(c, long: true);
+      parts.add(s.t('inv.restoredSpells'));
   }
   if (parts.isEmpty && use['treatWounds'] != true) parts.add(s.t('inv.consumed'));
   if (use['treatWounds'] == true) {

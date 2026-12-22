@@ -27,13 +27,17 @@ class SpellInfo {
     return s is Map && (s['basic'] == true || s['half'] == true);
   }
 
-  String? get damageDice => (data['damage'] as Map?)?['dice'] as String?;
-  String? get damageType => (data['damage'] as Map?)?['type'] as String?;
-  String? get healDice => data['heal'] as String?;
+  // Campos de texto aceitam número (catálogo/ficha importada): nunca quebram.
+  static String? _str(Object? v) => v == null ? null : (v is String ? v : '$v');
+  Map? get _damage => data['damage'] is Map ? data['damage'] as Map : null;
+
+  String? get damageDice => _str(_damage?['dice']);
+  String? get damageType => _str(_damage?['type']);
+  String? get healDice => _str(data['heal']);
 
   /// Área: tipo (burst, cone, emanation, line, sphere...) e tamanho em pés.
-  String? get areaType => (data['area'] as Map?)?['type'] as String?;
-  int get areaFeet => ((data['area'] as Map?)?['feet'] as num?)?.toInt() ?? 0;
+  String? get areaType => data['area'] is Map ? _str((data['area'] as Map)['type']) : null;
+  int get areaFeet => data['area'] is Map ? num.tryParse('${(data['area'] as Map)['feet']}')?.toInt() ?? 0 : 0;
   bool get hasArea => areaType != null && areaFeet > 0;
 
   /// Área centrada em quem conjura (emanação, cone e linha saem do conjurador).

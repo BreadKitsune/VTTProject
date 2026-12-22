@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/image_store.dart';
 import '../../core/l10n.dart';
 import '../../rules/character.dart';
+import '../../rules/level_history.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
 import '../widgets/hub_widgets.dart';
@@ -51,6 +52,11 @@ class CharacterSheet extends StatelessWidget {
 
   /// Mestre usa o criador de itens completo no inventário.
   final bool isDm;
+
+  /// Sistemas com subida de nível pelo app (Pathfinder, Starfinder): as
+  /// escolhas de criação e de nível ficam travadas para o jogador. O mestre
+  /// corrige pelo "Resetar Nível" (ou editando direto).
+  bool get buildLocked => !isDm && engine.system.mapOf('levelUp')['feats'] != null;
 
   @override
   Widget build(BuildContext context) {
@@ -278,6 +284,14 @@ class _Header extends StatelessWidget {
                 style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800),
               ),
             ),
+            // Mestre: volta ao nível anterior com as escolhas de antes.
+            if (sheet.isDm)
+              IconButton(
+                key: const ValueKey('sheet-reset-level'),
+                tooltip: canResetLevel(c) ? s.t('sheet.resetLevel') : s.t('sheet.resetLevelNone'),
+                icon: const Icon(Icons.history, color: HubColors.ember),
+                onPressed: canResetLevel(c) ? () => _confirmReset(context, sheet) : null,
+              ),
           ],
         ),
         const SizedBox(height: 10),
@@ -362,6 +376,24 @@ class _Header extends StatelessWidget {
       ],
     );
   }
+}
+
+Future<void> _confirmReset(BuildContext context, CharacterSheet sheet) async {
+  final s = context.strings;
+  final c = sheet.character;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(s.t('sheet.resetLevel')),
+      content: Text(s.t('sheet.resetLevelConfirm', {'name': c.name, 'from': '${c.level}', 'to': '${c.level - 1}'})),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('common.cancel'))),
+        FilledButton(key: const ValueKey('sheet-reset-level-ok'), onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('sheet.resetLevel'))),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  if (resetLevel(sheet.engine, c)) sheet.onChanged();
 }
 
 Future<String?> _askText(BuildContext context, String title, String initial) {
@@ -455,11 +487,13 @@ class _HpCard extends StatelessWidget {
                 label: Text(s.t('sheet.damage')),
                 onPressed: () => apply('sheet.damage', (v) => e.damage(c, v)),
               ),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.add_circle_outline, color: Color(0xFF4CAF50)),
-                label: Text(s.t('sheet.heal')),
-                onPressed: () => apply('sheet.heal', (v) => e.heal(c, v)),
-              ),
+              // Curar à mão: só o mestre (jogador cura com descanso, magia ou item).
+              if (sheet.isDm)
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.add_circle_outline, color: Color(0xFF4CAF50)),
+                  label: Text(s.t('sheet.heal')),
+                  onPressed: () => apply('sheet.heal', (v) => e.heal(c, v)),
+                ),
               OutlinedButton.icon(
                 icon: const Icon(Icons.shield_outlined),
                 label: Text(s.t('sheet.setTemp')),
@@ -651,20 +685,23 @@ class _Attributes extends StatelessWidget {
                       message: '${s.t('sheet.clickToRoll')}\n${sheet.breakdown(s, line)}',
                       child: InkWell(
                         borderRadius: BorderRadius.circular(8),
-                        onTap: () => showAttributeMenu(context, engine: e, character: c, attributeId: id, onRoll: sheet.onRoll, onChanged: sheet.onChanged),
+                        onTap: () => showAttributeMenu(context,
+                            engine: e, character: c, attributeId: id, onRoll: sheet.onRoll, onChanged: sheet.onChanged, locked: sheet.buildLocked),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           child: Text(signed(line.total), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
                         ),
                       ),
                     ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _TinyButton(icon: Icons.remove, onTap: () => change(-1)),
-                        _TinyButton(icon: Icons.add, onTap: () => change(1)),
-                      ],
-                    ),
+                    // Atributos só mudam pela subida de nível (jogador).
+                    if (!sheet.buildLocked)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          _TinyButton(icon: Icons.remove, onTap: () => change(-1)),
+                          _TinyButton(icon: Icons.add, onTap: () => change(1)),
+                        ],
+                      ),
                   ],
                 ),
               );
@@ -798,6 +835,7 @@ class _RankedList extends StatelessWidget {
                       PopupMenuButton<int>(
                         tooltip: ranks.isEmpty ? '' : s.pick(ranks[rank.clamp(0, ranks.length - 1)].name),
                         initialValue: rank,
+                        enabled: !sheet.buildLocked,
                         onSelected: (v) {
                           map[id] = v;
                           sheet.onChanged();

@@ -122,6 +122,8 @@ String describeItem(AppStrings s, RulesEngine e, Map<String, dynamic> item) {
     parts.add(i < names.length ? s.pick(names[i]) : 'striking $i');
   }
   if (item['level'] != null) parts.add(s.t('item.levelN', {'n': '${item['level']}'}));
+  final restore = (item['use'] as Map?)?['restore'];
+  if (restore is String) parts.add(s.t('item.restore.$restore'));
   for (final x in ((item['extraDamage'] as List?) ?? const []).whereType<Map>()) {
     parts.add('+${x['dice']} ${s.pick((e.system.raw['damageTypes'] as Map?)?[x['type']] ?? x['type'])}');
   }
@@ -557,6 +559,37 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
                   ),
                 ),
             ]),
+            // Consumível do mestre que recupera recursos ao ser usado.
+            if (kind == 'consumable')
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: SizedBox(
+                  width: 420,
+                  child: DropdownButtonFormField<String>(
+                    key: const ValueKey('item-restore'),
+                    initialValue: (_item['use'] as Map?)?['restore'] as String?,
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: s.t('item.restore'), isDense: true),
+                    items: [
+                      DropdownMenuItem<String>(value: null, child: Text(s.t('item.restore.none'))),
+                      for (final r in const ['spells', 'rest', 'supreme']) DropdownMenuItem(value: r, child: Text(s.t('item.restore.$r'))),
+                    ],
+                    onChanged: (v) => setState(() {
+                      final use = Map<String, dynamic>.from((_item['use'] as Map?) ?? const {});
+                      if (v == null) {
+                        use.remove('restore');
+                      } else {
+                        use['restore'] = v;
+                      }
+                      if (use.isEmpty) {
+                        _item.remove('use');
+                      } else {
+                        _item['use'] = use;
+                      }
+                    }),
+                  ),
+                ),
+              ),
             if (weapon != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),

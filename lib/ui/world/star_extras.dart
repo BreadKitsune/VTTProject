@@ -6,7 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n.dart';
 import '../theme.dart';
 import '../widgets/hub_widgets.dart';
+import 'shapes.dart';
 import 'world_map.dart';
+
+export 'shapes.dart';
 
 // ------------------------------------------------------------ Extras do planeta
 
@@ -215,358 +218,53 @@ const sectorColors = [
 Offset _starPos(Map p) =>
     Offset(((p['x'] as num?) ?? 0.5) * starSpace.width, ((p['y'] as num?) ?? 0.5) * starSpace.height);
 
+/// Setores do mapa estelar como formas (mesmo código das zonas do mapa-mundi).
+ShapeSet sectorSet(WorldState w) => ShapeSet(w.sectors, starSpace);
+const _stars = ShapeSet([], starSpace);
+
 /// Cantos do setor em pixels do mapa estelar.
-List<Offset> sectorPoints(Map sector) => [
-      for (final e in ((sector['points'] as List?) ?? const []))
-        if (e is List && e.length >= 2) Offset((e[0] as num) * starSpace.width, (e[1] as num) * starSpace.height),
-    ];
+List<Offset> sectorPoints(Map sector) => _stars.points(sector);
 
 /// Partes recortadas do setor (por setores que cortaram o espaço dele).
-List<List<Offset>> sectorCuts(Map sector) => [
-      for (final c in ((sector['cut'] as List?) ?? const []))
-        if (c is List)
-          [
-            for (final e in c)
-              if (e is List && e.length >= 2) Offset((e[0] as num) * starSpace.width, (e[1] as num) * starSpace.height),
-          ],
-    ];
+List<List<Offset>> sectorCuts(Map sector) => _stars.cuts(sector);
 
 /// Área do setor: contorno menos os recortes (null sem contorno fechado).
-Path? sectorPath(Map sector) {
-  final pts = sectorPoints(sector);
-  if (pts.length < 3) return null;
-  var path = Path()..addPolygon(pts, true);
-  for (final c in sectorCuts(sector)) {
-    if (c.length >= 3) path = Path.combine(PathOperation.difference, path, Path()..addPolygon(c, true));
-  }
-  return path;
-}
+Path? sectorPath(Map sector) => _stars.path(sector);
 
-bool sectorContains(Map sector, Offset pos) => sectorPath(sector)?.contains(pos) ?? false;
+bool sectorContains(Map sector, Offset pos) => _stars.contains(sector, pos);
 
-/// Área aproximada (px²) de um caminho, somando os contornos.
-double pathArea(Path p) {
-  var area = 0.0;
-  for (final m in p.computeMetrics()) {
-    final n = max(8, (m.length / 6).ceil());
-    final pts = [for (var i = 0; i < n; i++) m.getTangentForOffset(m.length * i / n)!.position];
-    var a = 0.0;
-    for (var i = 0; i < pts.length; i++) {
-      final p1 = pts[i], p2 = pts[(i + 1) % pts.length];
-      a += p1.dx * p2.dy - p2.dx * p1.dy;
-    }
-    area += a / 2; // furos vêm no sentido contrário e descontam
-  }
-  return area.abs();
-}
+/// Ferramenta, ímã e cliques do desenho (os mesmos das zonas).
+ValueNotifier<String> get sectorTool => shapeTool;
+ValueNotifier<bool> get sectorSnap => shapeSnap;
+ValueNotifier<Offset?> get sectorAnchor => shapeAnchor;
+ValueNotifier<Offset?> get sectorHover => shapeHover;
+ValueNotifier<Offset?> get sectorArmed => shapeArmed;
 
-/// Ferramenta de desenho de setor: 'poly' (cantos), 'rect', 'circle' ou
-/// 'semi' (semicírculo). As formas de dois cliques viram polígono.
-final sectorTool = ValueNotifier<String>('poly');
+List<Offset> _vertsOf(Map s) => _stars.verts(s);
 
-/// Ímã: encaixa o clique nos cantos/bordas dos outros setores.
-final sectorSnap = ValueNotifier<bool>(true);
-
-/// Primeiro clique das formas de dois cliques.
-final sectorAnchor = ValueNotifier<Offset?>(null);
-
-List<Offset> _vertsOf(Map s) => [...sectorPoints(s), for (final c in sectorCuts(s)) ...c];
-
-/// Encaixa o ponto (px) no canto mais perto dos outros setores; senão, na
-/// borda mais perto. Raio de 1,5% da largura do mapa.
 /// Canto de outro setor perto do ponto (px), ou null.
-Offset? nearSectorVertex(WorldState w, Map? sector, Offset p, {double r = _snapR}) {
-  Offset? best;
-  var bd = r;
-  for (final s in w.sectors) {
-    if (identical(s, sector)) continue;
-    for (final v in _vertsOf(s)) {
-      final d = (v - p).distance;
-      if (d < bd) (best, bd) = (v, d);
-    }
-  }
-  return best;
-}
+Offset? nearSectorVertex(WorldState w, Map? sector, Offset p, {double r = shapeSnapR}) => sectorSet(w).nearVertex(sector, p, r: r);
 
-const _snapR = 48.0;
+void hoverSector(WorldState w, String? drawingId, Offset? pos) => sectorSet(w).hover(drawingId, pos);
 
-/// Mouse sobre o mapa desenhando um setor: guarda a posição (prévia das
-/// formas) e destaca o canto vizinho que um clique vai usar.
-void hoverSector(WorldState w, String? drawingId, Offset? pos) {
-  sectorHover.value = pos;
-  final sector = w.sectors.where((s) => s['id'] == drawingId).firstOrNull;
-  sectorArmed.value = pos == null || sector == null || !sectorSnap.value ? null : nearSectorVertex(w, sector, pos);
-}
+Offset snapSectorPoint(WorldState w, Map sector, Offset p) => sectorSet(w).snap(sector, p);
 
-/// Posição do mouse no mapa estelar (px) enquanto desenha.
-final sectorHover = ValueNotifier<Offset?>(null);
+bool addSectorPoint(WorldState w, Map<String, dynamic> sector, Offset norm) => sectorSet(w).addPoint(sector, norm);
 
-/// Canto vizinho destacado: o próximo clique perto dele encaixa nele. No
-/// celular (sem mouse), o 1º toque destaca e o 2º confirma.
-final sectorArmed = ValueNotifier<Offset?>(null);
+List<Offset> sectorShape(String tool, Offset a, Offset b) => twoClickShape(tool, a, b);
 
-Offset snapSectorPoint(WorldState w, Map sector, Offset p) {
-  const r = _snapR;
-  Offset? best = nearSectorVertex(w, sector, p);
-  if (best != null) return best;
-  var bd = r * 0.7;
-  for (final s in w.sectors) {
-    if (identical(s, sector)) continue;
-    for (final ring in [sectorPoints(s), ...sectorCuts(s)]) {
-      for (var i = 0; i < ring.length && ring.length >= 2; i++) {
-        final a = ring[i], b = ring[(i + 1) % ring.length], ab = b - a;
-        final len2 = ab.dx * ab.dx + ab.dy * ab.dy;
-        if (len2 == 0) continue;
-        final t = (((p - a).dx * ab.dx + (p - a).dy * ab.dy) / len2).clamp(0.0, 1.0);
-        final q = a + ab * t;
-        final d = (q - p).distance;
-        if (d < bd) (best, bd) = (q, d);
-      }
-    }
-  }
-  return best ?? p;
-}
+Future<bool> resolveSectorOverlap(BuildContext context, WorldState w, Map<String, dynamic> sector) =>
+    resolveShapeOverlap(context, sectorSet(w), sector);
 
-/// Entre dois cantos do mesmo setor vizinho, segue a borda dele pelo lado
-/// mais curto (os dois setores ficam colados, sem vão).
-List<Offset> _followBorder(WorldState w, Map sector, Offset from, Offset to) {
-  for (final s in w.sectors) {
-    if (identical(s, sector)) continue;
-    final ring = sectorPoints(s);
-    final i = ring.indexOf(from), j = ring.indexOf(to);
-    if (i < 0 || j < 0 || i == j) continue;
-    final n = ring.length;
-    final fwd = [for (var k = (i + 1) % n; k != j; k = (k + 1) % n) ring[k]];
-    final back = [for (var k = (i - 1 + n) % n; k != j; k = (k - 1 + n) % n) ring[k]];
-    double len(List<Offset> mid) {
-      final all = [from, ...mid, to];
-      var d = 0.0;
-      for (var k = 0; k + 1 < all.length; k++) {
-        d += (all[k + 1] - all[k]).distance;
-      }
-      return d;
-    }
+void applySectorOverlap(WorldState w, Map<String, dynamic> sector, List<Map<String, dynamic>> hits, String choice) =>
+    sectorSet(w).applyOverlap(sector, hits, choice);
 
-    return len(fwd) <= len(back) ? fwd : back;
-  }
-  return const [];
-}
+void bakeSectorCuts(Map<String, dynamic> sector) => _stars.bakeCuts(sector);
 
-List<double> _norm(Offset p) => [p.dx / starSpace.width, p.dy / starSpace.height];
-
-/// Clique no mapa desenhando o setor (`norm` de 0 a 1). Devolve true quando
-/// a forma ficou pronta (retângulo, círculo e semicírculo fecham no 2º clique).
-bool addSectorPoint(WorldState w, Map<String, dynamic> sector, Offset norm) {
-  var p = Offset(norm.dx * starSpace.width, norm.dy * starSpace.height);
-  if (sectorSnap.value) {
-    final v = nearSectorVertex(w, sector, p);
-    if (v != null && sectorArmed.value != v) {
-      // Toque perto de um canto: destaca primeiro; o próximo toque confirma.
-      sectorArmed.value = v;
-      return false;
-    }
-    p = v ?? snapSectorPoint(w, sector, p);
-  }
-  final tool = sectorTool.value;
-  if (tool == 'poly') {
-    final pts = sectorPoints(sector);
-    final mid = pts.isEmpty ? const <Offset>[] : _followBorder(w, sector, pts.last, p);
-    sector['points'] = [for (final q in [...pts, ...mid, p]) _norm(q)];
-    return false;
-  }
-  final a = sectorAnchor.value;
-  if (a == null) {
-    sectorAnchor.value = p;
-    return false;
-  }
-  sectorAnchor.value = null;
-  if ((p - a).distance < 4) return false;
-  sector['points'] = [for (final q in sectorShape(tool, a, p)) _norm(q)];
-  sector.remove('cut');
-  return true;
-}
-
-/// Contorno das formas de dois cliques, em px: retângulo (cantos opostos),
-/// círculo (centro e borda) e semicírculo (meio do lado reto e topo do arco).
-List<Offset> sectorShape(String tool, Offset a, Offset b) {
-  switch (tool) {
-    case 'rect':
-      return [a, Offset(b.dx, a.dy), b, Offset(a.dx, b.dy)];
-    case 'circle':
-      final r = (b - a).distance;
-      return [for (var i = 0; i < 48; i++) a + Offset.fromDirection(2 * pi * i / 48, r)];
-    default:
-      final r = (b - a).distance, th = (b - a).direction;
-      return [for (var i = 0; i <= 24; i++) a + Offset.fromDirection(th - pi / 2 + pi * i / 24, r)];
-  }
-}
-
-/// Depois de desenhar: se o setor novo invade outro, o mestre escolhe quem
-/// corta quem, ou remove o novo (setores nunca ficam uns sobre os outros).
-/// Devolve true se mudou algo.
-Future<bool> resolveSectorOverlap(BuildContext context, WorldState w, Map<String, dynamic> sector) async {
-  final mine = sectorPath(sector);
-  if (mine == null) return false;
-  final hits = [
-    for (final o in w.sectors)
-      if (!identical(o, sector))
-        if (sectorPath(o) case final op?)
-          if (pathArea(Path.combine(PathOperation.intersect, mine, op)) > 40) o,
-  ];
-  if (hits.isEmpty) return false;
-  final s = context.strings;
-  final choice = await showDialog<String>(
-    context: context,
-    barrierDismissible: false,
-    builder: (ctx) => AlertDialog(
-      title: Text(s.t('sector.overlap')),
-      content: Text(s.t('sector.overlapBody', {'a': '${sector['name'] ?? ''}', 'b': hits.map((o) => '${o['name'] ?? ''}').join(', ')})),
-      actions: [
-        TextButton(
-          key: const ValueKey('sector-ov-remove'),
-          onPressed: () => Navigator.pop(ctx, 'remove'),
-          child: Text(s.t('sector.removeNew'), style: const TextStyle(color: HubColors.ember)),
-        ),
-        OutlinedButton(key: const ValueKey('sector-ov-old'), onPressed: () => Navigator.pop(ctx, 'old'), child: Text(s.t('sector.oldCuts'))),
-        FilledButton(key: const ValueKey('sector-ov-new'), onPressed: () => Navigator.pop(ctx, 'new'), child: Text(s.t('sector.newCuts'))),
-      ],
-    ),
-  );
-  applySectorOverlap(w, sector, hits, choice ?? 'remove');
-  return true;
-}
-
-/// Aplica a escolha: 'new' (o novo corta os antigos), 'old' (os antigos
-/// cortam o novo) ou 'remove' (tira o novo). Setor que fica sem área sai.
-void applySectorOverlap(WorldState w, Map<String, dynamic> sector, List<Map<String, dynamic>> hits, String choice) {
-  List<List<double>> outline(Map s) => [for (final p in sectorPoints(s)) _norm(p)];
-  bool empty(Map s) => pathArea(sectorPath(s) ?? Path()) < 40;
-  switch (choice) {
-    case 'new':
-      for (final o in hits) {
-        o['cut'] = [...((o['cut'] as List?) ?? const []), outline(sector)];
-        if (empty(o)) {
-          w.sectors.remove(o);
-        } else {
-          bakeSectorCuts(o);
-        }
-      }
-    case 'old':
-      sector['cut'] = [...((sector['cut'] as List?) ?? const []), for (final o in hits) outline(o)];
-      if (empty(sector)) {
-        w.sectors.remove(sector);
-      } else {
-        bakeSectorCuts(sector);
-      }
-    default:
-      w.sectors.remove(sector);
-  }
-}
-
-/// Recorte que deixa uma peça só (sem furo): os cantos passam a seguir a
-/// borda nova (os do recorte e os cruzamentos), e o recorte some. Com furo
-/// ou peças separadas, fica o contorno com o recorte.
-void bakeSectorCuts(Map<String, dynamic> sector) {
-  final path = sectorPath(sector);
-  if (path == null || sectorCuts(sector).isEmpty) return;
-  final contours = path.computeMetrics().toList();
-  if (contours.length != 1) return;
-  // Cantos possíveis: os dos anéis e os cruzamentos entre eles.
-  final rings = [sectorPoints(sector), ...sectorCuts(sector)];
-  final cand = <Offset>[for (final r in rings) ...r];
-  for (var i = 0; i < rings.length; i++) {
-    for (var j = i + 1; j < rings.length; j++) {
-      cand.addAll(_crossings(rings[i], rings[j]));
-    }
-  }
-  final m = contours.single;
-  final n = max(16, (m.length / 2).ceil());
-  final dense = [for (var i = 0; i < n; i++) m.getTangentForOffset(m.length * i / n)!.position];
-  final simple = _simplify([...dense, dense.first], 1.2)..removeLast();
-  final out = <Offset>[];
-  for (final q in simple) {
-    Offset? best;
-    var bd = 4.0;
-    for (final c in cand) {
-      final d = (c - q).distance;
-      if (d < bd) (best, bd) = (c, d);
-    }
-    final v = best ?? q;
-    if (out.isEmpty || (out.last - v).distance > 0.5) out.add(v);
-  }
-  if (out.length > 2 && (out.first - out.last).distance <= 0.5) out.removeLast();
-  if (out.length < 3) return;
-  sector['points'] = [for (final q in out) _norm(q)];
-  sector.remove('cut');
-}
-
-/// Cruzamentos entre as arestas de dois anéis.
-List<Offset> _crossings(List<Offset> a, List<Offset> b) {
-  final out = <Offset>[];
-  for (var i = 0; i < a.length; i++) {
-    final p = a[i], r = a[(i + 1) % a.length] - p;
-    for (var j = 0; j < b.length; j++) {
-      final q = b[j], s = b[(j + 1) % b.length] - q;
-      final den = r.dx * s.dy - r.dy * s.dx;
-      if (den.abs() < 1e-9) continue;
-      final qp = q - p;
-      final t = (qp.dx * s.dy - qp.dy * s.dx) / den, u = (qp.dx * r.dy - qp.dy * r.dx) / den;
-      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) out.add(p + r * t);
-    }
-  }
-  return out;
-}
-
-/// Douglas–Peucker: tira os pontos a menos de [eps] px da reta.
-List<Offset> _simplify(List<Offset> pts, double eps) {
-  if (pts.length < 3) return pts;
-  var idx = 0;
-  var dmax = 0.0;
-  final a = pts.first, b = pts.last, ab = b - a;
-  final len = ab.distance;
-  for (var i = 1; i < pts.length - 1; i++) {
-    final d = len == 0 ? (pts[i] - a).distance : ((pts[i] - a).dx * ab.dy - (pts[i] - a).dy * ab.dx).abs() / len;
-    if (d > dmax) (idx, dmax) = (i, d);
-  }
-  if (dmax <= eps) return [a, b];
-  final left = _simplify(pts.sublist(0, idx + 1), eps), right = _simplify(pts.sublist(idx), eps);
-  return [...left..removeLast(), ...right];
-}
-
-/// Ponto para o nome do setor: o mais afastado das bordas dentro dele
-/// (no "pac-man", fica no corpo e não no vão). Guardado por contorno.
-final Map<String, Offset> _labelCache = {};
-Offset sectorLabelPoint(Map sector, Path path) {
-  final key = '${sector['points']}|${sector['cut']}';
-  final hit = _labelCache[key];
-  if (hit != null) return hit;
-  final b = path.getBounds();
-  final edge = <Offset>[
-    for (final m in path.computeMetrics())
-      for (var i = 0; i < 64; i++) m.getTangentForOffset(m.length * i / 64)!.position,
-  ];
-  var best = b.center;
-  var bd = -1.0;
-  for (var y = 1; y < 20; y++) {
-    for (var x = 1; x < 20; x++) {
-      final p = Offset(b.left + b.width * x / 20, b.top + b.height * y / 20);
-      if (!path.contains(p)) continue;
-      var d = double.infinity;
-      for (final e in edge) {
-        d = min(d, (e - p).distanceSquared);
-      }
-      // Leve preferência pelo centro do contorno.
-      d -= (p - b.center).distanceSquared * 0.02;
-      if (d > bd) (best, bd) = (p, d);
-    }
-  }
-  if (_labelCache.length > 200) _labelCache.clear();
-  return _labelCache[key] = best;
-}
+Offset sectorLabelPoint(Map sector, Path path) => shapeLabelPoint(sector, path);
 
 /// Setor no ponto (o de cima, se houver mais de um).
-Map<String, dynamic>? sectorAt(WorldState w, Offset pos) =>
-    w.sectors.reversed.where((s) => sectorContains(s, pos)).firstOrNull;
+Map<String, dynamic>? sectorAt(WorldState w, Offset pos) => sectorSet(w).at(pos);
 
 /// Corpos celestes dentro do setor.
 List<Map<String, dynamic>> sectorBodies(WorldState w, Map sector) =>

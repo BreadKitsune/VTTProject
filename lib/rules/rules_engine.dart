@@ -5,6 +5,7 @@ import '../combat/ability_actions.dart';
 import 'ancestry_rules.dart';
 import 'character.dart';
 import 'formula.dart';
+import 'sync_cache.dart';
 
 /// Modos da mesa. Level up só é permitido em [exploration].
 enum TableMode { exploration, turns, combat }
@@ -399,6 +400,8 @@ class RulesEngine {
       ...equipmentEffects(c).map((e) => ('equip:${e.$1}', 1, e.$2, 'equip:${e.$1}')),
       for (final fx in c.activeEffects)
         if (fx['pending'] != true && fx['effects'] is Map) ('feat:${fx['name']}', 1, fx['effects'] as Map, 'fx:${fx['id']}'),
+      // Bônus fixos de talentos e habilidades (catálogos).
+      ...grantModifierSources(c),
     ];
 
     for (final (label, value, effects, key) in sources) {
@@ -781,7 +784,10 @@ class RulesEngine {
   /// Habilidades registradas na ficha, com a origem: classe/subclasse
   /// ('class'), talentos ('feat') e traços da ancestralidade ('ancestry').
   /// Toda habilidade fica aqui para consulta, tenha ou não ações.
-  List<(Map<String, dynamic>, String)> abilitiesOf(Character c) {
+  List<(Map<String, dynamic>, String)> abilitiesOf(Character c) =>
+      syncCached(c, 'abilities', sheetSignature(c), () => List<(Map<String, dynamic>, String)>.unmodifiable(_abilitiesOf(c)));
+
+  List<(Map<String, dynamic>, String)> _abilitiesOf(Character c) {
     final seen = <String>{};
     final out = <(Map<String, dynamic>, String)>[];
     void add(Map<String, dynamic> f, String source) {
@@ -1164,6 +1170,9 @@ class RulesEngine {
     } else {
       dmgMod = 0;
     }
+    // Talentos com bônus de dano por tipo/traço (ex.: Queime! em bombas de fogo).
+    dmgMod += damageModifier(c,
+        on: 'strike', damageType: '${base['damageType']}', traits: traits, itemLevel: (item['level'] as num?) ?? (base['level'] as num?) ?? 0);
     // Habilidades em uso com bônus de dano corpo a corpo (ex.: Fúria).
     if (!ranged) {
       for (final fx in c.activeEffects) {

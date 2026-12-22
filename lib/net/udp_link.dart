@@ -42,12 +42,14 @@ class UdpMux {
 
   int get port => socket.port;
 
-  static Future<UdpMux> bind({int port = 0}) async {
+  /// [v6]: socket IPv6 (sem NAT na maioria das operadoras; passa pelo CGNAT).
+  static Future<UdpMux> bind({int port = 0, bool v6 = false}) async {
+    final any = v6 ? InternetAddress.anyIPv6 : InternetAddress.anyIPv4;
     RawDatagramSocket s;
     try {
-      s = await RawDatagramSocket.bind(InternetAddress.anyIPv4, port);
+      s = await RawDatagramSocket.bind(any, port);
     } catch (_) {
-      s = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
+      s = await RawDatagramSocket.bind(any, 0);
     }
     _bigBuffers(s);
     return UdpMux._(s);
@@ -491,7 +493,7 @@ class UdpLink implements Link {
 
   String get debugState => "next=$_nextSeq acked=$_ackedUpTo cwnd=$_cwnd inflight=${_inFlight.length} queue=${_queue.length} expected=$_expected ooo=${_ooo.length} rx=$_rxLen msg=$_msgLen";
 
-  /// Bytes ainda esperando para sair (para não acumular arquivos demais).
+  @override
   int get backlog => _queueBytes + _inFlight.length * _segment;
 
   void _finish() {

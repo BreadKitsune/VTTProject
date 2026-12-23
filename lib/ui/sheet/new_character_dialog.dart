@@ -21,6 +21,7 @@ import 'ancestry_panel.dart';
 import 'level_up_dialog.dart' show showFeatPicker;
 import 'proficiency_view.dart';
 import '../../rules/catalog_build.dart';
+import 'sheet_style.dart';
 
 part 'new_character_catalog.dart';
 part 'new_character_pf2e.dart';
@@ -463,7 +464,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         ]),
         if (NameGenerator.filePath != null)
           Text(s.t('wiz.namesFile', {'path': NameGenerator.filePath!}),
-              style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+              style: TextStyle(fontSize: 11, color: context.palette.inkMuted)),
         SectionTitle(s.t('gen.images')),
         Row(children: [
           Expanded(child: _imagePicker(s, s.t('gen.tokenImage'), _tokenImage, true, (v) => _tokenImage = v)),
@@ -478,10 +479,10 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
           ListTile(
             dense: true,
             selected: i['id'] == selected,
-            selectedTileColor: HubColors.gold.withValues(alpha: 0.15),
+            selectedTileColor: context.palette.accent.withValues(alpha: 0.15),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             leading: Icon(i['id'] == selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                color: HubColors.gold, size: 18),
+                color: context.palette.accent, size: 18),
             title: Text(s.pick(i['name'])),
             onTap: () => on('${i['id']}'),
           ),
@@ -497,7 +498,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
 
   Widget _para(String text, {bool muted = false}) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Text(text, style: TextStyle(fontSize: 13, color: muted ? HubColors.textMuted : null)),
+        child: Text(text, style: TextStyle(fontSize: 13, color: muted ? context.palette.inkMuted : null)),
       );
 
   // ---- 2. Raça / ancestralidade e sub-raça / herança
@@ -509,7 +510,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       if (a == null)
         _para(s.t('wiz.pickAncestry'), muted: true)
       else ...[
-        Text(s.pick(a['name']), style: const TextStyle(fontFamily: headingFont, fontSize: 22, color: HubColors.gold)),
+        Text(s.pick(a['name']), style: TextStyle(fontFamily: headingFont, fontSize: 22, color: context.palette.accent)),
         if ('${a['description'] ?? ''}'.isNotEmpty) _para(s.pick(a['description'])),
         if ('${a['physical'] ?? ''}'.isNotEmpty) ...[
           Text(s.t('wiz.physical'), style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -520,7 +521,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
             Chip(visualDensity: VisualDensity.compact, label: Text('${s.t('wiz.field.${f.key}')}: ${f.value}', style: const TextStyle(fontSize: 11))),
           for (final b in _ancFixed) Chip(visualDensity: VisualDensity.compact, label: Text('+ ${_attrName(s, b)}', style: const TextStyle(fontSize: 11))),
           for (final b in _ancFlaws)
-            Chip(visualDensity: VisualDensity.compact, backgroundColor: HubColors.ember.withValues(alpha: 0.25), label: Text('− ${_attrName(s, b)}', style: const TextStyle(fontSize: 11))),
+            Chip(visualDensity: VisualDensity.compact, backgroundColor: context.palette.danger.withValues(alpha: 0.25), label: Text('− ${_attrName(s, b)}', style: const TextStyle(fontSize: 11))),
         ]),
         if (((a['traits'] as List?) ?? const []).isNotEmpty) ...[
           const SizedBox(height: 6),
@@ -529,7 +530,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
             ExpansionTile(
               dense: true,
               tilePadding: EdgeInsets.zero,
-              title: Text(s.pick(t['name']), style: const TextStyle(fontSize: 13, color: HubColors.gold)),
+              title: Text(s.pick(t['name']), style: TextStyle(fontSize: 13, color: context.palette.accent)),
               children: [_para(s.pick(t['text']), muted: true)],
             ),
         ],
@@ -600,7 +601,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       if (c == null)
         _para(s.t('wiz.pickClass'), muted: true)
       else ...[
-        Text(s.pick(c['name']), style: const TextStyle(fontFamily: headingFont, fontSize: 22, color: HubColors.gold)),
+        Text(s.pick(c['name']), style: TextStyle(fontFamily: headingFont, fontSize: 22, color: context.palette.accent)),
         Text(s.t('wiz.role'), style: const TextStyle(fontWeight: FontWeight.w700)),
         _para('${c['description'] ?? ''}'.isEmpty ? '—' : s.pick(c['description'])),
         Text(s.t('wiz.primary'), style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -608,7 +609,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Wrap(spacing: 6, children: [
             for (final k in _primary)
-              Chip(avatar: const Icon(Icons.star, size: 16, color: HubColors.gold), label: Text(_attrName(s, k))),
+              Chip(avatar: Icon(Icons.star, size: 16, color: context.palette.accent), label: Text(_attrName(s, k))),
           ]),
         ),
         if (hp != null) _para(s.t('wiz.hp', {'hp': hp})),
@@ -669,7 +670,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         const SizedBox(height: 10),
       ],
       Text(s.t('wiz.chosenSkills', {'n': '${_skills.length}', 'max': '$picks'}),
-          style: TextStyle(fontWeight: FontWeight.w700, color: _skills.length > picks ? HubColors.ember : HubColors.gold)),
+          style: TextStyle(fontWeight: FontWeight.w700, color: _skills.length > picks ? context.palette.danger : context.palette.accent)),
       const SizedBox(height: 6),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final id in pool)
@@ -698,14 +699,14 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         if (sc == null)
           _para(s.t('wiz.pickSubclass'), muted: true)
         else ...[
-          Text(s.pick(sc['name']), style: const TextStyle(fontFamily: headingFont, fontSize: 22, color: HubColors.gold)),
+          Text(s.pick(sc['name']), style: TextStyle(fontFamily: headingFont, fontSize: 22, color: context.palette.accent)),
           if ('${sc['description'] ?? ''}'.isNotEmpty) _para(s.pick(sc['description'])),
           if (features.isNotEmpty) Text(s.t('wiz.level1Features'), style: const TextStyle(fontWeight: FontWeight.w700)),
           for (final f in features)
             ExpansionTile(
               dense: true,
               tilePadding: EdgeInsets.zero,
-              title: Text(s.pick(f['name']), style: const TextStyle(fontSize: 13, color: HubColors.gold)),
+              title: Text(s.pick(f['name']), style: TextStyle(fontSize: 13, color: context.palette.accent)),
               children: [_para(s.pick(f['description'] ?? ''), muted: true)],
             ),
         ],
@@ -720,7 +721,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         for (final type in _featTypes)
           Card(
             child: ListTile(
-              leading: const Icon(Icons.stars, color: HubColors.gold),
+              leading: Icon(Icons.stars, color: context.palette.accent),
               title: Text(_feats[type] == null ? s.t('lvl.feat.$type') : s.featName(_feats[type]!)),
               subtitle: Text(
                 _feats[type] == null ? s.t('lvl.pickFeat') : '${s.t('lvl.feat.$type')} · ${s.pick(_feats[type]!['summary'] ?? '')}',
@@ -841,7 +842,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       ),
       if (_usesShop) ...[
         Text(s.t('gen.shopHint', {'money': s.pick(e.currencyCfg['startingText'])}),
-            style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+            style: TextStyle(fontSize: 12, color: context.palette.inkMuted)),
         const SizedBox(height: 6),
         FilledButton.tonalIcon(
           icon: const Icon(Icons.storefront),
@@ -861,7 +862,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(s.t('gen.change', {'money': e.formatMoney(_change, s.pick)}),
-                style: const TextStyle(color: HubColors.gold)),
+                style: TextStyle(color: context.palette.accent)),
           ),
       ],
       if (items.isNotEmpty)
@@ -914,9 +915,9 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       child: Container(
         height: round ? 96 : 120,
         decoration: BoxDecoration(
-          color: HubColors.panelLight.withValues(alpha: 0.5),
+          color: context.palette.surface.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: HubColors.gold.withValues(alpha: 0.35)),
+          border: Border.all(color: context.palette.accent.withValues(alpha: 0.35)),
         ),
         child: Row(children: [
           const SizedBox(width: 10),
@@ -929,7 +930,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
               color: Colors.black26,
               image: file != null ? DecorationImage(image: FileImage(file), fit: BoxFit.cover) : null,
             ),
-            child: file == null ? const Icon(Icons.add_photo_alternate_outlined, color: HubColors.textMuted) : null,
+            child: file == null ? Icon(Icons.add_photo_alternate_outlined, color: context.palette.inkMuted) : null,
           ),
           const SizedBox(width: 10),
           Expanded(child: Text(label, style: const TextStyle(fontSize: 13))),
@@ -957,35 +958,35 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
           ),
         );
     return [
-      Text(s.t('gen.boosts.hint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+      Text(s.t('gen.boosts.hint'), style: TextStyle(fontSize: 12, color: context.palette.inkMuted)),
       const SizedBox(height: 8),
-      Text(s.t('gen.boosts.ancestry'), style: const TextStyle(color: HubColors.gold)),
+      Text(s.t('gen.boosts.ancestry'), style: TextStyle(color: context.palette.accent)),
       if (_ancestry == null)
-        Text(s.t('gen.boosts.pickAncestry'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted))
+        Text(s.t('gen.boosts.pickAncestry'), style: TextStyle(fontSize: 12, color: context.palette.inkMuted))
       else
         Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
           for (final b in _ancFixed) Chip(label: Text('+1 ${attrName(b)}')),
           for (final f in _ancFlaws)
-            Chip(label: Text('−1 ${attrName(f)}'), backgroundColor: HubColors.ember.withValues(alpha: 0.25)),
+            Chip(label: Text('−1 ${attrName(f)}'), backgroundColor: context.palette.danger.withValues(alpha: 0.25)),
           for (var i = 0; i < _ancFree.length; i++)
             pick(_ancFree[i], {..._ancFixed, for (var j = 0; j < _ancFree.length; j++) if (j != i) ?_ancFree[j]},
                 (v) => _ancFree[i] = v, label: s.t('gen.boosts.freeOne')),
         ]),
       const SizedBox(height: 10),
-      Text(s.t('gen.boosts.background'), style: const TextStyle(color: HubColors.gold)),
+      Text(s.t('gen.boosts.background'), style: TextStyle(color: context.palette.accent)),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (var i = 0; i < 2; i++)
           pick(_bgBoosts[i], {if (_bgBoosts[1 - i] != null) _bgBoosts[1 - i]!}, (v) => _bgBoosts[i] = v),
       ]),
       const SizedBox(height: 10),
-      Text(s.t('gen.boosts.class'), style: const TextStyle(color: HubColors.gold)),
+      Text(s.t('gen.boosts.class'), style: TextStyle(color: context.palette.accent)),
       if (keys.isEmpty)
-        Text(s.t('gen.boosts.pickClass'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted))
+        Text(s.t('gen.boosts.pickClass'), style: TextStyle(fontSize: 12, color: context.palette.inkMuted))
       else
         Wrap(spacing: 8, children: [
           for (final k in keys)
             ChoiceChip(
-              avatar: const Icon(Icons.star, size: 16, color: HubColors.gold),
+              avatar: Icon(Icons.star, size: 16, color: context.palette.accent),
               label: Text('+1 ${attrName(k)}'),
               selected: _classKey == k,
               onSelected: (_) => setState(() => _classKey = k),
@@ -993,7 +994,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         ]),
       const SizedBox(height: 10),
       Text(s.t('gen.boosts.free', {'n': '${_freeBoosts.length}', 'max': '$_freeCount'}),
-          style: const TextStyle(color: HubColors.gold)),
+          style: TextStyle(color: context.palette.accent)),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final id in _attrIds)
           FilterChip(
@@ -1076,7 +1077,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       ]),
       const SizedBox(height: 6),
       Text(s.t('gen.$_method.hint'),
-          style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+          style: TextStyle(fontSize: 12, color: context.palette.inkMuted)),
       const SizedBox(height: 8),
       if (_method == 'boosts') ..._boostsSection(s, attrName, finals),
       if (_method == 'manual')
@@ -1114,9 +1115,9 @@ class KeyAttributeBox extends StatelessWidget {
       width: 104,
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
       decoration: BoxDecoration(
-        color: HubColors.panelLight.withValues(alpha: 0.6),
+        color: context.palette.surface.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isKey ? primaryGreen : HubColors.gold.withValues(alpha: 0.25), width: isKey ? 2 : 1),
+        border: Border.all(color: isKey ? primaryGreen : context.palette.accent.withValues(alpha: 0.25), width: isKey ? 2 : 1),
         boxShadow: isKey ? [BoxShadow(color: primaryGreen.withValues(alpha: 0.5), blurRadius: 14)] : null,
       ),
       child: Column(children: [

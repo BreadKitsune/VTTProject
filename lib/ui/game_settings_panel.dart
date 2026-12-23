@@ -98,6 +98,15 @@ class GameSettingsPanel extends StatelessWidget {
         onTest: () => Sfx.criticalHit(st.sfxCrit, st.effectiveSfxVolume),
       ),
       Text(s.t('sfx.hint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+      SectionTitle(s.t('gs.sheets')),
+      SwitchListTile(
+        key: const ValueKey('gs-darkSheets'),
+        contentPadding: EdgeInsets.zero,
+        title: Text(s.t('gs.darkSheets')),
+        subtitle: Text(s.t('gs.darkSheetsHint'), style: const TextStyle(fontSize: 12)),
+        value: st.darkSheets,
+        onChanged: (v) => st.darkSheets = v,
+      ),
       SectionTitle(s.t('gs.dice')),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,

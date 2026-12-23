@@ -10,9 +10,9 @@ import '../../rules/archetypes.dart';
 import '../../rules/catalog_build.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
-import '../theme.dart';
+import 'sheet_icons.dart';
+import 'sheet_style.dart';
 import '../widgets/cost_icons.dart';
-import '../widgets/hub_widgets.dart';
 import 'ancestry_panel.dart' show AncestryRecordInfo;
 import 'character_sheet.dart' show signed;
 
@@ -225,7 +225,7 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
       'class' => _classStep(s),
       'subclass' => _subclassStep(s),
       'feats' => [
-          SectionTitle(s.t('lvl.feats')),
+          SheetTitle(s.t('lvl.feats')),
           for (final type in _featTypes) _featRow(type, _featSlots[type], (f) => setState(() => _featSlots[type] = f)),
         ],
       'boosts' => _boostsStep(s),
@@ -314,16 +314,16 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
       ];
 
   List<Widget> _featuresStep(AppStrings s) => [
-        SectionTitle(s.t('lvl.features', {'cls': s.pick(_class?['name']), 'n': '$_newClassLevel'})),
+        SheetTitle(s.t('lvl.features', {'cls': s.pick(_class?['name']), 'n': '$_newClassLevel'})),
         if (_newFeatures.isEmpty)
-          Text(s.t('lvl.noFeatures'), style: const TextStyle(color: HubColors.textMuted))
+          Text(s.t('lvl.noFeatures'), style: TextStyle(color: context.palette.inkMuted))
         else
           for (final f in _newFeatures)
             ExpansionTile(
               dense: true,
               tilePadding: EdgeInsets.zero,
               initiallyExpanded: _newFeatures.length <= 2,
-              leading: const Icon(Icons.workspace_premium, color: HubColors.gold),
+              leading: Icon(Icons.workspace_premium, color: context.palette.accent),
               title: Text(s.pick(f['name'])),
               children: [
                 Align(
@@ -339,13 +339,13 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
           ListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.auto_awesome, color: HubColors.gold),
+            leading: Icon(Icons.auto_awesome, color: context.palette.accent),
             title: Text(s.pick(t['text'])),
           ),
       ];
 
   List<Widget> _subclassStep(AppStrings s) => [
-        SectionTitle(s.pick(_class?['subclassLabel'] ?? {'pt': 'Subclasse', 'en': 'Subclass'})),
+        SheetTitle(s.pick(_class?['subclassLabel'] ?? {'pt': 'Subclasse', 'en': 'Subclass'})),
         RadioGroup<String>(
           groupValue: _ch.subclassId,
           onChanged: (v) => setState(() => _ch.subclassId = v),
@@ -394,10 +394,10 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
     final cap = _rankCap();
     final skills = [...e.system.skills]..sort((a, b) => s.pick(a['name']).compareTo(s.pick(b['name'])));
     return [
-      SectionTitle(s.t('lvl.skillsTitle', {'n': '$_skillUps'})),
-      if (_intTrained > 0) Text(s.t('lvl.skillsInt'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+      SheetTitle(s.t('lvl.skillsTitle', {'n': '$_skillUps'})),
+      if (_intTrained > 0) Text(s.t('lvl.skillsInt'), style: TextStyle(fontSize: 12, color: context.palette.inkMuted)),
       Text(s.t('lvl.pointsLeft', {'n': '${_skillUps - _skillPicks.length}'}),
-          style: TextStyle(color: _skillUps == _skillPicks.length ? HubColors.textMuted : HubColors.gold)),
+          style: TextStyle(color: _skillUps == _skillPicks.length ? context.palette.inkMuted : context.palette.accent)),
       const SizedBox(height: 6),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final sk in skills)
@@ -424,9 +424,9 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
   List<Widget> _boostsStep(AppStrings s) {
     final boosts = _boosts!;
     return [
-      SectionTitle(s.t('lvl.boostsPaizo', {'n': '${boosts.$1}'})),
+      SheetTitle(s.t('lvl.boostsPaizo', {'n': '${boosts.$1}'})),
       Text(s.t('lvl.pointsLeft', {'n': '${boosts.$1 - _spent}'}),
-          style: TextStyle(color: boosts.$1 - _spent == 0 ? HubColors.textMuted : HubColors.gold)),
+          style: TextStyle(color: boosts.$1 - _spent == 0 ? context.palette.inkMuted : context.palette.accent)),
       const SizedBox(height: 6),
       for (final a in e.system.attributes) _attrRow(a, boosts),
     ];
@@ -445,7 +445,7 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
     Widget group(String title, List<Map<String, dynamic>> list, Set<String> chosen, int max) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SectionTitle('$title (${chosen.length}/$max)'),
+            SheetTitle('$title (${chosen.length}/$max)'),
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (final sp in list)
                 Tooltip(
@@ -483,7 +483,7 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
     final s = context.strings;
     return Card(
       child: ListTile(
-        leading: const Icon(Icons.stars, color: HubColors.gold),
+        leading: Icon(Icons.stars, color: context.palette.accent),
         title: Text(chosen == null ? s.t('lvl.feat.$type') : s.featName(chosen)),
         subtitle: Text(
           chosen == null ? s.t('lvl.pickFeat') : '${s.t('lvl.feat.$type')} · ${s.pick(chosen['summary'] ?? '')}',
@@ -521,7 +521,7 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
         child: Text(
           '${signed(current)}${delta > 0 ? ' → ${signed(current + (partial ? 0 : delta))}' : ''}',
           textAlign: TextAlign.center,
-          style: TextStyle(fontWeight: FontWeight.w800, color: delta > 0 ? HubColors.gold : HubColors.text),
+          style: TextStyle(fontWeight: FontWeight.w800, color: delta > 0 ? context.palette.accent : context.palette.ink),
         ),
       ),
       IconButton(
@@ -531,7 +531,7 @@ class _LevelUpDialogState extends State<_LevelUpDialog> {
       if (partial && delta > 0)
         Expanded(
           child: Text(s.t(c.partialBoosts.contains(id) ? 'lvl.partialDone' : 'lvl.partial'),
-              style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+              style: TextStyle(fontSize: 11, color: context.palette.inkMuted)),
         ),
     ]);
   }
@@ -718,7 +718,7 @@ class _FeatPickerState extends State<_FeatPicker> {
               key: const ValueKey('lvl-archetypes'),
               dense: true,
               contentPadding: EdgeInsets.zero,
-              secondary: const Icon(Icons.call_split, color: HubColors.gold),
+              secondary: Icon(Icons.call_split, color: context.palette.accent),
               title: Text(s.t('arch.show'), style: const TextStyle(fontSize: 12)),
               subtitle: Text(s.t(widget.type == 'skill' ? 'arch.showSkillHint' : 'arch.showHint'), style: const TextStyle(fontSize: 11)),
               value: _archetypes,
@@ -775,7 +775,7 @@ class _FeatPickerState extends State<_FeatPicker> {
                           subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text(
                               '${s.t('lvl.featLevel', {'n': '${f['level']}'})} · ${((f['traits'] as List?) ?? const []).join(', ')}',
-                              style: const TextStyle(fontSize: 11, color: HubColors.gold),
+                              style: TextStyle(fontSize: 11, color: context.palette.accent),
                             ),
                             if (structured)
                               AncestryRecordInfo(record: f, padding: EdgeInsets.zero)
@@ -783,17 +783,17 @@ class _FeatPickerState extends State<_FeatPicker> {
                               Text('${s.t('lvl.prereq')}: ${f['prereq']}', style: const TextStyle(fontSize: 11)),
                             if (archDed != null && _arch!.dedications[archDed] != null)
                               Text(s.t('arch.of', {'name': s.featName(_arch!.dedications[archDed]!)}),
-                                  style: const TextStyle(fontSize: 11, color: HubColors.gold)),
+                                  style: TextStyle(fontSize: 11, color: context.palette.accent)),
                             if (params != null)
-                              Text('${s.t('lvl.params')}: ${s.pick(params)}', style: const TextStyle(fontSize: 11, color: HubColors.gold)),
+                              Text('${s.t('lvl.params')}: ${s.pick(params)}', style: TextStyle(fontSize: 11, color: context.palette.accent)),
                             if (reason != null)
-                              Text(reason, style: const TextStyle(fontSize: 11, color: HubColors.ember)),
+                              Text(reason, style: TextStyle(fontSize: 11, color: context.palette.danger)),
                             Text(s.pick(f['summary'] ?? ''), style: const TextStyle(fontSize: 12)),
                           ]),
                           trailing: has
-                              ? const Icon(Icons.check, color: HubColors.textMuted)
+                              ? Icon(Icons.check, color: context.palette.inkMuted)
                               : locked
-                                  ? const Icon(Icons.lock_outline, color: HubColors.textMuted)
+                                  ? Icon(Icons.lock_outline, color: context.palette.inkMuted)
                                   : null,
                           onTap: blocked ? null : () => Navigator.pop(context, {
                                 'id': f['id'],

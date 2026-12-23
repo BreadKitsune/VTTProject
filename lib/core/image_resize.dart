@@ -1,6 +1,20 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+/// Largura e altura de uma imagem (null se não for imagem).
+Future<(int, int)?> imageSize(Uint8List bytes) async {
+  try {
+    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    final desc = await ui.ImageDescriptor.encoded(buffer);
+    final size = (desc.width, desc.height);
+    desc.dispose();
+    buffer.dispose();
+    return size;
+  } catch (_) {
+    return null;
+  }
+}
+
 /// Reduz uma imagem (PNG, JPG, WebP...) para caber em [max] px no lado
 /// maior, sem distorcer, e devolve em PNG. Imagens menores ficam como estão
 /// (só convertidas). Null se o arquivo não for uma imagem.

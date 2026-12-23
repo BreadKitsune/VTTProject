@@ -7,11 +7,12 @@ import '../../rules/ancestry_rules.dart';
 import '../../core/l10n.dart';
 import '../theme.dart';
 import '../widgets/cost_icons.dart';
-import '../widgets/hub_widgets.dart';
 import 'ancestry_panel.dart';
 import 'character_sheet.dart';
 import 'proficiency_view.dart';
 import '../widgets/safe_build.dart';
+import 'sheet_icons.dart';
+import 'sheet_style.dart';
 
 /// Aba "Classe": só o que a classe concede: níveis por classe, subclasse,
 /// habilidades de classe liberadas e as próximas, e os talentos de classe.
@@ -32,14 +33,14 @@ class ClassFeaturesTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        if (entries.isEmpty) Text(s.t('class.none'), style: const TextStyle(color: HubColors.textMuted)),
+        if (entries.isEmpty) Text(s.t('class.none'), style: TextStyle(color: context.palette.inkMuted)),
         for (final entry in entries) _ClassCard(sheet: sheet, entry: entry),
         if (e.allowsMulticlass)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text(s.t('class.multiclassHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+            child: Text(s.t('class.multiclassHint'), style: TextStyle(fontSize: 12, color: context.palette.inkMuted)),
           ),
-        if (classFeats.isNotEmpty) ...[SectionTitle(s.t('class.classFeats')), for (final raw in classFeats) _FeatCard(sheet: sheet, raw: raw)],
+        if (classFeats.isNotEmpty) ...[SheetTitle(s.t('class.classFeats')), for (final raw in classFeats) _FeatCard(sheet: sheet, raw: raw)],
       ],
     );
   }
@@ -65,7 +66,7 @@ class AbilitiesTab extends StatelessWidget {
         // Ancestralidade estruturada: escolhas (tamanho, variante, ataque
         // natural, sentidos...) e o resumo do que ela concede.
         if (structured) ...[
-          SectionTitle(s.t('anc.title')),
+          SheetTitle(s.t('anc.title')),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(12),
@@ -98,14 +99,14 @@ class AbilitiesTab extends StatelessWidget {
         // Traços da ancestralidade: ficam na ficha para consulta; os que
         // concedem ação também aparecem na hotbar.
         if (traits.isNotEmpty) ...[
-          SectionTitle(s.t('sheet.ancestryTraits')),
+          SheetTitle(s.t('sheet.ancestryTraits')),
           Card(
             child: Column(
               children: [
                 for (final t in traits)
                   ExpansionTile(
                     dense: true,
-                    leading: const Icon(Icons.diversity_3, color: HubColors.gold, size: 20),
+                    leading: Icon(Icons.diversity_3, color: context.palette.accent, size: 20),
                     title: AbilityTitle(ability: Map<String, dynamic>.from(t)),
                     childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                     children: [
@@ -122,7 +123,7 @@ class AbilitiesTab extends StatelessWidget {
           ),
         ],
         if (entries.isNotEmpty) ...[
-          SectionTitle(s.t('class.features')),
+          SheetTitle(s.t('class.features')),
           Card(
             child: Column(
               children: [
@@ -133,15 +134,15 @@ class AbilitiesTab extends StatelessWidget {
           ),
         ],
         if (c.feats.isNotEmpty) ...[
-          SectionTitle(s.t('lvl.chosenFeats')),
+          SheetTitle(s.t('lvl.chosenFeats')),
           for (final raw in c.feats) safeBuild('feat ${raw['id']}', () => _FeatCard(sheet: sheet, raw: raw)),
         ],
-        SectionTitle(e.allowsMulticlass ? s.t('class.extraFeats') : s.t('class.extraFeatsPaizo')),
+        SheetTitle(e.allowsMulticlass ? s.t('class.extraFeats') : s.t('class.extraFeatsPaizo')),
         for (final f in c.features)
           Card(
             child: ListTile(
               dense: true,
-              leading: const Icon(Icons.star_outline, color: HubColors.gold),
+              leading: Icon(Icons.star_outline, color: context.palette.accent),
               title: Text('${f['name']}'),
               subtitle: Text(
                 [
@@ -241,7 +242,7 @@ class _FeatCard extends StatelessWidget {
     return Card(
       child: ExpansionTile(
         dense: true,
-        leading: const Icon(Icons.stars, color: HubColors.gold),
+        leading: Icon(Icons.stars, color: context.palette.accent),
         title: Row(
           children: [
             Flexible(child: Text(s.featName(f))),
@@ -261,7 +262,7 @@ class _FeatCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text('${s.t('lvl.params')}: ${s.pick(f['params'])}', style: const TextStyle(fontSize: 12, color: HubColors.gold)),
+                child: Text('${s.t('lvl.params')}: ${s.pick(f['params'])}', style: TextStyle(fontSize: 12, color: context.palette.accent)),
               ),
             ),
           AncestryRecordInfo(record: f),
@@ -300,7 +301,7 @@ class FeatureTile extends StatelessWidget {
       tilePadding: inset ? EdgeInsets.zero : null,
       leading: CircleAvatar(
         radius: 13,
-        backgroundColor: HubColors.goldDeep,
+        backgroundColor: context.palette.accentDeep,
         child: Text('${f['level']}', style: const TextStyle(fontSize: 11, color: Colors.black)),
       ),
       title: AbilityTitle(ability: Map<String, dynamic>.from(f)),
@@ -318,14 +319,14 @@ class FeatureTile extends StatelessWidget {
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: HubColors.gold.withValues(alpha: 0.4)),
+              border: Border.all(color: context.palette.accent.withValues(alpha: 0.4)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   '${s.pick(sub?['name'])}: ${s.pick(v['name'])}',
-                  style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold),
+                  style: TextStyle(fontWeight: FontWeight.w700, color: context.palette.accent),
                 ),
                 Text(s.pick(v['description']), style: const TextStyle(fontSize: 13, height: 1.4)),
               ],
@@ -404,13 +405,13 @@ class _ClassCard extends StatelessWidget {
               if (sub?['description'] != null && s.pick(sub!['description']).isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: Text(s.pick(sub['description']), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+                  child: Text(s.pick(sub['description']), style: TextStyle(fontSize: 12, color: context.palette.inkMuted)),
                 ),
             ],
-            SectionTitle(s.t('class.features')),
+            SheetTitle(s.t('class.features')),
             for (final f in have) FeatureTile(feature: f, subclass: sub, inset: true),
             if (next.isNotEmpty) ...[
-              SectionTitle(s.t('class.upcoming')),
+              SheetTitle(s.t('class.upcoming')),
               for (final f in next)
                 ListTile(
                   dense: true,
@@ -420,7 +421,7 @@ class _ClassCard extends StatelessWidget {
                     backgroundColor: Colors.white12,
                     child: Text('${f['level']}', style: const TextStyle(fontSize: 11)),
                   ),
-                  title: Text(s.pick(f['name']), style: const TextStyle(color: HubColors.textMuted)),
+                  title: Text(s.pick(f['name']), style: TextStyle(color: context.palette.inkMuted)),
                 ),
             ],
           ],
@@ -450,9 +451,9 @@ class AbilityTitle extends StatelessWidget {
         if (acts.isNotEmpty)
           Tooltip(
             message: s.t('sheet.hotbarAction'),
-            child: const Padding(
+            child: Padding(
               padding: EdgeInsets.only(left: 6),
-              child: Icon(Icons.bolt, size: 16, color: HubColors.gold),
+              child: Icon(Icons.bolt, size: 16, color: context.palette.accent),
             ),
           ),
       ],

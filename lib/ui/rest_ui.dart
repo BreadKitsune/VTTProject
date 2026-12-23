@@ -33,7 +33,9 @@ class ZzzIcon extends StatelessWidget {
       );
 }
 
-String _names(AppStrings s, List<String> names) {
+/// Nomes de quem pediu (os pedidos guardam o ID do jogador).
+String _names(AppStrings s, List<String> ids) {
+  final names = ids.map(PlayerNames.of).toList();
   if (names.length <= 1) return names.join();
   return '${names.sublist(0, names.length - 1).join(', ')} ${s.t('rest.and')} ${names.last}';
 }

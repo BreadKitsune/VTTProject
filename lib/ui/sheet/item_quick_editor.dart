@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
-import '../theme.dart';
+import 'sheet_style.dart';
 
 /// Diálogo para criar/editar um item. Devolve o item, `{'_delete': true}` ou null.
 Future<Map<String, dynamic>?> editItem(
@@ -85,7 +85,7 @@ Future<Map<String, dynamic>?> editItem(
           if (initial != null)
             TextButton(
               onPressed: () => Navigator.pop(ctx, {'_delete': true}),
-              child: Text(s.t('saves.delete'), style: const TextStyle(color: HubColors.ember)),
+              child: Text(s.t('saves.delete'), style: TextStyle(color: context.palette.danger)),
             ),
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.cancel'))),
           FilledButton(

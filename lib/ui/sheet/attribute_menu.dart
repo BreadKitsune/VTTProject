@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
-import '../theme.dart';
 import '../widgets/rule_term.dart';
 import 'character_sheet.dart';
+import 'sheet_style.dart';
 
 /// Menu contextual de um atributo: rolar o atributo, as salvaguardas e
 /// perícias ligadas a ele, ver o bônus de cada uma (com penalidades) e
@@ -69,18 +69,18 @@ Future<void> showAttributeMenu(
                 title: label,
                 explanation: help ?? '',
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(label, style: TextStyle(color: hot ? HubColors.ember : HubColors.text)),
+                  Text(label, style: TextStyle(color: hot ? context.palette.danger : context.palette.ink)),
                   Text(sheet.breakdown(s, line),
-                      style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+                      style: TextStyle(fontSize: 11, color: context.palette.inkMuted)),
                 ]),
               ),
             ),
             Text(line.autoFail != null ? '✕' : signed(line.total),
                 style: TextStyle(
-                    fontSize: 18, fontWeight: FontWeight.w800, color: hot ? HubColors.ember : HubColors.text)),
+                    fontSize: 18, fontWeight: FontWeight.w800, color: hot ? context.palette.danger : context.palette.ink)),
             IconButton(
               tooltip: s.t('campaign.roll'),
-              icon: const Icon(Icons.casino, color: HubColors.gold),
+              icon: Icon(Icons.casino, color: context.palette.accent),
               onPressed: () => onRoll(label, line),
             ),
           ]),
@@ -91,7 +91,7 @@ Future<void> showAttributeMenu(
         title: Row(children: [
           Expanded(child: Text(s.pick(attr['name']))),
           Text(signed(e.modifier(c, attributeId)),
-              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: HubColors.gold)),
+              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: context.palette.accent)),
         ]),
         content: SizedBox(
           width: 520,
@@ -146,16 +146,16 @@ class _RankSelector extends StatelessWidget {
               margin: const EdgeInsets.only(right: 2),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: i == rank ? HubColors.gold : Colors.transparent,
+                color: i == rank ? context.palette.accent : Colors.transparent,
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: HubColors.gold.withValues(alpha: 0.6)),
+                border: Border.all(color: context.palette.accent.withValues(alpha: 0.6)),
               ),
               child: Text(
                 s.pick(ranks[i].name).characters.first.toUpperCase(),
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
-                  color: i == rank ? Colors.black : HubColors.text,
+                  color: i == rank ? Colors.black : context.palette.ink,
                 ),
               ),
             ),

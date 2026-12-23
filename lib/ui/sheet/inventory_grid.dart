@@ -11,13 +11,13 @@ import '../items/item_compendium.dart';
 import '../items/item_editor.dart';
 import '../items/item_slot.dart';
 import '../items/stash_ui.dart';
-import '../theme.dart';
 import '../widgets/action_icon.dart';
 import '../widgets/rule_term.dart';
 import 'item_quick_editor.dart';
 import 'proficiency_view.dart';
 import '../widgets/safe_build.dart';
 import '../../rules/rest_rules.dart';
+import 'sheet_style.dart';
 
 const _green = Color(0xFF4CD964);
 
@@ -124,8 +124,8 @@ class _InventoryGridState extends State<InventoryGrid> {
   Widget _money(AppStrings s) => Padding(
         padding: const EdgeInsets.only(top: 6),
         child: Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          const Icon(Icons.payments_outlined, size: 18, color: HubColors.gold),
-          Text(s.t('inv.money'), style: const TextStyle(color: HubColors.textMuted)),
+          Icon(Icons.payments_outlined, size: 18, color: context.palette.accent),
+          Text(s.t('inv.money'), style: TextStyle(color: context.palette.inkMuted)),
           for (final u in e.currencyUnits)
             SizedBox(
               width: 92,
@@ -192,7 +192,7 @@ class _InventoryGridState extends State<InventoryGrid> {
 
     final bag = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Icon(Icons.backpack_outlined, size: 18, color: over || heavy ? HubColors.ember : HubColors.gold),
+        Icon(Icons.backpack_outlined, size: 18, color: over || heavy ? context.palette.danger : context.palette.accent),
         const SizedBox(width: 6),
         Expanded(
           child: RuleTooltip(
@@ -202,18 +202,18 @@ class _InventoryGridState extends State<InventoryGrid> {
               '${s.t('inv.load')}: ${_fmt(load)}${max != null ? ' / ${_fmt(max)}' : ''} $_unit'
               '${encumbered != null ? ' · ${s.t('inv.encumberedAt', {'n': _fmt(encumbered)})}' : ''}'
               '${over ? ' · ${s.t('inv.over')}' : heavy ? ' · ${s.t('inv.encumbered')}' : ''}',
-              style: TextStyle(color: over || heavy ? HubColors.ember : HubColors.textMuted),
+              style: TextStyle(color: over || heavy ? context.palette.danger : context.palette.inkMuted),
             ),
           ),
         ),
         if (e.maxInvested > 0)
           Text(s.t('inv.investedCount', {'n': '${e.investedCount(c)}', 'max': '${e.maxInvested}'}),
-              style: const TextStyle(color: HubColors.textMuted)),
+              style: TextStyle(color: context.palette.inkMuted)),
         // Só o mestre põe itens novos; jogadores recebem do mestre ou compram na criação.
         if (widget.isDm)
           IconButton(
             tooltip: s.t('inv.add'),
-            icon: const Icon(Icons.add_box_outlined, color: HubColors.gold),
+            icon: Icon(Icons.add_box_outlined, color: context.palette.accent),
             onPressed: _add,
           ),
       ]),
@@ -273,10 +273,10 @@ class _InventoryGridState extends State<InventoryGrid> {
           width: 138,
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-            color: (hovering ? _green : HubColors.panelLight).withValues(alpha: hovering ? 0.3 : (item != null ? 0.7 : 0.35)),
+            color: (hovering ? _green : context.palette.surface).withValues(alpha: hovering ? 0.3 : (item != null ? 0.7 : 0.35)),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: glow ? _green : (rejected.isNotEmpty ? HubColors.ember : HubColors.gold.withValues(alpha: item != null ? 0.7 : 0.25)),
+              color: glow ? _green : (rejected.isNotEmpty ? context.palette.danger : context.palette.accent.withValues(alpha: item != null ? 0.7 : 0.25)),
               width: glow ? 2 : 1,
             ),
             boxShadow: glow ? [BoxShadow(color: _green.withValues(alpha: 0.55), blurRadius: 14)] : null,
@@ -286,18 +286,18 @@ class _InventoryGridState extends State<InventoryGrid> {
             if (item != null)
               LitBadge(lit: lightOf(item)?.lit ?? false, child: itemIconWidget(item, size: 22))
             else
-              Icon(itemIcon({'tags': e.slotAccepts(slot)}), size: 22, color: baseArmor != null ? HubColors.gold : HubColors.textMuted),
+              Icon(itemIcon({'tags': e.slotAccepts(slot)}), size: 22, color: baseArmor != null ? context.palette.accent : context.palette.inkMuted),
             const SizedBox(width: 6),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(s.pick(slot['name']).split(' (').first,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 10, color: HubColors.textMuted)),
+                    style: TextStyle(fontSize: 10, color: context.palette.inkMuted)),
                 Text(label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: item != null ? HubColors.text : HubColors.textMuted)),
+                    style: TextStyle(fontSize: 12, color: item != null ? context.palette.ink : context.palette.inkMuted)),
               ]),
             ),
           ]),
@@ -325,7 +325,7 @@ class _InventoryGridState extends State<InventoryGrid> {
           enabled: enabled,
           height: 38,
           child: Row(children: [
-            Icon(icon, size: 18, color: enabled ? const Color(0xFFFFD27A) : HubColors.textMuted),
+            Icon(icon, size: 18, color: enabled ? const Color(0xFFFFD27A) : context.palette.inkMuted),
             const SizedBox(width: 10),
             Expanded(child: Text(label)),
           ]),
@@ -373,7 +373,7 @@ class _InventoryGridState extends State<InventoryGrid> {
         ..._lightEntries(s, c.item(c.equipped[id])),
         PopupMenuItem(value: '', child: Text(s.t('inv.unequip'))),
         for (final i in candidates)
-          PopupMenuItem(value: 'item:${i['id']}', child: Text('${i['name']}', style: const TextStyle(color: HubColors.gold))),
+          PopupMenuItem(value: 'item:${i['id']}', child: Text('${i['name']}', style: TextStyle(color: context.palette.accent))),
         if (isArmor)
           for (final a in e.armorItems) PopupMenuItem(value: 'base:${a['id']}', child: Text(s.pick(a['name']))),
       ],
@@ -430,7 +430,7 @@ class _InventoryGridState extends State<InventoryGrid> {
       triggerMode: isMobile ? TooltipTriggerMode.manual : null,
       waitDuration: const Duration(milliseconds: 350),
       richMessage: TextSpan(children: [
-        TextSpan(text: '${shownItemName(s, item)}\n', style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
+        TextSpan(text: '${shownItemName(s, item)}\n', style: TextStyle(fontWeight: FontWeight.w700, color: context.palette.accent)),
         TextSpan(text: _details(s, item)),
       ]),
       child: child,
@@ -441,7 +441,7 @@ class _InventoryGridState extends State<InventoryGrid> {
         width: cell,
         height: cell,
         decoration: BoxDecoration(
-          color: HubColors.panelLight,
+          color: context.palette.surface,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: _green, width: 2),
           boxShadow: [BoxShadow(color: _green.withValues(alpha: 0.5), blurRadius: 12)],
@@ -503,7 +503,7 @@ class _InventoryGridState extends State<InventoryGrid> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(shownItemName(s, item), style: const TextStyle(fontWeight: FontWeight.w700)),
-              Text(_details(s, item), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+              Text(_details(s, item), style: TextStyle(fontSize: 12, color: context.palette.inkMuted)),
               Wrap(spacing: 4, children: [
                 for (final t in e.itemTags(item))
                   Chip(visualDensity: VisualDensity.compact, label: Text(s.t('tag.$t'), style: const TextStyle(fontSize: 10))),
@@ -570,7 +570,7 @@ class _InventoryGridState extends State<InventoryGrid> {
     final slot = _bestSlot(item);
     final shared = SharedInventory.current;
     final qty = (item['qty'] as num?)?.toInt() ?? 1;
-    final sharedColor = shared != null && !shared.exploring ? HubColors.textMuted : null;
+    final sharedColor = shared != null && !shared.exploring ? context.palette.inkMuted : null;
     final box = context.findRenderObject() as RenderBox?;
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final origin = box?.localToGlobal(Offset.zero, ancestor: overlay) ?? Offset.zero;
@@ -579,7 +579,7 @@ class _InventoryGridState extends State<InventoryGrid> {
           value: value,
           height: 38,
           child: Row(children: [
-            Icon(icon, size: 18, color: color ?? HubColors.gold),
+            Icon(icon, size: 18, color: color ?? context.palette.accent),
             const SizedBox(width: 10),
             Expanded(child: Text(label, style: TextStyle(color: color))),
             ?trailing,
@@ -592,7 +592,7 @@ class _InventoryGridState extends State<InventoryGrid> {
         PopupMenuItem<String>(
           enabled: false,
           height: 30,
-          child: Text(shownItemName(s, item), style: const TextStyle(fontWeight: FontWeight.w800, color: HubColors.gold)),
+          child: Text(shownItemName(s, item), style: TextStyle(fontWeight: FontWeight.w800, color: context.palette.accent)),
         ),
         ..._lightEntries(s, item),
         if (consumable)
@@ -622,10 +622,10 @@ class _InventoryGridState extends State<InventoryGrid> {
           else
             entry('hideId', Icons.help_outline, s.t('item.markUnidentified')),
           if (!e.isEquippable(item)) entry('stack', Icons.add_circle_outline, s.t('inv.addStack')),
-          entry('remove', Icons.delete_forever, s.t('inv.removeItem'), color: HubColors.ember),
+          entry('remove', Icons.delete_forever, s.t('inv.removeItem'), color: context.palette.danger),
         ],
         const PopupMenuDivider(),
-        entry('back', Icons.arrow_back, s.t('inv.back'), color: HubColors.textMuted),
+        entry('back', Icons.arrow_back, s.t('inv.back'), color: context.palette.inkMuted),
       ],
     );
     if (!mounted) return;

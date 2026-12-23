@@ -6,11 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n.dart';
 
 import '../../rules/rules_engine.dart';
-import '../theme.dart';
-import '../widgets/hub_widgets.dart';
 import '../widgets/rule_term.dart';
 import '../widgets/safe_build.dart';
 import 'character_sheet.dart';
+import 'sheet_icons.dart';
+import 'sheet_style.dart';
 
 /// Aba "Magias": CD e ataque de magia, espaços por nível/círculo (clique para
 /// gastar/recuperar), descansos, magias conhecidas/preparadas e conjuração.
@@ -47,16 +47,16 @@ class SpellsTab extends StatelessWidget {
 
     return ListView(padding: const EdgeInsets.all(16), children: [
       if (ability == null)
-        Text(s.t('spell.noCaster'), style: const TextStyle(color: HubColors.textMuted))
+        Text(s.t('spell.noCaster'), style: TextStyle(color: context.palette.inkMuted))
       else
         Wrap(spacing: 10, runSpacing: 10, children: [
-          _stat(s.t('spell.ability'), sheet.attrAbbr(s, ability)),
-          if (dc != null) _stat(s.t('spell.dc'), '$dc'),
+          _stat(context, s.t('spell.ability'), sheet.attrAbbr(s, ability)),
+          if (dc != null) _stat(context, s.t('spell.dc'), '$dc'),
           if (atk != null)
             InkWell(
               borderRadius: BorderRadius.circular(12),
               onTap: () => sheet.onRoll(s.t('spell.attack'), StatLine([Part('base', atk)])),
-              child: _stat(s.t('spell.attack'), signed(atk), rollable: true),
+              child: _stat(context, s.t('spell.attack'), signed(atk), rollable: true),
             ),
         ]),
       // Tipo de conjuração de cada classe: prepara antes ou é espontâneo.
@@ -67,24 +67,24 @@ class SpellsTab extends StatelessWidget {
             Tooltip(
               message: s.t('spell.style.${e.castingStyle(cls)}Hint'),
               child: Chip(
-                avatar: Icon(e.castingStyle(cls) == 'prepared' ? Icons.menu_book : Icons.bolt, size: 16, color: HubColors.gold),
+                avatar: Icon(e.castingStyle(cls) == 'prepared' ? Icons.menu_book : Icons.bolt, size: 16, color: context.palette.accent),
                 label: Text('${s.pick(cls['name'])} · ${s.t('spell.style.${e.castingStyle(cls)}')}'),
               ),
             ),
           if (prepares)
             Chip(
-              avatar: Icon(_locked ? Icons.lock : Icons.lock_open, size: 16, color: _locked ? HubColors.ember : HubColors.textMuted),
+              avatar: Icon(_locked ? Icons.lock : Icons.lock_open, size: 16, color: _locked ? context.palette.danger : context.palette.inkMuted),
               label: Text(s.t('spell.preparedCount', {'n': '$_preparedNow', 'max': '${e.preparedLimit(c) ?? '-'}'})),
             ),
         ]),
         if (prepares && _locked)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text(s.t('spell.prepareLocked'), style: const TextStyle(fontSize: 12, color: HubColors.ember)),
+            child: Text(s.t('spell.prepareLocked'), style: TextStyle(fontSize: 12, color: context.palette.danger)),
           ),
       ],
       if (slots.isNotEmpty) ...[
-        SectionTitle(s.t('spell.slotsRanks')),
+        SheetTitle(s.t('spell.slotsRanks')),
         for (var l = 1; l <= slots.length; l++)
           _slotRow(context, levelName(l), slots[l - 1], c.slotsUsed['$l'] ?? 0, (used) {
             c.slotsUsed['$l'] = used;
@@ -109,10 +109,10 @@ class SpellsTab extends StatelessWidget {
             ),
           ])
         else
-          Text(s.t('spell.recoverByRest'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+          Text(s.t('spell.recoverByRest'), style: TextStyle(fontSize: 12, color: context.palette.inkMuted)),
       ],
       Row(children: [
-        Expanded(child: SectionTitle(s.t('spell.known'))),
+        Expanded(child: SheetTitle(s.t('spell.known'))),
         TextButton.icon(
           // Magias novas vêm da subida de nível (ou o mestre adiciona).
           onPressed: sheet.buildLocked ? null : () => _addSpell(context),
@@ -120,11 +120,11 @@ class SpellsTab extends StatelessWidget {
           label: Text(s.t('spell.add')),
         ),
       ]),
-      if (known.isEmpty) Text(s.t('spell.none'), style: const TextStyle(color: HubColors.textMuted)),
+      if (known.isEmpty) Text(s.t('spell.none'), style: TextStyle(color: context.palette.inkMuted)),
       for (final l in byLevel.keys.toList()..sort()) ...[
         Padding(
           padding: const EdgeInsets.only(top: 8, bottom: 2),
-          child: Text(levelName(l), style: const TextStyle(color: HubColors.gold, fontWeight: FontWeight.w700)),
+          child: Text(levelName(l), style: TextStyle(color: context.palette.accent, fontWeight: FontWeight.w700)),
         ),
         for (final (k, sp) in byLevel[l]!) safeBuild('spell ${k['id']}', () => _spellRow(context, k, sp, prepares)),
       ],
@@ -139,19 +139,19 @@ class SpellsTab extends StatelessWidget {
       .where((k) => !sheet.engine.isCantrip(k['custom'] == true ? k : (sheet.engine.spellById(k['id']) ?? const {})))
       .length;
 
-  Widget _stat(String label, String value, {bool rollable = false}) => Container(
+  Widget _stat(BuildContext context, String label, String value, {bool rollable = false}) => Container(
         width: 130,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: HubColors.panelLight.withValues(alpha: 0.5),
+          color: context.palette.surface.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: HubColors.gold.withValues(alpha: 0.25)),
+          border: Border.all(color: context.palette.accent.withValues(alpha: 0.25)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+          Text(label, style: TextStyle(fontSize: 12, color: context.palette.inkMuted)),
           Row(children: [
             Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-            if (rollable) ...[const Spacer(), const Icon(Icons.casino, size: 18, color: HubColors.gold)],
+            if (rollable) ...[const Spacer(), Icon(Icons.casino, size: 18, color: context.palette.accent)],
           ]),
         ]),
       );
@@ -178,7 +178,7 @@ class SpellsTab extends StatelessWidget {
             ),
           ),
         const SizedBox(width: 6),
-        Text('${total - used}/$total', style: const TextStyle(color: HubColors.textMuted, fontSize: 12)),
+        Text('${total - used}/$total', style: TextStyle(color: context.palette.inkMuted, fontSize: 12)),
       ]),
     );
   }
@@ -235,10 +235,10 @@ class SpellsTab extends StatelessWidget {
                 Row(children: [
                   // Custo em ícones (ação, ação bônus, duas ações...) no lugar do texto.
                   CostIcons(sp['actions'] ?? sp['castingTime'] ?? sp['cost'],
-                      size: 15, style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+                      size: 15, style: TextStyle(fontSize: 11, color: context.palette.inkMuted)),
                   if (details.isNotEmpty)
                     Flexible(
-                      child: Text(' $details', style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+                      child: Text(' $details', style: TextStyle(fontSize: 11, color: context.palette.inkMuted)),
                     ),
                 ]),
               ]),

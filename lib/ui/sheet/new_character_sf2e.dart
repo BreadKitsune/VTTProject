@@ -53,8 +53,8 @@ extension _SfSteps on _NewCharacterDialogState {
       if (a == null)
         _para(s.t('wiz.pickAncestry'), muted: true)
       else ...[
-        Text(s.pick(a['name']), style: const TextStyle(fontFamily: headingFont, fontSize: 22, color: HubColors.gold)),
-        Text('${a['source']}', style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+        Text(s.pick(a['name']), style: TextStyle(fontFamily: headingFont, fontSize: 22, color: context.palette.accent)),
+        Text('${a['source']}', style: TextStyle(fontSize: 11, color: context.palette.inkMuted)),
         if ('${a['description'] ?? ''}'.isNotEmpty) _para(s.pick(a['description'])),
         Wrap(spacing: 6, runSpacing: 4, children: [
           Chip(visualDensity: VisualDensity.compact, label: Text('${s.t('wiz.field.hp')}: ${creation['ancestryHp'] ?? (a['fields'] as Map)['hp']}', style: const TextStyle(fontSize: 11))),
@@ -110,9 +110,9 @@ extension _SfSteps on _NewCharacterDialogState {
               _attrDrop(s, s.t('build.ancBoost'), ancB[i], openBoosts[i], (v) => _setB(() => _b['ancBoosts'] = [...ancB]..[i] = v),
                   blocked: {...fixed, ...excluded, for (var j = 0; j < ancB.length; j++) if (j != i) ?ancB[j]}),
             for (final x in ((a['flawSlots'] as List?) ?? const []))
-              if ((x as List).length == 1) Chip(label: Text('−1 ${_attrName(s, '${x.first}')}'), backgroundColor: HubColors.ember.withValues(alpha: 0.25)),
+              if ((x as List).length == 1) Chip(label: Text('−1 ${_attrName(s, '${x.first}')}'), backgroundColor: context.palette.danger.withValues(alpha: 0.25)),
             if (creation['flaw'] != null)
-              Chip(label: Text('−1 ${_attrName(s, '${creation['flaw']}')}'), backgroundColor: HubColors.ember.withValues(alpha: 0.25)),
+              Chip(label: Text('−1 ${_attrName(s, '${creation['flaw']}')}'), backgroundColor: context.palette.danger.withValues(alpha: 0.25)),
             for (var i = 0; i < openFlaws.length; i++)
               _attrDrop(s, s.t('build.ancFlaw'), ancF[i], openFlaws[i], (v) => _setB(() => _b['ancFlaws'] = [...ancF]..[i] = v), blocked: {...fixed, ...ancB.whereType<String>()}),
           ]),
@@ -127,7 +127,7 @@ extension _SfSteps on _NewCharacterDialogState {
           ExpansionTile(
             dense: true,
             tilePadding: EdgeInsets.zero,
-            title: Text(s.pick(t['name']), style: const TextStyle(fontSize: 13, color: HubColors.gold)),
+            title: Text(s.pick(t['name']), style: TextStyle(fontSize: 13, color: context.palette.accent)),
             children: [_para(s.pick(t['text'] ?? ''), muted: true), _manualList(s, t['manual'] as List?)],
           ),
         SectionTitle(s.t('anc.choices')),
@@ -168,8 +168,8 @@ extension _SfSteps on _NewCharacterDialogState {
       if (bg == null)
         _para(s.t('build.err.backgroundMissing'), muted: true)
       else ...[
-        Text(s.pick(bg['name']), style: const TextStyle(fontFamily: headingFont, fontSize: 22, color: HubColors.gold)),
-        Text('${bg['source']}', style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+        Text(s.pick(bg['name']), style: TextStyle(fontFamily: headingFont, fontSize: 22, color: context.palette.accent)),
+        Text('${bg['source']}', style: TextStyle(fontSize: 11, color: context.palette.inkMuted)),
         _para(s.pick(bg['text'] ?? bg['summary']), muted: true),
         if (dep.isNotEmpty) ...[
           SectionTitle(s.t('build.deity')),
@@ -254,8 +254,8 @@ extension _SfSteps on _NewCharacterDialogState {
       if (c == null)
         _para(s.t('wiz.pickClass'), muted: true)
       else ...[
-        Text(s.pick(c['name']), style: const TextStyle(fontFamily: headingFont, fontSize: 22, color: HubColors.gold)),
-        Text('${c['source'] ?? ''}', style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+        Text(s.pick(c['name']), style: TextStyle(fontFamily: headingFont, fontSize: 22, color: context.palette.accent)),
+        Text('${c['source'] ?? ''}', style: TextStyle(fontSize: 11, color: context.palette.inkMuted)),
         _para('${c['description'] ?? ''}'.isEmpty ? '—' : s.pick(c['description'])),
         _para(s.t('wiz.hp', {'hp': '${(c['fields'] as Map?)?['hp']}'})),
         ClassProficiencies(engine: e, cls: c),
@@ -264,7 +264,7 @@ extension _SfSteps on _NewCharacterDialogState {
         Wrap(spacing: 8, children: [
           for (final k in keys)
             ChoiceChip(
-              avatar: const Icon(Icons.star, size: 16, color: HubColors.gold),
+              avatar: Icon(Icons.star, size: 16, color: context.palette.accent),
               label: Text('+1 ${_attrName(s, k)}'),
               selected: _b['keyAttr'] == k,
               onSelected: (_) => _setB(() => _b['keyAttr'] = k),
@@ -395,7 +395,7 @@ extension _SfSteps on _NewCharacterDialogState {
       final def = _b[key] == null ? null : e.featDef(_b[key]);
       return Card(
         child: ListTile(
-          leading: const Icon(Icons.stars, color: HubColors.gold),
+          leading: Icon(Icons.stars, color: context.palette.accent),
           title: Text(def == null ? s.t('lvl.feat.$type') : s.featName(def)),
           subtitle: Text(def == null ? s.t('lvl.pickFeat') : '${s.t('lvl.feat.$type')} · ${s.pick(def['summary'] ?? '')}',
               maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
@@ -450,7 +450,7 @@ extension _SfSteps on _NewCharacterDialogState {
       ]),
       for (final g in groups.entries) ...[
         const SizedBox(height: 6),
-        Text(g.key == 'manual' ? s.t('build.manual') : g.key, style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
+        Text(g.key == 'manual' ? s.t('build.manual') : g.key, style: TextStyle(fontWeight: FontWeight.w700, color: context.palette.accent)),
         for (final r in g.value)
           Text('• ${what(r)}${r['value']!.isEmpty ? '' : ' ${r['value']}'} ← ${src(r['source']!)}', style: const TextStyle(fontSize: 12)),
       ],

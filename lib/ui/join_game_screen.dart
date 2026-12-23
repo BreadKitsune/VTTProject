@@ -12,12 +12,14 @@ import '../core/last_server.dart';
 import '../games/game_system.dart';
 import '../games/translations.dart';
 import '../core/app_version.dart';
+import '../net/net_log.dart';
 import '../net/net_session.dart';
 import '../saves/save_repository.dart';
 import 'campaign_screen.dart';
 import 'profile_dialog.dart';
 import 'theme.dart';
 import 'widgets/hub_widgets.dart';
+import 'widgets/net_log_panel.dart';
 import '../net/client_cache.dart';
 
 /// Tela intermediária de login para entrar na partida de um DM.
@@ -206,12 +208,14 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
   /// Tentativas de reconexão (queda de conexão).
   static const _maxAttempts = 4;
   int _attempt = 0;
+  int _dropRetries = 0;
 
   /// Reconectando: espera e tenta de novo; esgotou, volta com o erro.
   Future<bool> _retry(String? error, {bool fatal = false}) async {
     if (!widget.reconnect || !mounted) return false;
     if (!fatal && _attempt < _maxAttempts) {
       _attempt++;
+      NetLog.add('retry', {'n': _attempt});
       setState(() {
         _step = 0;
         _error = null;
@@ -237,11 +241,14 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
   @override
   void initState() {
     super.initState();
+    if (!widget.reconnect) NetLog.clear();
     _run();
   }
 
   Future<void> _run() async {
     final s = context.strings;
+    NetLog.add(widget.reconnect ? 'reconnect' : 'start',
+        {'code': widget.code, 'version': appVersion, 'how': widget.address ?? s.t('netlog.byCode')});
     try {
       var address = widget.address;
       // Sem endereço: procura na rede local; se não achar, pela internet
@@ -279,6 +286,7 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
         client = direct;
       }
       if (!mounted) return;
+      NetLog.add('connected', {'route': client.route});
       client.joinAddress = widget.address;
       setState(() => _step = 2);
       final welcome = client.welcome;
@@ -306,6 +314,7 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
         system: system.id,
         thumb: welcome['thumb'] is String ? welcome['thumb'] as String : null,
       ));
+      NetLog.add('opening');
       // Pequena pausa para os assets recém-gravados estarem prontos (evita "piscar").
       await Future<void>.delayed(const Duration(milliseconds: 250));
       if (!mounted) return;
@@ -322,16 +331,28 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
       );
     } on ConnectFailed catch (e) {
       final msg = s.t('net.fail.${e.kind}', {'address': e.address});
+      // Queda no meio da entrada: tenta de novo sozinho (até 2 vezes) antes de mostrar o erro.
+      if (e.kind == 'dropped' && !widget.reconnect && _dropRetries < 2 && mounted) {
+        _dropRetries++;
+        NetLog.add('retry', {'n': _dropRetries});
+        setState(() => _step = 0);
+        await Future<void>.delayed(const Duration(seconds: 2));
+        if (mounted) await _run();
+        return;
+      }
       if (await _retry(msg)) return;
+      NetLog.add('error', {'msg': msg});
       if (mounted) setState(() => _error = msg);
     } on JoinRejected catch (e) {
       final msg = s.t('net.reject.${e.reason}', {'host': e.hostVersion ?? '?', 'mine': appVersion});
       // Nome "em uso" logo após a queda: o mestre ainda não percebeu; tenta de novo.
       if (await _retry(msg, fatal: e.reason != 'nameTaken')) return;
+      NetLog.add('error', {'msg': msg});
       if (mounted) setState(() => _error = msg);
     } catch (e) {
-      final msg = e is Exception ? '$e'.replaceFirst('Exception: ', '') : '$e';
+      final msg = '$e'.startsWith('Exception: ') ? '$e'.substring(11) : '$e';
       if (await _retry(msg)) return;
+      NetLog.add('error', {'msg': msg});
       if (mounted) setState(() => _error = msg);
     }
   }
@@ -342,7 +363,8 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
     return HubScaffold(
       title: s.t('loading.title'),
       maxWidth: 520,
-      child: Padding(
+      // Rola em telas baixas (celular deitado): passos + registro + erro.
+      child: SingleChildScrollView(child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           LinearProgressIndicator(value: _error != null ? 1 : (_step + 0.5) / _steps.length, minHeight: 8),
@@ -368,6 +390,8 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
                 ),
                 title: Text(s.t(_p2p && i < 2 ? '${_steps[i]}.p2p' : _steps[i])),
               ),
+          const SizedBox(height: 12),
+          const NetLogPanel(),
           if (_error != null) ...[
             const SizedBox(height: 16),
             Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: HubColors.ember)),
@@ -375,7 +399,7 @@ class _AssetLoadingScreenState extends State<AssetLoadingScreen> {
             OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(s.t('common.back'))),
           ],
         ]),
-      ),
+      )),
     );
   }
 }
@@ -411,7 +435,7 @@ class ConnectionErrorScreen extends StatelessWidget {
     return HubScaffold(
       title: s.t('net.errorTitle'),
       maxWidth: 520,
-      child: Padding(
+      child: SingleChildScrollView(child: Padding(
         padding: const EdgeInsets.all(24),
         child: Card(
           child: Padding(
@@ -423,6 +447,10 @@ class ConnectionErrorScreen extends StatelessWidget {
               if (detail != null) ...[
                 const SizedBox(height: 8),
                 Text(detail!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+              ],
+              if (NetLog.entries.value.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                const NetLogPanel(height: 140),
               ],
               const SizedBox(height: 24),
               if (!kicked)
@@ -443,7 +471,7 @@ class ConnectionErrorScreen extends StatelessWidget {
             ]),
           ),
         ),
-      ),
+      )),
     );
   }
 }

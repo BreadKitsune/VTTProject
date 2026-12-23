@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.12.5.4
+
+### Principais adições
+- **Fichas do Pathfinder 2e e do Starfinder 2e com a cara das fichas oficiais:** cada sistema tem a própria aparência, em arquivo separado. Pathfinder: fundo pergaminho, faixas azul-marinho nos títulos e detalhes marrom-avermelhados. Starfinder: fundo claro, bordas roxas, linhas azul-petróleo e detalhes em magenta. Os demais sistemas seguem com a aparência do app.
+- **Ícones das fichas:** CA no escudo com fita (Pathfinder) ou na camiseta (Starfinder), nível na faixa (Pathfinder) ou na estrela de quatro pontas (Starfinder), coração nos PV, lupa na Percepção, seta larga no deslocamento e caveiras em Morrendo (Starfinder), e proficiência em caixinhas T/E/M/L.
+- **Fichas no modo escuro:** opção nas configurações do jogo. As fichas do Pathfinder e do Starfinder ficam com fundo escuro e as cores trocadas pelas complementares. Vale só para quem ligou, naquele aparelho; não muda nada para a mesa nem para os outros jogadores.
+- **Ícones novos dos itens do Starfinder:** 96 ícones novos substituem os antigos e agora cobrem todos os itens do catálogo (armas, armaduras, escudos, granadas, aumentos, aprimoramentos, itens médicos e mágicos). Variações do mesmo item (graus, versões de plasma, reskins) usam o mesmo ícone.
+- **Golpes na ficha:** as armas nas mãos aparecem com o bônus de ataque na moldura de corpo a corpo ou à distância e o dano; clique rola o ataque.
+- **Multiplayer mais leve:** o mestre manda só o que mudou, item a item. Um token que anda manda só a posição dele, e uma ficha que perde PV manda só o PV, não o mapa inteiro nem todas as fichas.
+- **Envio em intervalo fixo:** as mudanças do mestre vão aos jogadores juntas, a cada 2,5 s (metade de um turno de 6 s). Mudanças seguidas não atrasam mais o envio.
+- **Arquivos em ordem:** imagens, músicas e PDFs chegam um de cada vez, na ordem em que fazem falta: primeiro o mapa aberto (fundo e tokens), depois as fichas, os outros mapas e por fim músicas e documentos.
+- **Imagens com tamanho máximo:** ao importar, imagens grandes demais são reduzidas (mapas e mapa-mundi até 8192 px, retratos e tokens até 2048 px, demais até 4096 px, até 24 MB). Mapas largos continuam cabendo.
+- **Queda sem sair da mesa:** se a conexão com o mestre cair, a mesa continua aberta com um aviso e o jogo tenta voltar sozinho por cerca de 45 s antes de desistir. Antes, a mesa fechava na hora.
+- **Conexão direta como principal:** ao entrar pela internet, o jogo espera um pouco mais pela conexão direta antes de usar o servidor reserva. E quem entrou pelo reserva passa para a direta sozinho durante a partida, assim que ela abrir (tenta a cada 90 s), sem sair da mesa.
+
+### Correções
+- **Nomes no lugar do ID:** o pedido de descanso, o aviso de jogador esperando ficha e as anotações dos jogadores mostravam o ID escondido; agora mostram o nome de usuário. O nome novo de um jogador só vale quando ele sai e entra de novo na partida.
+
+## 1.12.3.4
+
+### Adições
+- **Registro da conexão ao entrar no multiplayer:** a tela de entrada mostra, ao vivo, cada passo da rede: procura na rede local, conexão direta pelo endereço, túnel pela internet, IPv6, servidores reserva, resposta do mestre, regras e mesa recebida, com o tempo de cada um e os erros em vermelho. Um botão copia o registro para mandar a quem for ajudar, e ele também aparece na tela de erro de conexão.
+
+### Correções
+- **Multiplayer pela internet ("SocketException: closed" ao entrar):** quando a conexão direta não abre, o jogo passa pelos servidores públicos gratuitos, e eles às vezes perdem um pedaço da mesa no caminho. Antes, um pedaço perdido derrubava a entrada. Agora cada pedaço é confirmado e o que se perde é reenviado sozinho, também durante o jogo. Se a conexão ainda cair na entrada, o jogo tenta de novo sozinho (até 2 vezes) e, se não der, mostra uma mensagem explicando o que houve.
+- **Entrada direta (rede local, Hamachi, IPv6) caindo com o mestre ocupado:** se o computador do mestre ficasse alguns segundos ocupado montando a mesa (campanha grande ou computador mais lento), o jogador desistia da conexão e a entrada caía ou travava. Agora a conexão espera até 15 s antes de dar o mestre como desconectado, e uma queda no meio da entrada nunca deixa a tela presa.
+
 ## 1.12.3.3
 
 ### Principais adições
@@ -438,6 +465,7 @@
 ## 1.3.5.2
 
 ### Principais adições
+- **Jogos salvos em versões antigas são atualizados:** ao abrir um jogo de uma versão anterior, um aviso explica que ele será atualizado. Antes, o app guarda uma cópia do arquivo antigo em saves/backups. A atualização preserva fichas, mapas, itens e anotações, e o que não puder ser convertido fica guardado como estava, sem ser apagado. Jogo salvo numa versão mais nova também é avisado antes de abrir.
 - **Multiplayer mais leve:**
   - Ao entrar, o mestre não manda mais o arquivo de regras inteiro (vários MB no Starfinder 2e). Como o jogador tem a mesma versão do app, recebe só o nome do sistema e uma impressão digital, e usa as regras que já tem. O arquivo inteiro só vai quando é um sistema customizado ou diferente.
   - Durante a partida, cada atualização leva só as partes da campanha que mudaram para cada jogador, em vez da campanha inteira.

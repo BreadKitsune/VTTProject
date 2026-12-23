@@ -4,9 +4,9 @@ import '../../core/l10n.dart';
 import '../../rules/ancestry_rules.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
-import '../theme.dart';
 import '../widgets/creature_trait_chips.dart';
 import '../../rules/creature_traits.dart';
+import 'sheet_style.dart';
 
 /// Nome de um sentido/modo/tamanho com tradução (cai no próprio ID).
 String ancestryTerm(AppStrings s, String group, String id) {
@@ -56,7 +56,7 @@ class AncestryChoicesEditor extends StatelessWidget {
     }
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      for (final ch in choices) _choice(s, ch, changed),
+      for (final ch in choices) _choice(context, s, ch, changed),
       for (final (src, g, on) in confirms)
         SwitchListTile(
           dense: true,
@@ -84,7 +84,7 @@ class AncestryChoicesEditor extends StatelessWidget {
         _ => '${g['type']}',
       };
 
-  Widget _choice(AppStrings s, GrantChoice ch, VoidCallback changed) {
+  Widget _choice(BuildContext context, AppStrings s, GrantChoice ch, VoidCallback changed) {
     final e = engine;
     final c = character;
     final title = [
@@ -114,10 +114,10 @@ class AncestryChoicesEditor extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          if (!ch.done) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.error_outline, size: 16, color: HubColors.ember)),
+          if (!ch.done) Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.error_outline, size: 16, color: context.palette.danger)),
           Flexible(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
         ]),
-        if (ch.def['note'] != null) Text(s.pick(ch.def['note']), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+        if (ch.def['note'] != null) Text(s.pick(ch.def['note']), style: TextStyle(fontSize: 11, color: context.palette.inkMuted)),
         const SizedBox(height: 4),
         Wrap(spacing: 6, runSpacing: 4, children: [
           for (final o in ch.options)
@@ -152,7 +152,7 @@ class AncestrySummary extends StatelessWidget {
     final c = character;
     Widget chip(String text, {IconData? icon}) => Chip(
           visualDensity: VisualDensity.compact,
-          avatar: icon == null ? null : Icon(icon, size: 14, color: HubColors.gold),
+          avatar: icon == null ? null : Icon(icon, size: 14, color: context.palette.accent),
           label: Text(text, style: const TextStyle(fontSize: 11)),
         );
     // Sentido/deslocamento conhecido: toque abre o que é e o que faz no VTT.
@@ -163,7 +163,7 @@ class AncestrySummary extends StatelessWidget {
         key: ValueKey('trait-$id'),
         visualDensity: VisualDensity.compact,
         tooltip: s.t('trait.tapInfo'),
-        avatar: Icon(creatureTraitIcon(tr), size: 14, color: HubColors.gold),
+        avatar: Icon(creatureTraitIcon(tr), size: 14, color: context.palette.accent),
         label: Text(text, style: const TextStyle(fontSize: 11)),
         onPressed: () => showCreatureTraitInfo(context, tr, detail: text),
       );
@@ -200,7 +200,7 @@ class AncestrySummary extends StatelessWidget {
           padding: const EdgeInsets.only(top: 4),
           child: Text(
             '• ${s.pick(src.record['label'] ?? src.record['name'])}: ${g['type'] == 'breath' ? _breath(s, g) : s.pick(g['text'] ?? g['note'])}',
-            style: const TextStyle(fontSize: 12, color: HubColors.textMuted),
+            style: TextStyle(fontSize: 12, color: context.palette.inkMuted),
           ),
         ),
     ]);

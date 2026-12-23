@@ -168,4 +168,45 @@ void main() {
     expect(File('$local.part').existsSync(), isFalse);
   });
 
+
+  test('arquivos chegam em ordem: o mapa aberto primeiro, um de cada vez', () async {
+    File mk(String n, int size) => File(p.join(root.path, n))..writeAsBytesSync(List.generate(size, (i) => (i * 7 + n.length) % 256));
+    final other = mk('outro_mapa.png', 3000);
+    final open = mk('mapa_aberto.png', 3000);
+    final music = mk('musica.mp3', 9000);
+    final tokens = [for (var i = 0; i < 6; i++) mk('token$i.png', 2000 + i)];
+    final campaign = <String, dynamic>{
+      'activeMap': 'm2',
+      'maps': [
+        {'id': 'm1', 'bg': {'path': other.path}, 'tokens': []},
+        {'id': 'm2', 'bg': {'path': open.path}, 'tokens': [for (final t in tokens) {'id': t.path, 'image': t.path}]},
+      ],
+      'assetPaths': [music.path],
+    };
+    final order = HostSession.assetPathsOf(campaign);
+    expect(order.first, open.path);
+    expect(order.indexOf(other.path), greaterThan(order.indexOf(tokens.last.path)));
+    expect(order.last, music.path);
+    final host = HostSession(
+      openRouter: false,
+      p2p: false,
+      code: 'ABCD2345',
+      password: 'segredo',
+      welcome: () => {'system': {'id': 'pf2e'}, 'campaign': campaign, 'campaignName': 'T', 'campaignId': 'ordem'},
+      onAction: (_, _) {},
+    );
+    await host.start();
+    addTearDown(host.stop);
+    final c = await ClientSession.connect(address: '127.0.0.1:${host.port}', name: 'Ana', code: 'ABCD2345', password: 'segredo');
+    addTearDown(c.close);
+    final arrived = <String>[];
+    for (var i = 0; i < 100 && arrived.length < order.length; i++) {
+      for (final path in order) {
+        if (!arrived.contains(path) && c.localAsset(path) != null) arrived.add(path);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(arrived.toSet(), order.toSet());
+    expect(arrived.first, open.path);
+  });
 }

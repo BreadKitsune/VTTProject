@@ -10,6 +10,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
 
 import 'link.dart';
+import 'net_log.dart';
 
 /// Caminho reserva pela internet: quando nenhuma conexão direta passa (CGNAT
 /// dos dois lados, firewall, roteador sem UPnP), o mestre e o jogador trocam
@@ -276,6 +277,10 @@ class MemoryBroker {
   final Map<String, Set<MemoryPubSub>> _subs = {};
   bool online = true;
 
+  /// Perde uma publicação a cada [dropEvery] (0 = nenhuma), para testar a reentrega.
+  int dropEvery = 0;
+  int _count = 0;
+
   RelayEndpoint get endpoint => () async => online ? MemoryPubSub._(this) : null;
 }
 
@@ -296,6 +301,7 @@ class MemoryPubSub implements PubSub {
 
   @override
   void publish(String topic, List<int> data) {
+    if (_broker.dropEvery > 0 && ++_broker._count % _broker.dropEvery == 0) return;
     final copy = Uint8List.fromList(data);
     for (final s in List.of(_broker._subs[topic] ?? const <MemoryPubSub>{})) {
       scheduleMicrotask(() {
@@ -323,7 +329,7 @@ class MemoryPubSub implements PubSub {
 // ------------------------------------------------------------------ túnel cifrado
 
 abstract class _K {
-  static const open = 1, openAck = 2, part = 3, last = 4, keep = 5, close = 6;
+  static const open = 1, openAck = 2, part = 3, last = 4, keep = 5, close = 6, ack = 7;
 }
 
 /// Tópicos e chave da partida no servidor público.
@@ -342,7 +348,7 @@ class RelayRoom {
 class RelayLink implements Link {
   RelayLink._(this._ps, this._room, this.sid, {required bool initiator, this.ownsPubSub = false})
       : _dir = initiator ? 1 : 2 {
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _onTick());
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
     unawaited(_ps.done.then((_) => _finish()));
   }
 
@@ -360,6 +366,19 @@ class RelayLink implements Link {
 
   int _nextSeq = 1;
   int _expected = 1;
+
+  // Entrega garantida por cima do servidor público: os servidores gratuitos
+  // às vezes perdem uma publicação (limite de taxa, troca de nó). Cada pedaço
+  // fica guardado até o outro lado confirmar; o que faltar vai de novo.
+  static const _window = 48; // pedaços sem confirmação, no máximo (~768 KB)
+  final Map<int, (int, Uint8List)> _unacked = {};
+  final Map<int, DateTime> _sentAt = {};
+  final ListQueue<(int, Uint8List)> _outQ = ListQueue();
+  int _outBytes = 0;
+  int _ackedUpTo = 0;
+  DateTime _lastProgress = DateTime.now();
+  int _sinceAck = 0;
+  bool _ackDue = false;
   final Map<int, (int, Uint8List)> _ooo = {};
   DateTime? _gapSince;
   final BytesBuilder _msg = BytesBuilder(copy: false);
@@ -378,7 +397,7 @@ class RelayLink implements Link {
   bool get isClosed => _closed;
 
   @override
-  int get backlog => _ps.backlog;
+  int get backlog => _ps.backlog + _outBytes + _unacked.length * _chunk;
 
   @override
   Stream<dynamic> get stream {
@@ -394,9 +413,10 @@ class RelayLink implements Link {
 
   Uint8List get _sidBytes => Uint8List.fromList(utf8.encode(sid));
 
-  void _sendKind(int kind, List<int> body, {bool ordered = false}) {
+  void _sendKind(int kind, List<int> body) => _sendSeq(kind, 0, body);
+
+  void _sendSeq(int kind, int seq, List<int> body) {
     if (_closed && kind != _K.close) return;
-    final seq = ordered ? _nextSeq++ : 0;
     _sendChain = _sendChain.then((_) async {
       final plain = Uint8List(5 + body.length)
         ..[0] = kind
@@ -417,13 +437,73 @@ class RelayLink implements Link {
     if (_closed) return;
     final body = utf8.encode(message);
     if (body.isEmpty) {
-      _sendKind(_K.last, const [], ordered: true);
-      return;
+      _outQ.add((_K.last, Uint8List(0)));
     }
     for (var i = 0; i < body.length; i += _chunk) {
       final end = min(i + _chunk, body.length);
-      _sendKind(end == body.length ? _K.last : _K.part, Uint8List.sublistView(body, i, end), ordered: true);
+      _outQ.add((end == body.length ? _K.last : _K.part, Uint8List.sublistView(body, i, end)));
+      _outBytes += end - i;
     }
+    _pump();
+  }
+
+  /// Manda o que cabe na janela de pedaços sem confirmação.
+  void _pump() {
+    while (_outQ.isNotEmpty && _unacked.length < _window && !_closed) {
+      final (kind, body) = _outQ.removeFirst();
+      _outBytes -= body.length;
+      if (_unacked.isEmpty) _lastProgress = DateTime.now();
+      final seq = _nextSeq++;
+      _unacked[seq] = (kind, body);
+      _transmit(seq);
+    }
+  }
+
+  void _transmit(int seq) {
+    final p = _unacked[seq];
+    if (p == null) return;
+    _sentAt[seq] = DateTime.now();
+    _sendSeq(p.$1, seq, p.$2);
+  }
+
+  /// Confirmação: até onde chegou tudo em ordem + o que falta depois disso.
+  void _sendAck() {
+    _ackDue = false;
+    _sinceAck = 0;
+    final missing = <int>[];
+    if (_ooo.isNotEmpty) {
+      final top = _ooo.keys.reduce(max);
+      for (var s = _expected; s < top && missing.length < 64; s++) {
+        if (!_ooo.containsKey(s)) missing.add(s);
+      }
+    }
+    final b = ByteData(4 + 4 * missing.length)..setUint32(0, _expected - 1);
+    for (var i = 0; i < missing.length; i++) {
+      b.setUint32(4 + 4 * i, missing[i]);
+    }
+    _sendKind(_K.ack, b.buffer.asUint8List());
+  }
+
+  void _onAck(Uint8List body) {
+    if (body.length < 4) return;
+    final b = ByteData.sublistView(body);
+    final upTo = b.getUint32(0);
+    if (upTo > _ackedUpTo) {
+      for (var s = _ackedUpTo + 1; s <= upTo; s++) {
+        _unacked.remove(s);
+        _sentAt.remove(s);
+      }
+      _ackedUpTo = upTo;
+      _lastProgress = DateTime.now();
+    }
+    // O que o outro lado diz que falta vai de novo (no máximo 1x por segundo).
+    final now = DateTime.now();
+    for (var i = 4; i + 4 <= body.length; i += 4) {
+      final s = b.getUint32(i);
+      final at = _sentAt[s];
+      if (at != null && now.difference(at) > const Duration(milliseconds: 900)) _transmit(s);
+    }
+    _pump();
   }
 
   /// Abre o pacote do servidor (null: de outra partida, adulterado ou senha errada).
@@ -469,8 +549,14 @@ class RelayLink implements Link {
         }
       case _K.close:
         _finish();
+      case _K.ack:
+        _onAck(body);
       case _K.part || _K.last:
-        if (seq < _expected || _ooo.containsKey(seq)) return; // repetido
+        if (seq < _expected || _ooo.containsKey(seq)) {
+          _ackDue = true; // repetido: a confirmação anterior se perdeu
+          return;
+        }
+        final gapBefore = _ooo.isNotEmpty;
         _ooo[seq] = (kind, body);
         while (_ooo.containsKey(_expected)) {
           final (k, b) = _ooo.remove(_expected)!;
@@ -479,6 +565,13 @@ class RelayLink implements Link {
           if (k == _K.last) _deliver(utf8.decode(_msg.takeBytes(), allowMalformed: true));
         }
         _gapSince = _ooo.isEmpty ? null : (_gapSince ?? DateTime.now());
+        // Confirma a cada 8 pedaços, no fim de uma mensagem e logo que
+        // aparece um buraco (o outro lado reenvia o que falta).
+        if (++_sinceAck >= 8 || kind == _K.last || (_ooo.isNotEmpty && !gapBefore)) {
+          _sendAck();
+        } else {
+          _ackDue = true;
+        }
     }
   }
 
@@ -493,10 +586,20 @@ class RelayLink implements Link {
   void _onTick() {
     if (_closed) return;
     final now = DateTime.now();
+    if (_ackDue || _ooo.isNotEmpty) _sendAck();
+    // Sem confirmação há 2 s: reenvia os mais antigos ainda pendentes.
+    if (_unacked.isNotEmpty && now.difference(_lastProgress) > const Duration(seconds: 2)) {
+      final old = _unacked.keys.toList()..sort();
+      for (final s in old.take(8)) {
+        final at = _sentAt[s];
+        if (at == null || now.difference(at) > const Duration(seconds: 2)) _transmit(s);
+      }
+    }
     if (now.difference(_lastSent) > const Duration(seconds: 5)) _sendKind(_K.keep, const []);
     // Sem notícias ou um pedaço perdido há muito tempo: a conexão caiu.
     if (now.difference(_lastHeard) > const Duration(seconds: 35) ||
-        (_gapSince != null && now.difference(_gapSince!) > const Duration(seconds: 25))) {
+        (_gapSince != null && now.difference(_gapSince!) > const Duration(seconds: 40)) ||
+        (_unacked.isNotEmpty && now.difference(_lastProgress) > const Duration(seconds: 40))) {
       _finish();
     }
   }
@@ -651,7 +754,11 @@ class RelayClient {
 
     Future<void> attempt(RelayEndpoint e) async {
       final ps = await e();
-      if (ps == null) return;
+      if (ps == null) {
+        NetLog.add('brokerFail');
+        return;
+      }
+      NetLog.add('brokerOk', {'broker': ps.name});
       if (stop || !await ps.subscribe(room.playerInbox(sid))) {
         await ps.close();
         return;
@@ -666,7 +773,10 @@ class RelayClient {
         link._sendKind(_K.open, body);
         await Future.any([link._ack.future, Future<void>.delayed(const Duration(milliseconds: 1500))]);
       }
-      if (link._ack.isCompleted && !stop) done((link, await link._ack.future));
+      if (link._ack.isCompleted && !stop) {
+        NetLog.add('relayAck', {'broker': ps.name});
+        done((link, await link._ack.future));
+      }
     }
 
     final tries = [for (final e in endpoints ?? defaultRelayEndpoints) attempt(e).catchError((_) {})];

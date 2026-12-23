@@ -34,6 +34,7 @@ class AppSettings extends ChangeNotifier {
 
   // Configurações dentro do jogo (por jogador, neste aparelho).
   late bool _dice3d;
+  late bool _darkSheets;
   late bool _clearOnPaste;
   late bool _askFall;
   late int _diceFill;
@@ -69,6 +70,7 @@ class AppSettings extends ChangeNotifier {
     s._windowSizeIndex =
         (prefs.getInt('windowSize') ?? 0).clamp(0, windowSizes.length - 1);
     s._dice3d = prefs.getBool('dice3d') ?? true;
+    s._darkSheets = prefs.getBool('darkSheets') ?? false;
     s._clearOnPaste = prefs.getBool('clearOnPaste') ?? false;
     s._askFall = prefs.getBool('askFall') ?? true;
     s._diceFill = prefs.getInt('diceFill') ?? 0xFF6A3FD0;
@@ -121,6 +123,15 @@ class AppSettings extends ChangeNotifier {
   Size get windowSize => windowSizes[_windowSizeIndex];
 
   bool get dice3d => _dice3d;
+
+  /// Fichas do Pathfinder/Starfinder no modo escuro (só neste aparelho; não
+  /// vai para a mesa nem para os outros jogadores).
+  bool get darkSheets => _darkSheets;
+  set darkSheets(bool v) {
+    _darkSheets = v;
+    _prefs.setBool('darkSheets', v);
+    notifyListeners();
+  }
 
   /// Mestre: ao colar um token (Ctrl+V), tira a seleção e esvazia a cópia,
   /// obrigando um novo Ctrl+C para cada colagem.

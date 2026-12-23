@@ -1,10 +1,13 @@
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:crypto/crypto.dart';
+
+import 'image_resize.dart';
 
 /// Importa imagens escolhidas pelo usuário para a pasta do app
 /// (Documentos/HubAugusto/assets/[folder]), para não depender do arquivo
@@ -14,7 +17,45 @@ class ImageStore {
     final files = await FilePicker.pickFiles(type: FileType.image);
     final path = files.firstOrNull?.path;
     if (path == null) return null;
-    return import(path, folder);
+    return importImage(path, folder);
+  }
+
+  /// Maior lado aceito, por tipo de imagem (José, 23/12): mapas e mapa-mundi
+  /// grandes cabem; retratos e tokens não precisam de mais que isso.
+  static int maxSideFor(String folder) => switch (folder) {
+        'maps' || 'world' => 8192,
+        'characters' || 'tokens' => 2048,
+        _ => 4096,
+      };
+
+  /// Maior arquivo de imagem guardado (o multiplayer manda para todos).
+  static const maxImageBytes = 24 * 1024 * 1024;
+
+  /// Importa uma imagem já no tamanho máximo do tipo: maior que isso (em
+  /// pixels ou em bytes), é reduzida antes de entrar na campanha.
+  static Future<String> importImage(String source, String folder) async {
+    try {
+      final bytes = await File(source).readAsBytes();
+      final shrunk = await fitImage(bytes, maxSide: maxSideFor(folder), maxBytes: maxImageBytes);
+      if (shrunk != null) return await saveBytes(shrunk, folder, '.png');
+    } catch (_) {}
+    return import(source, folder);
+  }
+
+  /// Null: a imagem já cabe (ou não é imagem); senão, a versão reduzida em PNG.
+  static Future<Uint8List?> fitImage(Uint8List bytes, {required int maxSide, required int maxBytes}) async {
+    final size = await imageSize(bytes);
+    if (size == null) return null;
+    final side = max(size.$1, size.$2);
+    if (side <= maxSide && bytes.length <= maxBytes) return null;
+    var target = min(side, maxSide);
+    for (var i = 0; i < 4; i++) {
+      final out = await resizeToPng(bytes, max: target);
+      if (out == null) return null;
+      if (out.length <= maxBytes || target <= 1024) return out;
+      target = (target * 0.75).round();
+    }
+    return null;
   }
 
   static Future<String> import(String source, String folder) async {

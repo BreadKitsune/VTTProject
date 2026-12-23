@@ -20,6 +20,7 @@ import '../combat/combat.dart';
 import '../combat/spell_info.dart';
 import '../combat/targeting.dart';
 import '../games/translations.dart' show originalText;
+import '../core/app_version.dart';
 import '../core/dice.dart';
 import '../audio/music_engine.dart';
 import '../core/image_store.dart';
@@ -39,7 +40,7 @@ import '../saves/save_repository.dart';
 import '../table/jump.dart' show fallDamage;
 import '../table/table_map.dart';
 import 'items/item_editor.dart';
-import 'join_game_screen.dart' show AssetLoadingScreen, ConnectionErrorScreen;
+import 'join_game_screen.dart' show ConnectionErrorScreen;
 import 'sheet/character_sheet.dart';
 import 'sheet/inventory_grid.dart';
 import 'sheet/level_up_dialog.dart';
@@ -224,34 +225,135 @@ class _CampaignScreenState extends State<CampaignScreen> {
     ItemView.isDm = widget.isDm;
     ItemView.system = widget.system.id;
     if (widget.isDm) _autosave.start();
-    final client = widget.client;
+    final client = _client;
     if (client != null) {
-      _clientSub = client.states.listen(_applyRemoteState);
-      client.roster.addListener(_publishOnline);
+      _watchClient(client);
       WidgetsBinding.instance.addPostFrameCallback((_) => _checkPlayerSheet());
-      client.closed.then((_) {
-        if (!mounted || client.closedByUser) return;
-        if (client.endReason == 'lost') {
-          // Queda: tenta reconectar sozinho (o cache evita baixar tudo de novo).
-          Navigator.of(context).pushReplacement(fadeRoute(AssetLoadingScreen(
-            name: client.name,
-            code: client.code,
-            password: client.password,
-            address: client.joinAddress,
-            reconnect: true,
-          )));
+      _directTimer = Timer.periodic(const Duration(seconds: 90), (_) => _tryDirect());
+      if (client.route == 'relay') Timer(const Duration(seconds: 20), _tryDirect);
+    }
+  }
+
+  // ---------------------------------------------------------------- Conexão do jogador
+
+  /// Jogador: a conexão com o mestre (troca ao reconectar ou ao passar do
+  /// servidor reserva para a conexão direta).
+  late ClientSession? _client = widget.client;
+  Timer? _directTimer;
+  bool _upgrading = false;
+
+  /// Reconectando sem sair da mesa: tentativa atual (0 = conectado).
+  int _reconnectTry = 0;
+  static const _reconnectWaits = [2, 3, 5, 8, 12, 15];
+
+  void _watchClient(ClientSession client) {
+    _clientSub?.cancel();
+    _clientSub = client.states.listen(_applyRemoteState);
+    client.roster.addListener(_publishOnline);
+    client.closed.then((_) {
+      // Conexão antiga trocada por outra: não é queda.
+      if (!mounted || client.closedByUser || !identical(client, _client)) return;
+      if (client.endReason == 'lost') {
+        unawaited(_reconnectInPlace(client));
+        return;
+      }
+      _leaveWithError(client, client.endReason);
+    });
+  }
+
+  /// Expulsão, mestre encerrou ou não deu para voltar: tela intermediária.
+  void _leaveWithError(ClientSession client, String reason, {String? detail}) {
+    Navigator.of(context).pushReplacement(fadeRoute(ConnectionErrorScreen(
+      reason: reason,
+      detail: detail,
+      name: client.name,
+      code: client.code,
+      password: client.password,
+      address: client.joinAddress ?? '',
+    )));
+  }
+
+  /// Queda (José, 23/12): a mesa fica aberta, com um aviso, e o app tenta
+  /// voltar sozinho por ~45 s antes de desistir. O cache evita baixar tudo.
+  Future<void> _reconnectInPlace(ClientSession old) async {
+    String? last;
+    for (var i = 0; i < _reconnectWaits.length; i++) {
+      if (!mounted) return;
+      setState(() => _reconnectTry = i + 1);
+      await Future<void>.delayed(Duration(seconds: _reconnectWaits[i]));
+      if (!mounted || !identical(old, _client)) return;
+      try {
+        final s = await ClientSession.rejoin(old);
+        if (!mounted) {
+          unawaited(s.close());
           return;
         }
-        // Expulsão ou mestre encerrou: tela intermediária (sem sala fantasma).
-        Navigator.of(context).pushReplacement(fadeRoute(ConnectionErrorScreen(
-          reason: client.endReason,
-          name: client.name,
-          code: client.code,
-          password: client.password,
-          address: client.address,
-        )));
-      });
+        _swapClient(old, s);
+        return;
+      } on JoinRejected catch (e) {
+        if (!mounted) return;
+        // Recusa de verdade (senha, versão, sala trancada): não insiste.
+        if (e.reason != 'nameTaken') {
+          _leaveWithError(old, 'reconnectFailed', detail: context.strings.t('net.reject.${e.reason}', {'host': e.hostVersion ?? '?', 'mine': appVersion}));
+          return;
+        }
+      } catch (e) {
+        last = e is ConnectFailed ? context.strings.t('net.fail.${e.kind}', {'address': e.address}) : '$e';
+      }
     }
+    if (mounted && identical(old, _client)) _leaveWithError(old, 'reconnectFailed', detail: last);
+  }
+
+  /// Troca a conexão sem sair da mesa: a nova manda a mesa de novo.
+  void _swapClient(ClientSession old, ClientSession s) {
+    old.roster.removeListener(_publishOnline);
+    _client = s;
+    _watchClient(s);
+    if (!old.closedByUser) unawaited(old.close());
+    _applyRemoteState(Map<String, dynamic>.from((s.welcome['campaign'] as Map?) ?? const {}));
+    setState(() => _reconnectTry = 0);
+    _publishOnline();
+  }
+
+  /// Entrou pelo servidor reserva: de tempos em tempos tenta a conexão
+  /// direta (melhor ping, sem depender dos servidores públicos) e passa
+  /// para ela sem sair da mesa.
+  Future<void> _tryDirect() async {
+    final old = _client;
+    if (old == null || old.route != 'relay' || _upgrading || _reconnectTry > 0) return;
+    _upgrading = true;
+    try {
+      final s = await ClientSession.tryDirect(old);
+      if (s == null) return;
+      if (!mounted || !identical(old, _client) || _reconnectTry > 0) {
+        unawaited(s.close());
+        return;
+      }
+      _swapClient(old, s);
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.strings.t('net.upgraded'))));
+    } finally {
+      _upgrading = false;
+    }
+  }
+
+  /// Aviso de reconexão por cima da mesa.
+  Widget? _reconnectBanner() {
+    if (_reconnectTry == 0) return null;
+    final s = context.strings;
+    return Material(
+      key: const Key('reconnect-banner'),
+      color: Colors.black.withValues(alpha: 0.75),
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+          const SizedBox(width: 10),
+          Text(s.t('net.reconnectingInPlace', {'n': '$_reconnectTry', 'max': '${_reconnectWaits.length}'}),
+              style: const TextStyle(color: HubColors.gold)),
+        ]),
+      ),
+    );
   }
 
   // ---------------------------------------------------------------- Mapa-mundi e músicas
@@ -384,8 +486,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
     }
     final isFile = now['kind'] == 'file';
     var source = '${now['source']}';
-    if (isFile && widget.client != null) {
-      final local = widget.client!.localAsset(source);
+    if (isFile && _client != null) {
+      final local = _client!.localAsset(source);
       if (local == null) return; // ainda baixando
       source = local;
     }
@@ -692,7 +794,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
   Widget _withQuestBanner(Widget table) {
     final q = _shownQuest;
     final rest = _restBanner();
-    if (q == null && rest == null) return table;
+    final net = _reconnectBanner();
+    if (q == null && rest == null && net == null) return table;
     return Stack(children: [
       Positioned.fill(child: table),
       Positioned(
@@ -708,6 +811,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
             ),
           if (q != null && rest != null) const SizedBox(height: 8),
           ?rest,
+          if (net != null) ...[const SizedBox(height: 8), net],
         ]),
       ),
     ]);
@@ -848,11 +952,11 @@ class _CampaignScreenState extends State<CampaignScreen> {
   /// Quem está conectado, para os nomes em cinza (offline).
   void _publishOnline() {
     PlayerNames.source = () => _campaign;
-    PlayerNames.multiplayer = _host != null || widget.client != null;
+    PlayerNames.multiplayer = _host != null || _client != null;
     final ids = _host != null
         ? {..._host!.players.value}
-        : {for (final r in widget.client?.roster.value ?? const <Map<String, dynamic>>[]) '${r['id'] ?? r['name']}'};
-    if (widget.client != null) ids.add(widget.playerName);
+        : {for (final r in _client?.roster.value ?? const <Map<String, dynamic>>[]) '${r['id'] ?? r['name']}'};
+    if (_client != null) ids.add(widget.playerName);
     if (!(ids.length == PlayerNames.online.value.length && ids.containsAll(PlayerNames.online.value))) PlayerNames.online.value = ids;
   }
 
@@ -885,7 +989,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// Nome para mostrar de um jogador (ID público) ou dono antigo (nome).
   String _nameOf(String id) {
-    if (widget.client != null && id == widget.playerName) return widget.client!.name;
+    if (_client != null && id == widget.playerName) return _client!.name;
     return _host?.nameOf(id) ?? PlayerDirectory.nameOf(_campaign, id);
   }
 
@@ -933,13 +1037,13 @@ class _CampaignScreenState extends State<CampaignScreen> {
           _selectedId = created.id;
           _sync();
         });
-        widget.client?.send({'uploads': _uploadsFor([created]), 'newCharacter': _outgoing(created)});
+        _client?.send({'uploads': _uploadsFor([created]), 'newCharacter': _outgoing(created)});
         _sendToHost();
         return;
       }
     }
     setState(() => _waitingForSheet = true);
-    widget.client?.send({'waiting': true});
+    _client?.send({'waiting': true});
   }
 
   /// Mestre: cria (ou entrega) uma ficha para quem está esperando.
@@ -951,11 +1055,11 @@ class _CampaignScreenState extends State<CampaignScreen> {
         : await showDialog<String>(
             context: context,
             builder: (ctx) => SimpleDialog(
-              title: Text(s.t('player.giveTitle', {'name': player})),
+              title: Text(s.t('player.giveTitle', {'name': _nameOf(player)})),
               children: [
                 SimpleDialogOption(
                   onPressed: () => Navigator.pop(ctx, '__new'),
-                  child: Text(s.t('player.createFor', {'name': player}), style: const TextStyle(color: HubColors.gold)),
+                  child: Text(s.t('player.createFor', {'name': _nameOf(player)}), style: const TextStyle(color: HubColors.gold)),
                 ),
                 for (final c in free) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, c.id), child: Text(c.name)),
               ],
@@ -1132,7 +1236,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   Future<String?> _submitStashOp(Map<String, dynamic> op) async {
     if (widget.isDm) return _applyStashOp(op);
-    final client = widget.client;
+    final client = _client;
     if (client == null) return 'stash.err.offline';
     final id = '${op['opId']}';
     final wait = _stashWaits[id] = Completer<String?>();
@@ -1386,14 +1490,18 @@ class _CampaignScreenState extends State<CampaignScreen> {
   void _broadcastSoon() {
     final host = _host;
     if (host == null || !host.running) return;
-    _broadcastTimer?.cancel();
-    _broadcastTimer = Timer(const Duration(milliseconds: 120), () => host.broadcastState(_campaign));
+    // Intervalo fixo (José, 23/12): as mudanças se juntam e saem juntas a
+    // cada [netSyncInterval]; mudanças seguidas não adiam mais o envio.
+    if (_broadcastTimer?.isActive ?? false) return;
+    _broadcastTimer = Timer(netSyncInterval, () {
+      if (mounted && host.running) host.broadcastState(_campaign);
+    });
   }
 
   /// Jogador: imagens novas das fichas (escolhidas neste computador) vão
   /// junto, uma vez; as que vieram do mestre não voltam.
   Map<String, String> _uploadsFor(Iterable<Character> chars) {
-    final client = widget.client;
+    final client = _client;
     final uploads = <String, String>{};
     for (final c in chars) {
       for (final path in [c.tokenImage, c.portraitImage]) {
@@ -1412,7 +1520,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
   Map<String, dynamic> _outgoing(Character c) => _withRemoteImages(c.toJson(), c.id);
 
   Map<String, dynamic> _withRemoteImages(Map<String, dynamic> j, String id) {
-    final client = widget.client;
+    final client = _client;
     if (client == null) return j;
     for (final k in const ['tokenImage', 'portraitImage']) {
       final v = j[k];
@@ -1429,7 +1537,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// Guarda as fichas do jogador no cache (para pedir de novo depois).
   void _rememberSheetsSoon(List<Map<String, dynamic>> sheets) {
-    final client = widget.client;
+    final client = _client;
     if (client == null || sheets.isEmpty) return;
     _sheetsTimer?.cancel();
     _sheetsTimer = Timer(const Duration(seconds: 3), () {
@@ -1478,7 +1586,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     final s = context.strings;
     final list = await ClientCache.sheets();
     if (!mounted) return;
-    final current = widget.client?.cacheKey;
+    final current = _client?.cacheKey;
     list.sort((a, b) => (b['campaign'] == current ? 1 : 0).compareTo(a['campaign'] == current ? 1 : 0));
     final pick = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -1502,7 +1610,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     if (pick == null || !mounted) return;
     final json = Map<String, dynamic>.from(pick['json'] as Map);
     final ch = Character.fromJson(Map<String, dynamic>.from(json));
-    widget.client?.send({
+    _client?.send({
       'requestSheet': _withRemoteImages(json, '${json['id']}'),
       'uploads': _uploadsFor([ch]),
     });
@@ -1511,7 +1619,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// Jogador: quem está na sala, com o ping.
   Future<void> _showRoster() {
-    final client = widget.client!;
+    final client = _client!;
     final s = context.strings;
     return showDialog<void>(
       context: context,
@@ -1583,7 +1691,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// Jogador: manda ao mestre as próprias fichas, tokens e rolagens.
   void _sendToHost() {
-    final client = widget.client;
+    final client = _client;
     if (client == null) return;
     final mine = _characters.where((c) => c.owner == widget.playerName).toList();
     final ids = mine.map((c) => c.id).toSet();
@@ -1623,7 +1731,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     AppExitGuard.context = null;
     AppExitGuard.beforeExit = null;
     PlayerNames.clear();
-    widget.client?.roster.removeListener(_publishOnline);
+    _client?.roster.removeListener(_publishOnline);
     if (identical(SharedInventory.current, _shared)) SharedInventory.current = null;
     if (_portraitPanel) {
       SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
@@ -1634,7 +1742,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
     // aberta o motor era descartado e só o mestre ficava sem música.
     _engine3.dispose();
     _clientSub?.cancel();
-    widget.client?.close();
+    _directTimer?.cancel();
+    _client?.close();
     _host?.stop();
     _table.dispose();
     _sync();
@@ -1693,7 +1802,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     });
     if (widget.isDm) {
       _broadcastSoon();
-    } else if (widget.client != null) {
+    } else if (_client != null) {
       _pendingLog.add(e);
       _sendToHost();
     }
@@ -3055,7 +3164,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         _selectedId = created.id;
         _sync();
       });
-      widget.client?.send({'uploads': _uploadsFor([created]), 'newCharacter': _outgoing(created)});
+      _client?.send({'uploads': _uploadsFor([created]), 'newCharacter': _outgoing(created)});
       _sendToHost();
       return;
     }
@@ -3282,7 +3391,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
           docs: _documents,
           isDm: _isDm,
           onChanged: _changed,
-          resolve: widget.client?.localAsset,
+          resolve: _client?.localAsset,
         );
       case 'notes':
         return NotebookPanel(
@@ -3557,7 +3666,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
             stars: _starMap,
             isDm: _isDm,
             onChanged: _changed,
-            resolve: widget.client?.localAsset,
+            resolve: _client?.localAsset,
             drawingRegion: _isDm ? _drawingRegion : null,
             onRegionPoint: (pt) {
               final sec = _world.sectors.where((x) => x['id'] == _drawingRegion).firstOrNull;
@@ -3848,7 +3957,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
               else
                 Row(children: [
                   Chip(label: Text('${s.t('mode.title')}: ${s.t('mode.${_mode.name}')}')),
-                  if (widget.client != null)
+                  if (_client != null)
                     IconButton(
                       tooltip: s.t('net.roster'),
                       icon: const Icon(Icons.groups_outlined),
@@ -3867,7 +3976,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
                     child: Row(children: [
                       const Icon(Icons.hourglass_top, size: 18, color: HubColors.gold),
                       const SizedBox(width: 8),
-                      Expanded(child: Text(s.t('player.waitingDm', {'name': player}))),
+                      Expanded(child: Text(s.t('player.waitingDm', {'name': _nameOf(player)}))),
                       FilledButton.tonal(onPressed: () => _giveSheetTo(player), child: Text(s.t('player.giveSheet'))),
                     ]),
                   ),
@@ -4109,7 +4218,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         _selectedId = ch.id;
         _sync();
       });
-      widget.client?.send({'uploads': _uploadsFor([ch]), 'newCharacter': _outgoing(ch)});
+      _client?.send({'uploads': _uploadsFor([ch]), 'newCharacter': _outgoing(ch)});
       _sendToHost();
     } else {
       setState(() {

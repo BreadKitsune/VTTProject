@@ -47,6 +47,24 @@ void main() {
     expect(st['notes'], 'nova');
   });
 
+  test('servidor que perde publicações: o que falta vai de novo e a mesa chega inteira', () async {
+    final broker = MemoryBroker();
+    final campaign = <String, dynamic>{'maps': [], 'notes': 'z' * 400000}; // 25 pedaços
+    final host = host0(broker, campaign);
+    await host.start();
+    addTearDown(host.stop);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    broker.dropEvery = 5;
+    final client = await ClientSession.connectInternet(
+        name: 'Ana', code: 'ABCD2345', password: 'segredo', relayEndpoints: [broker.endpoint], dht: false, ipv6: false);
+    addTearDown(client.close);
+    expect((client.welcome['campaign'] as Map)['notes'], 'z' * 400000);
+    campaign['notes'] = 'w' * 100000;
+    host.broadcastState(campaign);
+    final st = await client.states.first.timeout(const Duration(seconds: 15));
+    expect(st['notes'], 'w' * 100000);
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
   test('senha errada não entra (o mestre nem responde)', () async {
     final broker = MemoryBroker();
     final host = host0(broker, {'maps': []});

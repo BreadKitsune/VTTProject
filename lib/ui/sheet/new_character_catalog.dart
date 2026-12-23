@@ -118,9 +118,9 @@ extension _CatalogSteps on _NewCharacterDialogState {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (final i in issues.toSet())
           Row(children: [
-            const Icon(Icons.error_outline, size: 14, color: HubColors.ember),
+            Icon(Icons.error_outline, size: 14, color: context.palette.danger),
             const SizedBox(width: 4),
-            Flexible(child: Text(s.t('build.err.${i.code}', {...i.args, if (i.args['attr'] != null) 'attr': _attrName(s, i.args['attr']!)}), style: const TextStyle(fontSize: 12, color: HubColors.ember))),
+            Flexible(child: Text(s.t('build.err.${i.code}', {...i.args, if (i.args['attr'] != null) 'attr': _attrName(s, i.args['attr']!)}), style: TextStyle(fontSize: 12, color: context.palette.danger))),
           ]),
       ]),
     );
@@ -139,7 +139,7 @@ extension _CatalogSteps on _NewCharacterDialogState {
               DropdownMenuItem(
                 value: id,
                 enabled: !blocked.contains(id) || id == value,
-                child: Text(_attrName(s, id), style: TextStyle(color: blocked.contains(id) && id != value ? HubColors.textMuted : null)),
+                child: Text(_attrName(s, id), style: TextStyle(color: blocked.contains(id) && id != value ? context.palette.inkMuted : null)),
               ),
           ],
           onChanged: on,
@@ -167,10 +167,10 @@ extension _CatalogSteps on _NewCharacterDialogState {
             return ListTile(
               dense: true,
               selected: i['id'] == selected,
-              selectedTileColor: HubColors.gold.withValues(alpha: 0.15),
+              selectedTileColor: context.palette.accent.withValues(alpha: 0.15),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               title: Text(s.pick(i['name'])),
-              subtitle: rare ? Text('${i['rarity']}', style: const TextStyle(fontSize: 10, color: HubColors.ember)) : null,
+              subtitle: rare ? Text('${i['rarity']}', style: TextStyle(fontSize: 10, color: context.palette.danger)) : null,
               onTap: () => on('${i['id']}'),
             );
           },
@@ -201,12 +201,12 @@ extension _CatalogSteps on _NewCharacterDialogState {
     return ExpansionTile(
       dense: true,
       tilePadding: EdgeInsets.zero,
-      title: Text('${s.t('build.manual')} (${list.length})', style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+      title: Text('${s.t('build.manual')} (${list.length})', style: TextStyle(fontSize: 12, color: context.palette.inkMuted)),
       children: [
         for (final m in list)
           Align(
             alignment: Alignment.centerLeft,
-            child: Text('• ${s.pick(m['text'])}${m['condition'] != null ? ' [${m['condition']}]' : ''}', style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+            child: Text('• ${s.pick(m['text'])}${m['condition'] != null ? ' [${m['condition']}]' : ''}', style: TextStyle(fontSize: 11, color: context.palette.inkMuted)),
           ),
       ],
     );

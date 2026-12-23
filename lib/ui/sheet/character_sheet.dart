@@ -10,17 +10,19 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/identity.dart';
 import '../../core/image_store.dart';
 import '../../core/l10n.dart';
+import '../../core/settings.dart';
 import '../../rules/character.dart';
 import '../../rules/level_history.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
-import '../widgets/hub_widgets.dart';
 import '../widgets/rule_term.dart';
 import 'attribute_menu.dart';
 import 'class_tab.dart';
 import 'inventory_grid.dart';
 import 'spells_tab.dart';
 import 'proficiency_view.dart';
+import 'sheet_icons.dart';
+import 'sheet_style.dart';
 
 /// Pedido de rolagem vindo da ficha.
 typedef RollRequest = void Function(String label, StatLine line);
@@ -60,31 +62,42 @@ class CharacterSheet extends StatelessWidget {
   bool get buildLocked => !isDm && engine.system.mapOf('levelUp')['feats'] != null;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      SheetStyle.apply(
+        SheetSkin.forSystem(engine.system.id, dark: AppSettingsScope.maybeOf(context)?.darkSheets ?? false),
+        Builder(builder: _body),
+      );
+
+  Widget _body(BuildContext context) {
     final s = context.strings;
     final c = character;
     final derived = engine.derived(c);
+    final skin = SheetStyle.of(context);
 
     final left = [
       _Header(sheet: this),
       _HpCard(sheet: this, maxHp: engine.maxHp(c)),
       _DeathCard(sheet: this),
-      SectionTitle(s.t('sheet.attributes')),
+      SheetTitle(s.t('sheet.attributes')),
       _Attributes(sheet: this),
-      SectionTitle(s.t('sheet.stats')),
+      SheetTitle(s.t('sheet.stats')),
       _Derived(sheet: this, values: derived),
-      SectionTitle(s.t('sheet.conditions')),
+      SheetTitle(s.t('sheet.conditions')),
       _Conditions(sheet: this),
     ];
     final right = [
-      SectionTitle(s.t('sheet.saves')),
+      SheetTitle(s.t('sheet.saves')),
       _RankedList(sheet: this, defs: [...engine.saves, ...engine.otherChecks], isSave: true),
-      SectionTitle(s.t('sheet.skills')),
+      SheetTitle(s.t('sheet.skills')),
       _RankedList(sheet: this, defs: engine.system.skills, isSave: false),
-      SectionTitle(s.t('sheet.equipment')),
+      if (skin.strikeFrames && engine.equippedWeapons(c).isNotEmpty) ...[
+        SheetTitle(s.t('sheet.strikes')),
+        _Strikes(sheet: this),
+      ],
+      SheetTitle(s.t('sheet.equipment')),
       if (engine.hasArmorRules) _Armor(sheet: this),
       _Inputs(sheet: this),
-      SectionTitle(s.t('sheet.notes')),
+      SheetTitle(s.t('sheet.notes')),
       _Notes(sheet: this),
       const SizedBox(height: 12),
       if (isDm)
@@ -92,8 +105,8 @@ class CharacterSheet extends StatelessWidget {
           alignment: Alignment.centerRight,
           child: TextButton.icon(
             onPressed: onDelete,
-            icon: const Icon(Icons.delete_outline, color: HubColors.ember),
-            label: Text(s.t('sheet.delete'), style: const TextStyle(color: HubColors.ember)),
+            icon: Icon(Icons.delete_outline, color: context.palette.danger),
+            label: Text(s.t('sheet.delete'), style: TextStyle(color: context.palette.danger)),
           ),
         ),
     ];
@@ -116,6 +129,7 @@ class CharacterSheet extends StatelessWidget {
     );
 
     return Card(
+      color: skin.isHub ? null : skin.palette.bg,
       child: DefaultTabController(
         length: 6,
         child: Column(
@@ -277,20 +291,13 @@ class _Header extends StatelessWidget {
             ),
             AcBadge(engine: e, character: c),
             const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(color: HubColors.goldDeep, borderRadius: BorderRadius.circular(20)),
-              child: Text(
-                s.t('sheet.level', {'n': '${c.level}'}),
-                style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800),
-              ),
-            ),
+            SheetLevelBadge(level: c.level, label: s.t('sheet.level', {'n': '${c.level}'})),
             // Mestre: volta ao nível anterior com as escolhas de antes.
             if (sheet.isDm)
               IconButton(
                 key: const ValueKey('sheet-reset-level'),
                 tooltip: canResetLevel(c) ? s.t('sheet.resetLevel') : s.t('sheet.resetLevelNone'),
-                icon: const Icon(Icons.history, color: HubColors.ember),
+                icon: Icon(Icons.history, color: context.palette.danger),
                 onPressed: canResetLevel(c) ? () => _confirmReset(context, sheet) : null,
               ),
           ],
@@ -325,7 +332,7 @@ class _Header extends StatelessWidget {
         if (next != null)
           Row(
             children: [
-              Text('XP ${c.xp} / $next', style: const TextStyle(color: HubColors.textMuted)),
+              Text('XP ${c.xp} / $next', style: TextStyle(color: context.palette.inkMuted)),
               const SizedBox(width: 10),
               Expanded(
                 child: ClipRRect(
@@ -430,7 +437,7 @@ class _HpCard extends StatelessWidget {
     final c = sheet.character;
     final e = sheet.engine;
     final ratio = (c.hp / maxHp).clamp(0.0, 1.0);
-    final color = Color.lerp(HubColors.ember, const Color(0xFF4CAF50), ratio)!;
+    final color = Color.lerp(context.palette.danger, const Color(0xFF4CAF50), ratio)!;
 
     Future<void> apply(String key, void Function(int) fn) async {
       final v = await askNumber(context, s.t(key));
@@ -444,7 +451,7 @@ class _HpCard extends StatelessWidget {
       margin: const EdgeInsets.only(top: 16),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: HubColors.panelLight.withValues(alpha: 0.5),
+        color: context.palette.surface.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: color.withValues(alpha: 0.6)),
       ),
@@ -453,14 +460,15 @@ class _HpCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.favorite, color: color),
+              Icon(SheetStyle.of(context).id == 'sf2e' ? Icons.favorite_border : Icons.favorite,
+                  color: SheetStyle.of(context).isHub ? color : context.palette.accent),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   s.t('sheet.hp'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: HubColors.textMuted),
+                  style: TextStyle(color: context.palette.inkMuted),
                 ),
               ),
               if (c.tempHp > 0)
@@ -468,7 +476,7 @@ class _HpCard extends StatelessWidget {
                   padding: const EdgeInsets.only(right: 8),
                   child: Text(
                     '+${c.tempHp} ${s.t('sheet.temp')}',
-                    style: const TextStyle(color: HubColors.gold, fontWeight: FontWeight.w700),
+                    style: TextStyle(color: context.palette.accent, fontWeight: FontWeight.w700),
                   ),
                 ),
               Text(
@@ -489,7 +497,7 @@ class _HpCard extends StatelessWidget {
             runSpacing: 8,
             children: [
               OutlinedButton.icon(
-                icon: const Icon(Icons.remove_circle_outline, color: HubColors.ember),
+                icon: Icon(Icons.remove_circle_outline, color: context.palette.danger),
                 label: Text(s.t('sheet.damage')),
                 onPressed: () => apply('sheet.damage', (v) => e.damage(c, v)),
               ),
@@ -533,7 +541,7 @@ class _DeathCard extends StatelessWidget {
     final c = sheet.character;
     final dead = e.isDead(c);
     final down = c.hp <= 0;
-    final color = dead ? Colors.grey : (down ? HubColors.ember : HubColors.gold.withValues(alpha: 0.5));
+    final color = dead ? Colors.grey : (down ? context.palette.danger : context.palette.accent.withValues(alpha: 0.5));
 
     void log(String label, int roll, String result) {
       sheet.onLog?.call({'label': '${c.name}: $label', 'expr': '1d20', 'total': roll, 'detail': s.t(result)});
@@ -583,7 +591,7 @@ class _DeathCard extends StatelessWidget {
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: HubColors.panelLight.withValues(alpha: 0.5),
+        color: context.palette.surface.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: color),
       ),
@@ -592,20 +600,21 @@ class _DeathCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(dead ? Icons.dangerous : Icons.heart_broken, color: dead ? Colors.grey : HubColors.ember),
+              Icon(dead ? Icons.dangerous : Icons.heart_broken, color: dead ? Colors.grey : context.palette.danger),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(s.t('death.titleDying'), style: const TextStyle(color: HubColors.textMuted)),
+                child: Text(s.t('death.titleDying'), style: TextStyle(color: context.palette.inkMuted)),
               ),
               Text(
                 status,
-                style: TextStyle(fontWeight: FontWeight.w800, color: dead ? Colors.grey : (down ? HubColors.ember : null)),
+                style: TextStyle(fontWeight: FontWeight.w800, color: dead ? Colors.grey : (down ? context.palette.danger : null)),
               ),
             ],
           ),
           const SizedBox(height: 6),
           ...[
             counter(s.t('death.dying'), 'dying', e.dyingLimit(c)),
+            Align(alignment: Alignment.centerLeft, child: DyingMarks(value: e.conditionValue(c, 'dying'), max: e.dyingLimit(c))),
             counter(s.t('death.wounded'), 'wounded', 3),
             counter(s.t('death.doomed'), 'doomed', 3),
             if (e.conditionValue(c, 'dying') > 0 && !dead)
@@ -663,13 +672,13 @@ class _Attributes extends StatelessWidget {
                 width: 104,
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 decoration: BoxDecoration(
-                  color: HubColors.panelLight.withValues(alpha: 0.5),
+                  color: context.palette.surface.withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: line.affectedByCondition ? HubColors.ember : (isKey ? HubColors.gold : HubColors.gold.withValues(alpha: 0.3)),
+                    color: line.affectedByCondition ? context.palette.danger : (isKey ? context.palette.accent : context.palette.accent.withValues(alpha: 0.3)),
                     width: isKey ? 2 : 1,
                   ),
-                  boxShadow: isKey ? [BoxShadow(color: HubColors.gold.withValues(alpha: 0.5), blurRadius: 14)] : null,
+                  boxShadow: isKey ? [BoxShadow(color: context.palette.accent.withValues(alpha: 0.5), blurRadius: 14)] : null,
                 ),
                 child: Column(
                   children: [
@@ -679,10 +688,10 @@ class _Attributes extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (isKey) const Icon(Icons.star, size: 13, color: HubColors.gold),
+                          if (isKey) Icon(Icons.star, size: 13, color: context.palette.accent),
                           Text(
                             s.pick(a['abbr']),
-                            style: const TextStyle(letterSpacing: 2, color: HubColors.gold, fontWeight: FontWeight.w700),
+                            style: TextStyle(letterSpacing: 2, color: context.palette.accent, fontWeight: FontWeight.w700),
                           ),
                         ],
                       ),
@@ -729,7 +738,7 @@ class _TinyButton extends StatelessWidget {
     onTap: onTap,
     child: Padding(
       padding: const EdgeInsets.all(4),
-      child: Icon(icon, size: 16, color: HubColors.textMuted),
+      child: Icon(icon, size: 16, color: context.palette.inkMuted),
     ),
   );
 }
@@ -766,9 +775,9 @@ class _Derived extends StatelessWidget {
                 width: 150,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: HubColors.panelLight.withValues(alpha: 0.5),
+                  color: context.palette.surface.withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: line.affectedByCondition ? HubColors.ember : HubColors.gold.withValues(alpha: 0.25)),
+                  border: Border.all(color: line.affectedByCondition ? context.palette.danger : context.palette.accent.withValues(alpha: 0.25)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -777,12 +786,15 @@ class _Derived extends StatelessWidget {
                       s.pick(d['name']),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: HubColors.textMuted),
+                      style: TextStyle(fontSize: 12, color: context.palette.inkMuted),
                     ),
                     Row(
                       children: [
-                        Text(text, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                        if (rollable) ...[const Spacer(), const Icon(Icons.casino, size: 18, color: HubColors.gold)],
+                        if (d['id'] == 'speed' && SheetStyle.of(context).speedArrow)
+                          SpeedArrow(text: text)
+                        else
+                          Text(text, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                        if (rollable) ...[const Spacer(), Icon(Icons.casino, size: 18, color: context.palette.accent)],
                       ],
                     ),
                   ],
@@ -847,17 +859,23 @@ class _RankedList extends StatelessWidget {
                           sheet.onChanged();
                         },
                         itemBuilder: (_) => [for (var i = 0; i < ranks.length; i++) PopupMenuItem(value: i, child: Text(s.pick(ranks[i].name)))],
-                        child: _RankPips(rank: rank, max: ranks.length - 1),
+                        child: SheetStyle.of(context).rankBoxes && ranks.length > 1
+                            ? RankBoxes(rank: rank, letters: rankLetters([for (final r in ranks) r.name]))
+                            : _RankPips(rank: rank, max: ranks.length - 1),
                       ),
                       const SizedBox(width: 8),
+                      if (id == 'perception') ...[
+                        Icon(Icons.search, size: 17, color: context.palette.accent),
+                        const SizedBox(width: 4),
+                      ],
                       Expanded(
                         child: RuleTooltip(
                           title: s.pick(d['name']),
                           explanation: s.pick(d['description']),
-                          child: Text(s.pick(d['name']), style: TextStyle(color: hot ? HubColors.ember : HubColors.text)),
+                          child: Text(s.pick(d['name']), style: TextStyle(color: hot ? context.palette.danger : context.palette.ink)),
                         ),
                       ),
-                      Text(sheet.attrAbbr(s, d['attribute'] as String?), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+                      Text(sheet.attrAbbr(s, d['attribute'] as String?), style: TextStyle(fontSize: 11, color: context.palette.inkMuted)),
                       const SizedBox(width: 10),
                       Tooltip(
                         message: sheet.breakdown(s, line),
@@ -866,7 +884,7 @@ class _RankedList extends StatelessWidget {
                           child: Text(
                             line.autoFail != null ? '✕' : signed(line.total),
                             textAlign: TextAlign.end,
-                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: hot ? HubColors.ember : HubColors.text),
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: hot ? context.palette.danger : context.palette.ink),
                           ),
                         ),
                       ),
@@ -876,7 +894,7 @@ class _RankedList extends StatelessWidget {
                           child: Icon(
                             line.mode == RollMode.advantage ? Icons.arrow_upward : Icons.arrow_downward,
                             size: 14,
-                            color: line.mode == RollMode.advantage ? HubColors.gold : HubColors.ember,
+                            color: line.mode == RollMode.advantage ? context.palette.accent : context.palette.danger,
                           ),
                         )
                       else
@@ -908,8 +926,8 @@ class _RankPips extends StatelessWidget {
           margin: const EdgeInsets.only(right: 3),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: i <= rank ? HubColors.gold : Colors.transparent,
-            border: Border.all(color: HubColors.gold.withValues(alpha: 0.6)),
+            color: i <= rank ? context.palette.accent : Colors.transparent,
+            border: Border.all(color: context.palette.accent.withValues(alpha: 0.6)),
           ),
         ),
     ],
@@ -932,7 +950,7 @@ class _Conditions extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (c.conditions.isEmpty) Text(s.t('sheet.noConditions'), style: const TextStyle(color: HubColors.textMuted)),
+        if (c.conditions.isEmpty) Text(s.t('sheet.noConditions'), style: TextStyle(color: context.palette.inkMuted)),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -947,7 +965,7 @@ class _Conditions extends StatelessWidget {
                     title: s.pick(def['name']),
                     explanation: s.pick(def['description']),
                     child: InputChip(
-                      avatar: def['source'] == 'bg3' ? const Icon(Icons.star, size: 16, color: HubColors.ember) : null,
+                      avatar: def['source'] == 'bg3' ? Icon(Icons.star, size: 16, color: context.palette.danger) : null,
                       label: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -993,9 +1011,9 @@ class _Conditions extends StatelessWidget {
                     child: Row(
                       children: [
                         if (d['source'] == 'bg3')
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.only(right: 6),
-                            child: Icon(Icons.star, size: 14, color: HubColors.ember),
+                            child: Icon(Icons.star, size: 14, color: context.palette.danger),
                           ),
                         Text(s.pick(d['name'])),
                       ],
@@ -1056,31 +1074,31 @@ class _Armor extends StatelessWidget {
           explanation: s.pick(cfg['rules']),
           child: Row(
             children: [
-              const Icon(Icons.shield_outlined, size: 18, color: HubColors.gold),
+              Icon(Icons.shield_outlined, size: 18, color: context.palette.accent),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   armor == null
                       ? '${s.t('armor.title')}: ${s.t('armor.none')}'
                       : '${s.t('armor.title')}: ${e.armorItemOf(c)?['name'] ?? s.pick(armor['name'])}  —  ${describe(armor)}',
-                  style: TextStyle(color: armor == null || e.proficientIn(c, armor['category'] as String?) ? HubColors.text : HubColors.ember),
+                  style: TextStyle(color: armor == null || e.proficientIn(c, armor['category'] as String?) ? context.palette.ink : context.palette.danger),
                 ),
               ),
             ],
           ),
         ),
-        Text(s.t('armor.fromInventory', {'n': '$shieldBonus'}), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
-        if ((vars['unarmored.ac'] ?? 0) > (vars['armor.ac'] ?? 0)) Text(s.t('armor.unarmored'), style: const TextStyle(color: HubColors.gold, fontSize: 12)),
+        Text(s.t('armor.fromInventory', {'n': '$shieldBonus'}), style: TextStyle(fontSize: 11, color: context.palette.inkMuted)),
+        if ((vars['unarmored.ac'] ?? 0) > (vars['armor.ac'] ?? 0)) Text(s.t('armor.unarmored'), style: TextStyle(color: context.palette.accent, fontSize: 12)),
         for (final w in warnings)
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.warning_amber, size: 16, color: HubColors.ember),
+                Icon(Icons.warning_amber, size: 16, color: context.palette.danger),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text(w, style: const TextStyle(color: HubColors.ember, fontSize: 12)),
+                  child: Text(w, style: TextStyle(color: context.palette.danger, fontSize: 12)),
                 ),
               ],
             ),
@@ -1088,6 +1106,59 @@ class _Armor extends StatelessWidget {
         const SizedBox(height: 10),
       ],
     );
+  }
+}
+
+// ---------------------------------------------------------------- Golpes
+
+/// Armas nas mãos com o bônus de ataque na moldura (corpo a corpo ou à
+/// distância) e o dano; clique rola o ataque.
+class _Strikes extends StatelessWidget {
+  const _Strikes({required this.sheet});
+  final CharacterSheet sheet;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final e = sheet.engine;
+    final c = sheet.character;
+    final p = context.palette;
+    return Column(children: [
+      for (final item in e.equippedWeapons(c))
+        Builder(builder: (context) {
+          final atk = e.attack(c, item);
+          final ranged = atk.base['ranged'] == true;
+          final name = '${item['name'] ?? s.pick(atk.base['name'])}';
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: InkWell(
+              key: ValueKey('strike-${item['id']}'),
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => sheet.onRoll(name, atk.line),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: p.surface.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: p.accent.withValues(alpha: 0.4)),
+                ),
+                child: Row(children: [
+                  Tooltip(message: sheet.breakdown(s, atk.line), child: StrikeFrame(ranged: ranged, text: signed(atk.line.total))),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      Text('${s.t(ranged ? 'sheet.strikeRanged' : 'sheet.strikeMelee')} · ${atk.damage} ${atk.damageType}',
+                          maxLines: 2, style: TextStyle(fontSize: 12, color: p.inkMuted)),
+                    ]),
+                  ),
+                  Icon(Icons.casino, size: 18, color: p.accent),
+                ]),
+              ),
+            ),
+          );
+        }),
+    ]);
   }
 }
 
@@ -1201,18 +1272,18 @@ class _RoleplayTabState extends State<_RoleplayTab> {
       children: [
         _CharacterImage(sheet: widget.sheet, portrait: false, size: 96),
         const SizedBox(height: 4),
-        Text(s.t('gen.tokenImage'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+        Text(s.t('gen.tokenImage'), style: TextStyle(fontSize: 11, color: context.palette.inkMuted)),
         const SizedBox(height: 12),
         _CharacterImage(sheet: widget.sheet, portrait: true, size: 180),
         const SizedBox(height: 4),
-        Text(s.t('gen.portrait'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+        Text(s.t('gen.portrait'), style: TextStyle(fontSize: 11, color: context.palette.inkMuted)),
       ],
     );
     final texts = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final k in _RoleplayTab.fields) ...[
-          SectionTitle(s.t('rp.$k')),
+          SheetTitle(s.t('rp.$k')),
           TextFormField(
             initialValue: c.roleplay[k] ?? '',
             minLines: k == 'backstory' ? 5 : 2,
@@ -1304,10 +1375,10 @@ class _CharacterImage extends StatelessWidget {
             shape: portrait ? BoxShape.rectangle : BoxShape.circle,
             borderRadius: portrait ? BorderRadius.circular(8) : null,
             color: Colors.black26,
-            border: Border.all(color: HubColors.gold.withValues(alpha: 0.5)),
+            border: Border.all(color: context.palette.accent.withValues(alpha: 0.5)),
             image: file != null ? DecorationImage(image: FileImage(file), fit: BoxFit.cover) : null,
           ),
-          child: file == null ? Icon(portrait ? Icons.portrait : Icons.account_circle_outlined, size: 20, color: HubColors.textMuted) : null,
+          child: file == null ? Icon(portrait ? Icons.portrait : Icons.account_circle_outlined, size: 20, color: context.palette.inkMuted) : null,
         ),
       ),
     );

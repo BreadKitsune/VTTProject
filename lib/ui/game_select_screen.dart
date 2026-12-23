@@ -9,10 +9,13 @@ import '../core/menu_music.dart';
 import '../core/platform.dart';
 import '../games/game_repository.dart';
 import '../games/game_system.dart';
+import '../core/app_version.dart';
+import '../saves/save_migration.dart';
 import '../saves/save_repository.dart';
 import 'campaign_screen.dart';
 import 'theme.dart';
 import 'widgets/campaign_thumb.dart';
+import 'widgets/confirm.dart';
 import 'widgets/hub_widgets.dart';
 
 /// Lista os sistemas encontrados nas pastas "games" e os jogos salvos.
@@ -248,9 +251,54 @@ class _SystemCard extends StatelessWidget {
 
 /// Abre a mesa do mestre (marca a última abertura no save).
 Future<void> openCampaign(BuildContext context, MenuMusic? music, SaveRepository saves, SaveGame save, GameSystem system) async {
+  if (!await prepareSave(context, saves, save, system) || !context.mounted) return;
   save.lastOpenedAt = DateTime.now();
   music?.pause();
   await Navigator.push(context, fadeRoute(CampaignScreen(save: save, system: system, saves: saves)));
+}
+
+/// Jogo salvo noutra versão (José, 23/12): avisa e atualiza antes de abrir.
+/// Antiga: aviso, cópia do arquivo em `saves/backups/` e [SaveMigration]
+/// (preserva o máximo: o que não converte fica como estava). Mais nova:
+/// avisa que pode perder o que a versão nova guardou. false = não abrir.
+Future<bool> prepareSave(BuildContext context, SaveRepository saves, SaveGame save, GameSystem system) async {
+  final s = context.strings;
+  if (SaveMigration.isNewer(save)) {
+    return confirmDialog(
+      context,
+      title: s.t('save.newerTitle'),
+      message: s.t('save.newer', {'name': save.campaignName, 'saved': save.appVersion!, 'mine': appVersion}),
+      confirm: s.t('save.openAnyway'),
+      danger: true,
+      confirmKey: const ValueKey('save-newer-ok'),
+    );
+  }
+  if (!SaveMigration.needsUpdate(save)) return true;
+  final ok = await confirmDialog(
+    context,
+    title: s.t('save.updateTitle'),
+    message: s.t('save.update', {'name': save.campaignName, 'saved': save.appVersion ?? s.t('save.oldVersion'), 'mine': appVersion}),
+    confirm: s.t('save.updateOk'),
+    confirmKey: const ValueKey('save-update-ok'),
+  );
+  if (!ok || !context.mounted) return false;
+  String? backup;
+  try {
+    backup = await saves.backup(save);
+  } catch (_) {
+    // Sem cópia (disco cheio, permissão): atualiza mesmo assim, o jogo em
+    // memória continua igual ao arquivo até o primeiro salvamento.
+  }
+  final problems = SaveMigration.migrate(save, system.origin.startsWith('save:') ? null : system);
+  await saves.save(save);
+  if (context.mounted) {
+    final msg = problems.isEmpty ? s.t('save.updated') : s.t('save.updatedPartial', {'n': '${problems.length}'});
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+      duration: const Duration(seconds: 6),
+      content: Text(backup == null ? msg : '$msg\n${s.t('save.backupAt', {'path': backup})}'),
+    ));
+  }
+  return true;
 }
 
 /// Nome e imagem da campanha nova (sem imagem: ícone do jogo).

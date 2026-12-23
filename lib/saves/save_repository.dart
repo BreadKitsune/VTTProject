@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../core/app_version.dart' as app;
 import '../games/game_system.dart';
 
 /// Um jogo salvo. Guarda uma cópia do JSON do sistema ([systemSnapshot])
@@ -23,9 +24,19 @@ class SaveGame {
     Map<String, dynamic>? campaign,
     this.thumbnail,
     this.lastOpenedAt,
+    this.appVersion = app.appVersion,
+    this.saveFormat = saveVersion,
   }) : campaign = campaign ?? _emptyCampaign();
 
-  static const saveVersion = 1;
+  /// Formato do arquivo. 2 (1.12.5.4): guarda a versão do app que salvou;
+  /// jogos de formato anterior passam pela [SaveMigration] ao abrir.
+  static const saveVersion = 2;
+
+  /// Versão do app que salvou por último (null: anterior à 1.12.5.4).
+  String? appVersion;
+
+  /// Formato em que o arquivo foi lido.
+  int saveFormat;
 
   final String id;
   String campaignName;
@@ -86,10 +97,13 @@ class SaveGame {
         campaign: Map<String, dynamic>.from((json['campaign'] as Map?) ?? {}),
         thumbnail: json['thumbnail'] as String?,
         lastOpenedAt: DateTime.tryParse('${json['lastOpenedAt'] ?? ''}'),
+        appVersion: json['appVersion'] as String?,
+        saveFormat: (json['saveVersion'] as num?)?.toInt() ?? 1,
       );
 
   Map<String, dynamic> toJson() => {
-        'saveVersion': saveVersion,
+        'saveVersion': saveFormat,
+        if (appVersion != null) 'appVersion': appVersion,
         'id': id,
         'campaignName': campaignName,
         'systemId': systemId,
@@ -136,6 +150,21 @@ class SaveRepository {
         flush: true);
     if (await target.exists()) await target.delete();
     await tmp.rename(target.path);
+  }
+
+  /// Cópia do arquivo como está no disco, antes de atualizar o jogo
+  /// (`saves/backups/<id>_<versão>.json`). Devolve o caminho (null se o
+  /// jogo ainda não tinha arquivo).
+  Future<String?> backup(SaveGame game) async {
+    final dir = await folder();
+    final f = File(p.join(dir.path, '${game.id}.json'));
+    if (!await f.exists()) return null;
+    final out = Directory(p.join(dir.path, 'backups'));
+    if (!await out.exists()) await out.create(recursive: true);
+    final tag = (game.appVersion ?? 'antiga').replaceAll(RegExp(r'[^\w.]'), '_');
+    final target = p.join(out.path, '${game.id}_$tag.json');
+    await f.copy(target);
+    return target;
   }
 
   Future<void> delete(SaveGame game) async {

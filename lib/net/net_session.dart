@@ -14,6 +14,8 @@ import '../games/game_repository.dart';
 import 'client_cache.dart';
 import 'dht.dart';
 import 'link.dart';
+import 'json_patch.dart';
+import 'net_log.dart';
 import 'relay.dart';
 import 'udp_link.dart';
 import 'upnp.dart';
@@ -48,6 +50,15 @@ class _Player {
   /// O que este jogador já tem de cada parte da campanha (JSON por chave):
   /// só o que mudou é reenviado.
   final Map<String, String> sent = {};
+
+  /// O mesmo, decodificado: base para mandar só o item que mudou.
+  final Map<String, dynamic> sentVal = {};
+
+  /// Arquivos pedidos e ainda não enviados, em ordem (um de cada vez).
+  final List<String> assetQueue = [];
+  bool assetLoop = false;
+  int assetsInFlight = 0;
+  Completer<void>? assetAck;
 
   /// Arquivos já oferecidos a este jogador ("caminho|sha256").
   final Set<String> offered = {};
@@ -92,6 +103,11 @@ String fingerprint(String text) {
   }
   return '${h.toRadixString(16)}-${text.length}';
 }
+
+/// De quanto em quanto tempo o mestre manda as mudanças da mesa aos
+/// jogadores (José, 23/12: 2 a 3 s, metade de um turno de 6 s). Mudanças
+/// nesse intervalo vão juntas.
+const netSyncInterval = Duration(milliseconds: 2500);
 
 /// Partes da campanha que mudaram em relação a [sent] (e atualiza [sent]).
 ({Map<String, dynamic> set, List<String> remove}) campaignPatch(
@@ -392,7 +408,7 @@ class HostSession {
     }
     final ws = await WebSocketTransformer.upgrade(req);
     // Ping periódico: conexões mortas são detectadas e fechadas (sem sala fantasma).
-    ws.pingInterval = const Duration(seconds: 5);
+    ws.pingInterval = wsPing;
     _handleLink(WebSocketLink(ws, '${req.connectionInfo?.remoteAddress.address}'));
   }
 
@@ -460,6 +476,7 @@ class HostSession {
         for (final e in camp.entries) {
           final enc = jsonEncode(e.value);
           me!.sent[e.key] = enc;
+          me!.sentVal[e.key] = jsonDecode(enc);
           if (known[e.key] == fingerprint(enc)) {
             cached.add(e.key);
           } else {
@@ -484,7 +501,14 @@ class HostSession {
         return;
       }
       if (msg['type'] == 'needAssets') {
-        unawaited(_sendAssets(socket, ((msg['hashes'] as List?) ?? const []).map((h) => '$h').toList()));
+        _queueAssets(me!, ((msg['hashes'] as List?) ?? const []).map((h) => '$h'));
+        return;
+      }
+      if (msg['type'] == 'assetAck') {
+        final p = me!;
+        p.assetsInFlight = max(0, p.assetsInFlight - 1);
+        final w = p.assetAck;
+        if (w != null && !w.isCompleted) w.complete();
         return;
       }
       if (msg['type'] == 'needParts') {
@@ -510,15 +534,23 @@ class HostSession {
   }
 
   /// Arquivos da campanha que vão para os jogadores (imagens e músicas).
+  /// Em ordem de necessidade: o mapa aberto (fundo e tokens), as fichas, os
+  /// outros mapas e por fim o resto (músicas, PDFs, mapa-mundi).
   static List<String> assetPathsOf(Map<String, dynamic> campaign) {
+    final maps = ((campaign['maps'] as List?) ?? const []).whereType<Map>().toList();
+    final active = campaign['activeMap'];
+    maps.sort((a, b) => (a['id'] == active ? 0 : 1).compareTo(b['id'] == active ? 0 : 1));
+    Iterable<String?> mapFiles(Map m) => [
+          (m['bg'] as Map?)?['path'] as String?,
+          for (final t in ((m['tokens'] as List?) ?? const []).whereType<Map>()) t['image'] as String?,
+        ];
     final paths = <String?>[
-      for (final m in ((campaign['maps'] as List?) ?? const []).whereType<Map>())
-        for (final t in ((m['tokens'] as List?) ?? const []).whereType<Map>()) t['image'] as String?,
-      for (final m in ((campaign['maps'] as List?) ?? const []).whereType<Map>()) (m['bg'] as Map?)?['path'] as String?,
+      if (maps.isNotEmpty) ...mapFiles(maps.first),
       for (final c in ((campaign['characters'] as List?) ?? const []).whereType<Map>()) ...[
         c['tokenImage'] as String?,
         c['portraitImage'] as String?,
       ],
+      for (final m in maps.skip(1)) ...mapFiles(m),
       ...((campaign['assetPaths'] as List?) ?? const []).map((e) => e as String?),
     ];
     return {for (final p in paths) if (p != null && p.isNotEmpty) p}.toList();
@@ -563,12 +595,39 @@ class HostSession {
     } catch (_) {}
   }
 
-  /// Manda os arquivos pedidos, um por mensagem, cedendo a vez entre eles.
-  Future<void> _sendAssets(Link socket, List<String> hashes) async {
-    for (final hash in hashes) {
-      if (socket.isClosed) return;
+  /// Arquivos em fila, na ordem pedida, no máximo [_assetWindow] sem
+  /// confirmação do jogador: a mesa não trava baixando tudo de uma vez.
+  static const _assetWindow = 2;
+
+  void _queueAssets(_Player p, Iterable<String> hashes) {
+    for (final h in hashes) {
+      if (!p.assetQueue.contains(h)) p.assetQueue.add(h);
+    }
+    if (p.assetLoop) return;
+    p.assetLoop = true;
+    unawaited(() async {
+      try {
+        while (p.assetQueue.isNotEmpty && !p.socket.isClosed) {
+          while (p.assetsInFlight >= _assetWindow && !p.socket.isClosed) {
+            p.assetAck = Completer<void>();
+            // Jogador de versão sem confirmação ou confirmação perdida: segue.
+            await p.assetAck!.future.timeout(const Duration(seconds: 20), onTimeout: () => p.assetsInFlight = 0);
+          }
+          final hash = p.assetQueue.removeAt(0);
+          p.assetsInFlight++;
+          await _sendAsset(p.socket, hash);
+        }
+      } finally {
+        p.assetLoop = false;
+      }
+    }());
+  }
+
+  /// Manda um arquivo (inteiro ou em partes de 1 MB), cedendo a vez.
+  Future<void> _sendAsset(Link socket, String hash) async {
+    {
       final path = _byHash[hash];
-      if (path == null) continue;
+      if (path == null) return;
       // Túnel UDP/servidor reserva: não empilha arquivos demais de uma vez.
       while (socket.backlog > 4 * 1024 * 1024 && !socket.isClosed) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -616,8 +675,28 @@ class HostSession {
             ? encoded
             : {for (final e in view.entries) e.key: identical(e.value, campaign[e.key]) ? encoded[e.key]! : jsonEncode(e.value)};
         final diff = campaignPatch(view, enc, c.sent);
-        if (diff.set.isNotEmpty || diff.remove.isNotEmpty) {
-          c.socket.add(jsonEncode({'type': 'patch', 'set': diff.set, 'remove': diff.remove}));
+        // Parte que o jogador já tem: só as diferenças (o token que andou),
+        // a não ser que fiquem quase do tamanho da parte inteira.
+        final set = <String, dynamic>{};
+        final ops = <Map<String, dynamic>>[];
+        for (final e in diff.set.entries) {
+          final before = c.sentVal[e.key];
+          final full = enc[e.key]!;
+          c.sentVal[e.key] = jsonDecode(full);
+          if (before != null) {
+            final d = jsonDiff(before, e.value, path: [e.key]);
+            if (d.isNotEmpty && jsonEncode(d).length < full.length * 0.7) {
+              ops.addAll(d);
+              continue;
+            }
+          }
+          set[e.key] = e.value;
+        }
+        for (final k in diff.remove) {
+          c.sentVal.remove(k);
+        }
+        if (set.isNotEmpty || ops.isNotEmpty || diff.remove.isNotEmpty) {
+          c.socket.add(jsonEncode({'type': 'patch', 'set': set, 'remove': diff.remove, if (ops.isNotEmpty) 'ops': ops}));
         }
         _offerAssets(c, campaign);
       } catch (_) {}
@@ -707,6 +786,99 @@ class ClientSession {
   /// para reconectar sozinho se a conexão cair.
   String? joinAddress;
 
+  /// Endereços diretos que o mestre contou pelo servidor reserva (IPv6),
+  /// para tentar a conexão direta durante a partida.
+  Map<String, dynamic>? hostCandidates;
+
+  /// Entra de novo na mesma partida (queda de conexão), pelo mesmo caminho
+  /// da primeira vez: endereço digitado, rede local ou código e senha. O
+  /// cache faz a mesa e os arquivos não virem de novo.
+  static Future<ClientSession> rejoin(ClientSession old) async {
+    NetLog.add('reconnect', {'code': old.code, 'version': appVersion, 'how': old.joinAddress ?? old.route});
+    ClientSession s;
+    final address = old.joinAddress ?? await discover(old.code, timeout: const Duration(seconds: 2));
+    if (address != null) {
+      try {
+        s = await connect(address: address, name: old.name, code: old.code, password: old.password);
+      } on ConnectFailed catch (e) {
+        if (e.kind == 'notHub') rethrow;
+        s = await connectInternet(name: old.name, code: old.code, password: old.password);
+      }
+    } else {
+      s = await connectInternet(name: old.name, code: old.code, password: old.password);
+    }
+    s.joinAddress = old.joinAddress;
+    return s;
+  }
+
+  /// Entrou pelo servidor reserva: tenta abrir a conexão direta (túnel UDP
+  /// pela DHT ou IPv6) sem largar a atual. Null se não abriu.
+  static Future<ClientSession?> tryDirect(ClientSession old, {Duration limit = const Duration(seconds: 40)}) async {
+    if (old.route != 'relay') return null;
+    final key = UdpMux.roomKey(old.code, old.password);
+    final cancel = Completer<void>();
+    UdpMux? mux6;
+    try {
+      mux6 = await UdpMux.bind(v6: true);
+    } catch (_) {}
+    UdpMux? keepMux;
+    Link? link;
+    String route = 'direct';
+    try {
+      final tries = <Future<Link?>>[
+        _dhtTunnel(old.code, key, cancel.future).then<Link?>((v) {
+          if (v == null) return null;
+          keepMux = v.$2;
+          return v.$1;
+        }, onError: (_) => null),
+        if (old.hostCandidates != null)
+          _tryIPv6(old.hostCandidates!, key, mux6).then<Link?>((l) {
+            if (l != null) route = 'ipv6';
+            return l;
+          }, onError: (_) => null),
+      ];
+      final winner = Completer<Link?>();
+      var left = tries.length;
+      for (final t in tries) {
+        unawaited(t.then((l) {
+          if (l != null && !winner.isCompleted) {
+            winner.complete(l);
+          } else if (l != null) {
+            unawaited(l.close());
+          }
+          if (--left == 0 && !winner.isCompleted) winner.complete(null);
+        }));
+      }
+      link = await winner.future.timeout(limit, onTimeout: () => null);
+    } finally {
+      if (!cancel.isCompleted) cancel.complete();
+    }
+    if (link == null) {
+      await mux6?.close();
+      await keepMux?.close();
+      return null;
+    }
+    if (route == 'ipv6') {
+      await keepMux?.close();
+      keepMux = link is UdpLink ? mux6 : null;
+      if (keepMux == null) await mux6?.close();
+    } else {
+      await mux6?.close();
+    }
+    try {
+      final s = await _join(link, host: link.remote, name: old.name, code: old.code, password: old.password);
+      s._mux = keepMux;
+      s.route = route;
+      s.joinAddress = old.joinAddress;
+      NetLog.add('route', {'route': route, 'address': link.remote});
+      return s;
+    } catch (_) {
+      await _closeQuietly(link);
+      await keepMux?.close();
+      return null;
+    }
+  }
+
   /// Quem está na sala, com o ping de cada um: `[{name, ping}]`.
   final ValueNotifier<List<Map<String, dynamic>>> roster = ValueNotifier(const []);
   bool _userClosed = false;
@@ -754,7 +926,9 @@ class ClientSession {
         found.complete('${dg.address.address}:${parts[2]}');
       }
     });
+    NetLog.add('lanSearch', {'s': timeout.inSeconds});
     final result = await found.future.timeout(timeout, onTimeout: () => null);
+    NetLog.add(result == null ? 'lanNone' : 'lanFound', {'address': result});
     await sub.cancel();
     socket.close();
     return result;
@@ -769,13 +943,17 @@ class ClientSession {
   }) async {
     final host = normalizeAddress(address);
     final Link socket;
+    NetLog.add('wsConnect', {'address': host});
     try {
       final ws = await WebSocket.connect('ws://$host').timeout(const Duration(seconds: 12));
-      ws.pingInterval = const Duration(seconds: 5);
+      ws.pingInterval = wsPing;
       socket = WebSocketLink(ws, host);
+      NetLog.add('wsOpen');
     } on TimeoutException {
+      NetLog.add('wsFail', {'reason': 'timeout'});
       throw ConnectFailed('timeout', host);
     } on SocketException catch (e) {
+      NetLog.add('wsFail', {'reason': e.osError?.message ?? e.message});
       final refused = (e.osError?.message ?? e.message).toLowerCase();
       throw ConnectFailed(
           refused.contains('refused') || refused.contains('recus') || e.osError?.errorCode == 10061 || e.osError?.errorCode == 111
@@ -783,8 +961,10 @@ class ClientSession {
               : 'unreachable',
           host);
     } on WebSocketException {
+      NetLog.add('wsFail', {'reason': 'notHub'});
       throw ConnectFailed('notHub', host);
     } on HttpException {
+      NetLog.add('wsFail', {'reason': 'notHub'});
       throw ConnectFailed('notHub', host);
     }
     return _join(socket, host: host, name: name, code: code, password: password);
@@ -804,7 +984,7 @@ class ClientSession {
     List<RelayEndpoint>? relayEndpoints,
     bool dht = true,
     bool ipv6 = true,
-    Duration directGrace = const Duration(seconds: 12),
+    Duration directGrace = const Duration(seconds: 15),
   }) async {
     final key = UdpMux.roomKey(code, password);
     final started = DateTime.now();
@@ -814,6 +994,7 @@ class ClientSession {
       if (ipv6) mux6 = await UdpMux.bind(v6: true);
     } catch (_) {}
     final v6 = mux6 == null ? const <String>[] : await HostSession.globalIPv6();
+    NetLog.add('internet', {'v6': v6.length});
     onStep?.call('search');
     var rejected = false;
     String? directError;
@@ -824,6 +1005,7 @@ class ClientSession {
         .then<void>((v) => d = v, onError: (Object e) {
       if (e is JoinRejected) rejected = true;
       if (e is ConnectFailed) directError = e.kind;
+      NetLog.add('dhtFail', {'reason': e is ConnectFailed ? e.kind : e});
     }).whenComplete(() => dDone = true);
     final rF = RelayClient.open(
       code: code,
@@ -842,7 +1024,9 @@ class ClientSession {
     if (d == null && r != null) {
       // Caminho reserva aberto: antes de usar, tenta o IPv6 direto que o mestre contou.
       onStep?.call('punch');
+      NetLog.add('relayOpen', {'n': ((r!.$2['v6'] as List?) ?? const []).length});
       final viaV6 = ipv6 ? await _tryIPv6(r!.$2, key, mux6) : null;
+      NetLog.add(viaV6 == null ? 'ipv6Fail' : 'ipv6Ok', {'address': viaV6?.remote});
       if (viaV6 != null) {
         link = viaV6;
         route = 'ipv6';
@@ -868,6 +1052,7 @@ class ClientSession {
       if (got != null && got.$2 != keepMux) unawaited(got.$2.close());
     }));
     if (mux6 != null && mux6 != keepMux) unawaited(mux6.close());
+    NetLog.add(link == null ? 'routeNone' : 'route', {'route': route, 'address': link?.remote});
     if (link == null) {
       if (rejected) throw JoinRejected('password');
       throw ConnectFailed(reached || directError == 'p2pBlocked' ? 'p2pNotFound' : 'relayOffline', code);
@@ -876,6 +1061,7 @@ class ClientSession {
       final session = await _join(link, host: link.remote, name: name, code: code, password: password);
       session._mux = keepMux;
       session.route = route;
+      session.hostCandidates = r?.$2;
       return session;
     } catch (_) {
       await link.close();
@@ -905,7 +1091,7 @@ class ClientSession {
       }
       if (ws != null) {
         tries.add(WebSocket.connect('ws://[${a.address}]:$ws').timeout(const Duration(seconds: 5)).then((s) {
-          s.pingInterval = const Duration(seconds: 5);
+          s.pingInterval = wsPing;
           if (!winner.isCompleted) {
             winner.complete(WebSocketLink(s, '[${a.address}]:$ws'));
           } else {
@@ -930,7 +1116,9 @@ class ClientSession {
     try {
       final dht = DhtNode(mux);
       final room = DhtNode.roomHash(code);
+      NetLog.add('dhtSearch');
       var peers = await dht.lookup(room);
+      NetLog.add('dhtPeers', {'n': peers.length});
       if (cancelled) throw ConnectFailed('cancelled', code);
       // Anuncia-se também: assim o mestre descobre este endereço e abre o caminho.
       await dht.announce(room);
@@ -962,7 +1150,9 @@ class ClientSession {
         throw ConnectFailed(tried.isEmpty ? 'p2pNotFound' : 'p2pBlocked', code);
       }
       mux.onOther = null; // a DHT não é mais necessária
-      return (await winner.future, mux);
+      final won = await winner.future;
+      NetLog.add('dhtTunnel', {'address': won.remote});
+      return (won, mux);
     } catch (_) {
       await mux.close();
       rethrow;
@@ -979,6 +1169,7 @@ class ClientSession {
   }) async {
     final mux = await UdpMux.bind();
     try {
+      NetLog.add('udpConnect', {'address': '${address.address}:$port'});
       final link = await mux.connect(address, port, UdpMux.roomKey(code, password), timeout: const Duration(seconds: 10));
       final session = await _join(link, host: link.remote, name: name, code: code, password: password);
       session._mux = mux;
@@ -990,6 +1181,13 @@ class ClientSession {
       await mux.close();
       rethrow;
     }
+  }
+
+  /// Fecha sem esperar para sempre o outro lado (que pode já ter caído).
+  static Future<void> _closeQuietly(Link socket) async {
+    try {
+      await socket.close().timeout(const Duration(seconds: 2));
+    } catch (_) {}
   }
 
   static Future<ClientSession> _join(
@@ -1037,21 +1235,33 @@ class ClientSession {
       }
     }, onDone: () {
       if (!first.isCompleted) first.completeError(const SocketException('closed'));
+      final ps = pendingSystem;
+      if (ps != null && !ps.isCompleted) ps.completeError(const SocketException('closed'));
       session?._finish();
     }, onError: (Object e) {
       if (!first.isCompleted) first.completeError(e);
     });
     final Map<String, dynamic> msg;
     try {
+      NetLog.add('hello', {'via': socket.remote});
       msg = await first.future.timeout(const Duration(seconds: 30));
+      NetLog.add('firstReply', {'type': msg['type']});
     } on TimeoutException {
+      NetLog.add('noWelcome');
       await sub.cancel();
-      await socket.close();
+      await _closeQuietly(socket);
       throw ConnectFailed('noWelcome', host);
+    } on SocketException {
+      NetLog.add('droppedBeforeWelcome');
+      // A conexão caiu antes das boas-vindas (servidor reserva instável).
+      await sub.cancel();
+      await _closeQuietly(socket);
+      throw ConnectFailed('dropped', host);
     }
     if (msg['type'] == 'reject') {
+      NetLog.add('rejected', {'reason': msg['reason'], 'host': msg['hostVersion']});
       await sub.cancel();
-      await socket.close();
+      await _closeQuietly(socket);
       throw JoinRejected('${msg['reason']}', hostVersion: msg['hostVersion'] as String?);
     }
     if (msg['system'] == null && msg['systemRef'] != null) {
@@ -1064,13 +1274,19 @@ class ClientSession {
           return q['type'] == 'system';
         });
         pendingSystem = got;
+        NetLog.add('systemNeed');
         socket.add(jsonEncode({'type': 'needSystem'}));
         try {
           msg['system'] = (await got.future.timeout(const Duration(seconds: 60)))['system'];
         } on TimeoutException {
           await sub.cancel();
-          await socket.close();
+          await _closeQuietly(socket);
           throw ConnectFailed('noWelcome', host);
+        } on SocketException {
+          NetLog.add('droppedSystem');
+          await sub.cancel();
+          await _closeQuietly(socket);
+          throw ConnectFailed('dropped', host);
         } finally {
           pendingSystem = null;
         }
@@ -1098,6 +1314,7 @@ class ClientSession {
       }
     }
     msg['campaign'] = campaignMap;
+    NetLog.add('welcome', {'parts': campaignMap.length, 'cached': cachedParts.length - missing.length, 'missing': missing.length});
     session = ClientSession._(socket, name, msg, dir)
       ..address = host
       ..code = code
@@ -1185,6 +1402,28 @@ class ClientSession {
       for (final k in ((msg['remove'] as List?) ?? const [])) {
         _parts.remove('$k');
       }
+      // Diferenças pequenas: aplica em cada parte tocada.
+      final ops = (msg['ops'] as List?) ?? const [];
+      if (ops.isNotEmpty) {
+        final byKey = <String, List<Map<String, dynamic>>>{};
+        for (final o in ops.whereType<Map>()) {
+          final path = (o['p'] as List?) ?? const [];
+          if (path.isEmpty || path.first is! String) continue;
+          (byKey[path.first as String] ??= []).add({...Map<String, dynamic>.from(o), 'p': path.sublist(1)});
+        }
+        byKey.forEach((key, list) {
+          final cur = _parts[key];
+          try {
+            final value = applyJsonOps(cur == null ? null : jsonDecode(cur), list);
+            _parts[key] = jsonEncode(value);
+          } catch (_) {
+            // Parte local estragada: pede a parte inteira de novo.
+            try {
+              _socket.add(jsonEncode({'type': 'needParts', 'keys': [key]}));
+            } catch (_) {}
+          }
+        });
+      }
       final campaign = {for (final e in _parts.entries) e.key: jsonDecode(e.value)};
       _lastRaw = jsonEncode(campaign);
       _rewrite(campaign);
@@ -1232,13 +1471,17 @@ class ClientSession {
       return;
     }
     if (msg['type'] == 'assetPart') {
-      if (!_saveAssetPart(msg)) return;
+      final last = (msg['i'] as num?)?.toInt() == ((msg['n'] as num?)?.toInt() ?? 1) - 1;
+      final done = _saveAssetPart(msg);
+      if (last) _ackAsset(msg['hash']);
+      if (!done) return;
       _assetTimer?.cancel();
       _assetTimer = Timer(const Duration(milliseconds: 300), _reemit);
       return;
     }
     if (msg['type'] == 'asset') {
       _saveAsset('${msg['path']}', msg['hash'] as String?, '${msg['data']}');
+      _ackAsset(msg['hash']);
       // Vários arquivos seguidos: reaplica o estado uma vez só, no fim.
       _assetTimer?.cancel();
       _assetTimer = Timer(const Duration(milliseconds: 300), _reemit);
@@ -1253,6 +1496,13 @@ class ClientSession {
       _rewrite(campaign);
       _emit(campaign);
     }
+  }
+
+  /// Avisa o mestre que o arquivo chegou: ele manda o próximo da fila.
+  void _ackAsset(Object? hash) {
+    try {
+      _socket.add(jsonEncode({'type': 'assetAck', 'hash': '$hash'}));
+    } catch (_) {}
   }
 
   void _emit(Map<String, dynamic> campaign) {
@@ -1393,6 +1643,11 @@ String normalizeAddress(String address) {
 /// Não deu para falar com o mestre: timeout (sem resposta: roteador ou
 /// firewall do mestre), refused (nada ouvindo nessa porta), unreachable,
 /// notHub (respondeu, mas não é uma partida do Hub) ou noWelcome.
+/// Intervalo do ping do WebSocket. Sem resposta nesse tempo, a conexão é
+/// dada como morta; 5 s derrubava o jogador quando o mestre travava alguns
+/// segundos montando a mesa (campanha grande, computador lento).
+const wsPing = Duration(seconds: 15);
+
 class ConnectFailed implements Exception {
   ConnectFailed(this.kind, this.address);
   final String kind;

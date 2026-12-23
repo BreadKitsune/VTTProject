@@ -4,6 +4,8 @@ import '../core/json_util.dart';
 import '../core/l10n.dart';
 import 'theme.dart';
 import 'widgets/hub_widgets.dart';
+import '../core/identity.dart';
+import 'widgets/player_name.dart';
 
 /// Anotações da campanha (`campaign['notebook']` e `campaign['dmNotebook']`).
 ///
@@ -86,13 +88,13 @@ class NotebookPanel extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Text(s.t('notes.noPlayers'), style: const TextStyle(color: HubColors.textMuted)),
           ),
-        for (final name in players.keys.toList()..sort())
+        for (final name in players.keys.toList()..sort((a, b) => PlayerNames.of(a).compareTo(PlayerNames.of(b))))
           if (notesIn(players, name).isNotEmpty)
             Card(
               child: ExpansionTile(
                 key: ValueKey('notes-player-$name'),
                 leading: const Icon(Icons.person_outline, color: HubColors.gold),
-                title: Text(name),
+                title: PlayerNameText(name),
                 subtitle: Text('${notesIn(players, name).length}', style: const TextStyle(fontSize: 11)),
                 childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
                 children: [for (final n in notesIn(players, name)) _NoteCard(note: n)],

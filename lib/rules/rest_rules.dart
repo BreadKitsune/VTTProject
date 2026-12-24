@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'character.dart';
+import 'house_rules.dart';
 import 'rules_engine.dart';
 
 /// Descansos da mesa (José, 22/12).
@@ -107,7 +108,10 @@ RestOutcome performRest(RulesEngine e, Iterable<Character> present, RestKind kin
         continue;
       }
     }
-    out.rested.add((c, applyRest(e, c, supreme: kind == RestKind.supreme), spent));
+    final healed = applyRest(e, c, supreme: kind == RestKind.supreme);
+    // Regras de casa: os PV recuperados curam membros; a armadura inteira volta.
+    if (e.house.limbs || e.house.scars || e.house.armorHp) houseAfterRest(e, c, healed);
+    out.rested.add((c, healed, spent));
   }
   return out;
 }

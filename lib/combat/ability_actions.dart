@@ -30,6 +30,7 @@
 library;
 
 import '../games/translations.dart';
+import 'ability_logic.dart';
 import 'action_template.dart';
 import 'combat.dart' show Degree;
 
@@ -67,6 +68,9 @@ List<Map<String, dynamic>> grantedActionsOf(Map f) {
   if (list is List) {
     return [for (final a in list.whereType<Map>()) Map<String, dynamic>.from(a)];
   }
+  // Habilidade com lógica (criada pelo mestre ou conhecida do compêndio).
+  final logic = f['logic'];
+  if (logic is Map && isUsableLogic(logic)) return [logicAction({...f, 'id': abilityId(f)}, logic)];
   final cost = paizoCostField(f['actions']);
   if (cost != null) return [{'id': abilityId(f), 'cost': cost}];
   return const [];

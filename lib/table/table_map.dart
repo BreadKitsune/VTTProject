@@ -128,7 +128,23 @@ class MapToken {
     this.itemLight = 0,
     this.devilSight = 0,
     this.trueSight = 0,
+    this.shape,
+    this.cellsW,
+    this.cellsH,
   }) : path = path ?? [];
+
+  /// Tamanho livre do token em branco, em casas (largura × altura), até
+  /// [maxBlankCells]: um a mais que o maior tamanho de criatura (colossal, 4).
+  int? cellsW;
+  int? cellsH;
+  static const maxBlankCells = 5;
+
+  /// Token em branco (objeto do mestre): `circle`, `square` ou `hex`.
+  /// Null = token comum.
+  String? shape;
+  bool get isBlank => shape != null;
+
+  static const blankShapes = ['circle', 'square', 'hex'];
 
   /// Nível de relevo em que o token está (importa nas pontes). Null = o da casa.
   int? elev;
@@ -214,6 +230,17 @@ class MapToken {
   /// Casas ocupadas por lado: 1 (minúsculo a médio), 2 (grande), 3 (enorme), 4 (colossal).
   int get footprint => switch (sizeCategory) { 'large' => 2, 'huge' => 3, 'gargantuan' => 4, _ => 1 };
 
+  /// Casas ocupadas na largura e na altura (só o token em branco pode ser
+  /// retangular; os outros usam [footprint] nos dois).
+  int get footW => isBlank && cellsW != null ? cellsW!.clamp(1, maxBlankCells) : footprint;
+  int get footH => isBlank && cellsH != null ? cellsH!.clamp(1, maxBlankCells) : footprint;
+
+  /// O token ocupa a casa (cx, cy)?
+  bool covers(int cx, int cy) => cx >= x && cy >= y && cx < x + footW && cy < y + footH;
+
+  /// O token ocuparia alguma casa do retângulo (rx, ry, w × h)?
+  bool overlaps(int rx, int ry, int w, int h) => x < rx + w && rx < x + footW && y < ry + h && ry < y + footH;
+
   /// Cópia com outro id e posição (Ctrl+C / Ctrl+V do mestre).
   MapToken copyAt(int nx, int ny, String newId) => MapToken.fromJson({
         ...jsonDecode(jsonEncode(toJson())) as Map<String, dynamic>,
@@ -246,6 +273,9 @@ class MapToken {
         if (itemLight > 0) 'itemLight': itemLight,
         if (devilSight > 0) 'devilSight': devilSight,
         if (trueSight > 0) 'trueSight': trueSight,
+        'shape': ?shape,
+        if (isBlank && cellsW != null) 'cellsW': cellsW,
+        if (isBlank && cellsH != null) 'cellsH': cellsH,
       };
 
   factory MapToken.fromJson(Map<String, dynamic> j) => MapToken(
@@ -275,6 +305,9 @@ class MapToken {
         itemLight: (j['itemLight'] as num?)?.toInt() ?? 0,
         devilSight: (j['devilSight'] as num?)?.toInt() ?? 0,
         trueSight: (j['trueSight'] as num?)?.toInt() ?? 0,
+        shape: MapToken.blankShapes.contains(j['shape']) ? j['shape'] as String : null,
+        cellsW: (j['cellsW'] as num?)?.toInt().clamp(1, maxBlankCells),
+        cellsH: (j['cellsH'] as num?)?.toInt().clamp(1, maxBlankCells),
       );
 }
 
@@ -736,10 +769,50 @@ class TableMap {
   /// Baú na casa (x, y).
   ChestObj? chestAt(int x, int y) => chests.where((c) => c.x == x && c.y == y).firstOrNull;
 
+  /// Pilha de itens largados na casa (x, y), se houver.
+  ChestObj? dropAt(int x, int y) => chests.where((c) => c.isDrop && c.x == x && c.y == y).firstOrNull;
+
+  /// Larga [item] no chão perto de (x, y): junta com a pilha da casa ou cria
+  /// uma. [preferFree]: procura em volta uma casa sem token (arremesso).
+  /// Devolve a pilha (null = fora do mapa).
+  ChestObj? dropItem(int x, int y, Map<String, dynamic> item, {bool preferFree = false}) {
+    if (!inside(x, y)) return null;
+    var at = Point(x, y);
+    bool taken(int cx, int cy) => tokens.any((t) => t.covers(cx, cy));
+    bool ok(int cx, int cy) => inside(cx, cy) && canEnter(cx, cy, translucent: true) && !chests.any((c) => c.x == cx && c.y == cy && !c.isDrop);
+    if (preferFree && (taken(x, y) || !ok(x, y))) {
+      Point<int>? best;
+      for (var r = 1; r <= 2 && best == null; r++) {
+        for (var dy = -r; dy <= r && best == null; dy++) {
+          for (var dx = -r; dx <= r; dx++) {
+            if (max(dx.abs(), dy.abs()) != r) continue;
+            if (ok(x + dx, y + dy) && !taken(x + dx, y + dy)) {
+              best = Point(x + dx, y + dy);
+              break;
+            }
+          }
+        }
+      }
+      if (best != null) at = best;
+    }
+    var pile = dropAt(at.x, at.y);
+    if (pile == null) chests.add(pile = ChestObj(id: TableMap.newId(), tile: dropTile, x: at.x, y: at.y));
+    pile.items.add(item);
+    pile.rev++;
+    return pile;
+  }
+
+  /// Tira as pilhas de chão que ficaram vazias.
+  bool pruneDrops() {
+    final before = chests.length;
+    chests.removeWhere((c) => c.isDrop && c.items.isEmpty && c.money == 0);
+    return chests.length != before;
+  }
+
   /// O token alcança o baú corpo a corpo (alguma casa dele vizinha ao baú)?
   bool nearChest(ChestObj c, MapToken t, {int reach = 1}) {
-    for (var y = t.y; y < t.y + t.footprint; y++) {
-      for (var x = t.x; x < t.x + t.footprint; x++) {
+    for (var y = t.y; y < t.y + t.footH; y++) {
+      for (var x = t.x; x < t.x + t.footW; x++) {
         if (distance(x, y, c.x, c.y) <= reach) return true;
       }
     }
@@ -900,7 +973,7 @@ class TableMap {
     if (t != null && t.impassable && !fly) return false;
     if (floors.isNotEmpty && spaceCells.contains(key(x, y))) return false;
     // Baú ocupa a casa (fica ao lado para abrir).
-    if (chests.isNotEmpty && chestAt(x, y) != null && !fly) return false;
+    if (chests.isNotEmpty && !fly && chests.any((c) => c.x == x && c.y == y && !c.isDrop)) return false;
     if (translucent) return true;
     if (walls.isNotEmpty || doors.isNotEmpty) {
       if (!geo.passable(key(x, y), size)) return false;
@@ -1351,12 +1424,12 @@ const _sizeRank = {'tiny': 0, 'small': 1, 'medium': 2, 'large': 3, 'huge': 4, 'g
 
 /// Tokens (sem quem atira e o alvo) que ocupam a casa (x,y).
 Iterable<MapToken> _tokensAt(TableMap map, int x, int y, MapToken a, MapToken t) => map.tokens.where((o) =>
-    o.id != a.id && o.id != t.id && x >= o.x && y >= o.y && x < o.x + o.footprint && y < o.y + o.footprint);
+    o.id != a.id && o.id != t.id && o.covers(x, y));
 
 /// Casas do caminho do tiro, sem as casas de quem atira e do alvo.
 List<Point<int>> _shotCells(TableMap map, MapToken a, MapToken t) {
   final path = map.line(a.x, a.y, t.x, t.y);
-  bool own(MapToken o, Point<int> p) => p.x >= o.x && p.y >= o.y && p.x < o.x + o.footprint && p.y < o.y + o.footprint;
+  bool own(MapToken o, Point<int> p) => o.covers(p.x, p.y);
   return [for (final p in path) if (!own(a, p) && !own(t, p)) p];
 }
 
@@ -1368,7 +1441,7 @@ Cover coverBetween(TableMap map, MapToken a, MapToken t) {
   }
   final rank = _sizeRank[a.sizeCategory] ?? 2;
   final line = {for (final p in cells) map.key(p.x, p.y)};
-  bool own(MapToken o, int x, int y) => x >= o.x && y >= o.y && x < o.x + o.footprint && y < o.y + o.footprint;
+  bool own(MapToken o, int x, int y) => o.covers(x, y);
   // Na diagonal: casas vizinhas da linha.
   for (final p in cells) {
     for (var dy = -1; dy <= 1; dy++) {

@@ -1,10 +1,19 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../combat/ability_logic.dart' show logicOf;
+import '../core/image_store.dart';
 import '../core/l10n.dart';
 import '../games/bestiary.dart';
+import '../rules/rules_engine.dart';
 import 'creature_creator.dart';
+import 'npc_abilities_ui.dart' show logicSummary;
+import 'npc_wizard.dart';
 import 'theme.dart';
 import 'widgets/creature_trait_chips.dart';
+import 'widgets/damage_icons.dart';
+import 'widgets/floating_window.dart' show CompactPanel;
 import 'widgets/hub_widgets.dart';
 
 /// Dados arrastados do compêndio para o mapa (o mestre solta e vira token).
@@ -25,7 +34,19 @@ class BestiaryPanel extends StatefulWidget {
     required this.onRoll,
     this.custom,
     this.onCustomChanged,
+    this.engine,
+    this.partyLevel = 1,
+    this.onShowAppearance,
   });
+
+  /// Motor do sistema (assistente de NPC); sem ele, o editor antigo.
+  final RulesEngine? engine;
+
+  /// Nível médio do grupo (criação rápida: "mais forte que o grupo"...).
+  final int partyLevel;
+
+  /// Mestre: mostra a imagem por extenso do NPC para os jogadores.
+  final void Function(Map<String, dynamic> creature)? onShowAppearance;
 
   /// NPCs e criaturas customizadas desta campanha (`campaign['customCreatures']`).
   final List<Map<String, dynamic>>? custom;
@@ -49,9 +70,17 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
   String _query = '';
   String? _adjust; // null, "weak" ou "elite"
   RangeValues? _levels;
+  final _sizes = <String>{};
+  final _rarities = <String>{};
+  String? _trait, _source, _group;
+
+  /// Custom: lista agrupada pelos grupos de NPCs.
+  bool _byGroup = true;
 
   /// Aba do mestre: "existing" (compêndio), "npc" ou "custom".
   String _tab = 'existing';
+
+  static const _sizeOrder = ['Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan'];
 
   @override
   void initState() {
@@ -68,140 +97,271 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
     });
   }
 
+  List<Map<String, dynamic>> get _pool {
+    final b = _b!;
+    if (_tab == 'existing') return b.creatures;
+    final npc = _tab == 'npc';
+    return (widget.custom ?? const []).where((c) => (c['npc'] == true) == npc).toList();
+  }
+
+  bool _matches(Map<String, dynamic> c) {
+    final q = _query.toLowerCase();
+    final traits = ((c['traits'] as List?) ?? const []).map((t) => '$t');
+    if (q.isNotEmpty &&
+        !Bestiary.nameOf(c).toLowerCase().contains(q) &&
+        !traits.any((t) => t.toLowerCase().contains(q)) &&
+        !'${c['group'] ?? ''}'.toLowerCase().contains(q)) {
+      return false;
+    }
+    final lv = _levels;
+    final l = ((c['level'] as num?) ?? 0).toDouble();
+    if (_tab == 'existing' && lv != null && (l < lv.start || l > lv.end)) return false;
+    if (_sizes.isNotEmpty && !_sizes.contains('${c['size']}')) return false;
+    if (_rarities.isNotEmpty && !_rarities.contains('${c['rarity'] ?? 'common'}')) return false;
+    if (_trait != null && !traits.contains(_trait)) return false;
+    if (_source != null && c['source'] != _source) return false;
+    if (_group != null && '${c['group'] ?? ''}' != _group) return false;
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
     final b = _b;
     if (b == null) return const Center(child: CircularProgressIndicator());
 
+    // Jogadores: só os nomes de quem está no mapa (sem ficha: nada de
+    // metagaming com os números das criaturas).
     if (!widget.isDm) {
       return ListView(padding: const EdgeInsets.all(12), children: [
         Text(s.t('bestiary.playersHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
         const SizedBox(height: 8),
-        if (widget.present.isEmpty)
-          Text(s.t('bestiary.nonePresent'), style: const TextStyle(color: HubColors.textMuted)),
-        for (final c in widget.present) _tile(context, c, draggable: false),
+        if (widget.present.isEmpty) Text(s.t('bestiary.nonePresent'), style: const TextStyle(color: HubColors.textMuted)),
+        for (final c in widget.present)
+          Card(
+            margin: const EdgeInsets.only(bottom: 4),
+            child: ListTile(
+              dense: true,
+              leading: const Icon(Icons.pets, color: HubColors.gold),
+              title: Text(Bestiary.nameOf(c), overflow: TextOverflow.ellipsis),
+            ),
+          ),
       ]);
     }
 
-    final tabs = Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-      child: SegmentedButton<String>(
-        segments: [
-          ButtonSegment(value: 'existing', label: Text(s.t('bestiary.tab.existing')), icon: const Icon(Icons.menu_book, size: 16)),
-          ButtonSegment(value: 'npc', label: Text(s.t('bestiary.tab.npc')), icon: const Icon(Icons.person, size: 16)),
-          ButtonSegment(value: 'custom', label: Text(s.t('bestiary.tab.custom')), icon: const Icon(Icons.build, size: 16)),
-        ],
-        selected: {_tab},
-        onSelectionChanged: (v) => setState(() => _tab = v.first),
-      ),
+    final compact = CompactPanel.of(context);
+    Widget? label(String key) => compact ? null : Text(s.t(key));
+    final tabs = SegmentedButton<String>(
+      showSelectedIcon: !compact,
+      segments: [
+        ButtonSegment(value: 'existing', label: label('bestiary.tab.existing'), tooltip: s.t('bestiary.tab.existing'), icon: const Icon(Icons.menu_book, size: 16)),
+        ButtonSegment(value: 'npc', label: label('bestiary.tab.npc'), tooltip: s.t('bestiary.tab.npc'), icon: const Icon(Icons.person, size: 16)),
+        ButtonSegment(value: 'custom', label: label('bestiary.tab.custom'), tooltip: s.t('bestiary.tab.custom'), icon: const Icon(Icons.build, size: 16)),
+      ],
+      selected: {_tab},
+      onSelectionChanged: (v) => setState(() {
+        _tab = v.first;
+        _group = null;
+      }),
     );
-    if (_tab != 'existing') return Column(children: [tabs, Expanded(child: _customList(context, b))]);
+    final pool = _pool;
+    final list = pool.where(_matches).toList();
+    // Reduzida: só as abas e a lista (ícone e nome), sem filtros.
+    if (compact) {
+      return Column(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(8, 8, 8, 4), child: tabs),
+        Expanded(child: _tab == 'existing' ? _compendiumList(context, list) : _customList(context, b, list)),
+      ]);
+    }
+    return LayoutBuilder(builder: (context, box) {
+      final wide = box.maxWidth >= 640;
+      final filters = _filters(context, b, pool);
+      final results = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (_tab != 'existing') _createButton(context, b),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+          child: Text(s.t('bestiary.dragHint', {'n': '${list.length}'}), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+        ),
+        Expanded(child: _tab == 'existing' ? _compendiumList(context, list) : _customList(context, b, list)),
+      ]);
+      return Column(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 4), child: tabs),
+        Expanded(
+          child: wide
+              ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SizedBox(width: 250, child: SingleChildScrollView(padding: const EdgeInsets.all(8), child: filters)),
+                  const VerticalDivider(width: 1),
+                  Expanded(child: results),
+                ])
+              : Column(children: [
+                  ExpansionTile(
+                    dense: true,
+                    title: Text(s.t('bestiary.filters'), style: const TextStyle(fontSize: 13)),
+                    children: [ConstrainedBox(constraints: const BoxConstraints(maxHeight: 280), child: SingleChildScrollView(child: filters))],
+                  ),
+                  Expanded(child: results),
+                ]),
+        ),
+      ]);
+    });
+  }
 
-    final q = _query.toLowerCase();
-    final lv = _levels;
-    final list = b.creatures.where((c) {
-      if (q.isNotEmpty &&
-          !Bestiary.nameOf(c).toLowerCase().contains(q) &&
-          !((c['traits'] as List?) ?? const []).any((t) => '$t'.toLowerCase().contains(q))) {
-        return false;
-      }
-      final l = ((c['level'] as num?) ?? 0).toDouble();
-      return lv == null || (l >= lv.start && l <= lv.end);
-    }).toList();
+  /// Filtros (José, 24/12): nome/traço/grupo, nível, tamanho, raridade,
+  /// traço, livro, grupo e o ajuste fraca/forte.
+  Widget _filters(BuildContext context, Bestiary b, List<Map<String, dynamic>> pool) {
+    final s = context.strings;
     final all = b.creatures.map((c) => ((c['level'] as num?) ?? 0).toDouble());
     final minL = all.isEmpty ? 0.0 : all.reduce((a, b) => a < b ? a : b);
     final maxL = all.isEmpty ? 1.0 : all.reduce((a, b) => a > b ? a : b);
-
-    return Column(children: [
-      tabs,
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-        child: TextField(
-          decoration: InputDecoration(
-            prefixIcon: const Icon(Icons.search),
-            hintText: s.t('bestiary.search'),
-            isDense: true,
-          ),
-          onChanged: (v) => setState(() => _query = v),
-        ),
+    final lv = _levels;
+    final traits = ({for (final c in pool) ...((c['traits'] as List?) ?? const []).map((t) => '$t')}.toList()..sort());
+    final sources = ({for (final c in pool) if ('${c['source'] ?? ''}'.isNotEmpty) '${c['source']}'}.toList()..sort());
+    final groups = npcGroups(pool);
+    final sizes = _sizeOrder.where((z) => pool.any((c) => c['size'] == z)).toList();
+    Widget label(String k) => Padding(padding: const EdgeInsets.only(top: 8, bottom: 2), child: Text(s.t(k), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TextField(
+        key: const ValueKey('bestiary-search'),
+        decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: s.t('bestiary.search'), isDense: true),
+        onChanged: (v) => setState(() => _query = v),
       ),
-      if (lv != null && maxL > minL)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(children: [
-            Text(s.t('bestiary.level'), style: const TextStyle(fontSize: 12)),
-            Expanded(
-              child: RangeSlider(
-                values: lv,
-                min: minL,
-                max: maxL,
-                divisions: (maxL - minL).round().clamp(1, 60),
-                labels: RangeLabels('${lv.start.round()}', '${lv.end.round()}'),
-                onChanged: (v) => setState(() => _levels = v),
-              ),
+      if (_tab == 'existing' && lv != null && maxL > minL) ...[
+        label('bestiary.level'),
+        RangeSlider(
+          values: lv,
+          min: minL,
+          max: maxL,
+          divisions: (maxL - minL).round().clamp(1, 60),
+          labels: RangeLabels('${lv.start.round()}', '${lv.end.round()}'),
+          onChanged: (v) => setState(() => _levels = v),
+        ),
+        Text('${lv.start.round()} – ${lv.end.round()}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 11)),
+      ],
+      if (sizes.length > 1) ...[
+        label('bestiary.size'),
+        Wrap(spacing: 4, runSpacing: 4, children: [
+          for (final z in sizes)
+            FilterChip(
+              label: Text(s.t('bestiary.sz.$z'), style: const TextStyle(fontSize: 11)),
+              selected: _sizes.contains(z),
+              onSelected: (v) => setState(() => v ? _sizes.add(z) : _sizes.remove(z)),
             ),
-          ]),
-        ),
-      Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: SegmentedButton<String?>(
-            segments: [
-              ButtonSegment(value: 'weak', label: Text(s.t('bestiary.weak')), icon: const Icon(Icons.south, size: 16)),
-              ButtonSegment(value: null, label: Text(s.t('bestiary.normal'))),
-              ButtonSegment(value: 'elite', label: Text(s.t('bestiary.elite')), icon: const Icon(Icons.north, size: 16)),
-            ],
-            selected: {_adjust},
-            onSelectionChanged: (v) => setState(() => _adjust = v.first),
+        ]),
+      ],
+      label('bestiary.rarity'),
+      Wrap(spacing: 4, runSpacing: 4, children: [
+        for (final r in const ['common', 'uncommon', 'rare', 'unique'])
+          FilterChip(
+            label: Text(s.t('bestiary.rar.$r'), style: const TextStyle(fontSize: 11)),
+            selected: _rarities.contains(r),
+            onSelected: (v) => setState(() => v ? _rarities.add(r) : _rarities.remove(r)),
           ),
+      ]),
+      if (traits.isNotEmpty)
+        DropdownButtonFormField<String?>(
+          key: ValueKey('bt-$_tab'),
+          initialValue: traits.contains(_trait) ? _trait : null,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: s.t('itemc.trait'), isDense: true),
+          items: [DropdownMenuItem(value: null, child: Text(s.t('itemc.all'))), for (final t in traits) DropdownMenuItem(value: t, child: Text(t))],
+          onChanged: (v) => setState(() => _trait = v),
         ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-        child: Text(s.t('bestiary.dragHint', {'n': '${list.length}'}),
-            style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
-      ),
-      Expanded(
-        child: ListView.builder(
-          padding: const EdgeInsets.all(8),
-          itemCount: list.length,
-          itemBuilder: (context, i) =>
-              _tile(context, adjustCreature(list[i], _adjust), draggable: true),
+      if (sources.length > 1)
+        DropdownButtonFormField<String?>(
+          key: ValueKey('bs-$_tab'),
+          initialValue: sources.contains(_source) ? _source : null,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: s.t('bestiary.source'), isDense: true),
+          items: [DropdownMenuItem(value: null, child: Text(s.t('itemc.all'))), for (final t in sources) DropdownMenuItem(value: t, child: Text(t))],
+          onChanged: (v) => setState(() => _source = v),
         ),
+      if (_tab != 'existing' && groups.isNotEmpty) ...[
+        DropdownButtonFormField<String?>(
+          key: ValueKey('bg-$_tab'),
+          initialValue: groups.contains(_group) ? _group : null,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: s.t('nw.group'), isDense: true),
+          items: [DropdownMenuItem(value: null, child: Text(s.t('itemc.all'))), for (final g in groups) DropdownMenuItem(value: g, child: Text(g))],
+          onChanged: (v) => setState(() => _group = v),
+        ),
+        SwitchListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          value: _byGroup,
+          title: Text(s.t('bestiary.byGroup'), style: const TextStyle(fontSize: 12)),
+          onChanged: (v) => setState(() => _byGroup = v),
+        ),
+      ],
+      if (_tab == 'existing') ...[
+        label('bestiary.adjust'),
+        SegmentedButton<String?>(
+          showSelectedIcon: false,
+          segments: [
+            ButtonSegment(value: 'weak', label: Text(s.t('bestiary.weak'), style: const TextStyle(fontSize: 11))),
+            ButtonSegment(value: null, label: Text(s.t('bestiary.normal'), style: const TextStyle(fontSize: 11))),
+            ButtonSegment(value: 'elite', label: Text(s.t('bestiary.elite'), style: const TextStyle(fontSize: 11))),
+          ],
+          selected: {_adjust},
+          onSelectionChanged: (v) => setState(() => _adjust = v.first),
+        ),
+      ],
+      TextButton.icon(
+        icon: const Icon(Icons.filter_alt_off, size: 16),
+        label: Text(s.t('bestiary.clear')),
+        onPressed: () => setState(() {
+          _sizes.clear();
+          _rarities.clear();
+          _trait = _source = _group = null;
+          if (b.creatures.isNotEmpty) _levels = RangeValues(minL, maxL);
+        }),
       ),
     ]);
   }
 
-  /// NPCs ou criaturas customizadas da campanha, com criar/editar/apagar.
-  Widget _customList(BuildContext context, Bestiary b) {
+  Widget _compendiumList(BuildContext context, List<Map<String, dynamic>> list) => ListView.builder(
+        padding: const EdgeInsets.all(8),
+        itemCount: list.length,
+        itemBuilder: (context, i) => _tile(context, adjustCreature(list[i], _adjust), draggable: true),
+      );
+
+  Widget _createButton(BuildContext context, Bestiary b) {
     final s = context.strings;
     final npc = _tab == 'npc';
-    final all = widget.custom ?? const [];
-    final list = all.where((c) => (c['npc'] == true) == npc).toList();
-    return ListView(padding: const EdgeInsets.all(8), children: [
-      Text(s.t(npc ? 'bestiary.npcHint' : 'bestiary.customHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
-      const SizedBox(height: 6),
-      FilledButton.tonalIcon(
-        onPressed: widget.custom == null
-            ? null
-            : () async {
-                final c = await showCreatureEditor(context, bestiary: b, npc: npc);
-                if (c == null) return;
-                widget.custom!.add(c);
-                widget.onCustomChanged?.call();
-                setState(() {});
-              },
-        icon: const Icon(Icons.add),
-        label: Text(s.t(npc ? 'bestiary.newNpc' : 'bestiary.newCustom')),
-      ),
-      const SizedBox(height: 6),
-      for (final c in list)
-        Row(children: [
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(s.t(npc ? 'bestiary.npcHint' : 'bestiary.customHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+        const SizedBox(height: 6),
+        FilledButton.tonalIcon(
+          key: const ValueKey('bestiary-new'),
+          onPressed: widget.custom == null
+              ? null
+              : () async {
+                  final c = await _create(context, b, npc);
+                  if (c == null) return;
+                  widget.custom!.add(c);
+                  widget.onCustomChanged?.call();
+                  setState(() {});
+                },
+          icon: const Icon(Icons.add),
+          label: Text(s.t(npc ? 'bestiary.newNpc' : 'bestiary.newCustom')),
+        ),
+      ]),
+    );
+  }
+
+  /// NPCs ou criaturas customizadas da campanha (por grupo), com editar e apagar.
+  Widget _customList(BuildContext context, Bestiary b, List<Map<String, dynamic>> list) {
+    final s = context.strings;
+    final npc = _tab == 'npc';
+    Widget row(Map<String, dynamic> c) => Row(children: [
+          _portraitButton(context, c),
           Expanded(child: _tile(context, c, draggable: true)),
           IconButton(
             tooltip: s.t('item.edit'),
             icon: const Icon(Icons.edit, size: 18),
             onPressed: () async {
-              final edited = await showCreatureEditor(context, bestiary: b, npc: npc, initial: c);
+              final edited = await _create(context, b, npc, c);
               if (edited == null) return;
               final i = widget.custom!.indexOf(c);
               if (i >= 0) widget.custom![i] = edited;
@@ -218,16 +378,101 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
               setState(() {});
             },
           ),
-        ]),
+        ]);
+    if (!_byGroup) return ListView(padding: const EdgeInsets.all(8), children: [for (final c in list) row(c)]);
+    final groups = <String, List<Map<String, dynamic>>>{};
+    for (final c in list) {
+      groups.putIfAbsent('${c['group'] ?? ''}'.trim(), () => []).add(c);
+    }
+    final keys = groups.keys.toList()..sort((a, b) => a.isEmpty ? 1 : (b.isEmpty ? -1 : a.compareTo(b)));
+    return ListView(padding: const EdgeInsets.all(8), children: [
+      for (final g in keys)
+        ExpansionTile(
+          key: PageStorageKey('grp-$_tab-$g'),
+          initiallyExpanded: true,
+          dense: true,
+          leading: Icon(g.isEmpty ? Icons.person_outline : Icons.groups_2, color: HubColors.gold),
+          title: Text(g.isEmpty ? s.t('bestiary.noGroup') : g, style: const TextStyle(fontWeight: FontWeight.w700)),
+          trailing: Text('${groups[g]!.length}'),
+          children: [for (final c in groups[g]!) row(c)],
+        ),
     ]);
+  }
+
+  Future<Map<String, dynamic>?> _create(BuildContext context, Bestiary b, bool npc, [Map<String, dynamic>? initial]) {
+    final e = widget.engine;
+    return e == null
+        ? showCreatureEditor(context, bestiary: b, npc: npc, initial: initial)
+        : showNpcWizard(context, bestiary: b, engine: e, npc: npc, partyLevel: widget.partyLevel, initial: initial, custom: widget.custom ?? const []);
+  }
+
+  /// Imagem por extenso: tocar escolhe/troca, vê ou mostra aos jogadores
+  /// ("Aparência de X").
+  Widget _portraitButton(BuildContext context, Map<String, dynamic> c) {
+    final s = context.strings;
+    final path = c['portrait'] as String?;
+    final has = path != null && File(path).existsSync();
+    Future<void> choose() async {
+      final dest = await ImageStore.pickAndImport('characters');
+      if (dest == null) return;
+      c['portrait'] = dest;
+      widget.onCustomChanged?.call();
+      if (mounted) setState(() {});
+    }
+
+    return PopupMenuButton<String>(
+      key: ValueKey('npc-portrait-${c['id']}'),
+      tooltip: s.t('nw.portrait'),
+      onSelected: (v) async {
+        switch (v) {
+          case 'choose':
+            await choose();
+          case 'view':
+            if (context.mounted) showAppearanceDialog(context, Bestiary.nameOf(c), path!);
+          case 'show':
+            widget.onShowAppearance?.call(c);
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.t('nw.shown', {'name': Bestiary.nameOf(c)}))));
+        }
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(value: 'choose', child: Text(s.t(has ? 'nw.replaceImage' : 'nw.chooseImage'))),
+        if (has) PopupMenuItem(value: 'view', child: Text(s.t('nw.viewImage'))),
+        if (has && widget.onShowAppearance != null) PopupMenuItem(value: 'show', child: Text(s.t('nw.showPlayers'))),
+      ],
+      child: Container(
+        width: 34,
+        height: 46,
+        margin: const EdgeInsets.only(right: 4, bottom: 4),
+        decoration: BoxDecoration(
+          color: Colors.black26,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: HubColors.gold.withValues(alpha: 0.5)),
+          image: has ? DecorationImage(image: FileImage(File(path)), fit: BoxFit.cover) : null,
+        ),
+        child: has ? null : const Icon(Icons.add_photo_alternate_outlined, size: 18, color: HubColors.textMuted),
+      ),
+    );
   }
 
   Widget _tile(BuildContext context, Map<String, dynamic> c, {required bool draggable}) {
     final s = context.strings;
     final adj = c['adjust'] as String?;
+    final compact = CompactPanel.of(context);
     final tile = Card(
       margin: const EdgeInsets.only(bottom: 4),
-      child: ListTile(
+      child: compact
+          ? ListTile(
+              dense: true,
+              visualDensity: VisualDensity.compact,
+              leading: CircleAvatar(
+                radius: 14,
+                backgroundColor: adj == 'elite' ? HubColors.ember : (adj == 'weak' ? const Color(0xFF4A6FA5) : const Color(0xFF8B1E1E)),
+                child: Text(Bestiary.levelLabel(c), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
+              ),
+              title: Text('${adj == null ? '' : '${s.t('bestiary.$adj')} '}${Bestiary.nameOf(c)}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+              onTap: () => showCreatureSheet(context, c, onRoll: widget.onRoll),
+            )
+          : ListTile(
         dense: true,
         leading: CircleAvatar(
           backgroundColor: adj == 'elite'
@@ -241,7 +486,17 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
           overflow: TextOverflow.ellipsis,
         ),
         subtitle: Text(
-          '${s.t('bestiary.hpShort')} ${c['hpNow'] ?? c['hp']} · ${s.t('bestiary.acShort')} ${c['ac']} · ${c['size'] ?? ''} ${((c['traits'] as List?) ?? const []).take(2).join(', ')}',
+          [
+            '${s.t('bestiary.hpShort')} ${c['hpNow'] ?? c['hp']} · ${s.t('bestiary.acShort')} ${c['ac']} · ${s.t('bestiary.perceptionShort')} ${_signed((c['perception'] as num?) ?? 0)}'
+                ' · ${s.t('bestiary.savesShort')} ${[for (final k in const ['fortitude', 'reflex', 'will']) _signed(((c['saves'] as Map?)?[k] as num?) ?? 0)].join('/')}',
+            [
+              if ('${c['size'] ?? ''}'.isNotEmpty) s.t('bestiary.sz.${c['size']}'),
+              ...((c['traits'] as List?) ?? const []).take(3).map((t) => '$t'),
+              if ('${c['group'] ?? ''}'.isNotEmpty) '👥 ${c['group']}',
+              if ('${c['source'] ?? ''}'.isNotEmpty) '${c['source']}',
+            ].join(' · '),
+          ].join('\n'),
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 11),
         ),
@@ -357,7 +612,7 @@ Future<void> showCreatureSheet(BuildContext context, Map<String, dynamic> c,
                 Icon(st['kind'] == 'ranged' ? Icons.my_location : Icons.gavel, size: 16, color: HubColors.gold),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text(
+                  child: DamageText(
                       '${st['name']} ${_signed((st['bonus'] as num?) ?? 0)}${'${st['traits'] ?? ''}'.isEmpty ? '' : ' (${st['traits']})'} · ${st['damage']}',
                       style: const TextStyle(fontSize: 13)),
                 ),
@@ -377,8 +632,34 @@ Future<void> showCreatureSheet(BuildContext context, Map<String, dynamic> c,
               ]),
             if (((c['abilities'] as List?) ?? const []).isNotEmpty) ...[
               SectionTitle(s.t('bestiary.abilities')),
+              // Habilidades especiais e de roleplay (🎭, sem mecânica) na mesma seção.
               for (final a in ((c['abilities'] as List?) ?? const []).whereType<Map>())
-                kv('${a['name']}', creatureAbilityText(a, s).isEmpty ? '—' : creatureAbilityText(a, s)),
+                kv('${a['rp'] == true ? '🎭 ' : ''}${a['name']}', [
+                  if (logicOf(a, (c['level'] as num?) ?? 1) case final Map l) logicSummary(s, l),
+                  creatureAbilityText(a, s),
+                ].where((t) => t.isNotEmpty).join('\n').replaceFirst(RegExp(r'^$'), '—')),
+            ],
+            if (c['spellcasting'] is Map) ...[
+              SectionTitle(s.t('npcSpell.title')),
+              Text(s.t('npcSpell.summary', {
+                'n': '${((c['spellcasting'] as Map)['spells'] as List?)?.length ?? 0}',
+                'dc': '${(c['spellcasting'] as Map)['dc']}',
+                'atk': '${(c['spellcasting'] as Map)['attack']}',
+              })),
+              Text([for (final sp in (((c['spellcasting'] as Map)['spells'] as List?) ?? const []).whereType<Map>()) '${sp['id']} (${sp['rank']})'].join(', '),
+                  style: const TextStyle(fontSize: 12)),
+            ],
+            // Roleplay do NPC (só o mestre vê a ficha).
+            if (c['roleplay'] is Map) ...[
+              SectionTitle(s.t('nw.roleplay')),
+              for (final k in const ['history', 'appearance', 'function'])
+                if ('${(c['roleplay'] as Map)[k] ?? ''}'.trim().isNotEmpty) kv(s.t('nw.rp.$k'), '${(c['roleplay'] as Map)[k]}'.trim()),
+            ],
+            if (((c['gear'] as List?) ?? const []).isNotEmpty) ...[
+              SectionTitle(s.t('nw.step.items')),
+              Text([
+                for (final i in ((c['gear'] as List?) ?? const []).whereType<Map>()) '${i['name']}${((i['qty'] as num?) ?? 1) > 1 ? ' ×${i['qty']}' : ''}',
+              ].join(', ')),
             ],
             const SizedBox(height: 6),
             Text('${c['source'] ?? ''}', style: const TextStyle(fontSize: 10, color: HubColors.textMuted)),
@@ -389,6 +670,28 @@ Future<void> showCreatureSheet(BuildContext context, Map<String, dynamic> c,
     ),
   );
 }
+
+/// Imagem por extenso de um NPC, com a legenda "Aparência de X".
+Future<void> showAppearanceDialog(BuildContext context, String name, String path) => showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        key: const ValueKey('appearance-dialog'),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            child: Text(ctx.strings.t('nw.appearanceOf', {'name': name}),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: HubColors.gold)),
+          ),
+          Flexible(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.75, maxWidth: 720),
+              child: Image.file(File(path), fit: BoxFit.contain, errorBuilder: (_, _, _) => const Icon(Icons.broken_image, size: 64)),
+            ),
+          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.strings.t('common.close'))),
+        ]),
+      ),
+    );
 
 /// Texto de uma habilidade de criatura: o da ficha, ou o resumo em português
 /// do glossário (`creatureAbilityGlossary` no JSON do sistema).

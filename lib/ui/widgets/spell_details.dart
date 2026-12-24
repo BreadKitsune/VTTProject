@@ -6,6 +6,7 @@ import '../../rules/rules_engine.dart';
 import '../theme.dart';
 import 'action_icon.dart';
 import 'cost_icons.dart';
+import 'damage_icons.dart';
 import 'safe_build.dart';
 
 /// Duração da magia como texto. No catálogo do PF2e ela vem em segundos
@@ -100,10 +101,14 @@ Future<void> showSpellDetails(BuildContext context, RulesEngine e, Map<String, d
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(color: damageColor(info.damageType ?? '')),
                     ),
-                    child: Text(
-                      '${info.damageDice} ${s.language.name == 'pt' ? (damageWords[info.damageType] ?? info.damageType ?? '') : info.damageType ?? ''}',
-                      style: TextStyle(fontWeight: FontWeight.w800, color: damageColor(info.damageType ?? '')),
-                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(
+                        '${info.damageDice} ${s.language.name == 'pt' ? (damageWords[info.damageType] ?? info.damageType ?? '') : info.damageType ?? ''}',
+                        style: TextStyle(fontWeight: FontWeight.w800, color: damageColor(info.damageType ?? '')),
+                      ),
+                      const SizedBox(width: 4),
+                      DamageTypeIcon(info.damageType),
+                    ]),
                   ),
                 ]),
               ),
@@ -117,10 +122,10 @@ Future<void> showSpellDetails(BuildContext context, RulesEngine e, Map<String, d
                 ]),
               ),
             const Divider(),
-            Text.rich(highlightDamage(s.pick(sp['description']), const TextStyle(fontSize: 13, height: 1.4))),
+            Text.rich(highlightDamageIcons(s.pick(sp['description']), const TextStyle(fontSize: 13, height: 1.4))),
             if (sp['higher'] != null) ...[
               const SizedBox(height: 8),
-              Text.rich(highlightDamage(s.pick(sp['higher']), const TextStyle(fontSize: 12, height: 1.4, color: HubColors.textMuted))),
+              Text.rich(highlightDamageIcons(s.pick(sp['higher']), const TextStyle(fontSize: 12, height: 1.4, color: HubColors.textMuted))),
             ],
           ]),
         ),

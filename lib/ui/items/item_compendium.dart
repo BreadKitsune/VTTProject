@@ -10,9 +10,13 @@ import '../../games/item_data.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
+import '../widgets/damage_icons.dart';
+import '../widgets/floating_window.dart' show CompactPanel;
 import '../widgets/hub_widgets.dart';
 import 'item_aura.dart' show customItemIcon;
-import 'item_editor.dart' show itemIcon, ItemEditorDialog, CampaignItems, ItemCreationContext;
+import 'item_drag.dart';
+import 'item_editor.dart' show itemIcon, CampaignItems, CustomItemsView, itemGroups;
+import 'item_wizard.dart' show showItemWizard;
 
 /// Compêndio de itens de um sistema (`games/<id>/_items.json`).
 class ItemCatalog {
@@ -154,9 +158,16 @@ Future<Map<String, dynamic>?> pickCatalogItem(BuildContext context, {required Ru
   return showDialog<Map<String, dynamic>>(context: context, builder: (_) => _CatalogPicker(engine: engine));
 }
 
+/// Escolher um item do sistema e devolver a entrada do catálogo como está
+/// (para servir de origem de um item customizado).
+Future<Map<String, dynamic>?> pickCatalogReference(BuildContext context, {required RulesEngine engine}) {
+  return showDialog<Map<String, dynamic>>(context: context, builder: (_) => _CatalogPicker(engine: engine, raw: true));
+}
+
 class _CatalogPicker extends StatefulWidget {
-  const _CatalogPicker({required this.engine});
+  const _CatalogPicker({required this.engine, this.raw = false});
   final RulesEngine engine;
+  final bool raw;
 
   @override
   State<_CatalogPicker> createState() => _CatalogPickerState();
@@ -209,7 +220,7 @@ class _CatalogPickerState extends State<_CatalogPicker> {
                     itemBuilder: (context, i) => _ItemTile(
                       engine: widget.engine,
                       item: list[i],
-                      onTap: () => Navigator.pop(context, compendiumToInventory(widget.engine, s, list[i])),
+                      onTap: () => Navigator.pop(context, widget.raw ? list[i] : compendiumToInventory(widget.engine, s, list[i])),
                     ),
                   ),
                 ),
@@ -229,12 +240,18 @@ class ItemCompendiumPanel extends StatefulWidget {
     required this.isDm,
     required this.characters,
     required this.onChanged,
+    this.library,
+    this.onLog,
   });
 
   final RulesEngine engine;
   final bool isDm;
   final List<Character> characters;
   final VoidCallback onChanged;
+
+  /// Itens customizados da mesa (só o mestre: aba "Customizados").
+  final List<Map<String, dynamic>>? library;
+  final void Function(String line)? onLog;
 
   @override
   State<ItemCompendiumPanel> createState() => _ItemCompendiumPanelState();
@@ -245,10 +262,17 @@ class _ItemCompendiumPanelState extends State<ItemCompendiumPanel> {
   String _q = '';
   String? _category;
   String? _trait;
+  String? _damageType;
   ItemTexts? _texts;
+  RangeValues _levels = const RangeValues(0, 30);
+  final _rarities = <String>{};
+  bool _consumables = false;
 
   /// Starfinder: seção separada para os itens de nave.
   bool _ship = false;
+
+  /// Mestre: aba dos itens customizados da mesa.
+  bool _custom = false;
 
   @override
   void initState() {
@@ -261,90 +285,147 @@ class _ItemCompendiumPanelState extends State<ItemCompendiumPanel> {
     });
   }
 
+  bool _extra(Map<String, dynamic> i) {
+    final lv = ((i['level'] as num?) ?? 0).toDouble();
+    if (lv < _levels.start || lv > _levels.end) return false;
+    if (_rarities.isNotEmpty && !_rarities.contains('${i['rarity'] ?? 'common'}')) return false;
+    if (_damageType != null && i['damageType'] != _damageType) return false;
+    if (_consumables && i['consumable'] != true) return false;
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
     final cat = _cat;
     if (cat == null) return const Center(child: CircularProgressIndicator());
-    final pt = GameTranslations.language != null;
+    final library = widget.library;
     final hasShip = cat.items.any((i) => i['starship'] == true);
+    final compact = CompactPanel.of(context);
+    Widget? label(String key) => compact ? null : Text(s.t(key));
+    final header = <Widget>[
+      if (widget.isDm && library != null)
+        SegmentedButton<bool>(
+          showSelectedIcon: !compact,
+          segments: [
+            ButtonSegment(value: false, label: label('itemc.system'), tooltip: s.t('itemc.system'), icon: const Icon(Icons.menu_book, size: 16)),
+            ButtonSegment(value: true, label: label('itemc.custom'), tooltip: s.t('itemc.custom'), icon: const Icon(Icons.auto_fix_high, size: 16)),
+          ],
+          selected: {_custom},
+          onSelectionChanged: (v) => setState(() => _custom = v.first),
+        ),
+      if (hasShip && !_custom)
+        SegmentedButton<bool>(
+          showSelectedIcon: !compact,
+          segments: [
+            ButtonSegment(value: false, label: label('itemc.personal'), tooltip: s.t('itemc.personal'), icon: const Icon(Icons.backpack_outlined, size: 16)),
+            ButtonSegment(value: true, label: label('itemc.starship'), tooltip: s.t('itemc.starship'), icon: const Icon(Icons.rocket_launch, size: 16)),
+          ],
+          selected: {_ship},
+          onSelectionChanged: (v) => setState(() {
+            _ship = v.first;
+            _category = null;
+          }),
+        ),
+    ];
+    final top = header.isEmpty
+        ? const SizedBox.shrink()
+        : Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 4), child: Wrap(spacing: 8, runSpacing: 6, children: header));
+    if (_custom && library != null) {
+      return Column(children: [
+        top,
+        Expanded(
+          child: CustomItemsView(
+            engine: widget.engine,
+            library: library,
+            characters: widget.characters,
+            onChanged: () {
+              widget.onChanged();
+              if (mounted) setState(() {});
+            },
+            onLog: widget.onLog,
+            pickOrigin: (ctx) async {
+              final r = await pickCatalogReference(ctx, engine: widget.engine);
+              return r == null || !ctx.mounted ? null : catalogSeed(widget.engine, ctx.strings, r);
+            },
+          ),
+        ),
+      ]);
+    }
+    final pt = GameTranslations.language != null;
     final pool = cat.items.where((i) => (i['starship'] == true) == (hasShip && _ship)).toList();
     final cats = cat.categories.where((c) => (c['starship'] == true) == (hasShip && _ship)).toList();
-    final list = filterItems(s, pool, _q, _category, index: cat.searchIndex, trait: _trait);
-    return Column(children: [
-      if (hasShip)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-          child: SegmentedButton<bool>(
-            segments: [
-              ButtonSegment(value: false, label: Text(s.t('itemc.personal')), icon: const Icon(Icons.backpack_outlined, size: 16)),
-              ButtonSegment(value: true, label: Text(s.t('itemc.starship')), icon: const Icon(Icons.rocket_launch, size: 16)),
-            ],
-            selected: {_ship},
-            onSelectionChanged: (v) => setState(() {
-              _ship = v.first;
-              _category = null;
-            }),
-          ),
-        ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-        child: TextField(
-          decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: s.t('itemc.search'), isDense: true),
-          onChanged: (v) => setState(() => _q = v),
-        ),
+    final list = filterItems(s, pool, _q, _category, index: cat.searchIndex, trait: _trait).where(_extra).toList();
+    final types = (widget.engine.system.raw['damageTypes'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final usedTypes = {for (final i in pool) if (i['damageType'] != null) '${i['damageType']}'}.toList()..sort();
+
+    final filters = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TextField(
+        decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: s.t('itemc.search'), isDense: true),
+        onChanged: (v) => setState(() => _q = v),
       ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: DropdownButtonFormField<String?>(
-          initialValue: _category,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: s.t('itemc.category'), isDense: true),
-          items: [
-            DropdownMenuItem(value: null, child: Text(s.t('itemc.all'))),
-            for (final c in cats) DropdownMenuItem(value: '${c['id']}', child: Text(s.pick(c['name']))),
-          ],
-          onChanged: (v) => setState(() => _category = v),
-        ),
+      DropdownButtonFormField<String?>(
+        initialValue: _category,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: s.t('itemc.category'), isDense: true),
+        items: [
+          DropdownMenuItem(value: null, child: Text(s.t('itemc.all'))),
+          for (final c in cats) DropdownMenuItem(value: '${c['id']}', child: Text(s.pick(c['name']))),
+        ],
+        onChanged: (v) => setState(() => _category = v),
       ),
       if (cat.traitIds.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: DropdownButtonFormField<String?>(
-            key: ValueKey('trait-$pt'),
-            initialValue: _trait,
-            isExpanded: true,
-            decoration: InputDecoration(labelText: s.t('itemc.trait'), isDense: true),
-            items: [
-              DropdownMenuItem(value: null, child: Text(s.t('itemc.all'))),
-              for (final t in cat.traitIds)
-                DropdownMenuItem(value: t, child: Text(_texts?.trait(t, pt: pt) ?? t, overflow: TextOverflow.ellipsis)),
-            ],
-            onChanged: (v) => setState(() => _trait = v),
-          ),
+        DropdownButtonFormField<String?>(
+          key: ValueKey('trait-$pt'),
+          initialValue: _trait,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: s.t('itemc.trait'), isDense: true),
+          items: [
+            DropdownMenuItem(value: null, child: Text(s.t('itemc.all'))),
+            for (final t in cat.traitIds) DropdownMenuItem(value: t, child: Text(_texts?.trait(t, pt: pt) ?? t, overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: (v) => setState(() => _trait = v),
         ),
-      if (widget.isDm)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(s.t('create.blank')),
-              onPressed: () => createItemDefinition(context, engine: widget.engine, onSaved: widget.onChanged),
-            ),
-          ),
+      if (usedTypes.isNotEmpty)
+        DropdownButtonFormField<String?>(
+          initialValue: _damageType,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: s.t('item.damageType'), isDense: true),
+          items: [
+            DropdownMenuItem(value: null, child: Text(s.t('itemc.all'))),
+            for (final t in usedTypes)
+              DropdownMenuItem(value: t, child: Row(children: [Expanded(child: Text(types[t] == null ? t : s.pick(types[t]), overflow: TextOverflow.ellipsis)), DamageTypeIcon(t)])),
+          ],
+          onChanged: (v) => setState(() => _damageType = v),
         ),
+      const SizedBox(height: 6),
+      Text('${s.t('bestiary.level')}: ${_levels.start.round()}–${_levels.end.round()}', style: const TextStyle(fontSize: 12)),
+      RangeSlider(values: _levels, min: 0, max: 30, divisions: 30, onChanged: (v) => setState(() => _levels = v)),
+      Wrap(spacing: 4, runSpacing: 4, children: [
+        for (final r in const ['common', 'uncommon', 'rare', 'unique'])
+          FilterChip(
+            label: Text(s.t('bestiary.rar.$r'), style: const TextStyle(fontSize: 11)),
+            selected: _rarities.contains(r),
+            onSelected: (v) => setState(() => v ? _rarities.add(r) : _rarities.remove(r)),
+          ),
+      ]),
+      SwitchListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        value: _consumables,
+        title: Text(s.t('itemc.consumables'), style: const TextStyle(fontSize: 12)),
+        onChanged: (v) => setState(() => _consumables = v),
+      ),
       if (_category != null)
         Builder(builder: (_) {
           final c = cat.categories.where((c) => c['id'] == _category).firstOrNull;
           return c?['description'] == null
               ? const SizedBox.shrink()
-              : Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-                  child: Text(s.pick(c!['description']), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
-                );
+              : Text(s.pick(c!['description']), style: const TextStyle(fontSize: 12, color: HubColors.textMuted));
         }),
+    ]);
+    final results = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (!compact)
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
         child: Text(s.t(widget.isDm ? 'itemc.dmHint' : 'itemc.playerHint', {'n': '${list.length}'}),
@@ -354,21 +435,57 @@ class _ItemCompendiumPanelState extends State<ItemCompendiumPanel> {
         child: ListView.builder(
           padding: const EdgeInsets.all(8),
           itemCount: list.length,
-          itemBuilder: (context, i) => _ItemTile(
-            engine: widget.engine,
+          itemBuilder: (context, i) => itemDraggable(
+            enabled: widget.isDm,
             item: list[i],
-            texts: _texts,
-            onTap: () => showCompendiumItem(context,
-                engine: widget.engine,
-                item: list[i],
-                texts: _texts,
-                characters: widget.isDm ? widget.characters : const [],
-                onCreate: widget.isDm ? () => createItemDefinition(context, engine: widget.engine, reference: list[i], onSaved: widget.onChanged) : null,
-                onGive: (c, inv) {
-                  c.inventory.add({...inv, 'gift': Character.newId()});
-                  widget.onChanged();
-                }),
+            build: () => compendiumToInventory(widget.engine, s, list[i]),
+            child: _ItemTile(
+              engine: widget.engine,
+              item: list[i],
+              texts: _texts,
+
+              onTap: () => showCompendiumItem(context,
+                  engine: widget.engine,
+                  item: list[i],
+                  texts: _texts,
+                  characters: widget.isDm ? widget.characters : const [],
+                  onCreate: widget.isDm && library != null
+                      ? () async {
+                          // Criar item novo com este de origem (lacunas preenchidas).
+                          if (await createCustomItem(context, engine: widget.engine, library: library, seed: catalogSeed(widget.engine, s, list[i])) != null) {
+                            widget.onChanged();
+                          }
+                        }
+                      : null,
+                  onGive: (c, inv) {
+                    c.inventory.add({...inv, 'gift': Character.newId()});
+                    widget.onChanged();
+                  }),
+            ),
           ),
+        ),
+      ),
+    ]);
+    // Reduzida: só a lista (ícone e nome), sem filtros.
+    if (compact) return Column(children: [top, Expanded(child: results)]);
+    return Column(children: [
+      top,
+      Expanded(
+        child: LayoutBuilder(
+          builder: (context, box) => box.maxWidth >= 640
+              ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SizedBox(width: 260, child: SingleChildScrollView(padding: const EdgeInsets.all(8), child: filters)),
+                  const VerticalDivider(width: 1),
+                  Expanded(child: results),
+                ])
+              : Column(children: [
+                  ExpansionTile(
+                    dense: true,
+                    title: Text(s.t('bestiary.filters'), style: const TextStyle(fontSize: 13)),
+                    children: [ConstrainedBox(constraints: const BoxConstraints(maxHeight: 300), child: SingleChildScrollView(child: filters))],
+                  ),
+                  Expanded(child: results),
+                ]),
         ),
       ),
     ]);
@@ -404,6 +521,18 @@ class _ItemTile extends StatelessWidget {
     final price = item['price'] as num?;
     final pt = GameTranslations.language != null;
     final tx = texts;
+    if (CompactPanel.of(context)) {
+      return Card(
+        margin: const EdgeInsets.only(bottom: 4),
+        child: ListTile(
+          dense: true,
+          visualDensity: VisualDensity.compact,
+          leading: customItemIcon(item, 24) ?? Icon(itemIcon({'kind': item['kind']}), color: HubColors.gold, size: 20),
+          title: Text(itemName(s, item), overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+          onTap: onTap,
+        ),
+      );
+    }
     return Card(
       margin: const EdgeInsets.only(bottom: 4),
       child: ListTile(
@@ -518,7 +647,7 @@ class _CompendiumItemDialogState extends State<_CompendiumItemDialog> {
             padding: const EdgeInsets.only(bottom: 4),
             child: Text.rich(TextSpan(children: [
               TextSpan(text: '$k  ', style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
-              TextSpan(text: v),
+              damageSpan(v),
             ])),
           );
     final price = item['price'] as num?;
@@ -553,7 +682,7 @@ class _CompendiumItemDialogState extends State<_CompendiumItemDialog> {
               )
             else
               kv(s.t('item.traits'), ((item['traits'] as List?) ?? const []).join(', ')),
-            if ('${item['damage'] ?? ''}'.isNotEmpty) kv(s.t('itemc.damage'), '${item['damage']}'),
+            if ('${item['damage'] ?? ''}'.isNotEmpty) kv(s.t('itemc.damage'), '${item['damage']} ${damageLabel(s, widget.engine.system.raw['damageTypes'] as Map?, item['damageType'] as String?)}'.trim()),
             if (item['ac'] != null) kv(s.t('itemc.ac'), '${item['ac']}'),
             if (pt && _detail?['resumoPt'] != null) kv(s.t('itemc.summaryPt'), '${_detail!['resumoPt']}'),
             if (pub != null) kv(s.t('itemc.source'), '$pub'),
@@ -642,47 +771,38 @@ class _CompendiumItemDialogState extends State<_CompendiumItemDialog> {
   }
 }
 
-/// Mestre: cria uma definição de item da campanha (em branco ou a partir de
-/// [reference] do compêndio). Salvar só guarda o modelo na biblioteca da
-/// campanha; não entrega a ninguém.
-Future<void> createItemDefinition(BuildContext context,
-    {required RulesEngine engine, Map<String, dynamic>? reference, VoidCallback? onSaved}) async {
+/// Item de origem do compêndio do sistema já no formato do assistente
+/// (José, 24/12): preenche as lacunas, o mestre muda o que quiser.
+Map<String, dynamic> catalogSeed(RulesEngine engine, AppStrings s, Map<String, dynamic> reference) => <String, dynamic>{
+      ...compendiumToInventory(engine, s, reference),
+      'nameEn': originalText(reference['name']),
+      'namePt': translatedText(reference['name']) ?? '',
+      'price': reference['price'],
+      'per': ?reference['per'],
+      'rarity': reference['rarity'] ?? 'common',
+      'level': reference['level'] ?? 0,
+      'category': reference['category'],
+      'derivaDe': reference['uuid'] ?? reference['id'],
+    }..remove('id');
+
+/// Cria um item customizado da mesa pelo assistente, do zero ou com um item
+/// de origem, e guarda na biblioteca da campanha.
+Future<Map<String, dynamic>?> createCustomItem(BuildContext context,
+    {required RulesEngine engine, required List<Map<String, dynamic>> library, Map<String, dynamic>? seed}) async {
   final s = context.strings;
-  final cat = await ItemCatalog.load(engine.system.id);
-  if (!context.mounted) return;
-  final base = reference == null ? null : compendiumToInventory(engine, s, reference);
-  final result = await showDialog<Map<String, dynamic>>(
-    context: context,
-    builder: (_) => ItemEditorDialog(
-      engine: engine,
-      initial: base == null
-          ? null
-          : <String, dynamic>{
-              ...base,
-              'nameEn': originalText(reference!['name']),
-              'namePt': translatedText(reference['name']) ?? '',
-              'price': reference['price'],
-              'per': ?reference['per'],
-              'rarity': reference['rarity'] ?? 'common',
-              'level': reference['level'] ?? 0,
-              'category': reference['category'],
-              'derivaDe': reference['uuid'] ?? reference['id'],
-            }
-        ?..remove('id'),
-      creation: ItemCreationContext(catalog: cat.items, reference: reference),
-    ),
-  );
-  if (result == null || !context.mounted) return;
+  final result = await showItemWizard(context, engine, initial: seed, fromOrigin: seed != null, groups: itemGroups(library));
+  if (result == null || !context.mounted) return null;
   final slug = '${result['nameEn'] ?? result['name']}'.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
-  CampaignItems.library.add({
+  final item = <String, dynamic>{
     ...result,
     'id': Character.newId(),
     'idModelo': 'homebrew:${engine.system.id}:$slug',
     'modelVersion': 1,
-  });
+  };
+  library.add(item);
   CampaignItems.onChanged();
-  onSaved?.call();
   ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.t('create.saved', {'item': '${result['name']}'}))));
+  return item;
 }
 
 /// Loja da criação de personagem (PF2e/SF2e): gasta o dinheiro inicial em

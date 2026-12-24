@@ -45,7 +45,7 @@ class AncestryChoicesEditor extends StatelessWidget {
     final e = engine;
     final c = character;
     bool want(GrantSource src) =>
-        kinds == null || kinds!.contains(src.kind != 'option' ? src.kind : (src.feat != null ? 'feat' : 'heritage'));
+        kinds == null || kinds!.contains(src.stageKind);
     final choices = [for (final ch in e.grantChoices(c)) if (want(ch.source)) ch];
     final confirms = [for (final x in e.confirmableGrants(c)) if (want(x.$1)) x];
     if (choices.isEmpty && confirms.isEmpty) return const SizedBox.shrink();
@@ -89,7 +89,7 @@ class AncestryChoicesEditor extends StatelessWidget {
     final c = character;
     final title = [
       s.pick(ch.def['label'] ?? ch.group),
-      if (ch.source.kind == 'feat' || ch.source.kind == 'fallback') s.pick(ch.source.record['name']),
+      if (const {'feat', 'fallback', 'granted'}.contains(ch.source.kind)) s.pick(ch.source.record['name']),
       if (ch.count > 1) '${ch.chosen.length}/${ch.count}',
     ].join(' · ');
     void pick(String id, bool on) {

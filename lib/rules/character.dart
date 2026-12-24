@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 /// Uma condição ativa num personagem. [value] guarda o valor
@@ -159,6 +160,9 @@ class Character {
   /// Roleplay: motivations, family, backstory, personality, flaws, appearance.
   final Map<String, String> roleplay = {};
 
+  /// Regras de casa (membros, PV da armadura, cicatrizes). Só o mestre muda.
+  final Map<String, dynamic> house = {};
+
   static String newId() =>
       '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${Random().nextInt(1 << 16).toRadixString(36)}';
 
@@ -221,6 +225,7 @@ class Character {
         'conditions': conditions.map((c) => c.toJson()).toList(),
         'notes': notes,
         'roleplay': roleplay,
+        if (house.isNotEmpty) 'house': house,
       };
 
   factory Character.fromJson(Map<String, dynamic> j) {
@@ -256,6 +261,7 @@ class Character {
     c.heritageId = j['heritageId'] as String?;
     c.backgroundId = j['backgroundId'] as String?;
     if (j['build'] is Map) c.build.addAll(Map<String, dynamic>.from(j['build'] as Map));
+    if (j['house'] is Map) c.house.addAll(Map<String, dynamic>.from(jsonDecode(jsonEncode(j['house'])) as Map));
     c.roleplay.addAll({for (final e in ((j['roleplay'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'});
     c.actionsUsed.addAll(ints(j['actionsUsed']));
     c.inventory.addAll(((j['inventory'] as List?) ?? const [])

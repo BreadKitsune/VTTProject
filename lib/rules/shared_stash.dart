@@ -105,6 +105,9 @@ abstract class ItemContainer {
 
   /// Nome para mostrar.
   String label(bool pt);
+
+  /// Mestre bloqueou a retirada (itens no chão): jogadores só olham.
+  bool get pickupLocked;
 }
 
 /// O baú do viajante visto como recipiente (sem limite de espaços).
@@ -126,6 +129,8 @@ class _StashBox implements ItemContainer {
   int get slots => 1 << 30;
   @override
   String label(bool pt) => pt ? 'Baú do viajante' : "Traveler's chest";
+  @override
+  bool get pickupLocked => false;
 }
 
 /// Pilhas que ocupam espaço no recipiente (as de dentro de bolsas não contam).
@@ -386,6 +391,8 @@ StashResult applyStashOp(StashContext ctx, Map<String, dynamic> op) {
   if (!ctx.reaches(by, from)) return StashResult.fail('chest.err.reach');
   // Baú do viajante trancado pelo mestre: jogadores guardam, mas não retiram.
   if (from.isStash && by != 'DM' && isStashLocked(stash)) return StashResult.fail('stash.err.locked');
+  // Itens no chão bloqueados pelo mestre: jogadores só olham.
+  if (by != 'DM' && (srcBox?.pickupLocked ?? false)) return StashResult.fail('chest.err.locked');
   for (final (to, _) in moves) {
     if (!to.isChar) {
       if (ctx.box(to) == null) return StashResult.fail('stash.err.target');

@@ -143,7 +143,7 @@ class TableController extends ChangeNotifier {
       ..addAll([
         for (final c in old.chests)
           if (now[c.id] case final cur?)
-            ChestObj(id: c.id, tile: c.tile, x: c.x, y: c.y, name: c.name, items: cur.items, money: cur.money, rev: cur.rev)
+            ChestObj(id: c.id, tile: c.tile, x: c.x, y: c.y, name: c.name, items: cur.items, money: cur.money, rev: cur.rev, locked: cur.locked)
           else
             c,
       ]);
@@ -213,6 +213,9 @@ class TableController extends ChangeNotifier {
 
   /// Mestre moveu um token pela trapaça e ele caiu [levels] níveis (4+).
   void Function(MapToken token, int levels)? onFall;
+
+  /// Começo do turno de um token (auras e gatilhos das habilidades).
+  void Function(MapToken token)? onTurnStart;
 
   /// O combate começou com estes tokens (dispara as passivas de início).
   void Function(List<MapToken> fighters)? onCombatStart;
@@ -320,6 +323,9 @@ class TableController extends ChangeNotifier {
   void save() {
     version++;
     for (final m in maps) {
+      // Pilha de itens no chão que ficou vazia some (qualquer caminho:
+      // retirada, mestre apagando o item, juntar pilhas).
+      if (!isClient) m.pruneDrops();
       m.layersChanged(); // a assinatura é refeita só se algo mudou de fato
     }
     campaign['maps'] = maps.map((m) => m.toJson()).toList();

@@ -210,6 +210,10 @@ const objectCatalog = <ObjectDef>[
 
 ObjectDef? objectDef(String? id) => objectCatalog.where((o) => o.id == id).firstOrNull;
 
+/// "Textura" dos itens largados no chão: pilha sem imagem, desenhada como
+/// uma estrela branca girando. Não ocupa a casa (dá para passar por cima).
+const dropTile = 'drop';
+
 /// Baú colocado numa casa: guarda itens (até [slots] pilhas) e moeda. O
 /// mestre mexe direto; jogadores pedem operações (só em alcance corpo a
 /// corpo), aplicadas pelo mestre como as do baú do viajante.
@@ -223,7 +227,17 @@ class ChestObj implements ItemContainer {
     this.money = 0,
     this.rev = 0,
     this.name = '',
+    this.locked = false,
   }) : items = items ?? [];
+
+  /// Itens largados/arremessados no chão (não é um baú de verdade).
+  bool get isDrop => tile == dropTile;
+
+  /// Mestre bloqueou: jogadores olham o que há, mas não pegam.
+  bool locked;
+
+  @override
+  bool get pickupLocked => locked;
 
   final String id;
   String tile;
@@ -241,10 +255,11 @@ class ChestObj implements ItemContainer {
   int rev;
 
   @override
-  int get slots => objectDef(tile)?.slots ?? 16;
+  /// Pilha no chão: sempre cabe mais uma fileira.
+  int get slots => isDrop ? max(8, (items.length ~/ 4 + 1) * 4) : objectDef(tile)?.slots ?? 16;
 
   @override
-  String label(bool pt) => name.isNotEmpty ? name : (objectDef(tile)?.name(pt) ?? tile);
+  String label(bool pt) => name.isNotEmpty ? name : (isDrop ? (pt ? 'Itens no chão' : 'Items on the ground') : objectDef(tile)?.name(pt) ?? tile);
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -255,6 +270,7 @@ class ChestObj implements ItemContainer {
         if (items.isNotEmpty) 'items': items,
         if (money != 0) 'money': money,
         if (rev != 0) 'rev': rev,
+        if (locked) 'locked': true,
       };
 
   factory ChestObj.fromJson(Map<String, dynamic> j) => ChestObj(
@@ -266,6 +282,7 @@ class ChestObj implements ItemContainer {
         items: ((j['items'] as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList(),
         money: (j['money'] as num?)?.toInt() ?? 0,
         rev: (j['rev'] as num?)?.toInt() ?? 0,
+        locked: j['locked'] == true,
       );
 }
 

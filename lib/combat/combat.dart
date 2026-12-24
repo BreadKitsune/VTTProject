@@ -4,6 +4,7 @@ import '../core/dice.dart';
 import '../games/bestiary.dart';
 import '../rules/ancestry_rules.dart';
 import '../rules/character.dart';
+import '../rules/house_rules.dart';
 import '../rules/rules_engine.dart';
 
 /// Base do combate e da interação entre tokens. Um [Combatant] é qualquer
@@ -158,11 +159,14 @@ class AttackResult {
 }
 
 class SaveResult {
-  SaveResult({required this.roll, required this.total, required this.degree, this.damage = 0});
+  SaveResult({required this.roll, required this.total, required this.degree, this.damage = 0, this.minimum = false});
   final DiceResult roll;
   final int total;
   final Degree degree;
   final int damage;
+
+  /// Trapaças mascaradas sem como passar: dano mínimo.
+  final bool minimum;
 }
 
 class CombatResolver {
@@ -190,14 +194,51 @@ class CombatResolver {
 
   /// Ataque: d20 + [bonus] contra a CA do alvo; no acerto rola [damage]
   /// (dobrado no crítico) e aplica no alvo, com resistências e fraquezas.
+  ///
+  /// Trapaças de jogadores (regra de casa, [cheat]): personagem jogável
+  /// sempre acerta e acerta crítico com d20 natural ≥ [critNat]; criatura
+  /// sempre erra personagem jogável. [mask]: a criatura só tira números
+  /// abaixo do necessário; se não houver como, acerta com o dano mínimo.
   AttackResult attack(Combatant target,
-      {required int bonus, required String damage, String? damageType, bool apply = true, int rollMode = 0, int acBonus = 0}) {
+      {required int bonus,
+      required String damage,
+      String? damageType,
+      bool apply = true,
+      int rollMode = 0,
+      int acBonus = 0,
+      CheatSide cheat = CheatSide.none,
+      int critNat = 20,
+      bool mask = false}) {
     final d = rollMode > 0 ? '2d20kh1' : (rollMode < 0 ? '2d20kl1' : '1d20');
-    final r = roller.roll(_d20(bonus).replaceFirst('1d20', d));
+    final expr = _d20(bonus).replaceFirst('1d20', d);
+    var r = roller.roll(expr);
     // acBonus: cobertura do alvo.
-    final degree = degreeOf(r.total, target.ac + acBonus, _natural(r));
+    final dc = target.ac + acBonus;
+    var degree = degreeOf(r.total, dc, _natural(r));
+    var minimum = false;
+    if (cheat == CheatSide.pcAttacks) {
+      for (var i = 0; i < 40 && degree.index < Degree.success.index; i++) {
+        r = roller.roll(expr);
+        degree = degreeOf(r.total, dc, _natural(r));
+      }
+      if (degree.index < Degree.success.index) degree = Degree.success;
+      if (_natural(r) >= critNat) degree = Degree.criticalSuccess;
+    } else if (cheat == CheatSide.pcDefends) {
+      if (mask) {
+        for (var i = 0; i < 40 && degree.index >= Degree.success.index; i++) {
+          r = roller.roll(expr);
+          degree = degreeOf(r.total, dc, _natural(r));
+        }
+        if (degree.index >= Degree.success.index) {
+          degree = Degree.success;
+          minimum = true;
+        }
+      } else if (degree.index >= Degree.success.index) {
+        degree = Degree.failure;
+      }
+    }
     if (degree.index < Degree.success.index) return AttackResult(roll: r, total: r.total, degree: degree);
-    final dmg = roller.roll(damage);
+    final dmg = roller.roll(minimum ? minDice(damage) : damage);
     var amount = degree == Degree.criticalSuccess ? dmg.total * 2 : dmg.total;
     amount = target.adjustDamage(max(0, amount), damageType);
     if (apply) target.takeDamage(amount);
@@ -207,12 +248,42 @@ class CombatResolver {
   /// Salvaguarda do alvo contra [dc]. Com [damage], aplica o dano pelo
   /// resultado da salvaguarda básica (crítico 0, sucesso ½, falha inteiro,
   /// falha crítica dobro); sem [halfOnSave], sucesso não sofre dano.
-  SaveResult save(Combatant target, {required String saveId, required int dc, String? damage, String? damageType, bool halfOnSave = true, bool apply = true}) {
-    final r = roller.roll(_d20(target.saveBonus(saveId)));
-    final degree = degreeOf(r.total, dc, _natural(r));
+  ///
+  /// Trapaças ([cheat]): personagem jogável sempre passa (pelo menos
+  /// sucesso; mascarado, rola até passar e, se não houver como, sofre o dano
+  /// mínimo); criatura contra magia de personagem jogável sempre falha.
+  SaveResult save(Combatant target,
+      {required String saveId,
+      required int dc,
+      String? damage,
+      String? damageType,
+      bool halfOnSave = true,
+      bool apply = true,
+      CheatSide cheat = CheatSide.none,
+      bool mask = false}) {
+    final expr = _d20(target.saveBonus(saveId));
+    var r = roller.roll(expr);
+    var degree = degreeOf(r.total, dc, _natural(r));
+    var minimum = false;
+    if (cheat == CheatSide.pcDefends) {
+      for (var i = 0; mask && i < 40 && degree.index < Degree.success.index; i++) {
+        r = roller.roll(expr);
+        degree = degreeOf(r.total, dc, _natural(r));
+      }
+      if (degree.index < Degree.success.index) {
+        degree = Degree.success;
+        minimum = mask;
+      }
+    } else if (cheat == CheatSide.pcAttacks) {
+      for (var i = 0; i < 40 && degree.index > Degree.failure.index; i++) {
+        r = roller.roll(expr);
+        degree = degreeOf(r.total, dc, _natural(r));
+      }
+      if (degree.index > Degree.failure.index) degree = Degree.failure;
+    }
     var amount = 0;
     if (damage != null) {
-      final base = roller.roll(damage).total;
+      final base = roller.roll(minimum ? minDice(damage) : damage).total;
       amount = switch (degree) {
         Degree.criticalSuccess => 0,
         Degree.success => halfOnSave ? base ~/ 2 : 0,
@@ -222,6 +293,9 @@ class CombatResolver {
       amount = target.adjustDamage(amount, damageType);
       if (apply && amount > 0) target.takeDamage(amount);
     }
-    return SaveResult(roll: r, total: r.total, degree: degree, damage: amount);
+    return SaveResult(roll: r, total: r.total, degree: degree, damage: amount, minimum: minimum);
   }
 }
+
+/// A mesma expressão com cada dado no mínimo ("2d6+3" → "2+3").
+String minDice(String expr) => expr.replaceAllMapped(RegExp(r'(\d*)d(\d+|%)(?:k[hl]\d+)?', caseSensitive: false), (m) => m[1]!.isEmpty ? '1' : m[1]!);

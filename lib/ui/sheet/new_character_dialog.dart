@@ -11,6 +11,7 @@ import '../../core/l10n.dart';
 import '../../games/translations.dart';
 import '../../core/name_generator.dart';
 import '../../rules/ancestry_rules.dart';
+import '../../rules/house_rules.dart' show rarityAllowed, ancestryBanned;
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
@@ -405,6 +406,9 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       _ => _equipmentStep(s),
     };
 
+    // Failsafe: etapa já passada que ficou incompleta (ex.: escolha nova
+    // vinda de uma etapa seguinte) fica marcada, e o resumo diz qual reabrir.
+    final broken = [for (var k = 0; k < _step && k < steps.length; k++) if (!_stepValid(steps[k])) k];
     return AlertDialog(
       title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(s.t('sheet.new')),
@@ -414,11 +418,20 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
           for (var k = 0; k < steps.length; k++)
             ChoiceChip(
               visualDensity: VisualDensity.compact,
+              avatar: broken.contains(k) ? const Icon(Icons.error_outline, size: 16, color: HubColors.ember) : null,
               label: Text('${k + 1}. ${s.t('wiz.${steps[k]}')}', style: const TextStyle(fontSize: 12)),
               selected: k == _step,
               onSelected: k <= _reached ? (_) => setState(() => _step = k) : null,
             ),
         ]),
+        if (broken.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              s.t('wiz.reopen', {'steps': broken.map((k) => '${k + 1}. ${s.t('wiz.${steps[k]}')}').join(', ')}),
+              style: const TextStyle(fontSize: 12, color: HubColors.ember),
+            ),
+          ),
       ]),
       content: SizedBox(
         width: wide ? 860 : 520,

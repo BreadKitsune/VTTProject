@@ -46,6 +46,10 @@ class InventoryGrid extends StatefulWidget {
   /// [consume] quando o item sai da mão (acertando ou não).
   static void Function(Character c, Attack attack, String label, VoidCallback consume)? throwItem;
 
+  /// Descartar com o token no mapa: o item cai no chão da casa dele
+  /// (a campanha liga; false = só some).
+  static bool Function(Character c, Map<String, dynamic> item)? dropItem;
+
   @override
   State<InventoryGrid> createState() => _InventoryGridState();
 }
@@ -261,10 +265,10 @@ class _InventoryGridState extends State<InventoryGrid> {
         : baseArmor != null
             ? s.pick(baseArmor['name'])
             : s.t('inv.empty');
-    final glow = _dragging != null && e.canEquip(slot, _dragging!);
+    final glow = _dragging != null && e.canEquip(slot, _dragging!, c);
 
     return DragTarget<Map<String, dynamic>>(
-      onWillAcceptWithDetails: (d) => e.canEquip(slot, d.data),
+      onWillAcceptWithDetails: (d) => e.canEquip(slot, d.data, c),
       onAcceptWithDetails: (d) => _equip(slot, d.data),
       builder: (context, candidates, rejected) {
         final hovering = candidates.isNotEmpty;
@@ -365,7 +369,7 @@ class _InventoryGridState extends State<InventoryGrid> {
     final box = context.findRenderObject() as RenderBox?;
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final origin = box?.localToGlobal(Offset.zero, ancestor: overlay) ?? Offset.zero;
-    final candidates = c.inventory.where((i) => e.canEquip(slot, i)).toList();
+    final candidates = c.inventory.where((i) => e.canEquip(slot, i, c)).toList();
     final chosen = await showMenu<String>(
       context: context,
       position: RelativeRect.fromRect(origin & (box?.size ?? Size.zero), Offset.zero & overlay.size),
@@ -508,7 +512,7 @@ class _InventoryGridState extends State<InventoryGrid> {
                 for (final t in e.itemTags(item))
                   Chip(visualDensity: VisualDensity.compact, label: Text(s.t('tag.$t'), style: const TextStyle(fontSize: 10))),
               ]),
-              if (!e.isAttackItem(item) && (item['use'] is Map || e.isConsumable(item)))
+              if (item['key'] != true && !e.isAttackItem(item) && (item['use'] is Map || e.isConsumable(item)))
                 Align(
                   alignment: Alignment.centerLeft,
                   child: FilledButton.tonalIcon(
@@ -566,7 +570,9 @@ class _InventoryGridState extends State<InventoryGrid> {
     final tool = (item['use'] as Map?)?['treatWounds'] == true;
     // Arma com dano nunca é "consumida": a que se gasta (bomba) ataca.
     final strike = e.spentOnAttack(item);
-    final consumable = tool || (e.isConsumable(item) && !e.isAttackItem(item));
+    // Item chave: não pesa, não sai do inventário nem é gasto (só o mestre tira).
+    final key = item['key'] == true;
+    final consumable = !key && (tool || (e.isConsumable(item) && !e.isAttackItem(item)));
     final slot = _bestSlot(item);
     final shared = SharedInventory.current;
     final qty = (item['qty'] as num?)?.toInt() ?? 1;
@@ -597,17 +603,29 @@ class _InventoryGridState extends State<InventoryGrid> {
         ..._lightEntries(s, item),
         if (consumable)
           entry('consume', tool ? Icons.healing : Icons.restaurant_menu, s.t(tool ? 'inv.treatWounds' : 'inv.consume')),
-        if (strike)
+        if (key)
+          PopupMenuItem<String>(
+            enabled: false,
+            height: 26,
+            child: Row(children: [
+              Icon(Icons.vpn_key, size: 14, color: context.palette.accent),
+              const SizedBox(width: 6),
+              Text(s.t('item.keyItem'), style: TextStyle(fontSize: 12, color: context.palette.inkMuted)),
+            ]),
+          ),
+        if (strike && !key)
           entry('strike', Icons.gps_fixed, s.t('inv.strike'),
               trailing: const TurnResourceIcon(kind: 'action', available: true, size: 18)),
         if (slot != null)
           entry('equip', Icons.back_hand_outlined, s.t('inv.equipIn', {'slot': s.pick(slot['name']).split(' (').first})),
-        entry('throw', Icons.sports_handball, s.t('inv.throw'),
-            trailing: const TurnResourceIcon(kind: 'action', available: true, size: 18)),
-        entry('discard', Icons.delete_outline, s.t('inv.discard')),
+        if (!key) ...[
+          entry('throw', Icons.sports_handball, s.t('inv.throw'),
+              trailing: const TurnResourceIcon(kind: 'action', available: true, size: 18)),
+          entry('discard', Icons.delete_outline, s.t('inv.discard')),
+        ],
         entry('describe', Icons.info_outline, s.t('inv.describe')),
         // Inventório compartilhado: só na exploração (o mestre revalida).
-        if (shared != null && shared.controlsChar(c)) ...[
+        if (shared != null && shared.controlsChar(c) && !key) ...[
           const PopupMenuDivider(),
           if (qty > 1) entry('split', Icons.call_split, s.t('stash.split'), color: sharedColor),
           entry('give', Icons.volunteer_activism_outlined, s.t('stash.give'), color: sharedColor),
@@ -670,7 +688,7 @@ class _InventoryGridState extends State<InventoryGrid> {
   /// Espaço para "Equipar": o primeiro livre que aceita o item (senão o
   /// primeiro que aceita). Duas mãos: sempre a mão principal.
   Map<String, dynamic>? _bestSlot(Map<String, dynamic> item) {
-    final ok = e.equipmentSlots.where((sl) => e.canEquip(sl, item)).toList();
+    final ok = e.equipmentSlots.where((sl) => e.canEquip(sl, item, c)).toList();
     if (ok.isEmpty) return null;
     if (e.itemHands(item) >= 2) {
       final main = ok.where((sl) => sl['id'] == RulesEngine.handSlots.first).firstOrNull;
@@ -689,6 +707,8 @@ class _InventoryGridState extends State<InventoryGrid> {
     final label = s.t(strike ? 'inv.struck' : 'inv.thrown', {'item': '${item['name']}'});
     if (ModalRoute.of(context) is RawDialogRoute) Navigator.of(context).pop();
     hook(c, atk, label, () {
+      // Arma que volta ao inventário depois de arremessada.
+      if ((item['custom'] as Map?)?['returning'] == true && !strike) return;
       _takeOne(item);
       if (mounted) setState(() {});
     });
@@ -708,6 +728,7 @@ class _InventoryGridState extends State<InventoryGrid> {
       ),
     );
     if (ok != true || !mounted) return;
+    InventoryGrid.dropItem?.call(c, item);
     e.removeItem(c, item['id'] as String);
     if (_selectedId == item['id']) _selectedId = null;
     widget.onChanged();

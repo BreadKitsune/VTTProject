@@ -8,11 +8,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:file_picker/file_picker.dart';
+import '../rules/house_rules.dart';
 import '../rules/pathbuilder_import.dart';
 import '../rules/sheet_file.dart';
 import '../audio/sfx.dart';
 import '../combat/feature_effects.dart';
 import '../combat/ability_actions.dart';
+import '../combat/ability_logic.dart';
+import '../combat/npc_spells.dart' show npcSlotsLeft;
 import '../combat/capability.dart' show reactionMode, opportunityKey;
 import '../combat/action_template.dart' show ActionCheck, ActionShape;
 import '../combat/movement_modes.dart';
@@ -54,6 +57,7 @@ import '../rules/rest_rules.dart';
 import '../rules/level_history.dart';
 import '../core/campaign_view.dart';
 import 'help_panel.dart';
+import 'house_rules_ui.dart';
 import 'items/item_compendium.dart';
 import 'items/chest_ui.dart';
 import 'items/stash_ui.dart';
@@ -73,8 +77,10 @@ import 'table/table_view.dart';
 import 'widgets/action_icon.dart' show TurnResourceIcon;
 import '../combat/abilities.dart';
 import '../combat/feature_effects.dart' show describeEffects;
+import 'widgets/damage_icons.dart' show DamageText, damageLabel;
 import 'widgets/color_wheel.dart';
 import 'widgets/floating_window.dart';
+
 import 'widgets/rgb_border.dart';
 import 'widgets/turn_clock.dart' show TurnClock;
 import 'theme.dart';
@@ -85,6 +91,7 @@ import '../core/identity.dart';
 import '../core/image_resize.dart';
 import '../net/client_cache.dart';
 
+part 'campaign_abilities.dart';
 part 'campaign_panels.dart';
 
 /// Tela da campanha: fichas automatizadas, modo da mesa, regras do sistema
@@ -154,6 +161,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     ..onPing = _sendPing
     ..onLeaveReach = _onLeaveReach
     ..onFall = ((t, n) => unawaited(_onCheatFall(t, n)))
+    ..onTurnStart = ((t) => _logicTurnStart(t))
     ..onCombatStart = _passivesOnCombatStart;
 
   Map<String, dynamic> get _campaign => widget.save.campaign;
@@ -170,6 +178,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
   @override
   void initState() {
     super.initState();
+    _engine.houseOf = () => HouseRules.of(_campaign);
     // Fechar o app com a mesa aberta: o texto da confirmação muda e o mestre salva.
     AppExitGuard.context = widget.isDm ? 'dm' : 'player';
     if (widget.isDm) unawaited(_loadThumb());
@@ -743,6 +752,72 @@ class _CampaignScreenState extends State<CampaignScreen> {
     _changed();
   }
 
+  /// Nível médio das fichas dos jogadores (criação rápida de NPC).
+  int get _partyLevel {
+    final pcs = _characters.where((c) => c.owner != 'DM').toList();
+    if (pcs.isEmpty) return 1;
+    return (pcs.fold<int>(0, (a, c) => a + c.level) / pcs.length).round();
+  }
+
+  /// Mestre: mostra a imagem por extenso do NPC na tela dos jogadores.
+  void _showAppearance(Map<String, dynamic> creature) {
+    final img = creature['portrait'];
+    if (img is! String || img.isEmpty) return;
+    _campaign['appearance'] = {
+      'id': Character.newId(),
+      'name': Bestiary.nameOf(creature),
+      'image': img,
+    };
+    _changed();
+  }
+
+  /// Jogador: imagem nova do mestre → pop-up "Aparência de X". Só abre
+  /// quando o arquivo já chegou (senão tenta de novo na próxima atualização).
+  String? _seenAppearance;
+  bool _appearanceArmed = false;
+  void _checkAppearance() {
+    final a = _campaign['appearance'];
+    // A imagem que já estava mostrada quando o jogador entrou não reabre.
+    if (!_appearanceArmed) {
+      _appearanceArmed = true;
+      if (a is Map) _seenAppearance = '${a['id']}';
+      return;
+    }
+    if (_isDm || a is! Map || a['id'] == null || a['id'] == _seenAppearance) return;
+    final remote = '${a['image'] ?? ''}';
+    final local = _client?.localAsset(remote) ?? (File(remote).existsSync() ? remote : null);
+    if (local == null || !File(local).existsSync()) return;
+    _seenAppearance = '${a['id']}';
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showAppearanceDialog(context, '${a['name'] ?? ''}', local);
+    });
+  }
+
+  /// Descanso individual (regra de casa): o jogador gasta o próprio
+  /// suprimento na exploração, sem esperar o mestre. Quem decide é o mestre
+  /// (o pedido do jogador chega aqui).
+  void _soloRest(Character c) {
+    if (!_house.soloRest || _mode != TableMode.exploration) return;
+    if (!_isDm) {
+      _pendingCombat.add({'soloRest': c.id});
+      _sendToHost();
+      return;
+    }
+    final s = context.strings;
+    final out = performRest(_engine, [c], RestKind.supplies);
+    if (out.rested.isEmpty) return;
+    _table.touchByDm(c.id);
+    _restedAt[c.id] = DateTime.now();
+    _log({
+      'label': s.t('rest.log.solo'),
+      'expr': s.t('rest.logHp', {'name': c.name, 'hp': '${out.rested.first.$2}'}),
+      'total': '💤',
+      'detail': s.t('rest.logSpent'),
+      'public': true,
+    });
+    _changed();
+  }
+
   void _rejectRest() {
     _campaign.remove('rest');
     _log({'label': context.strings.t('side.rest'), 'expr': context.strings.t('rest.rejected'), 'total': '💤', 'detail': '', 'public': true});
@@ -759,6 +834,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         mine: _characters.where((c) => c.owner == widget.playerName).toList(),
         onRequest: _requestRest,
         onRest: _doRest,
+        onSolo: _house.soloRest ? _soloRest : null,
       );
 
   Widget? _restBanner() {
@@ -1218,7 +1294,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     );
     // Baús vivem nos mapas: grava o mapa (e já retransmite).
     if (r.ok && !r.duplicate && r.touched.contains('chest')) {
-      _table.save();
+      _table.save(); // tira do mapa a pilha no chão que ficou vazia
       broadcast = false;
     }
     final stash = stashOf(_campaign);
@@ -1291,6 +1367,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     }
     _table.reload(_campaign);
     _checkGifts();
+    _checkAppearance();
     _resolveStashWaits();
     _checkReactionPrompts();
     final nowId = '${(_music['now'] as Map?)?['trackId']}';
@@ -1392,6 +1469,16 @@ class _CampaignScreenState extends State<CampaignScreen> {
         final move = cur.actionsUsed['moveLeft'];
         if (move != null) incoming.actionsUsed['moveLeft'] = move;
       }
+      // Regras de casa: membros, PV da armadura e cicatrizes são do mestre.
+      // Cura feita pelo jogador (poção, magia) cura membros e cicatrizes.
+      {
+        final cur = _characters[i];
+        final healed = incoming.hp - cur.hp;
+        incoming.house
+          ..clear()
+          ..addAll(cur.house);
+        if (healed > 0 && (_house.limbs || _house.scars)) _houseLog(incoming, houseHeal(_engine, incoming, healed, alreadyHealed: true));
+      }
       final rev = _revealedAt[incoming.id];
       if (rev != null && DateTime.now().difference(rev).inSeconds < 10) incoming.tags.remove('hiding');
       _characters[i] = incoming;
@@ -1438,6 +1525,15 @@ class _CampaignScreenState extends State<CampaignScreen> {
     }
     if (((msg['combat'] as List?) ?? const []).any((a) => a is Map && a['float'] == null && a['ping'] == null)) _snapshot();
     for (final a in ((msg['combat'] as List?) ?? const []).whereType<Map>()) {
+      if (a['soloRest'] is String) {
+        final c = _characters.where((x) => x.id == a['soloRest'] && x.owner == player).firstOrNull;
+        if (c != null) _soloRest(c);
+        continue;
+      }
+      if (a['drop'] is Map) {
+        _placeDrop(Map<String, dynamic>.from(a['drop'] as Map), by: player);
+        continue;
+      }
       if (a['endTurn'] == true) {
         final order = (_combatState?['order'] as List?) ?? const [];
         final cur = (_combatState?['current'] as int?) ?? 0;
@@ -1474,9 +1570,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
       if (cb == null) continue;
       final dmg = (a['damage'] as num?)?.toInt() ?? 0;
       final heal = (a['heal'] as num?)?.toInt() ?? 0;
-      if (dmg > 0) cb.takeDamage(dmg);
-      if (heal > 0) cb.heal(heal);
-      if (a['condition'] is String) cb.addCondition(a['condition'] as String);
+      if (dmg > 0) _hurt(cb, dmg, by: a['by'] as String?, source: a['source'] as String?, crit: a['crit'] == true);
+      if (heal > 0) _mend(cb, heal);
+      if (a['condition'] is String) cb.addCondition(a['condition'] as String, ((a['value'] as num?) ?? 1).toInt());
       touched = true;
     }
     final log = ((msg['log'] as List?) ?? const []).whereType<Map>().toList();
@@ -1763,6 +1859,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
     if (widget.isDm) {
       _campaign['assetPaths'] = [
         ..._world.assetPaths,
+        // Imagem de NPC mostrada aos jogadores ("Aparência de X").
+        if ((_campaign['appearance'] as Map?)?['image'] case final String img) img,
         for (final t in _tracks) if (t['kind'] == 'file') '${t['source']}',
         for (final d in _documents) if (d['path'] != null) '${d['path']}',
       ];
@@ -2159,6 +2257,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     final before = Map.of(c.actionsUsed);
     if (!_spendAction(c)) return;
     _changed();
+    _lastAttackTarget = null;
     _attackWithTarget(c, atk, label, () {
       c.actionsUsed
         ..clear()
@@ -2166,8 +2265,65 @@ class _CampaignScreenState extends State<CampaignScreen> {
       _changed();
     }, () {
       consume();
+      // O item cai numa casa perto do alvo (de preferência livre); arma que
+      // volta ao inventário não cai.
+      final t = _lastAttackTarget;
+      if (t != null && (atk.item['custom'] as Map?)?['returning'] != true) {
+        _dropOnMap(c, _groundCopy(atk.item, 1), x: t.x, y: t.y, preferFree: true);
+      }
       _changed();
     });
+  }
+
+  /// Último alvo escolhido na mira (para onde cai o item arremessado).
+  MapToken? _lastAttackTarget;
+
+  /// Cópia de uma unidade (ou [qty]) do item para largar no chão.
+  Map<String, dynamic> _groundCopy(Map<String, dynamic> item, int qty) {
+    final copy = jsonDecode(jsonEncode(item)) as Map<String, dynamic>;
+    copy
+      ..['id'] = Character.newId()
+      ..['qty'] = qty
+      ..remove('containerId')
+      ..remove('gift')
+      ..remove('cell');
+    return copy;
+  }
+
+  /// Descartar da ficha: com o token no mapa, o item cai na casa dele.
+  /// False = sem token (o item só some, como antes).
+  bool _dropFromSheet(Character c, Map<String, dynamic> item) {
+    final tok = _tokenOf(c);
+    if (tok == null || item['key'] == true) return false;
+    _dropOnMap(c, _groundCopy(item, (item['qty'] as num?)?.toInt() ?? 1), x: tok.x, y: tok.y);
+    return true;
+  }
+
+  /// Larga [item] no mapa ativo: o mestre põe direto; o jogador pede ao
+  /// mestre (a ficha dele já perdeu o item e vai junto na mesma mensagem).
+  void _dropOnMap(Character c, Map<String, dynamic> item, {required int x, required int y, bool preferFree = false}) {
+    final op = {'map': _table.map.id, 'x': x, 'y': y, 'item': item, 'free': preferFree, 'char': c.id};
+    if (_isDm) {
+      _placeDrop(op, by: 'DM');
+    } else {
+      _pendingCombat.add({'drop': op});
+      _sendToHost();
+    }
+  }
+
+  /// Mestre: aplica um item largado (dele ou de um jogador). Falha segura:
+  /// mapa sumido, casa fora do mapa ou item malformado = nada acontece.
+  void _placeDrop(Map<String, dynamic> op, {required String by}) {
+    final map = _table.maps.where((m) => m.id == op['map']).firstOrNull;
+    final item = op['item'];
+    if (map == null || item is! Map || '${item['name'] ?? ''}'.isEmpty) return;
+    if (by != 'DM' && !_characters.any((c) => c.id == op['char'] && c.owner == by)) return;
+    final clean = Map<String, dynamic>.from(item);
+    clean['qty'] = ((clean['qty'] as num?)?.toInt() ?? 1).clamp(1, 9999);
+    final x = (op['x'] as num?)?.toInt() ?? -1, y = (op['y'] as num?)?.toInt() ?? -1;
+    if (map.dropItem(x, y, clean, preferFree: op['free'] == true) == null) return;
+    _table.save();
+    _changed();
   }
 
   /// Gasta uma ação em turnos/combate (fora da vez ou sem ações: false).
@@ -2364,17 +2520,81 @@ class _CampaignScreenState extends State<CampaignScreen> {
   /// Dano aplicado pela última chamada de [_applyToTarget].
   int _lastDealt = 0;
 
-  void _applyToTarget(MapToken t, Combatant cb, {int damage = 0, int heal = 0, String? condition}) {
+  void _applyToTarget(MapToken t, Combatant cb,
+      {int damage = 0, int heal = 0, String? condition, String? by, String? source, bool crit = false}) {
     if (damage > 0) _lastDealt = damage;
     if (_isDm) {
-      if (damage > 0) cb.takeDamage(damage);
-      if (heal > 0) cb.heal(heal);
+      if (damage > 0) _hurt(cb, damage, by: by, source: source, crit: crit);
+      if (heal > 0) _mend(cb, heal);
       if (condition != null) cb.addCondition(condition);
       _table.save();
       _changed();
     } else {
-      _pendingCombat.add({'tokenId': t.id, if (damage > 0) 'damage': damage, if (heal > 0) 'heal': heal, 'condition': ?condition});
+      _pendingCombat.add({
+        'tokenId': t.id,
+        if (damage > 0) 'damage': damage,
+        if (heal > 0) 'heal': heal,
+        'condition': ?condition,
+        'by': ?by,
+        'source': ?source,
+        if (crit) 'crit': true,
+      });
     }
+  }
+
+  // ------------------------------------------------------- Regras de casa
+
+  HouseRules get _house => HouseRules.of(_campaign);
+
+  /// Trapaças: lado do ataque (personagem jogável contra criatura e vice-versa).
+  CheatSide _cheatVs(bool attackerIsPc, Combatant target) {
+    if (!_house.cheats) return CheatSide.none;
+    final pcT = target is CharacterCombatant;
+    if (attackerIsPc && !pcT) return CheatSide.pcAttacks;
+    if (!attackerIsPc && pcT) return CheatSide.pcDefends;
+    return CheatSide.none;
+  }
+
+  /// Mestre: dano com as regras de casa (armadura, membros, cicatrizes).
+  void _hurt(Combatant cb, int damage, {String? by, String? source, bool crit = false}) {
+    final h = _house;
+    if (cb is CharacterCombatant && (h.limbs || h.armorHp || h.scars)) {
+      _houseLog(cb.character, houseDamage(_engine, cb.character, damage, by: by, source: source, critical: crit));
+      _table.touchByDm(cb.character.id);
+    } else {
+      cb.takeDamage(damage);
+    }
+    // Habilidades da criatura que reagem ao dano (reação, cargas, 0 PV).
+    if (cb is CreatureCombatant) _logicDamaged(cb, damage, by);
+  }
+
+  void _mend(Combatant cb, int heal) {
+    final h = _house;
+    if (cb is CharacterCombatant && (h.limbs || h.scars)) {
+      _houseLog(cb.character, houseHeal(_engine, cb.character, heal));
+      _table.touchByDm(cb.character.id);
+    } else {
+      cb.heal(heal);
+    }
+  }
+
+  /// O que as regras de casa fizeram vira uma linha no histórico.
+  void _houseLog(Character c, List<HouseEvent> events) {
+    final shown = events.where((e) => e.key != 'house.ev.limbHit' || _house.limbs).toList();
+    if (shown.isEmpty || !mounted) return;
+    final s = context.strings;
+    String arg(String k, String v) => switch (k) {
+          'limb' => s.t('house.limb.$v'),
+          'style' => s.t('house.scar.$v'),
+          _ => v,
+        };
+    _log({
+      'label': c.name,
+      'expr': s.t('side.house'),
+      'total': '🏠',
+      'detail': [for (final e in shown) s.t(e.key, {for (final a in e.args.entries) a.key: arg(a.key, a.value)})].join(' · '),
+      'public': true,
+    });
   }
 
   /// Mestre soltou um valor de dado num token: dano ou cura direto, com
@@ -2404,14 +2624,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     };
   }
 
-  String _damageName(String? type) {
-    final s = context.strings;
-    if (type == null) return '';
-    final types = (_engine.system.raw['damageTypes'] as Map?) ?? const {};
-    final named = types[type];
-    if (named != null) return s.pick(named);
-    return s.language.name == 'pt' ? (damageWords[type] ?? type) : type;
-  }
+  String _damageName(String? type) => damageLabel(context.strings, _engine.system.raw['damageTypes'] as Map?, type);
 
   /// A magia pede visão/linha de efeito? (texto do alvo, alcance ou descrição)
   bool _spellNeedsSight(Map<String, dynamic> sp) {
@@ -2744,7 +2957,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
     _table.startTargeting(TargetRequest(
       actorTokenId: tok.id,
       label: label,
-      rangeSquares: ranged ? 12 : tok.footprint,
+      // Ação criada pelo mestre traz o alcance em metros.
+      rangeSquares: ranged ? (st['range'] is num ? max(1, ((st['range'] as num) / 1.5).round()) : 12) : tok.footprint,
       rollModeFor: ranged ? (t) => _heightMode(tok, t, 0) : null,
       blockReason: ranged ? null : (t) => _meleeBlock(tok, t),
       chance: (t) {
@@ -2768,6 +2982,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
         final s = context.strings;
         // Bônus do mestre para o próximo teste (anel do token).
         if (tok.creature != null) bonus += creatureGmBonus(tok.creature!, 'roll', consume: true);
+        // Habilidades passivas (matilha, sempre ativa, cargas completas).
+        final (logicAtk, logicExtra, logicNames) = _logicStrikeBonus(tok, t);
+        bonus += logicAtk;
         final raw = '${st['damage'] ?? ''}';
         final m = RegExp(r'(\d+(?:d\d+)?(?:\s*[+-]\s*\d+)?)\s*([a-zA-Z]+)?').firstMatch(raw);
         final dice = (m?[1] ?? '0').replaceAll(' ', '');
@@ -2782,20 +2999,38 @@ class _CampaignScreenState extends State<CampaignScreen> {
             damageType: type,
             apply: false,
             rollMode: ranged ? _heightMode(tok, t, 0) : 0,
-            acBonus: cover);
+            acBonus: cover,
+            cheat: _cheatVs(false, cb),
+            mask: _house.flag('cheats', 'mask'));
         tok.creature?.remove('takingCover');
-        if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage);
-        _floatAttack(t, res.degree, res.damage, type);
+        // Dano extra das passivas (dobra no crítico).
+        var extra = 0;
+        if (res.hit) {
+          for (final e in logicExtra) {
+            final et = '${e['type'] ?? ''}';
+            final v = _roller.roll('${e['dice'] ?? '0'}').total * (res.critical ? 2 : 1);
+            extra += cb.adjustDamage(v, et.isEmpty ? type : et);
+          }
+        }
+        final total = res.damage + extra;
+        if (total > 0) _applyToTarget(t, cb, damage: total, by: tok.name, source: '${st['name'] ?? ''}', crit: res.critical);
+        _floatAttack(t, res.degree, total, type);
+        final after = _logicAfterStrike(tok, t, cb, hit: res.hit, crit: res.critical, source: '${st['name'] ?? ''}');
         final nat = res.roll.groups.isNotEmpty && res.roll.groups.first.kept.isNotEmpty ? res.roll.groups.first.kept.first : 0;
         _log({
           'label': '$label → ${cb.name}',
           'expr': '1d20${bonus >= 0 ? '+$bonus' : '$bonus'} vs ${_acText(s, cb, cover)} · ${_degreeText(res.degree)}',
           'total': res.total,
-          'detail': res.roll.breakdown,
+          'detail': [
+            res.roll.breakdown,
+            if (logicNames.isNotEmpty) '${s.t('logic.passives')}: ${logicNames.join(', ')}',
+            ...after,
+          ].join('\n'),
           'crit': nat == 20 ? 'nat20' : (nat == 1 ? 'nat1' : null),
-          if (res.hit) 'damage': res.damage,
+          if (res.hit) 'damage': total,
           if (res.hit && res.damageRoll != null)
-            'damageDetail': '$dice = ${res.damageRoll!.breakdown}${res.critical ? ' ×2' : ''} ${_damageName(type)}',
+            'damageDetail': '$dice = ${res.damageRoll!.breakdown}${res.critical ? ' ×2' : ''} ${_damageName(type)}${extra > 0 ? ' + $extra' : ''}',
+          if (res.hit && st['onHit'] is List && (st['onHit'] as List).isNotEmpty) 'onHit': st['onHit'],
         });
         _show3d(label, res.roll, extra: res.hit ? '  ·  ${s.t('atk.damage')} ${res.damage}' : '  ·  ${_degreeText(res.degree)}');
         _table.save();
@@ -2840,6 +3075,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       onCancel: refund,
       onConfirm: (targets) {
         if (targets.isEmpty || !mounted) return;
+        _lastAttackTarget = targets.first;
         _resolveAttack(c, tok, atk, label, targets.first);
         // O próximo ataque (mão secundária) começa depois que esta mira fecha.
         if (then != null) Future.delayed(const Duration(milliseconds: 60), then);
@@ -2864,9 +3100,11 @@ class _CampaignScreenState extends State<CampaignScreen> {
             damageType: atk.damageType,
             apply: false,
             rollMode: ranged ? _heightMode(tok, t, mode) : mode,
-            acBonus: cover);
+            acBonus: cover,
+            cheat: _cheatVs(true, cb),
+            critNat: _house.n('cheats', 'critNat').toInt());
         c.tags.remove('taking_cover');
-        if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage);
+        if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage, by: c.name, source: label, crit: res.critical);
         _floatAttack(t, res.degree, res.damage, atk.damageType);
         // Atacar revela quem estava escondido (entra no fim da iniciativa).
         final wasHiding = c.tags.remove('hiding');
@@ -2937,21 +3175,24 @@ class _CampaignScreenState extends State<CampaignScreen> {
             damageType: info.damageType,
             apply: false,
             rollMode: touch ? 0 : _heightMode(tok, t, 0),
-            acBonus: cover);
-        if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage);
+            acBonus: cover,
+            cheat: _cheatVs(true, cb),
+            critNat: _house.n('cheats', 'critNat').toInt());
+        if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage, by: c.name, source: name, crit: res.critical);
         _floatAttack(t, res.degree, res.damage, info.damageType);
         lines.add('${cb.name}: ${res.total} vs ${_acText(s, cb, cover)} · ${_degreeText(res.degree)}'
             '${res.hit ? ' · ${res.damage} ${_damageName(info.damageType)}' : ''}');
       } else if (info.saveId != null) {
         final res = resolver.save(cb,
-            saveId: info.saveId!, dc: dc, damage: damageDice, damageType: info.damageType, halfOnSave: info.halfOnSave, apply: false);
-        if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage);
+            saveId: info.saveId!, dc: dc, damage: damageDice, damageType: info.damageType, halfOnSave: info.halfOnSave, apply: false,
+            cheat: _cheatVs(true, cb));
+        if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage, by: c.name, source: name);
         if (res.damage > 0) _float(t, '-${res.damage}', damageColor(info.damageType ?? ''));
         lines.add('${cb.name}: ${res.total} vs ${s.t('combat.dc')} $dc · ${_degreeText(res.degree, save: true)}'
             '${info.damageDice != null ? ' · ${res.damage} ${_damageName(info.damageType)}' : ''}');
       } else if (info.damageDice != null) {
         final dmg = cb.adjustDamage(_roller.roll(damageDice!).total, info.damageType);
-        _applyToTarget(t, cb, damage: dmg);
+        _applyToTarget(t, cb, damage: dmg, by: c.name, source: name);
         if (dmg > 0) _float(t, '-$dmg', damageColor(info.damageType ?? ''));
         lines.add('${cb.name}: $dmg ${_damageName(info.damageType)}');
       }
@@ -3070,14 +3311,15 @@ class _CampaignScreenState extends State<CampaignScreen> {
         for (final t in targets) {
           final cb = _combatantOf(t);
           if (cb == null) continue;
-          final res = resolver.save(cb, saveId: saveId, dc: dc, apply: false);
+          final res = resolver.save(cb, saveId: saveId, dc: dc, apply: false, cheat: _cheatVs(creature == null, cb), mask: _house.flag('cheats', 'mask'));
           var dmg = 0;
           for (final (p, r) in rolls) {
-            dmg += cb.adjustDamage(saveDamage(r.total, res.degree, halfOnSave: tpl.halfOnSave), p.type);
+            final rolled = res.minimum ? _roller.roll(minDice(p.dice)).total : r.total;
+            dmg += cb.adjustDamage(saveDamage(rolled, res.degree, halfOnSave: tpl.halfOnSave), p.type);
           }
           _lastDealt = 0;
           if (dmg > 0) {
-            _applyToTarget(t, cb, damage: dmg);
+            _applyToTarget(t, cb, damage: dmg, by: actor, source: name);
             _float(t, '-$dmg', damageColor(rolls.first.$1.type));
           }
           final failed = res.degree == Degree.failure || res.degree == Degree.criticalFailure;
@@ -3131,7 +3373,14 @@ class _CampaignScreenState extends State<CampaignScreen> {
       ),
     );
     if (target == null || !mounted) return;
-    _engine.addCondition(target, cond['id'] as String, value: (effect['value'] as num?)?.toInt() ?? 1);
+    final value = (effect['value'] as num?)?.toInt() ?? 1;
+    if (effect['remove'] == true) {
+      // Efeito da arma que tira a condição (de quem acertou ou do alvo).
+      final id = cond['id'] as String;
+      _engine.setConditionValue(target, id, _engine.isValued(cond) ? _engine.conditionValue(target, id) - value : 0);
+    } else {
+      _engine.addCondition(target, cond['id'] as String, value: value);
+    }
     _changed();
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(s.t('atk.applied', {'cond': s.pick(cond['name']), 'name': target.name}))));
@@ -3294,10 +3543,14 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// Painéis da barra lateral. No desktop abrem como janelas flutuantes
   /// sobre a mesa; no celular, como painel ao lado da mesa (sem nova página).
-  static const _panels = ['sheets', 'rules', 'docs', 'notes', 'quests', 'rest', 'dice', 'bestiary', 'itemc', 'stash', 'help', 'settings', 'items', 'maps', 'map', 'world', 'music'];
-  static const _dmPanels = {'items', 'maps', 'map', 'world', 'music'};
+  // Itens customizados ficam no compêndio de itens (José, 24/12).
+  static const _panels = ['sheets', 'rules', 'house', 'docs', 'notes', 'quests', 'rest', 'dice', 'bestiary', 'itemc', 'stash', 'help', 'settings', 'maps', 'map', 'world', 'music'];
+  static const _dmPanels = {'maps', 'map', 'world', 'music'};
   final List<String> _openWindows = [];
   final Map<String, Rect> _windowRects = {};
+  // Janelas reduzidas (semiabertas) e as que podem ser reduzidas.
+  final Set<String> _minWindows = {};
+  static const _compactable = {'bestiary', 'itemc'};
   String? _mobilePanel;
   bool _diceDocked = true;
 
@@ -3307,12 +3560,12 @@ class _CampaignScreenState extends State<CampaignScreen> {
         'sheets' => Icons.badge_outlined,
         'inventory' => Icons.backpack_outlined,
         'rules' => Icons.menu_book_outlined,
+        'house' => Icons.gavel,
         'docs' => Icons.picture_as_pdf_outlined,
         'notes' => Icons.sticky_note_2_outlined,
         'quests' => Icons.checklist,
         'rest' => Icons.bedtime_outlined,
         'dice' => Icons.casino_outlined,
-        'items' => Icons.auto_fix_high,
         'map' => Icons.palette_outlined,
         'settings' => Icons.tune,
         'maps' => Icons.collections_outlined,
@@ -3325,11 +3578,12 @@ class _CampaignScreenState extends State<CampaignScreen> {
         _ => Icons.circle,
       };
 
-  bool _panelAllowed(String id) => !_dmPanels.contains(id) || _isDm;
+  bool _panelAllowed(String id) =>
+      (!_dmPanels.contains(id) || _isDm) && (id != 'house' || HouseRules.supports(widget.system.id));
 
   /// No celular, fichas e listas abrem em retrato (tela cheia); a mesa, o
   /// editor de mapa e o mapa-mundi ficam em paisagem.
-  static const _portraitPanels = {'sheets', 'rules', 'docs', 'notes', 'quests', 'dice', 'bestiary', 'itemc', 'stash', 'help', 'items', 'maps', 'music', 'settings'};
+  static const _portraitPanels = {'sheets', 'rules', 'house', 'docs', 'notes', 'quests', 'dice', 'bestiary', 'itemc', 'stash', 'help', 'maps', 'music', 'settings'};
 
   bool get _phone => Platform.isAndroid || Platform.isIOS;
   bool get _portraitPanel => _phone && _mobilePanel != null && _portraitPanels.contains(_mobilePanel);
@@ -3371,8 +3625,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
   }
 
   Rect _defaultRect(String id, Size area) {
-    final w = switch (id) { 'sheets' => 340.0, 'rules' => 820.0, 'items' => 520.0, 'world' => 400.0, 'music' => 420.0, _ => 380.0 };
-    final h = switch (id) { 'map' => area.height - 24, 'items' => 560.0, _ => 620.0 };
+    // Compêndios: janela larga com os filtros ao lado (José, 24/12).
+    final w = switch (id) { 'sheets' => 340.0, 'rules' => 820.0, 'bestiary' || 'itemc' => 860.0, 'world' => 400.0, 'music' => 420.0, _ => 380.0 };
+    final h = switch (id) { 'map' => area.height - 24, 'bestiary' || 'itemc' => 680.0, _ => 620.0 };
     final x = id == 'map' ? area.width - w - 12 : 24.0 + _openWindows.indexOf(id) * 28;
     return Rect.fromLTWH(x.clamp(0, area.width - 200), 12.0 + (id == 'map' ? 0 : _openWindows.indexOf(id) * 28),
         w.clamp(320, area.width - 16), h.clamp(240, area.height - 16));
@@ -3386,6 +3641,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
         return _buildSheets(context, desktop);
       case 'rules':
         return RulesPanel(system: widget.system);
+      case 'house':
+        return HouseRulesPanel(campaign: _campaign, isDm: _isDm, onChanged: _changed, ancestries: _engine.ancestries);
       case 'docs':
         return DocumentsPanel(
           docs: _documents,
@@ -3411,15 +3668,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         );
       case 'dice':
         return _dicePanel();
-      case 'items':
-        return ItemLibraryPanel(
-          engine: _engine,
-          library: _itemLibrary,
-          characters: _characters,
-          onChanged: _changed,
-          onLog: (line) => _log({'label': line, 'expr': '', 'total': '⚒', 'detail': ''}),
-          catalog: () async => (await ItemCatalog.load(widget.system.id)).items,
-        );
+
       case 'settings':
         return GameSettingsPanel(isDm: _isDm, systemId: widget.system.id, players: _isDm ? _knownPlayers() : null);
       case 'maps':
@@ -3445,7 +3694,14 @@ class _CampaignScreenState extends State<CampaignScreen> {
       case 'help':
         return HelpPanel(isDm: _isDm);
       case 'itemc':
-        return ItemCompendiumPanel(engine: _engine, isDm: _isDm, characters: _characters, onChanged: _changed);
+        return ItemCompendiumPanel(
+          engine: _engine,
+          isDm: _isDm,
+          characters: _characters,
+          onChanged: _changed,
+          library: _isDm ? _itemLibrary : null,
+          onLog: (line) => _log({'label': line, 'expr': '', 'total': '⚒', 'detail': ''}),
+        );
       case 'stash':
         return StashPanel(shared: _shared, onChanged: _changed);
       case 'bestiary':
@@ -3461,6 +3717,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
             onRoll: (label, expr) => _roll(expr, label: label),
             custom: _customCreatures,
             onCustomChanged: _changed,
+            engine: _engine,
+            partyLevel: _partyLevel,
+            onShowAppearance: _isDm ? _showAppearance : null,
           ),
         );
     }
@@ -3582,6 +3841,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     CampaignItems.onChanged = _changed;
     InventoryGrid.spendEquip = _spendEquip;
     InventoryGrid.throwItem = _throwItem;
+    InventoryGrid.dropItem = _dropFromSheet;
     SharedInventory.current = _shared;
     final t = _lastSaved;
     final savedLabel = t == null ? '' : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
@@ -3608,8 +3868,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
         onLog: _log,
         onRollExpr: (label, expr) => _roll(expr, label: label),
         onStrike: (st, bonus, label, refund) => _creatureStrike(tok, st, bonus, label, refund),
-        onAbilityArea: (ga, refund) =>
-            _abilityArea(tok, tok.name, ga, ((ga.action['dc'] as num?) ?? 10).toInt(), refund, creature: tok.creature),
+        onAbilityArea: (ga, refund) => ga.action['logic'] == true
+            ? _logicAbility(tok, ga, refund)
+            : _abilityArea(tok, tok.name, ga, ((ga.action['dc'] as num?) ?? 10).toInt(), refund, creature: tok.creature),
         onEndTurn: _mode == TableMode.exploration ? null : () => _table.requestNextTurn?.call(),
         onBeforeAction: _snapshot,
         canChangeMove: (mode) => _canChangeMove(tok, null, mode),
@@ -3750,7 +4011,27 @@ class _CampaignScreenState extends State<CampaignScreen> {
       child: SingleChildScrollView(
         child: Column(children: [
           for (final id in _panels.where(_panelAllowed)) ...[
-            if (id == 'items') const Divider(indent: 12, endIndent: 12),
+            if (id == 'maps') ...[
+              const Divider(indent: 12, endIndent: 12),
+              // Peão: arrastar para o mapa cria um token em branco (objeto).
+              Tooltip(
+                message: '${s.t('blank.pawn')} · ${s.t('side.dmOnly')}',
+                child: _phoneDrag
+                    ? const LongPressDraggable<BlankTokenDrag>(
+                        data: BlankTokenDrag(),
+                        dragAnchorStrategy: pointerDragAnchorStrategy,
+                        feedback: PawnIcon(size: 36, color: Color(0xFFE8A0FF)),
+                        child: _PawnButton(),
+                      )
+                    : const Draggable<BlankTokenDrag>(
+                        data: BlankTokenDrag(),
+                        dragAnchorStrategy: pointerDragAnchorStrategy,
+                        feedback: PawnIcon(size: 36, color: Color(0xFFE8A0FF)),
+                        child: _PawnButton(),
+                      ),
+              ),
+              const SizedBox(height: 4),
+            ],
             Tooltip(
               message: '${_panelTitle(s, id)}${_dmPanels.contains(id) ? ' · ${s.t('side.dmOnly')}' : ''}',
               child: IconButton(
@@ -3851,7 +4132,14 @@ class _CampaignScreenState extends State<CampaignScreen> {
               icon: _panelIcon(id),
               rect: _windowRects[id] ?? _defaultRect(id, area),
               onMove: (r) => setState(() => _windowRects[id] = r),
-              onClose: () => setState(() => _openWindows.remove(id)),
+              minimized: _minWindows.contains(id),
+              onMinimize: _compactable.contains(id)
+                  ? () => setState(() => _minWindows.contains(id) ? _minWindows.remove(id) : _minWindows.add(id))
+                  : null,
+              onClose: () => setState(() {
+                _openWindows.remove(id);
+                _minWindows.remove(id);
+              }),
               onFocus: () {
                 if (_openWindows.last != id) {
                   setState(() => _openWindows

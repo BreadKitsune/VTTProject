@@ -95,6 +95,7 @@ class _ChestDialogState extends State<ChestDialog> {
   Future<void> _take(ChestObj chest, Map<String, dynamic> item, {Character? to}) async {
     final s = context.strings;
     if (!_reach) return _snack(s.t('chest.tooFar'));
+    if (!sh.isDm && chest.locked) return _snack(s.t('chest.err.locked'));
     final pool = sh.isDm ? sh.characters() : _own;
     if (pool.isEmpty) return _snack(s.t('stash.err.target'));
     final revs = currentRevs(sh.context(), _place);
@@ -217,6 +218,12 @@ class _ChestDialogState extends State<ChestDialog> {
     ctrl.dispose();
     if (v == null || !mounted) return;
     chest.name = v;
+    widget.table.save();
+  }
+
+  /// Mestre: bloquear/liberar a retirada dos itens no chão.
+  void _toggleLock(ChestObj chest) {
+    setState(() => chest.locked = !chest.locked);
     widget.table.save();
   }
 
@@ -507,9 +514,16 @@ class _ChestDialogState extends State<ChestDialog> {
         final side = sh.isDm ? _compendiumSide(s, chest) : _ownSide(s, chest);
         return AlertDialog(
           title: Row(children: [
-            const Icon(Icons.inventory_2_outlined, color: HubColors.gold),
+            Icon(chest.isDrop ? Icons.auto_awesome : Icons.inventory_2_outlined, color: HubColors.gold),
             const SizedBox(width: 8),
             Expanded(child: Text(chest.label(_pt(s)))),
+            if (chest.isDrop && (sh.isDm || chest.locked))
+              IconButton(
+                key: const ValueKey('drop-lock'),
+                tooltip: s.t(chest.locked ? 'drop.locked' : 'drop.lock'),
+                icon: Icon(chest.locked ? Icons.lock : Icons.lock_open, color: chest.locked ? HubColors.ember : null),
+                onPressed: sh.isDm ? () => _toggleLock(chest) : null,
+              ),
             if (sh.isDm) ...[
               IconButton(tooltip: s.t('chest.rename'), icon: const Icon(Icons.drive_file_rename_outline), onPressed: () => _rename(chest)),
               IconButton(tooltip: s.t('chest.addManual'), icon: const Icon(Icons.add_box_outlined), onPressed: () => _manualAdd(chest)),

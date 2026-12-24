@@ -633,7 +633,7 @@ class MapDrawSession extends ChangeNotifier {
     if (!map.inside(c.x, c.y)) return;
     final k = map.key(c.x, c.y);
     if (map.chestAt(c.x, c.y) != null ||
-        map.tokens.any((t) => c.x >= t.x && c.y >= t.y && c.x < t.x + t.footprint && c.y < t.y + t.footprint) ||
+        map.tokens.any((t) => t.covers(c.x, c.y)) ||
         ((map.walls.isNotEmpty || map.doors.isNotEmpty) && map.geo.solid[k] == 1)) {
       onMessage?.call('chest.cellBusy');
       return;

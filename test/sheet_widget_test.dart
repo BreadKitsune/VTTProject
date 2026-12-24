@@ -193,12 +193,14 @@ void main() {
           expect(inv.cast<Map>().any((i) => (i['tags'] as List?)?.contains('supplies') ?? false), isTrue);
           expect(tester.takeException(), isNull);
 
-          // Fecha a janela da ficha e abre o criador de itens e as regras pela barra lateral.
+          // Fecha a janela da ficha e abre o compêndio de itens (com a aba
+          // dos itens customizados do mestre) e as regras pela barra lateral.
           await tester.tap(find.byTooltip('Fechar').last);
           await tester.pump(const Duration(milliseconds: 300));
-          await tester.tap(find.byKey(const ValueKey('side-items')));
+          await tester.tap(find.byKey(const ValueKey('side-itemc')));
           await tester.pump(const Duration(milliseconds: 300));
-          expect(find.text('Criador de itens'), findsWidgets);
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(find.text('Customizados'), findsWidgets);
           await tester.tap(find.byKey(const ValueKey('side-rules')));
           await tester.pump(const Duration(milliseconds: 300));
           expect(find.text('Condições'), findsWidgets);

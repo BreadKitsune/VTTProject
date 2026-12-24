@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -42,7 +44,21 @@ String shownItemName(AppStrings s, Map item) => hiddenFor(item, isDm: ItemView.i
 /// Ícone próprio do item (`item['icon']`: asset do app ou arquivo) ou o do
 /// pacote do sistema (SF2e), por cima do ícone genérico. Item não
 /// identificado para o jogador não mostra o do pacote (entregaria o que é).
+/// Imagem importada pelo mestre no assistente de itens (PNG pequeno em
+/// base64 dentro do item: vai para todos junto com o item). Decodificada uma vez.
+final _iconBytes = <String, Uint8List>{};
+
+Uint8List? itemIconBytes(Map item) {
+  final data = item['iconData'];
+  if (data is! String || data.isEmpty) return null;
+  return _iconBytes.putIfAbsent(data, () => base64Decode(data));
+}
+
 Widget? customItemIcon(Map item, double size) {
+  final bytes = itemIconBytes(item);
+  if (bytes != null) {
+    return SizedBox(width: size, height: size, child: Image.memory(bytes, fit: BoxFit.contain, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox.shrink()));
+  }
   final own = item['icon'];
   final path = own is String && own.isNotEmpty
       ? own

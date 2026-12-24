@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import '../combat/ability_actions.dart';
+import '../combat/ability_logic.dart';
 
 /// Compêndio de monstros de um sistema (`games/<id>/_bestiary.json`).
 ///
@@ -40,7 +41,15 @@ class Bestiary {
   /// (sem `grantedActions`) pegam as ações do compêndio atual pelo ID da
   /// habilidade; o texto da ficha antiga fica como estava.
   static List<Map<String, dynamic>> abilitiesWithActions(String systemId, Map cr) {
-    final own = [for (final a in ((cr['abilities'] as List?) ?? const []).whereType<Map>()) Map<String, dynamic>.from(a)];
+    final level = (cr['level'] as num?) ?? 1;
+    // Lógica das habilidades conhecidas (Ataque em Bando, sopros...).
+    final own = [
+      for (final a in ((cr['abilities'] as List?) ?? const []).whereType<Map>())
+        if (a['grantedActions'] == null && a['logic'] == null && logicOf(a, level) != null)
+          {...Map<String, dynamic>.from(a), 'logic': logicOf(a, level)}
+        else
+          Map<String, dynamic>.from(a),
+    ];
     if (own.any((a) => a['grantedActions'] != null)) return own;
     final base = loaded(systemId)?.creatures.where((x) => x['id'] == cr['id']).firstOrNull;
     if (base == null) return own;

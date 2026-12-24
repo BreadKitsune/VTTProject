@@ -18,6 +18,7 @@
 library;
 
 import 'ancestry_rules.dart';
+import 'house_rules.dart' show ancestryBanned, rarityAllowed;
 import 'character.dart';
 import 'rules_engine.dart';
 
@@ -325,11 +326,13 @@ extension CatalogBuild on RulesEngine {
       case 'ancestry':
         final anc = ancestryById(b['ancestry']);
         if (anc == null) return [const BuildIssue('ancestry', 'ancestryMissing')];
+        // Regras de casa: banida para os jogadores; rara liberada até o limite.
+        if (!allowRestricted && ancestryBanned(house, anc)) out.add(const BuildIssue('ancestry', 'banned'));
         final her = heritageById(anc, b['heritage']);
         if (her == null) out.add(const BuildIssue('ancestry', 'heritageMissing'));
-        if (her != null && !allowRestricted && restricted(her)) out.add(const BuildIssue('ancestry', 'rarity'));
+        if (her != null && !allowRestricted && restricted(her) && !rarityAllowed(house, her)) out.add(const BuildIssue('ancestry', 'rarity'));
         for (final ch in grantChoices(c)) {
-          if (const {'ancestry', 'heritage', 'ability'}.contains(ch.source.kind) && ch.def['required'] == true && !ch.done) {
+          if (const {'ancestry', 'heritage', 'ability'}.contains(ch.source.stageKind) && ch.def['required'] == true && !ch.done) {
             out.add(BuildIssue('ancestry', 'choiceMissing', {'choice': '${ch.def['label'] ?? ch.group}'}));
           }
         }
@@ -342,7 +345,7 @@ extension CatalogBuild on RulesEngine {
           if (deity == null) out.add(const BuildIssue('background', 'deityMissing'));
         }
         for (final ch in grantChoices(c)) {
-          if (const {'background', 'granted'}.contains(ch.source.kind) && !ch.done && ch.options.isNotEmpty) {
+          if (ch.source.stageKind == 'background' && !ch.done && ch.options.isNotEmpty) {
             out.add(BuildIssue('background', 'choiceMissing', {'choice': '${ch.def['label'] ?? ch.group}'}));
           }
         }
@@ -356,7 +359,7 @@ extension CatalogBuild on RulesEngine {
           if (picked.length != need) out.add(BuildIssue('class', 'axisMissing', {'axis': '${axis['label']}'}));
         }
         for (final ch in grantChoices(c)) {
-          if (ch.source.kind == 'classFeature' && !ch.done && ch.options.isNotEmpty && ch.def['mutable'] != true) {
+          if (const {'classFeature', 'class'}.contains(ch.source.stageKind) && !ch.done && ch.options.isNotEmpty && ch.def['mutable'] != true) {
             out.add(BuildIssue('class', 'choiceMissing', {'choice': '${ch.def['label'] ?? ch.group}'}));
           }
         }
@@ -386,7 +389,7 @@ extension CatalogBuild on RulesEngine {
           }
         }
         for (final ch in grantChoices(c)) {
-          if (ch.source.kind == 'feat' && !ch.done && ch.options.isNotEmpty) {
+          if (ch.source.stageKind == 'feat' && !ch.done && ch.options.isNotEmpty) {
             out.add(BuildIssue('feats', 'choiceMissing', {'choice': '${ch.def['label'] ?? ch.group}'}));
           }
         }

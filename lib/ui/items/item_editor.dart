@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,8 +10,12 @@ import '../../rules/crafting.dart';
 import '../../rules/item_tier.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
+import '../widgets/damage_icons.dart';
 import '../widgets/hub_widgets.dart';
 import 'craft_dialog.dart';
+import 'item_drag.dart';
+import 'item_compendium.dart' show createCustomItem;
+import 'item_wizard.dart' show showItemWizard;
 import 'item_aura.dart' show itemIconWidget;
 
 const itemKinds = ['weapon', 'armor', 'shield', 'wondrous', 'consumable', 'gear', 'reading'];
@@ -142,122 +148,6 @@ String describeItem(AppStrings s, RulesEngine e, Map<String, dynamic> item) {
   }
   return parts.join(' · ');
 }
-
-/// Biblioteca de itens da campanha. Só o mestre cria e edita itens; daqui
-/// ele entrega cópias para as fichas.
-Future<void> showItemLibrary(
-  BuildContext context, {
-  required RulesEngine engine,
-  required List<Map<String, dynamic>> library,
-  required List<Character> characters,
-  required VoidCallback onChanged,
-}) {
-  return showDialog<void>(
-    context: context,
-    builder: (ctx) => StatefulBuilder(builder: (ctx, setLocal) {
-      final s = ctx.strings;
-
-      Future<void> edit([Map<String, dynamic>? item]) async {
-        final result = await showDialog<Map<String, dynamic>>(
-          context: ctx,
-          builder: (_) => ItemEditorDialog(engine: engine, initial: item),
-        );
-        if (result == null) return;
-        if (item == null) {
-          library.add(result);
-        } else {
-          item
-            ..clear()
-            ..addAll(result);
-        }
-        onChanged();
-        setLocal(() {});
-      }
-
-      Future<void> give(Map<String, dynamic> item) async {
-        final target = await showDialog<Character>(
-          context: ctx,
-          builder: (c2) => SimpleDialog(
-            title: Text(s.t('item.giveTo')),
-            children: [
-              for (final ch in characters)
-                SimpleDialogOption(onPressed: () => Navigator.pop(c2, ch), child: Text(ch.name)),
-              if (characters.isEmpty)
-                Padding(padding: const EdgeInsets.all(16), child: Text(s.t('sheet.none'))),
-            ],
-          ),
-        );
-        if (target == null) return;
-        target.inventory.add({...item, 'id': Character.newId(), 'qty': item['qty'] ?? 1, 'gift': Character.newId()});
-        onChanged();
-        if (ctx.mounted) {
-          ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
-              content: Text(s.t('item.given', {'item': '${item['name']}', 'name': target.name}))));
-        }
-      }
-
-      return AlertDialog(
-        title: Row(children: [
-          Expanded(child: Text(s.t('item.library'))),
-          Tooltip(
-            message: s.t('item.dmOnly'),
-            child: const Icon(Icons.shield_moon, color: HubColors.gold),
-          ),
-        ]),
-        content: SizedBox(
-          width: 620,
-          height: 460,
-          child: library.isEmpty
-              ? Center(child: Text(s.t('item.none'), textAlign: TextAlign.center))
-              : ListView(children: [
-                  for (final item in library)
-                    Card(
-                      child: ListTile(
-                        leading: Icon(_kindIcon(item['kind'] as String?), color: HubColors.gold),
-                        title: Text('${item['name']}'),
-                        subtitle: Text(describeItem(s, engine, item)),
-                        onTap: () => edit(item),
-                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                          IconButton(
-                            tooltip: s.t('item.give'),
-                            icon: const Icon(Icons.card_giftcard),
-                            onPressed: () => give(item),
-                          ),
-                          IconButton(
-                            tooltip: s.t('saves.delete'),
-                            icon: const Icon(Icons.delete_outline),
-                            onPressed: () {
-                              library.remove(item);
-                              onChanged();
-                              setLocal(() {});
-                            },
-                          ),
-                        ]),
-                      ),
-                    ),
-                ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close'))),
-          FilledButton.icon(
-            onPressed: () => edit(),
-            icon: const Icon(Icons.add),
-            label: Text(s.t('item.new')),
-          ),
-        ],
-      );
-    }),
-  );
-}
-
-IconData _kindIcon(String? kind) => switch (kind) {
-      'weapon' => Icons.gavel,
-      'armor' => Icons.shield_outlined,
-      'shield' => Icons.shield,
-      'wondrous' => Icons.auto_awesome,
-      'consumable' => Icons.local_drink_outlined,
-      _ => Icons.inventory_2_outlined,
-    };
 
 /// Editor de item customizado.
 /// Contexto do editor quando o mestre cria uma definição de campanha:
@@ -537,7 +427,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
                       for (final w in e.weaponBases)
                         DropdownMenuItem(
                           value: w['id'] as String,
-                          child: Text('${s.pick(w['name'])} · ${w['damage']}', overflow: TextOverflow.ellipsis),
+                          child: DamageText('${s.pick(w['name'])} · ${w['damage']} ${damageLabel(s, damageTypes, w['damageType'] as String?)}', overflow: TextOverflow.ellipsis),
                         ),
                     ],
                     onChanged: (v) => setState(() => _item['baseId'] = v),
@@ -593,7 +483,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
             if (weapon != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(
+                child: DamageText(
                   '${weapon['damage']} ${s.pick(damageTypes[weapon['damageType']] ?? weapon['damageType'])}'
                   ' · ${s.pick((e.weaponsCfg['categories'] as List?)?.whereType<Map>().where((c) => c['id'] == weapon['category']).firstOrNull?['name'] ?? weapon['category'])}',
                   style: const TextStyle(color: HubColors.textMuted),
@@ -729,7 +619,14 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
                       decoration: InputDecoration(labelText: s.t('item.damageType'), isDense: true),
                       items: [
                         for (final t in damageTypes.keys.cast<String>())
-                          DropdownMenuItem(value: t, child: Text(s.pick(damageTypes[t]))),
+                          DropdownMenuItem(
+                            value: t,
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Text(s.pick(damageTypes[t])),
+                              const SizedBox(width: 4),
+                              DamageTypeIcon(t),
+                            ]),
+                          ),
                       ],
                       onChanged: (v) => setState(() => x['type'] = v),
                     ),
@@ -1060,16 +957,19 @@ class CampaignItems {
   static VoidCallback onChanged = () {};
 }
 
-/// Biblioteca de itens como painel da barra lateral (só o mestre).
-class ItemLibraryPanel extends StatefulWidget {
-  const ItemLibraryPanel({
+/// Itens customizados da mesa dentro do compêndio de itens (José, 24/12):
+/// só o mestre vê, cria, edita, entrega e fabrica. Filtros (nome, tipo,
+/// nível, raridade, grupo) e vista por grupos. "Criar novo item" pergunta se
+/// parte de um item de origem (preenche as lacunas) ou do zero.
+class CustomItemsView extends StatefulWidget {
+  const CustomItemsView({
     super.key,
     required this.engine,
     required this.library,
     required this.characters,
     required this.onChanged,
+    required this.pickOrigin,
     this.onLog,
-    this.catalog,
   });
 
   final RulesEngine engine;
@@ -1077,40 +977,96 @@ class ItemLibraryPanel extends StatefulWidget {
   final List<Character> characters;
   final VoidCallback onChanged;
 
+  /// Escolhe um item do compêndio do sistema (já no formato de inventário).
+  final Future<Map<String, dynamic>?> Function(BuildContext context) pickOrigin;
+
   /// Registro na mesa (fabricação: decisão do mestre e materiais gastos).
   final void Function(String line)? onLog;
 
-  /// Catálogo do sistema (comparáveis da criação), carregado pela mesa.
-  final Future<List<Map<String, dynamic>>> Function()? catalog;
-
   @override
-  State<ItemLibraryPanel> createState() => _ItemLibraryPanelState();
+  State<CustomItemsView> createState() => _CustomItemsViewState();
 }
 
-class _ItemLibraryPanelState extends State<ItemLibraryPanel> {
-  String _filter = '';
+/// Grupos de itens já usados na mesa.
+List<String> itemGroups(Iterable<Map> items) =>
+    ({for (final i in items) if ('${i['group'] ?? ''}'.trim().isNotEmpty) '${i['group']}'.trim()}.toList()..sort());
 
-  Future<void> _edit([Map<String, dynamic>? item, Map<String, dynamic>? template]) async {
-    final cat = await widget.catalog?.call();
-    if (!mounted) return;
-    final result = await showDialog<Map<String, dynamic>>(
+class _CustomItemsViewState extends State<CustomItemsView> {
+  String _filter = '';
+  String? _kind, _group;
+  final _rarities = <String>{};
+  RangeValues _levels = const RangeValues(0, 30);
+  bool _byGroup = true;
+
+  List<String> get _groups => itemGroups(widget.library);
+
+  Future<void> _edit(Map<String, dynamic> item) async {
+    final result = item['kind'] == 'reading'
+        ? await showDialog<Map<String, dynamic>>(context: context, builder: (_) => ItemEditorDialog(engine: widget.engine, initial: item))
+        : await showItemWizard(context, widget.engine, initial: item, groups: _groups);
+    if (result == null) return;
+    item
+      ..clear()
+      ..addAll(result);
+    widget.onChanged();
+    if (mounted) setState(() {});
+  }
+
+  /// Criar novo item: a partir de um item de origem ou do zero.
+  Future<void> _create() async {
+    final s = context.strings;
+    final how = await showDialog<String>(
       context: context,
-      builder: (_) => ItemEditorDialog(
-        engine: widget.engine,
-        initial: item ?? template,
-        creation: cat == null ? null : ItemCreationContext(catalog: cat),
+      builder: (ctx) => SimpleDialog(
+        title: Text(s.t('item.new')),
+        children: [
+          SimpleDialogOption(
+            key: const ValueKey('ci-origin'),
+            onPressed: () => Navigator.pop(ctx, 'origin'),
+            child: ListTile(leading: const Icon(Icons.content_copy), title: Text(s.t('ci.fromOrigin')), subtitle: Text(s.t('ci.fromOriginHint'))),
+          ),
+          SimpleDialogOption(
+            key: const ValueKey('ci-scratch'),
+            onPressed: () => Navigator.pop(ctx, 'scratch'),
+            child: ListTile(leading: const Icon(Icons.auto_fix_high), title: Text(s.t('ci.fromScratch')), subtitle: Text(s.t('ci.fromScratchHint'))),
+          ),
+        ],
       ),
     );
-    if (result == null) return;
-    if (item == null) {
-      widget.library.add({...result, 'id': Character.newId()});
-    } else {
-      item
-        ..clear()
-        ..addAll(result);
+    if (how == null || !mounted) return;
+    Map<String, dynamic>? origin;
+    if (how == 'origin') {
+      final where = widget.library.isEmpty
+          ? 'system'
+          : await showDialog<String>(
+              context: context,
+              builder: (ctx) => SimpleDialog(title: Text(s.t('ci.originFrom')), children: [
+                SimpleDialogOption(onPressed: () => Navigator.pop(ctx, 'system'), child: Text(s.t('ci.originSystem'))),
+                SimpleDialogOption(onPressed: () => Navigator.pop(ctx, 'table'), child: Text(s.t('ci.originTable'))),
+              ]),
+            );
+      if (where == null || !mounted) return;
+      if (where == 'system') {
+        origin = await widget.pickOrigin(context);
+      } else {
+        origin = await showDialog<Map<String, dynamic>>(
+          context: context,
+          builder: (ctx) => SimpleDialog(title: Text(s.t('ci.originTable')), children: [
+            for (final i in widget.library)
+              SimpleDialogOption(onPressed: () => Navigator.pop(ctx, i), child: Row(children: [itemIconWidget(i), const SizedBox(width: 8), Expanded(child: Text('${i['name']}'))])),
+          ]),
+        );
+      }
+      if (origin == null || !mounted) return;
     }
+    final seed = origin == null
+        ? null
+        : ((jsonDecode(jsonEncode(origin)) as Map<String, dynamic>)
+          ..remove('id')
+          ..remove('gift'));
+    if (!mounted || await createCustomItem(context, engine: widget.engine, library: widget.library, seed: seed) == null) return;
     widget.onChanged();
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   Future<void> _give(Map<String, dynamic> item) async {
@@ -1120,8 +1076,7 @@ class _ItemLibraryPanelState extends State<ItemLibraryPanel> {
       builder: (c2) => SimpleDialog(
         title: Text(s.t('item.giveTo')),
         children: [
-          for (final ch in widget.characters)
-            SimpleDialogOption(onPressed: () => Navigator.pop(c2, ch), child: Text(ch.name)),
+          for (final ch in widget.characters) SimpleDialogOption(onPressed: () => Navigator.pop(c2, ch), child: Text(ch.name)),
           if (widget.characters.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(s.t('sheet.none'))),
         ],
       ),
@@ -1129,101 +1084,157 @@ class _ItemLibraryPanelState extends State<ItemLibraryPanel> {
     if (target == null || !mounted) return;
     target.inventory.add({...item, 'id': Character.newId(), 'qty': item['qty'] ?? 1, 'gift': Character.newId()});
     widget.onChanged();
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(s.t('item.given', {'item': '${item['name']}', 'name': target.name}))));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('item.given', {'item': '${item['name']}', 'name': target.name}))));
+  }
+
+  bool _matches(Map<String, dynamic> i) {
+    final q = _filter.toLowerCase();
+    if (q.isNotEmpty && !'${i['name']} ${i['notes'] ?? ''} ${i['group'] ?? ''}'.toLowerCase().contains(q)) return false;
+    if (_kind != null && (i['kind'] ?? 'gear') != _kind) return false;
+    if (_group != null && '${i['group'] ?? ''}' != _group) return false;
+    if (_rarities.isNotEmpty && !_rarities.contains('${i['rarity'] ?? 'common'}')) return false;
+    final lv = ((i['level'] as num?) ?? 0).toDouble();
+    return lv >= _levels.start && lv <= _levels.end;
+  }
+
+  Widget _row(BuildContext context, Map<String, dynamic> item) {
+    final s = context.strings;
+    final e = widget.engine;
+    return itemDraggable(
+      enabled: true,
+      item: item,
+      build: () => (jsonDecode(jsonEncode(item)) as Map<String, dynamic>)..['id'] = Character.newId(),
+      child: Card(
+        child: ListTile(
+          dense: true,
+          leading: itemIconWidget(item),
+          title: Text('${item['name']}'),
+          subtitle: Text(
+            [
+              s.t('item.kind.${item['kind'] ?? 'gear'}'),
+              if ((item['level'] as num? ?? 0) > 0) s.t('item.levelN', {'n': '${item['level']}'}),
+              describeItem(s, e, item),
+            ].where((t) => t.isNotEmpty).join(' · '),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          onTap: () => _edit(item),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(tooltip: s.t('item.give'), icon: const Icon(Icons.card_giftcard), onPressed: () => _give(item)),
+            IconButton(
+              tooltip: s.t('craft.button'),
+              icon: const Icon(Icons.handyman_outlined),
+              onPressed: widget.characters.isEmpty
+                  ? null
+                  : () async {
+                      final line = await showCraftDialog(context, engine: widget.engine, definition: item, characters: widget.characters);
+                      if (line == null) return;
+                      widget.onLog?.call(line);
+                      widget.onChanged();
+                    },
+            ),
+            IconButton(
+              tooltip: s.t('saves.delete'),
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () {
+                widget.library.remove(item);
+                widget.onChanged();
+                setState(() {});
+              },
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _filters(BuildContext context) {
+    final s = context.strings;
+    final kinds = itemKinds.where((k) => widget.library.any((i) => (i['kind'] ?? 'gear') == k)).toList();
+    final groups = _groups;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TextField(
+        decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search), hintText: s.t('item.search')),
+        onChanged: (v) => setState(() => _filter = v),
+      ),
+      if (kinds.length > 1)
+        DropdownButtonFormField<String?>(
+          initialValue: kinds.contains(_kind) ? _kind : null,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: s.t('item.kind'), isDense: true),
+          items: [DropdownMenuItem(value: null, child: Text(s.t('itemc.all'))), for (final k in kinds) DropdownMenuItem(value: k, child: Text(s.t('item.kind.$k')))],
+          onChanged: (v) => setState(() => _kind = v),
+        ),
+      const SizedBox(height: 6),
+      Text('${s.t('bestiary.level')}: ${_levels.start.round()}–${_levels.end.round()}', style: const TextStyle(fontSize: 12)),
+      RangeSlider(values: _levels, min: 0, max: 30, divisions: 30, onChanged: (v) => setState(() => _levels = v)),
+      Wrap(spacing: 4, runSpacing: 4, children: [
+        for (final r in const ['common', 'uncommon', 'rare', 'unique'])
+          FilterChip(
+            label: Text(s.t('bestiary.rar.$r'), style: const TextStyle(fontSize: 11)),
+            selected: _rarities.contains(r),
+            onSelected: (v) => setState(() => _rarities.toggle(r, v)),
+          ),
+      ]),
+      if (groups.isNotEmpty)
+        DropdownButtonFormField<String?>(
+          initialValue: groups.contains(_group) ? _group : null,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: s.t('nw.group'), isDense: true),
+          items: [DropdownMenuItem(value: null, child: Text(s.t('itemc.all'))), for (final g in groups) DropdownMenuItem(value: g, child: Text(g))],
+          onChanged: (v) => setState(() => _group = v),
+        ),
+      SwitchListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        value: _byGroup,
+        title: Text(s.t('bestiary.byGroup'), style: const TextStyle(fontSize: 12)),
+        onChanged: (v) => setState(() => _byGroup = v),
+      ),
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
-    final e = widget.engine;
-    final templates = e.itemTemplates;
-    final items = widget.library
-        .where((i) => _filter.isEmpty || '${i['name']}'.toLowerCase().contains(_filter.toLowerCase()))
-        .toList();
-    return Column(children: [
+    final items = widget.library.where(_matches).toList();
+    // Por grupo (os sem grupo, pelo tipo).
+    final sections = <String, List<Map<String, dynamic>>>{};
+    for (final i in items) {
+      final g = '${i['group'] ?? ''}'.trim();
+      sections.putIfAbsent(_byGroup && g.isNotEmpty ? '👥 $g' : s.t('item.kind.${i['kind'] ?? 'gear'}'), () => []).add(i);
+    }
+    final keys = sections.keys.toList()..sort((a, b) => a.startsWith('👥') == b.startsWith('👥') ? a.compareTo(b) : (a.startsWith('👥') ? -1 : 1));
+    final list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-        child: Row(children: [
-          Expanded(
-            child: TextField(
-              decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search), hintText: s.t('item.search')),
-              onChanged: (v) => setState(() => _filter = v),
-            ),
-          ),
-          const SizedBox(width: 8),
-          PopupMenuButton<Map<String, dynamic>?>(
-            tooltip: s.t('item.new'),
-            onSelected: (t) => _edit(null, t),
-            itemBuilder: (_) => [
-              PopupMenuItem(value: null, child: Text(s.t('item.blank'))),
-              if (templates.isNotEmpty) const PopupMenuDivider(),
-              for (final t in templates)
-                PopupMenuItem(
-                  value: {...t, 'name': s.pick(t['name'])},
-                  child: Text('${s.t('item.fromTemplate')}: ${s.pick(t['name'])}'),
-                ),
-            ],
-            child: const Chip(avatar: Icon(Icons.add, size: 18), label: Text('+')),
-          ),
-        ]),
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+        child: FilledButton.tonalIcon(key: const ValueKey('ci-new'), onPressed: _create, icon: const Icon(Icons.add), label: Text(s.t('ci.new'))),
       ),
       Expanded(
         child: items.isEmpty
             ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(s.t('item.none'), textAlign: TextAlign.center)))
             : ListView(padding: const EdgeInsets.all(8), children: [
-                for (final kind in itemKinds.where((k) => items.any((i) => (i['kind'] ?? 'gear') == k)))
-                  ...[
+                for (final k in keys) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(4, 10, 4, 4),
-                    child: Row(children: [
-                      Icon(itemIcon({'kind': kind}), size: 16, color: HubColors.gold),
-                      const SizedBox(width: 6),
-                      Text(s.t('item.kind.$kind'), style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
-                    ]),
+                    child: Text(k, style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
                   ),
-                for (final item in items.where((i) => (i['kind'] ?? 'gear') == kind))
-                  Card(
-                    child: ListTile(
-                      dense: true,
-                      leading: itemIconWidget(item),
-                      title: Text('${item['name']}'),
-                      subtitle: Text(describeItem(s, e, item), maxLines: 2, overflow: TextOverflow.ellipsis),
-                      onTap: () => _edit(item),
-                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                        IconButton(
-                          tooltip: s.t('item.give'),
-                          icon: const Icon(Icons.card_giftcard),
-                          onPressed: () => _give(item),
-                        ),
-                        IconButton(
-                          tooltip: s.t('craft.button'),
-                          icon: const Icon(Icons.handyman_outlined),
-                          onPressed: widget.characters.isEmpty
-                              ? null
-                              : () async {
-                                  final line = await showCraftDialog(context,
-                                      engine: widget.engine, definition: item, characters: widget.characters);
-                                  if (line == null) return;
-                                  widget.onLog?.call(line);
-                                  widget.onChanged();
-                                },
-                        ),
-                        IconButton(
-                          tooltip: s.t('saves.delete'),
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () {
-                            widget.library.remove(item);
-                            widget.onChanged();
-                            setState(() {});
-                          },
-                        ),
-                      ]),
-                    ),
-                  ),
-                  ],
+                  for (final item in sections[k]!) _row(context, item),
+                ],
               ]),
       ),
     ]);
+    return LayoutBuilder(
+      builder: (context, box) => box.maxWidth >= 640
+          ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(width: 250, child: SingleChildScrollView(padding: const EdgeInsets.all(8), child: _filters(context))),
+              const VerticalDivider(width: 1),
+              Expanded(child: list),
+            ])
+          : Column(children: [
+              ExpansionTile(dense: true, title: Text(s.t('bestiary.filters'), style: const TextStyle(fontSize: 13)), children: [_filters(context)]),
+              Expanded(child: list),
+            ]),
+    );
   }
 }

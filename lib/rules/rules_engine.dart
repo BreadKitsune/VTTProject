@@ -5,6 +5,7 @@ import '../combat/ability_actions.dart';
 import 'ancestry_rules.dart';
 import 'character.dart';
 import 'formula.dart';
+import 'house_rules.dart';
 import 'sync_cache.dart';
 
 /// Modos da mesa. Level up só é permitido em [exploration].
@@ -110,6 +111,10 @@ class RulesEngine {
   RulesEngine(this.system);
 
   final GameSystem system;
+
+  /// Regras de casa da campanha aberta (a mesa liga; fora dela, nenhuma).
+  HouseRules Function() houseOf = () => HouseRules.none;
+  HouseRules get house => houseOf();
 
   // ---------- Dados do JSON ----------
 
@@ -269,6 +274,13 @@ class RulesEngine {
   Map<String, num> derived(Character c) {
     final vars = variables(c);
     final out = <String, num>{};
+    final h = house;
+    // Armadura com PV: sem PV de classe; metade dos PV da ancestralidade
+    // por nível (o Con continua).
+    if (h.armorHp) {
+      vars['class.hp'] = (((vars['ancestry.hp'] ?? 0)) / 2).ceil();
+      vars['ancestry.hp'] = 0;
+    }
     for (final d in derivedDefs) {
       final id = d['id'] as String;
       try {
@@ -280,6 +292,8 @@ class RulesEngine {
         vars[id] = 0;
       }
     }
+    // Membros: perna quebrada/decepada corta o deslocamento.
+    if (h.limbs && out['speed'] != null) out['speed'] = out['speed']! * limbSpeedFactor(c);
     return out;
   }
 
@@ -330,7 +344,9 @@ class RulesEngine {
     final matched = <String>{};
     final flags = <String>{};
     final mods = conditionModifiers(c, kind, attribute, skillId: skillId, matched: matched, flags: flags);
-    return StatLine([...parts, ...mods.$1],
+    // Membros: cabeça quebrada/decepada, -5 nos ataques.
+    final head = kind == RollKind.attack && house.limbs && limbDisabled(c, 'head');
+    return StatLine([...parts, ...mods.$1, if (head) const Part('house:head', -5)],
         mode: mods.$2,
         rankIndex: rankIndex,
         autoFail: autoFailBy(c, kind, attribute),
@@ -618,6 +634,8 @@ class RulesEngine {
 
   /// Armadura vestida: a base do item equipado, ou a escolhida direto na ficha.
   Map<String, dynamic>? armorOf(Character c) {
+    // Armadura quebrada (regra de casa dos PV da armadura) não protege.
+    if (armorItemOf(c)?['broken'] == true) return null;
     final id = armorItemOf(c)?['baseId'] ?? c.armorId;
     return armorItems.where((a) => a['id'] == id).firstOrNull;
   }
@@ -1068,7 +1086,48 @@ class RulesEngine {
   List<String> weaponTraits(Map<String, dynamic> item) => {
         ...((weaponBase(item['baseId'])?['traits'] as List?) ?? const []).cast<String>(),
         ...((item['traits'] as List?) ?? const []).cast<String>(),
+        // Arma criada pelo mestre que pode ser arremessada.
+        if ((item['custom'] as Map?)?['thrown'] == true) 'thrown',
       }.toList();
+
+  /// Arma criada no assistente (`custom`): dano, tipo, corpo a corpo ou à
+  /// distância e alcance próprios sobre a arma-modelo (proficiência).
+  Map<String, dynamic> withCustomWeapon(Map<String, dynamic> base, Map<String, dynamic> item) {
+    final cu = item['custom'];
+    if (cu is! Map) return base;
+    return {
+      ...base,
+      if (cu['dice'] is num && cu['die'] is num) 'damage': '${cu['dice']}d${cu['die']}',
+      if (cu['type'] != null) 'damageType': cu['type'],
+      if (cu['ranged'] != null) 'ranged': cu['ranged'] == true,
+      if (cu['range'] is num) 'range': cu['range'],
+      'twoHand': null,
+      'perItem': false,
+    };
+  }
+
+  // ---------- Conjuntos de itens (habilidades especiais) ----------
+
+  /// Itens equipados do conjunto [setId].
+  int setPiecesEquipped(Character c, String setId) => {
+        for (final id in c.equipped.values)
+          if (c.item(id)?['set'] == setId) id,
+      }.length;
+
+  /// Habilidades especiais de [item] que valem agora: o conjunto dele tem
+  /// peças suficientes equipadas (`need` número, ou "all" = `setSize`).
+  List<Map<String, dynamic>> activeSetBonuses(Character c, Map<String, dynamic> item) {
+    final setId = item['set'];
+    if (setId is! String || setId.isEmpty) return const [];
+    final have = setPiecesEquipped(c, setId);
+    return [
+      for (final b in ((item['setBonuses'] as List?) ?? const []).whereType<Map>())
+        if (have >= (b['need'] == 'all' ? ((item['setSize'] as num?) ?? 99) : ((b['need'] as num?) ?? 99))) Map<String, dynamic>.from(b),
+    ];
+  }
+
+  /// O conjunto deixa a arma atirar sem gastar munição.
+  bool setNoAmmo(Character c, Map<String, dynamic> item) => activeSetBonuses(c, item).any((b) => b['effect'] == 'noAmmo');
 
   /// Armas equipadas nas mãos.
   List<Map<String, dynamic>> equippedWeapons(Character c) => [
@@ -1126,8 +1185,9 @@ class RulesEngine {
   /// Ataque com um item de arma. [strike] é o nº do ataque no turno (0, 1, 2)
   /// para a penalidade de ataques múltiplos.
   Attack attack(Character c, Map<String, dynamic> item, {int strike = 0}) {
-    var base = weaponBase(item['baseId'])!;
+    var base = withCustomWeapon(weaponBase(item['baseId'])!, item);
     var traits = weaponTraits(item);
+    final setFx = activeSetBonuses(c, item);
     // Efeitos em uso no ataque desarmado (ex.: Punho Flamejante).
     final unarmedFx = [
       if (base['category'] == 'unarmed')
@@ -1148,7 +1208,10 @@ class RulesEngine {
     final prof = _weaponProf(c, base);
     if (prof != 0) parts.add(Part('prof', prof));
     if (magic != 0) parts.add(Part('item', magic));
-    if (strike > 0) {
+    // Conjunto: bônus no ataque e sem penalidade de ataques múltiplos.
+    final setAtk = setFx.where((b) => b['effect'] == 'attack').fold<num>(0, (a, b) => a + ((b['amount'] as num?) ?? 0));
+    if (setAtk != 0) parts.add(Part('set', setAtk));
+    if (strike > 0 && !setFx.any((b) => b['effect'] == 'noMap')) {
       final agile = traits.contains(weaponsCfg['agileTrait'] ?? 'agile');
       parts.add(Part('map', (agile ? -4 : -5) * strike.clamp(1, 2)));
     }
@@ -1186,6 +1249,8 @@ class RulesEngine {
     final weaponDice = int.tryParse(RegExp(r'^(\d+)d').firstMatch(dice)?[1] ?? '') ?? 1;
     final extra = [
       ...((item['extraDamage'] as List?) ?? const []).whereType<Map>(),
+      for (final b in setFx)
+        if (b['effect'] == 'extraDamage') {'dice': b['dice'] ?? '1d6', 'type': b['type']},
       for (final u in unarmedFx)
         {'dice': '${u['amount'] == 'weaponDice' ? weaponDice : (u['amount'] ?? 1)}', 'type': u['type']},
     ];
@@ -1263,7 +1328,8 @@ class RulesEngine {
   }
 
   /// Peso (Volume) de uma unidade do item.
-  num itemWeight(Map i) => (i['weight'] as num?) ?? 0;
+  /// Item chave não pesa.
+  num itemWeight(Map i) => i['key'] == true ? 0 : (i['weight'] as num?) ?? 0;
 
   /// Capacidade de carga e limite de sobrecarga, se o JSON tiver as fórmulas.
   /// A mochila equipada soma um valor fixo (`capacityBonus`) aos dois; a
@@ -1283,7 +1349,10 @@ class RulesEngine {
       }
     }
 
-    return (eval('encumbered'), eval('max'));
+    // Membros: braço quebrado/decepado carrega menos.
+    final arms = house.limbs ? limbBulkPenalty(c) : 0;
+    final enc = eval('encumbered'), top = eval('max');
+    return (enc == null ? null : enc - arms, top == null ? null : top - arms);
   }
 
   /// Tags de um item (chapéu, armadura, anel...). Usa `tags` do item ou deduz
@@ -1334,8 +1403,13 @@ class RulesEngine {
     return tags.any((t) => const {'consumable', 'potion', 'ammo', 'food', 'scroll'}.contains(t));
   }
 
-  bool canEquip(Map<String, dynamic> slot, Map<String, dynamic> item) {
+  bool canEquip(Map<String, dynamic> slot, Map<String, dynamic> item, [Character? c]) {
     if (isConsumable(item)) return false;
+    // Membros: a mão do braço quebrado/decepado não segura nada.
+    if (c != null && house.limbs) {
+      final arm = handOfArm.entries.where((e) => e.value == slot['id']).firstOrNull?.key;
+      if (arm != null && limbDisabled(c, arm)) return false;
+    }
     final accepts = slotAccepts(slot);
     return itemTags(item).any(accepts.contains);
   }
@@ -1429,6 +1503,7 @@ class RulesEngine {
   /// Dano com as duas mãos (traço de duas mãos, `twoHand`): só se há uma mão
   /// livre para segurar junto.
   String? twoHandDamage(Character c, Map<String, dynamic> item) {
+    if (item['custom'] is Map) return null;
     final base = weaponBase(item['baseId']);
     final v = base?['twoHand'];
     if (v is! String || !handSlots.any((s) => c.equipped[s] == item['id'])) return null;
@@ -1467,11 +1542,19 @@ class RulesEngine {
   /// Atributos-chave possíveis da classe (ex.: guerreiro FOR ou DES).
   List<String> keyAttributes(String? classId) {
     final cls = classById(classId);
-    final list = (cls?['keyAttributes'] as List?)?.map((e) => '$e').toList();
+    if (cls == null) return const [];
+    final list = (cls['keyAttributes'] as List?)?.map((e) => '$e').toList();
     if (list != null && list.isNotEmpty) return list;
-    final single = cls?['keyAttribute'] as String?;
-    return single == null ? const [] : [single];
+    final single = cls['keyAttribute'] as String?;
+    if (single != null && single.isNotEmpty) return [single];
+    // Failsafe: classe sem atributo-chave nos dados não trava a criação.
+    // Psíquico: INT ou CAR pela mente subconsciente; outras, qualquer um.
+    return _keyFallback[cls['id']] ?? const ['str', 'dex', 'con', 'int', 'wis', 'cha'];
   }
+
+  static const _keyFallback = {
+    'psychic': ['int', 'cha'],
+  };
 
   /// Modificadores de atributo pelos aumentos da criação (Paizo): +1 por
   /// aumento (até [max]), −1 por falha. Grupos: ancestralidade (fixos e

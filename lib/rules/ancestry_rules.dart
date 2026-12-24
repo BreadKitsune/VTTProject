@@ -28,7 +28,7 @@ import 'sync_cache.dart';
 /// De onde vem uma concessão: a ancestralidade, a herança, uma habilidade,
 /// um talento ou a opção escolhida num deles.
 class GrantSource {
-  GrantSource(this.key, this.kind, this.record, {this.feat});
+  GrantSource(this.key, this.kind, this.record, {this.feat, this.via});
 
   /// Chave estável (ex.: `heritage:anao_da_rocha`, `feat:sentidos_naturais#1`).
   final String key;
@@ -41,6 +41,18 @@ class GrantSource {
   final Map<String, dynamic>? feat;
 
   String get id => '${record['id']}';
+
+  /// Talento concedido: o tipo da origem que o concedeu (para a escolha dele
+  /// aparecer e ser cobrada na etapa certa da criação).
+  final String? via;
+
+  /// Tipo da etapa a que a origem pertence: um talento concedido pela classe
+  /// conta como classe, pelo antecedente como antecedente, e assim por diante.
+  String get stageKind => switch (kind) {
+        'granted' => via ?? 'background',
+        'option' => feat != null ? 'feat' : 'heritage',
+        _ => kind,
+      };
 }
 
 /// Uma escolha a fazer (ou já feita) numa origem.
@@ -286,7 +298,7 @@ extension AncestryRules on RulesEngine {
         final def = featDef(g['feat']);
         if (def == null || !seen.add('${def['id']}')) continue;
         if (((def['grants'] as List?) ?? const []).isEmpty && ((def['choices'] as List?) ?? const []).isEmpty) continue;
-        addWithOptions(GrantSource('granted:${def['id']}', 'granted', def));
+        addWithOptions(GrantSource('granted:${def['id']}', 'granted', def, via: s.stageKind));
       }
     }
   }

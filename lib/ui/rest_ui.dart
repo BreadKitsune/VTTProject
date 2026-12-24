@@ -131,6 +131,7 @@ Future<void> showRestDialog(
   required List<Character> mine,
   required ValueChanged<bool> onRequest,
   required ValueChanged<RestKind> onRest,
+  ValueChanged<Character>? onSolo,
 }) {
   final s = context.strings;
   Widget who(Character c) {
@@ -174,6 +175,16 @@ Future<void> showRestDialog(
                   child: Text(s.t(isDm ? 'rest.nobody' : 'rest.noCharacter'), style: const TextStyle(color: HubColors.textMuted)),
                 ),
               for (final c in isDm ? participants : mine) who(c),
+              // Regra de casa "Descanso individual": cada um gasta o seu.
+              if (onSolo != null && !isDm)
+                for (final c in mine)
+                  _option(
+                    key: 'rest-solo-${c.id}',
+                    icon: Icons.local_fire_department_outlined,
+                    title: s.t('rest.solo', {'name': c.name}),
+                    subtitle: s.t('rest.soloHint'),
+                    onTap: exploration && suppliesOf(c) > 0 ? () => go(() => onSolo(c)) : null,
+                  ),
               if (isDm && requests.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),

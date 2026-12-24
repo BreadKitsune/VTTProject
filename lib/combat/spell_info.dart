@@ -112,18 +112,3 @@ const damageWords = {
   'bleed': 'sangramento', 'slashing': 'cortante', 'piercing': 'perfurante', 'bludgeoning': 'contundente',
 };
 
-/// Texto com os tipos de dano destacados nas cores deles.
-TextSpan highlightDamage(String text, TextStyle base) {
-  final words = {...damageWords.keys, ...damageWords.values}.toList()..sort((a, b) => b.length.compareTo(a.length));
-  final re = RegExp('\\b(${words.map(RegExp.escape).join('|')})\\b', caseSensitive: false);
-  final spans = <TextSpan>[];
-  var last = 0;
-  for (final m in re.allMatches(text)) {
-    if (m.start > last) spans.add(TextSpan(text: text.substring(last, m.start)));
-    final w = m.group(0)!;
-    spans.add(TextSpan(text: w, style: TextStyle(color: damageColor(w), fontWeight: FontWeight.w700)));
-    last = m.end;
-  }
-  if (last < text.length) spans.add(TextSpan(text: text.substring(last)));
-  return TextSpan(style: base, children: spans);
-}

@@ -15,6 +15,8 @@ import '../../rules/character.dart';
 import '../../rules/level_history.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
+import '../house_rules_ui.dart';
+import '../widgets/damage_icons.dart';
 import '../widgets/rule_term.dart';
 import 'attribute_menu.dart';
 import 'class_tab.dart';
@@ -78,6 +80,7 @@ class CharacterSheet extends StatelessWidget {
       _Header(sheet: this),
       _HpCard(sheet: this, maxHp: engine.maxHp(c)),
       _DeathCard(sheet: this),
+      HouseSheetCard(engine: engine, character: c, isDm: isDm, onChanged: onChanged, ink: context.palette.ink),
       SheetTitle(s.t('sheet.attributes')),
       _Attributes(sheet: this),
       SheetTitle(s.t('sheet.stats')),
@@ -181,6 +184,8 @@ class CharacterSheet extends StatelessWidget {
         return def != null && engine.isValued(def) ? '$name ${bits[2]}' : name;
       }
       if (p.label.startsWith('equip:')) return s.t('equip.${p.label.substring(6)}');
+      if (p.label.startsWith('house:')) return s.t('house.part.${p.label.substring(6)}');
+      if (p.label == 'set') return s.t('item.setBonus');
       if (p.label == 'prof') return s.t('sheet.prof');
       if (p.label == 'item') return s.t('sheet.item');
       if (p.label == 'map') return s.t('sheet.map');
@@ -1148,7 +1153,7 @@ class _Strikes extends StatelessWidget {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      Text('${s.t(ranged ? 'sheet.strikeRanged' : 'sheet.strikeMelee')} · ${atk.damage} ${atk.damageType}',
+                      DamageText('${s.t(ranged ? 'sheet.strikeRanged' : 'sheet.strikeMelee')} · ${atk.damage} ${damageLabel(s, e.system.raw['damageTypes'] as Map?, atk.damageType)}',
                           maxLines: 2, style: TextStyle(fontSize: 12, color: p.inkMuted)),
                     ]),
                   ),
@@ -1282,6 +1287,11 @@ class _RoleplayTabState extends State<_RoleplayTab> {
     final texts = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Regra de casa "Cicatrizes": escritas aqui sozinhas.
+        if (((c.house['scars'] as List?) ?? const []).isNotEmpty) ...[
+          SheetTitle(s.t('house.scars.title')),
+          ScarList(character: c, isDm: widget.sheet.isDm, onChanged: () => setState(widget.sheet.onChanged), ink: context.palette.ink),
+        ],
         for (final k in _RoleplayTab.fields) ...[
           SheetTitle(s.t('rp.$k')),
           TextFormField(

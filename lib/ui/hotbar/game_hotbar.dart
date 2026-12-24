@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryMouseBu
 import 'package:material_ui/material_ui.dart';
 
 import '../../combat/ability_actions.dart';
+import '../../combat/npc_spells.dart' show npcSpellAbilities;
 import '../../combat/capability.dart';
 import '../../combat/feature_effects.dart';
 import '../../combat/movement_modes.dart';
@@ -23,6 +24,7 @@ import '../sheet/character_sheet.dart' show RollRequest, signed;
 import '../sheet/inventory_grid.dart' show applyItemUse, takeOneItem;
 import '../theme.dart';
 import '../widgets/action_icon.dart';
+import '../widgets/damage_icons.dart';
 import '../widgets/spell_details.dart';
 import '../widgets/turn_clock.dart';
 
@@ -265,7 +267,7 @@ class _GameHotbarState extends State<GameHotbar> {
     final s = context.strings;
     return m.forCreature(cr, _ctx,
         strikes: creatureStrikes(cr, unarmedName: s.t('bar.unarmed')),
-        abilities: Bestiary.abilitiesWithActions(e.system.id, cr));
+        abilities: [...Bestiary.abilitiesWithActions(e.system.id, cr), ...npcSpellAbilities(cr, e.allSpells)]);
   }
 
   List<HotbarResource> _resources() {
@@ -1021,7 +1023,7 @@ class _GameHotbarState extends State<GameHotbar> {
         s.t(cap.data['hand'] as String),
         () {
           final atk = e.attack(c!, Map<String, dynamic>.from(cap.data['weapon'] as Map));
-          return '${signed(atk.line.total)} · ${atk.damage}';
+          return '${signed(atk.line.total)} · ${atk.damage} ${damageLabel(s, e.system.raw['damageTypes'] as Map?, atk.damageType)}';
         }(),
       ],
       if (cap.kind == 'strike') '${(cap.data['strike'] as Map)['damage'] ?? ''}',
@@ -1047,7 +1049,7 @@ class _GameHotbarState extends State<GameHotbar> {
       return Padding(
         padding: const EdgeInsets.all(2),
         child: Tooltip(
-          message: _tooltip(s, cap),
+          richMessage: damageSpan(_tooltip(s, cap), style: const TextStyle(color: Colors.white, fontSize: 12)),
           waitDuration: const Duration(milliseconds: 350),
           child: InkWell(
             key: ValueKey('cap-${cap.id}'),

@@ -12,7 +12,9 @@ import '../games/game_system.dart';
 import '../core/app_version.dart';
 import '../saves/save_migration.dart';
 import '../saves/save_repository.dart';
+import '../rules/house_rules.dart';
 import 'campaign_screen.dart';
+import 'house_rules_ui.dart';
 import 'theme.dart';
 import 'widgets/campaign_thumb.dart';
 import 'widgets/confirm.dart';
@@ -57,7 +59,14 @@ class _GameSelectScreenState extends State<GameSelectScreen> {
     );
     if (res == null || !mounted) return;
     final (name, png) = res;
+    // Regras de casa: pergunta antes de criar (as de início só valem agora).
+    Map<String, dynamic>? house;
+    if (HouseRules.supports(system.id)) {
+      house = await showHouseRulesSetup(context, ancestries: system.listOf('ancestries'));
+      if (house == null || !mounted) return;
+    }
     final save = SaveGame.create(system, name.trim().isEmpty ? context.tr('games.campaignDefault') : name.trim());
+    if (house != null && house.isNotEmpty) save.campaign['houseRules'] = house;
     if (png != null) await _saves.setThumbnail(save, png);
     await _saves.save(save);
     if (!mounted) return;

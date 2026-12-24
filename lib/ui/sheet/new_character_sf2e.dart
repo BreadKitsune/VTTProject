@@ -64,7 +64,7 @@ extension _SfSteps on _NewCharacterDialogState {
         SectionTitle(s.pick(a['heritageLabel'] ?? s.t('wiz.heritage'))),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final x in heritages)
-            if (widget.allowRestricted || !e.restricted(x) || x['id'] == _b['heritage'])
+            if (widget.allowRestricted || rarityAllowed(e.house, x) || x['id'] == _b['heritage'])
               ChoiceChip(
                 label: Text('${s.pick(x['name'])}${x['versatile'] == true ? ' · ${s.t('build.versatile')}' : ''}', style: const TextStyle(fontSize: 12)),
                 selected: x['id'] == _b['heritage'],
@@ -139,7 +139,7 @@ extension _SfSteps on _NewCharacterDialogState {
     return [
       _sideBySide(
         wide,
-        _searchList(s, [for (final x in e.ancestries) if (widget.allowRestricted || !e.restricted(x)) x], _b['ancestry'] as String?, (v) => _setB(() {
+        _searchList(s, [for (final x in e.ancestries) if (widget.allowRestricted || (rarityAllowed(e.house, x) && !ancestryBanned(e.house, x))) x], _b['ancestry'] as String?, (v) => _setB(() {
               _b['ancestry'] = v;
               _ancestryId = v;
               _b.remove('heritage');
@@ -225,7 +225,7 @@ extension _SfSteps on _NewCharacterDialogState {
         SectionTitle(s.t('build.grants')),
         _grantChips(s, (bg['grants'] as List?) ?? const []),
         _manualList(s, bg['manual'] as List?),
-        AncestryChoicesEditor(engine: e, character: _built, kinds: const {'background', 'granted'}, onChanged: () => _harvest(_built)),
+        AncestryChoicesEditor(engine: e, character: _built, kinds: const {'background'}, onChanged: () => _harvest(_built)),
         _issues(s, 'background'),
       ],
     ];

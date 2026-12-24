@@ -278,14 +278,14 @@ class _DicePanel extends StatelessWidget {
                         ],
                       ]),
                       subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text([
+                        DamageText([
                           if (e['label'] != null) '${e['expr']}',
                           if ('${e['detail']}'.isNotEmpty) '${e['detail']}',
                         ].join('  ')),
                         if (e['damage'] != null)
                           _dragValue(
                             e['damage'],
-                            Text(
+                            DamageText(
                               '${s.t('atk.damage')}: ${e['damage']}${crit == 'nat20' ? ' (${s.t('atk.crit')})' : ''}  ·  ${e['damageDetail']}',
                               style: const TextStyle(color: HubColors.ember, fontWeight: FontWeight.w600),
                             ),
@@ -301,7 +301,8 @@ class _DicePanel extends StatelessWidget {
                               child: ActionChip(
                                 avatar: const Icon(Icons.flash_on, size: 16, color: HubColors.ember),
                                 label: Text([
-                                  s.t('atk.apply', {'cond': '$name${(h['value'] ?? 1) != 1 ? ' ${h['value']}' : ''}'}),
+                                  s.t(h['remove'] == true ? 'atk.removeCond' : 'atk.apply', {'cond': '$name${(h['value'] ?? 1) != 1 ? ' ${h['value']}' : ''}'}) +
+                                      (h['who'] == 'self' ? ' (${s.t('iw.fx.self')})' : ''),
                                   if (save != null)
                                     s.t('atk.saveDc', {'save': s.pick(saveDef?['name'] ?? save['attribute']), 'dc': '${save['dc'] ?? '?'}'}),
                                 ].join(' · ')),
@@ -584,4 +585,17 @@ class RosterList extends StatelessWidget {
         ),
     ]);
   }
+}
+
+
+/// Peão da barra lateral (arrastar = token em branco no mapa).
+class _PawnButton extends StatelessWidget {
+  const _PawnButton();
+  @override
+  Widget build(BuildContext context) => const SizedBox(
+        key: ValueKey('side-pawn'),
+        width: 40,
+        height: 40,
+        child: Center(child: PawnIcon(size: 26, color: Color(0xFFE8A0FF))),
+      );
 }

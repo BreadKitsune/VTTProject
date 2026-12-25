@@ -217,6 +217,12 @@ class TableController extends ChangeNotifier {
   /// Começo do turno de um token (auras e gatilhos das habilidades).
   void Function(MapToken token)? onTurnStart;
 
+  /// Fim do turno de um token (auras e gatilhos "no fim do turno").
+  void Function(MapToken token)? onTurnEnd;
+
+  /// O token andou uma casa (gatilho "ao andar").
+  void Function(MapToken token)? onStep;
+
   /// O combate começou com estes tokens (dispara as passivas de início).
   void Function(List<MapToken> fighters)? onCombatStart;
 

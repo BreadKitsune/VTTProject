@@ -131,7 +131,13 @@ class MapToken {
     this.shape,
     this.cellsW,
     this.cellsH,
+    this.stealth,
   }) : path = path ?? [];
+
+  /// Ocultação de combate configurada pelo mestre (perfil, alcance, CD,
+  /// método; ver `stealth.dart`). Null = sem ocultação própria (a condição
+  /// Invisível usa o perfil padrão). [hidden] continua sendo o "só mestre".
+  Map<String, dynamic>? stealth;
 
   /// Tamanho livre do token em branco, em casas (largura × altura), até
   /// [maxBlankCells]: um a mais que o maior tamanho de criatura (colossal, 4).
@@ -276,6 +282,7 @@ class MapToken {
         'shape': ?shape,
         if (isBlank && cellsW != null) 'cellsW': cellsW,
         if (isBlank && cellsH != null) 'cellsH': cellsH,
+        'stealth': ?stealth,
       };
 
   factory MapToken.fromJson(Map<String, dynamic> j) => MapToken(
@@ -308,6 +315,7 @@ class MapToken {
         shape: MapToken.blankShapes.contains(j['shape']) ? j['shape'] as String : null,
         cellsW: (j['cellsW'] as num?)?.toInt().clamp(1, maxBlankCells),
         cellsH: (j['cellsH'] as num?)?.toInt().clamp(1, maxBlankCells),
+        stealth: j['stealth'] is Map ? Map<String, dynamic>.from(j['stealth'] as Map) : null,
       );
 }
 

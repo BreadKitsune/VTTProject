@@ -708,7 +708,7 @@ extension AncestryRules on RulesEngine {
     ];
     if (ids.isEmpty && strikes.isEmpty) return null;
     if (ids.isEmpty) {
-      return [?fistBase, ...strikes];
+      return [fistBase, ...strikes];
     }
     return [
       for (final id in ids.toSet()) ?naturalAttackBase(id),

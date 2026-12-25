@@ -90,6 +90,7 @@ import 'widgets/player_name.dart';
 import '../core/identity.dart';
 import '../core/image_resize.dart';
 import '../net/client_cache.dart';
+import '../table/stealth.dart' show StealthConfig;
 
 part 'campaign_abilities.dart';
 part 'campaign_panels.dart';
@@ -162,6 +163,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
     ..onLeaveReach = _onLeaveReach
     ..onFall = ((t, n) => unawaited(_onCheatFall(t, n)))
     ..onTurnStart = ((t) => _logicTurnStart(t))
+    ..onTurnEnd = ((t) => _logicTurnStart(t, end: true))
+    ..onStep = _logicStepped
     ..onCombatStart = _passivesOnCombatStart;
 
   Map<String, dynamic> get _campaign => widget.save.campaign;
@@ -2732,7 +2735,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
   int _creatureSpeed(MapToken t) {
     final ft = t.creature?['speedFt'];
     final feet = ft is num ? ft.toInt() : int.tryParse(RegExp(r'\d+').firstMatch('${ft ?? t.creature?['speed'] ?? ''}')?[0] ?? '');
-    return (feet ?? 30) ~/ 5;
+    // Bônus de deslocamento das habilidades (em casas, até expirar).
+    return (feet ?? 30) ~/ 5 + creatureGmBonus(t.creature ?? const {}, 'speed');
   }
 
   // ---------------------------------------------------------------- Passivas
@@ -2930,7 +2934,6 @@ class _CampaignScreenState extends State<CampaignScreen> {
     var w = c.item(c.equipped['mainHand']);
     if (w == null || w['kind'] != 'weapon' || _engine.weaponBase(w['baseId']) == null) {
       final unarmed = _engine.fistBase;
-      if (unarmed == null) return;
       w = {'kind': 'weapon', 'baseId': unarmed['id'], 'name': s.pick(unarmed['name'])};
     }
     c.actionsUsed['reaction'] = (c.actionsUsed['reaction'] ?? 0) + 1;
@@ -2972,6 +2975,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       onCancel: refund,
       onConfirm: (targets) {
         if (targets.isEmpty || !mounted) return;
+        _stealthActed(tok);
         _resolveCreatureStrike(tok, st, bonus, label, targets.first);
       },
     ));
@@ -2983,13 +2987,13 @@ class _CampaignScreenState extends State<CampaignScreen> {
         // Bônus do mestre para o próximo teste (anel do token).
         if (tok.creature != null) bonus += creatureGmBonus(tok.creature!, 'roll', consume: true);
         // Habilidades passivas (matilha, sempre ativa, cargas completas).
-        final (logicAtk, logicExtra, logicNames) = _logicStrikeBonus(tok, t);
+        final ranged = st['kind'] == 'ranged';
+        final (logicAtk, logicExtra, logicNames) = _logicStrikeBonus(tok, t, melee: !ranged);
         bonus += logicAtk;
         final raw = '${st['damage'] ?? ''}';
         final m = RegExp(r'(\d+(?:d\d+)?(?:\s*[+-]\s*\d+)?)\s*([a-zA-Z]+)?').firstMatch(raw);
         final dice = (m?[1] ?? '0').replaceAll(' ', '');
         final type = m?[2]?.toLowerCase();
-        final ranged = st['kind'] == 'ranged';
         final cb = _combatantOf(t);
         if (cb == null) return;
         final cover = ranged ? _coverAc(tok, t) : 0;
@@ -3003,19 +3007,28 @@ class _CampaignScreenState extends State<CampaignScreen> {
             cheat: _cheatVs(false, cb),
             mask: _house.flag('cheats', 'mask'));
         tok.creature?.remove('takingCover');
-        // Dano extra das passivas (dobra no crítico).
+        // Dano extra das passivas: (normal) × 2 no crítico + partes só de
+        // crítico; precisão some contra quem é imune; limite por turno gasto.
         var extra = 0;
         if (res.hit) {
+          final immune = _immunitiesOf(cb);
           for (final e in logicExtra) {
+            if (!damagePartApplies(e, crit: res.critical, immunities: immune)) continue;
             final et = '${e['type'] ?? ''}';
-            final v = _roller.roll('${e['dice'] ?? '0'}').total * (res.critical ? 2 : 1);
+            final double2 = res.critical && e['critical'] != 'only' && e['critical'] != 'none';
+            final v = _roller.roll('${e['dice'] ?? '0'}').total * (double2 ? 2 : 1);
             extra += cb.adjustDamage(v, et.isEmpty ? type : et);
+            final lk = e['_limit'];
+            if (lk is String && tok.creature != null) {
+              final src = Bestiary.abilitiesWithActions(widget.system.id, tok.creature!).where((a) => abilityId(a) == lk).firstOrNull;
+              if (src?['logic'] is Map) recordLimitUse(tok.creature!, lk, src!['logic'] as Map, turnKey: _turnKey, targetId: t.id);
+            }
           }
         }
         final total = res.damage + extra;
         if (total > 0) _applyToTarget(t, cb, damage: total, by: tok.name, source: '${st['name'] ?? ''}', crit: res.critical);
         _floatAttack(t, res.degree, total, type);
-        final after = _logicAfterStrike(tok, t, cb, hit: res.hit, crit: res.critical, source: '${st['name'] ?? ''}');
+        final after = _logicAfterStrike(tok, t, cb, hit: res.hit, crit: res.critical, source: '${st['name'] ?? ''}', melee: !ranged);
         final nat = res.roll.groups.isNotEmpty && res.roll.groups.first.kept.isNotEmpty ? res.roll.groups.first.kept.first : 0;
         _log({
           'label': '$label → ${cb.name}',
@@ -3076,6 +3089,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       onConfirm: (targets) {
         if (targets.isEmpty || !mounted) return;
         _lastAttackTarget = targets.first;
+        _stealthActed(tok);
         _resolveAttack(c, tok, atk, label, targets.first);
         // O próximo ataque (mão secundária) começa depois que esta mira fecha.
         if (then != null) Future.delayed(const Duration(milliseconds: 60), then);
@@ -3132,6 +3146,27 @@ class _CampaignScreenState extends State<CampaignScreen> {
         if (!_isDm) _sendToHost();
   }
 
+  /// Atacar ou conjurar com ocultação frágil encerra a fonte. Ficha: pedido
+  /// com id para a mesa do mestre (vale uma vez, mesmo se reenviado);
+  /// criatura (mestre): encerra na hora.
+  void _stealthActed(MapToken tok) {
+    if (tok.stealth == null || !StealthConfig.fromJson(tok.stealth).breakOnAttack) return;
+    final ch = _characters.where((c) => c.id == tok.characterId).firstOrNull;
+    if (ch != null) {
+      if (!ch.tags.any((x) => x.startsWith('stealthBreak:'))) {
+        ch.tags.add('stealthBreak:${DateTime.now().microsecondsSinceEpoch}');
+        _changed();
+      }
+      return;
+    }
+    if (!_isDm) return;
+    tok.stealth = null;
+    final conds = tok.creature?['conditions'];
+    if (conds is Map && conds.containsKey('invisible')) tok.creature!['conditions'] = Map<String, dynamic>.from(conds)..remove('invisible');
+    _log({'label': tok.name, 'expr': context.tr('stealth.broken'), 'total': '✨', 'detail': ''});
+    _table.save();
+  }
+
   /// Magia com alvo/área (dados de combate em SpellInfo). Devolve false
   /// quando a magia não tem alvo, e a hotbar só registra o lançamento.
   bool _castSpell(Character c, Map<String, dynamic> sp, int? slotLevel, [VoidCallback? refund]) {
@@ -3166,6 +3201,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     void resolveOne(MapToken t, List<String> lines) {
       final cb = _combatantOf(t);
       if (cb == null) return;
+      _stealthActed(tok);
       _lastDealt = 0;
       if (info.isAttack) {
         final cover = touch ? 0 : _coverAc(tok, t);
@@ -3180,6 +3216,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
             critNat: _house.n('cheats', 'critNat').toInt());
         if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage, by: c.name, source: name, crit: res.critical);
         _floatAttack(t, res.degree, res.damage, info.damageType);
+        if (res.hit) _logicSoon(t, 'spellHit', tok);
         lines.add('${cb.name}: ${res.total} vs ${_acText(s, cb, cover)} · ${_degreeText(res.degree)}'
             '${res.hit ? ' · ${res.damage} ${_damageName(info.damageType)}' : ''}');
       } else if (info.saveId != null) {
@@ -3188,11 +3225,14 @@ class _CampaignScreenState extends State<CampaignScreen> {
             cheat: _cheatVs(true, cb));
         if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage, by: c.name, source: name);
         if (res.damage > 0) _float(t, '-${res.damage}', damageColor(info.damageType ?? ''));
+        // Passou: "ao passar numa salvaguarda"; falhou: foi atingido pela magia.
+        _logicSoon(t, res.degree.index >= Degree.success.index ? 'saveSuccess' : 'spellHit', tok);
         lines.add('${cb.name}: ${res.total} vs ${s.t('combat.dc')} $dc · ${_degreeText(res.degree, save: true)}'
             '${info.damageDice != null ? ' · ${res.damage} ${_damageName(info.damageType)}' : ''}');
       } else if (info.damageDice != null) {
         final dmg = cb.adjustDamage(_roller.roll(damageDice!).total, info.damageType);
         _applyToTarget(t, cb, damage: dmg, by: c.name, source: name);
+        _logicSoon(t, 'spellHit', tok);
         if (dmg > 0) _float(t, '-$dmg', damageColor(info.damageType ?? ''));
         lines.add('${cb.name}: $dmg ${_damageName(info.damageType)}');
       }
@@ -3312,6 +3352,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
           final cb = _combatantOf(t);
           if (cb == null) continue;
           final res = resolver.save(cb, saveId: saveId, dc: dc, apply: false, cheat: _cheatVs(creature == null, cb), mask: _house.flag('cheats', 'mask'));
+          if (res.degree.index >= Degree.success.index) _logicSoon(t, 'saveSuccess', tok);
           var dmg = 0;
           for (final (p, r) in rolls) {
             final rolled = res.minimum ? _roller.roll(minDice(p.dice)).total : r.total;
@@ -3900,7 +3941,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
         onCastSpell: (sp, lvl, refund) => _castSpell(ch, sp, lvl, refund),
         onAbilityArea: (ga, refund) {
           final tok = _tokenOf(ch);
-          return tok != null && _abilityArea(tok, ch.name, ga, _engine.actionDc(ch, ga.action), refund);
+          if (tok == null) return false;
+          // Ações com regras (itens customizados): mesma resolução das criaturas.
+          return ga.action['logic'] == true ? _logicAbility(tok, ga, refund) : _abilityArea(tok, ch.name, ga, _engine.actionDc(ch, ga.action), refund);
         },
         onThrow: (atk, label, consume) => _throwItem(ch, atk, label, consume),
         onEndTurn: () => _endTurn(ch),

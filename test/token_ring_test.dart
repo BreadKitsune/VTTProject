@@ -138,6 +138,11 @@ void main() {
     await tester.tap(find.byTooltip('Goblin'));
     // O mestre tem toque duplo no token: o toque simples espera o tempo dele.
     await tester.pump(const Duration(milliseconds: 400));
+    // Fechado: só o "+"; abre o círculo inteiro.
+    expect(find.byKey(const ValueKey('ring-hide')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('ring-expand')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('ring-collapse')), findsOneWidget);
     for (final id in ['hp', 'sheet', 'attitude', 'roll', 'bonus', 'conditions', 'hide', 'settings']) {
       expect(find.byKey(ValueKey('ring-$id')), findsOneWidget, reason: id);
     }

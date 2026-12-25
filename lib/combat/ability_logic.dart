@@ -18,9 +18,18 @@
 ///     "pack": {"count": 2, "radius": 1, "same": "any" | "type" | "group", "near": "target" | "self",
 ///              "targetCondition": "off_guard"},
 ///     "charges": {"max": 3, "gain": "hit" | "damaged" | "turn"},
+///     // Aura: quando age ("pulse": "turnStart" | "turnEnd" | "continuous").
+///     // Filtros (frase "se..."): {"all": [...], "any": [...], "none": [...]}
+///     // com os fatos de [logicPredicates] ("target.wounded", "strike.melee"...).
+///     "when": {"all": ["target.living"], "none": ["target.ally"]},
+///     // Limite de usos ("uma vez por atacante por turno").
+///     "limit": {"max": 1, "per": "turn" | "round" | "target"},
+///     // Imunidade depois de resistir (24 h por origem e alvo).
+///     "immunity": {"after": "success" | "criticalSuccess", "hours": 24},
 ///     // Efeitos (ativa e passiva):
 ///     "effects": [
-///       {"kind": "damage", "dice": "2d6", "type": "fire"},
+///       {"kind": "damage", "dice": "2d6", "type": "fire",
+///        "critical": "normal" | "only" | "none", "precision": true},
 ///       {"kind": "heal", "dice": "2d8"},
 ///       {"kind": "condition", "id": "frightened", "value": 1},
 ///       {"kind": "special", "id": "dropTo1" | "drain" | "stayAt1" | "recharge" | "push"},
@@ -39,10 +48,94 @@ import 'dart:math';
 const abilityCategories = ['trait', 'sense', 'active', 'passive', 'reaction', 'movement', 'dialogue', 'misc'];
 
 /// Gatilhos (reação ativa ou passiva por gatilho).
-const abilityTriggers = ['damaged', 'hit', 'crit', 'turnStart', 'zeroHp'];
+const abilityTriggers = ['damaged', 'hit', 'crit', 'miss', 'move', 'spellHit', 'saveSuccess', 'turnStart', 'turnEnd', 'zeroHp'];
+
+/// Quando a aura age: no começo do turno de quem está nela, no fim, ou
+/// sempre (contínua: bônus/penalidade enquanto estiver dentro, sem rolagem).
+const auraPulses = ['turnStart', 'turnEnd', 'continuous'];
+
+/// Fatos que os filtros (`when`) conhecem.
+const logicPredicates = [
+  'target.living', 'target.wounded', 'target.offGuard', 'target.enemy', 'target.ally',
+  'strike.melee', 'strike.ranged', 'self.ownTurn', 'self.wounded', //
+];
 
 /// Efeitos especiais.
-const abilitySpecials = ['dropTo1', 'drain', 'stayAt1', 'recharge', 'push'];
+const abilitySpecials = ['dropTo1', 'drain', 'stayAt1', 'recharge', 'push', 'pull', 'noMap'];
+
+/// Especiais que levam um número de casas (empurrar e puxar).
+const squareSpecials = {'push', 'pull'};
+
+/// Especiais que valem para quem usa a habilidade (não para o alvo).
+const selfSpecials = {'recharge', 'noMap'};
+
+/// Atributos que um bônus temporário pode mudar (deslocamento em casas;
+/// ações extras no turno).
+const logicBonusStats = ['attack', 'damage', 'ac', 'speed', 'actions'];
+
+/// Tipos de criatura (traço de tipo do PF2e/SF2e), na ordem do seletor.
+const creatureTypes = [
+  'humanoid', 'aberration', 'animal', 'astral', 'beast', 'celestial', 'construct', 'dragon', 'dream', 'elemental',
+  'ethereal', 'fey', 'fiend', 'fungus', 'giant', 'monitor', 'ooze', 'petitioner', 'plant', 'spirit', 'time', 'undead', //
+];
+
+/// Tipo da criatura: campo `creatureType` ou o primeiro traço de tipo.
+String? creatureTypeOf(Map? creature) {
+  final own = creature?['creatureType'];
+  if (own is String && creatureTypes.contains(own)) return own;
+  for (final t in (creature?['traits'] as List?) ?? const []) {
+    final id = '$t'.toLowerCase().trim();
+    if (creatureTypes.contains(id)) return id;
+  }
+  return null;
+}
+
+/// Quem os efeitos atingem (`affects`): qualquer um no alcance, só o alvo
+/// escolhido, quem usa, aliados (com ou sem quem usa) ou inimigos.
+const logicAffects = ['any', 'self', 'allies', 'alliesAndSelf', 'enemies'];
+
+/// Quem é um possível afetado, para os filtros.
+class LogicTargetInfo {
+  const LogicTargetInfo({this.self = false, this.ally = false, this.type, this.group, this.level = 0, this.conditions = const {}});
+  final bool self;
+  final bool ally;
+  final String? type;
+  final String? group;
+  final num level;
+  final Set<String> conditions;
+}
+
+/// Os filtros da lógica deixam [t] ser afetado?
+///
+///     "affects": "allies",
+///     "filter": {"types": ["undead"], "groups": ["Bando"], "levelMin": 1,
+///                "levelMax": 5, "conditions": ["frightened"],
+///                "notConditions": ["fleeing"]}
+bool logicAffectsTarget(Map? logic, LogicTargetInfo t) {
+  final ok = switch ('${logic?['affects'] ?? 'any'}') {
+    'self' => t.self,
+    'allies' => t.ally && !t.self,
+    'alliesAndSelf' => t.ally || t.self,
+    'enemies' => !t.ally && !t.self,
+    _ => true,
+  };
+  if (!ok) return false;
+  final f = logic?['filter'];
+  if (f is! Map) return true;
+  List<String> of(String k) => [for (final x in (f[k] as List?) ?? const []) '$x'];
+  final types = of('types'), groups = of('groups'), conds = of('conditions'), notConds = of('notConditions');
+  if (types.isNotEmpty && !types.contains(t.type)) return false;
+  if (groups.isNotEmpty && !groups.any((g) => g.trim().toLowerCase() == (t.group ?? '').trim().toLowerCase())) return false;
+  final lo = f['levelMin'] as num?, hi = f['levelMax'] as num?;
+  if (lo != null && t.level < lo) return false;
+  if (hi != null && t.level > hi) return false;
+  if (conds.isNotEmpty && !conds.any(t.conditions.contains)) return false;
+  return !notConds.any(t.conditions.contains);
+}
+
+/// A lógica tem algum filtro de afetados?
+bool hasLogicFilter(Map? logic) =>
+    (logic?['affects'] ?? 'any') != 'any' || (logic?['filter'] is Map && (logic!['filter'] as Map).isNotEmpty);
 
 const abilityShapes = ['burst', 'cone', 'line', 'emanation'];
 
@@ -262,6 +355,9 @@ Map<String, dynamic> logicAction(Map ability, Map logic, {num level = 1}) {
     ],
     'effects': effects,
     if (logic['recharge'] == true) 'recharge': const [5, 6],
+    // Filtros de afetados (quem: alvo, aliados...; tipo, grupo, nível, condição).
+    if (logic['affects'] != null) 'affects': logic['affects'],
+    if (logic['filter'] is Map) 'filter': logic['filter'],
   };
 }
 
@@ -399,15 +495,35 @@ Map<String, dynamic>? knownAbilityLogic(String name, num level) {
     case 'pack hunter':
       return {'mode': 'passive', 'passive': 'pack', 'pack': {'count': 2, 'radius': 1, 'same': 'any', 'near': 'target'}, 'effects': [dmg(smallExtraDamage(level), '')]};
     case 'sneak attack':
-      return {'mode': 'passive', 'passive': 'pack', 'pack': {'count': 0, 'targetCondition': 'off_guard'}, 'effects': [dmg(smallExtraDamage(level), '')]};
+      return {'mode': 'passive', 'passive': 'pack', 'pack': {'count': 0, 'targetCondition': 'off_guard'}, 'effects': [{...dmg(smallExtraDamage(level), ''), 'precision': true}]};
     case 'mauler':
       return {'mode': 'passive', 'passive': 'pack', 'pack': {'count': 0, 'targetCondition': 'grabbed'}, 'effects': [{'kind': 'bonus', 'stat': 'attack', 'value': 1}]};
     case 'frightful presence':
-      return {'mode': 'passive', 'passive': 'aura', 'radius': 18, 'who': 'enemies', 'check': 'save', 'save': 'will', 'dc': dc, 'effects': [cond('frightened')]};
+      return {
+        'mode': 'passive', 'passive': 'aura', 'pulse': 'turnStart', 'radius': 18, 'who': 'enemies', 'check': 'save', 'save': 'will', 'dc': dc,
+        'immunity': {'after': 'success', 'hours': 24}, 'effects': [cond('frightened')],
+      };
     case 'stench':
-      return {'mode': 'passive', 'passive': 'aura', 'radius': 6, 'who': 'enemies', 'check': 'save', 'save': 'fortitude', 'dc': dc, 'effects': [cond('sickened')]};
+      return {
+        'mode': 'passive', 'passive': 'aura', 'pulse': 'turnStart', 'radius': 6, 'who': 'enemies', 'check': 'save', 'save': 'fortitude', 'dc': dc,
+        'immunity': {'after': 'success', 'hours': 24}, 'when': {'all': ['target.living']}, 'effects': [cond('sickened')],
+      };
     case 'radioactive aura':
-      return {'mode': 'passive', 'passive': 'aura', 'radius': 2, 'who': 'enemies', 'check': 'save', 'save': 'fortitude', 'dc': dc, 'effects': [dmg(areaDamage(level, limited: false), 'poison')]};
+      return {
+        'mode': 'passive', 'passive': 'aura', 'pulse': 'turnStart', 'radius': 2, 'who': 'enemies', 'check': 'save', 'save': 'fortitude', 'basic': true, 'dc': dc,
+        'when': {'all': ['target.living']}, 'effects': [dmg(areaDamage(level, limited: false), 'poison')],
+      };
+    case 'heat':
+    case 'heat aura':
+    case 'fiery aura':
+    case 'cold aura':
+    case 'frost aura':
+      return {
+        'mode': 'passive', 'passive': 'aura', 'pulse': 'turnStart', 'radius': n == 'heat' ? 1 : 2, 'who': 'enemies', 'check': 'save', 'save': 'fortitude', 'basic': true, 'dc': dc,
+        'effects': [dmg(smallExtraDamage(level), n.contains('cold') || n.contains('frost') ? 'cold' : 'fire')],
+      };
+    case 'precise strike':
+      return {'mode': 'passive', 'passive': 'pack', 'pack': {'count': 0}, 'limit': {'max': 1, 'per': 'turn'}, 'effects': [{...dmg(smallExtraDamage(level), ''), 'precision': true}]};
     case 'ferocity':
       return {'mode': 'active', 'cost': 'reaction', 'trigger': 'zeroHp', 'target': 'self', 'check': 'auto', 'effects': [{'kind': 'special', 'id': 'stayAt1'}]};
     case 'constrict':
@@ -484,3 +600,168 @@ Map<String, dynamic>? logicOf(Map ability, num level) {
   final n = ability['name'];
   return knownAbilityLogic('${n is Map ? n['en'] ?? n.values.first : n ?? ''}', level);
 }
+
+// ------------------------------------------------- Editor estendido (PDF)
+
+/// Os filtros da frase "Quando [evento], se [condições]..." estão
+/// satisfeitos pelos [facts] do momento? Grupos: todos (all), algum (any),
+/// nenhum (none). Sem filtros: sempre.
+bool logicConditionsMet(Map? logic, Set<String> facts) {
+  final w = logic?['when'];
+  if (w is! Map) return true;
+  List<String> of(String k) => [for (final x in (w[k] as List?) ?? const []) '$x'];
+  final all = of('all'), any = of('any'), none = of('none');
+  if (!all.every(facts.contains)) return false;
+  if (any.isNotEmpty && !any.any(facts.contains)) return false;
+  return !none.any(facts.contains);
+}
+
+/// Valor dinâmico nos dados: `{level}` e `{halfLevel}` viram o nível da
+/// criatura ("{halfLevel}d6" no nível 7 = "3d6"; mínimo 1).
+String resolveDice(String dice, num level) {
+  final l = level.round();
+  return dice.replaceAll('{level}', '${max(1, l)}').replaceAll('{halfLevel}', '${max(1, (l + 1) ~/ 2)}');
+}
+
+/// Composição do dano (PDF do editor): no crítico, (partes normais) × 2 +
+/// partes só de crítico. Ex.: (7 + 3) × 2 + 4 = 24.
+int composeDamage({required List<int> normal, List<int> critOnly = const [], bool crit = false}) {
+  final base = normal.fold<int>(0, (a, b) => a + b);
+  return crit ? base * 2 + critOnly.fold<int>(0, (a, b) => a + b) : base;
+}
+
+/// O efeito de dano entra neste resultado? `critical: only` só no crítico;
+/// `precision` some contra quem é imune a precisão.
+bool damagePartApplies(Map effect, {required bool crit, Set<String> immunities = const {}}) {
+  if (effect['critical'] == 'only' && !crit) return false;
+  if (effect['precision'] == true && immunities.any((i) => i.toLowerCase().contains('precision'))) return false;
+  return true;
+}
+
+/// Chave do limite de usos: por turno, por rodada ou por alvo no turno.
+String limitKey(Map logic, {required String turnKey, String? targetId}) {
+  final per = '${(logic['limit'] as Map?)?['per'] ?? 'turn'}';
+  return switch (per) {
+    'round' => turnKey.split('/').first,
+    'target' => '$turnKey#${targetId ?? ''}',
+    _ => turnKey,
+  };
+}
+
+/// Ainda pode usar ([holder] guarda os usos em `limits`)? Sem limite: sim.
+bool limitAllows(Map holder, String abilityKey, Map logic, {required String turnKey, String? targetId}) {
+  final lim = logic['limit'];
+  if (lim is! Map) return true;
+  final maxUses = max(1, ((lim['max'] as num?) ?? 1).toInt());
+  final k = limitKey(logic, turnKey: turnKey, targetId: targetId);
+  final used = ((((holder['limits'] as Map?)?[abilityKey] as Map?)?[k] as num?) ?? 0).toInt();
+  return used < maxUses;
+}
+
+/// Marca um uso no limite (guarda só a janela atual, para não crescer).
+void recordLimitUse(Map<String, dynamic> holder, String abilityKey, Map logic, {required String turnKey, String? targetId}) {
+  if (logic['limit'] is! Map) return;
+  final k = limitKey(logic, turnKey: turnKey, targetId: targetId);
+  final all = Map<String, dynamic>.from((holder['limits'] as Map?) ?? const {});
+  final mine = Map<String, dynamic>.from((all[abilityKey] as Map?) ?? const {});
+  final prefix = turnKey.split('/').first;
+  mine.removeWhere((key, _) => !key.startsWith(prefix));
+  mine[k] = ((mine[k] as num?) ?? 0).toInt() + 1;
+  all[abilityKey] = mine;
+  holder['limits'] = all;
+}
+
+/// Grau da resistência que dá imunidade ([degreeIndex]: 0 falha crítica … 3
+/// sucesso crítico).
+bool immunityEarned(Map logic, int degreeIndex) {
+  final im = logic['immunity'];
+  if (im is! Map) return false;
+  return degreeIndex >= (im['after'] == 'criticalSuccess' ? 3 : 2);
+}
+
+/// [targetId] está imune a esta habilidade de [holder]?
+bool isImmuneTo(Map holder, String abilityKey, String targetId) =>
+    (((holder['immuneTo'] as Map?)?[abilityKey] as List?) ?? const []).contains(targetId);
+
+void grantImmunity(Map<String, dynamic> holder, String abilityKey, String targetId) {
+  final all = Map<String, dynamic>.from((holder['immuneTo'] as Map?) ?? const {});
+  final list = [...((all[abilityKey] as List?) ?? const [])];
+  if (!list.contains(targetId)) list.add(targetId);
+  all[abilityKey] = list;
+  holder['immuneTo'] = all;
+}
+
+/// Simulador: o que cada grau de sucesso faz (do pior para o melhor).
+/// Dano: fator (2 = dobro, 0.5 = metade); condições: valor extra.
+List<({int degree, double damage, bool conditions, int conditionBonus})> simulateLogic(Map logic) {
+  final save = logic['check'] == 'save';
+  final attack = logic['check'] == 'attack';
+  final basic = logic['basic'] != false;
+  return [
+    for (var d = 0; d < 4; d++)
+      if (save)
+        (degree: d, damage: const [2.0, 1.0, 0.5, 0.0][d] * (d == 2 && !basic ? 0 : 1), conditions: d <= 1, conditionBonus: d == 0 ? 1 : 0)
+      else if (attack)
+        (degree: d, damage: const [0.0, 0.0, 1.0, 2.0][d], conditions: d >= 2, conditionBonus: 0)
+      else
+        (degree: d, damage: 1.0, conditions: true, conditionBonus: 0),
+  ];
+}
+
+/// Problemas da lógica, como chaves de tradução (mensagens do editor).
+List<String> validateLogic(Map? logic) {
+  if (logic == null || logic['mode'] == null) return const [];
+  final out = <String>[];
+  final fx = logicEffects(logic);
+  if (fx.isEmpty && !(logic['mode'] == 'passive' && logic['passive'] == 'aura' && logic['pulse'] == 'continuous')) out.add('logic.val.noEffects');
+  for (final e in fx) {
+    if ((e['kind'] == 'damage' || e['kind'] == 'heal') && '${e['dice'] ?? ''}'.trim().isEmpty) out.add('logic.val.noDice');
+    if (e['kind'] == 'damage' && e['critical'] == 'only' && logic['check'] == 'auto') out.add('logic.val.critNoRoll');
+  }
+  if (logic['mode'] == 'active') {
+    if (logic['cost'] == 'reaction' && logic['trigger'] == null) out.add('logic.val.noTrigger');
+    if (logic['target'] == null) out.add('logic.val.noTarget');
+  } else {
+    if (logic['passive'] == 'trigger' && logic['trigger'] == null) out.add('logic.val.noTrigger');
+    if (logic['passive'] == 'aura' && logic['pulse'] == 'continuous' && logic['check'] == 'save') out.add('logic.val.continuousSave');
+  }
+  if (logic['immunity'] is Map && logic['check'] != 'save') out.add('logic.val.immunityNoSave');
+  return out.toSet().toList();
+}
+
+/// Modelos para começar uma habilidade (PDF do editor).
+const logicTemplates = <String, Map<String, dynamic>>{
+  'auraContinuous': {
+    'mode': 'passive', 'passive': 'aura', 'pulse': 'continuous', 'radius': 3, 'who': 'allies',
+    'effects': [{'kind': 'bonus', 'stat': 'ac', 'value': 1}],
+  },
+  'auraPulse': {
+    'mode': 'passive', 'passive': 'aura', 'pulse': 'turnStart', 'radius': 2, 'who': 'enemies',
+    'check': 'save', 'save': 'fortitude', 'basic': true,
+    'when': {'all': ['target.living']},
+    'effects': [{'kind': 'damage', 'dice': '{halfLevel}d6', 'type': 'fire'}],
+  },
+  'auraImmunity': {
+    'mode': 'passive', 'passive': 'aura', 'pulse': 'turnStart', 'radius': 6, 'who': 'enemies',
+    'check': 'save', 'save': 'will', 'immunity': {'after': 'success', 'hours': 24},
+    'effects': [{'kind': 'condition', 'id': 'frightened', 'value': 1}],
+  },
+  'extraDamage': {
+    'mode': 'passive', 'passive': 'pack', 'pack': {'count': 0, 'targetCondition': 'off_guard'},
+    'limit': {'max': 1, 'per': 'turn'},
+    'effects': [{'kind': 'damage', 'dice': '1d6', 'type': '', 'precision': true}],
+  },
+  'onHit': {
+    'mode': 'passive', 'passive': 'trigger', 'trigger': 'hit', 'check': 'save', 'save': 'fortitude',
+    'when': {'all': ['strike.melee']},
+    'effects': [{'kind': 'condition', 'id': 'sickened', 'value': 1}],
+  },
+  'onCrit': {
+    'mode': 'passive', 'passive': 'trigger', 'trigger': 'crit',
+    'effects': [{'kind': 'damage', 'dice': '1d10', 'type': 'bleed', 'critical': 'only'}],
+  },
+  'reaction': {
+    'mode': 'active', 'cost': 'reaction', 'trigger': 'damaged', 'target': 'single', 'range': 1, 'check': 'attack',
+    'effects': [{'kind': 'damage', 'dice': '{halfLevel}d8', 'type': 'slashing'}],
+  },
+};

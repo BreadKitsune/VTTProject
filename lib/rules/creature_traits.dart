@@ -510,7 +510,8 @@ CreatureTrait? creatureTraitById(String id) => creatureTraits.where((t) => t.id 
 
 /// A característica que um trecho cita (a primeira do glossário que casa).
 CreatureTrait? creatureTraitOf(String text, {String? kind}) {
-  final t = text.replaceAll('_', ' ');
+  // IDs vêm com _ ou - ("low-light-vision"): viram espaço para o padrão casar.
+  final t = text.replaceAll(RegExp(r'(?<=\w)[_-](?=\w)'), ' ');
   for (final c in creatureTraits) {
     if ((kind == null || c.kind == kind) && c.regex.hasMatch(t)) return c;
   }

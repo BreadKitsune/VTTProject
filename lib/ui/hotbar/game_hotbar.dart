@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryMouseButton;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 import '../../combat/ability_actions.dart';
+import '../../combat/ability_logic.dart' show isUsableLogic, logicAction;
 import '../../combat/npc_spells.dart' show npcSpellAbilities;
 import '../../combat/capability.dart';
 import '../../combat/feature_effects.dart';
@@ -14,6 +16,7 @@ import '../../core/l10n.dart';
 import '../../games/bestiary.dart';
 import '../../rules/ancestry_rules.dart';
 import '../../rules/character.dart';
+import '../../rules/item_rules.dart';
 import '../../rules/rules_engine.dart';
 import '../../table/jump.dart' show leapReach, leapHeight;
 import '../../table/table_map.dart';
@@ -27,9 +30,8 @@ import '../widgets/action_icon.dart';
 import '../widgets/damage_icons.dart';
 import '../widgets/spell_details.dart';
 import '../widgets/turn_clock.dart';
-
-/// Vermelho das divisórias entre as regiões.
-const _divider = Color(0xFFB3262B);
+import 'hotbar_skin.dart';
+import 'hotbar_systems.dart';
 
 /// Hotbar do jogo (revamp estilo BG3) para o token selecionado: personagem
 /// ([character]) ou criatura do bestiário ([token] com `creature`).
@@ -39,6 +41,10 @@ const _divider = Color(0xFFB3262B);
 /// passivas/reações), navegação embaixo (categorias, personalizar, trava) e
 /// o relógio do turno à direita (no PF2e/SF2e, passar o mouse em turnos/
 /// combate mostra o atalho de Caminhar).
+///
+/// A aparência e o que cada modo de jogo mostra vêm da hotbar do sistema
+/// ([skin]; padrão: `hotbarSkinFor`): pergaminho no PF2e, console de aço
+/// com tela antiga no SF2e.
 class GameHotbar extends StatefulWidget {
   const GameHotbar({
     super.key,
@@ -68,7 +74,11 @@ class GameHotbar extends StatefulWidget {
     this.canChangeMove,
     this.onCancelSelection,
     this.onJump,
+    this.skin,
   });
+
+  /// Aparência e regras de modo (padrão: a do sistema do [engine]).
+  final HotbarSkin? skin;
 
   final RulesEngine engine;
   final TableMode mode;
@@ -136,6 +146,10 @@ class _GameHotbarState extends State<GameHotbar> {
   final List<VoidCallback> _history = [];
 
   RulesEngine get e => widget.engine;
+  HotbarSkin get _k => widget.skin ?? hotbarSkinFor(e.system.id);
+
+  /// Cor das magias (círculos e foco) dentro da barra.
+  Color get _magic => _k.id == 'hub' ? const Color(0xFFB9A6FF) : _k.accent;
   Character? get c => widget.character;
   Map<String, dynamic> get cr => widget.token!.creature!;
   bool get _creature => c == null;
@@ -400,6 +414,8 @@ class _GameHotbarState extends State<GameHotbar> {
         _basic(cap);
       case 'attack':
         _attack(cap);
+      case 'reload':
+        _reload(cap);
       case 'strike':
         _strike(cap);
       case 'spell':
@@ -500,6 +516,9 @@ class _GameHotbarState extends State<GameHotbar> {
     }
     if (a['moveSquares'] is num) _addMove((a['moveSquares'] as num).toInt());
     if (id == 'hide') c?.tags.add('hiding');
+    // Buscar: pedido com id para a mesa rolar Percepção contra quem está
+    // oculto ao alcance (vale uma vez, mesmo se a ficha for reenviada).
+    if (id == 'seek') c?.tags.add('seek:${DateTime.now().microsecondsSinceEpoch}');
     if (id == 'take_cover') c?.tags.add('taking_cover');
     final add = a['addsCondition'] as String?, remove = a['removesCondition'] as String?;
     if (add != null) _setCondition(add, 1);
@@ -548,6 +567,12 @@ class _GameHotbarState extends State<GameHotbar> {
     final w = Map<String, dynamic>.from(cap.data['weapon'] as Map);
     final name = s.pick(w['name']);
     w['name'] = name;
+    // Munição: sem saldo, o ataque não começa (nada é gasto).
+    final shots = e.shotsLeft(c!, w);
+    if (shots != null && shots <= 0) {
+      _say(e.compatibleSources(c!, w).isEmpty ? 'ammo.emptyNoSpare' : 'ammo.emptyReload');
+      return;
+    }
     final refund = _undoPoint();
     final used = _used;
     final made = ((used['strikes'] as num?) ?? 0).toInt();
@@ -555,7 +580,31 @@ class _GameHotbarState extends State<GameHotbar> {
     used['strikes'] = made + 1;
     c!.tags.remove('taking_cover');
     final label = _nonlethal ? '$name (${s.t('cap.nonlethalTag')})' : name;
-    widget.onAttack?.call(e.attack(c!, w, strike: made.clamp(0, 2)), label, refund);
+    final ch = c!;
+    // A munição sai ao confirmar o ataque (uma vez, mesmo errando ou em área);
+    // cancelar a mira não gasta nada.
+    widget.onAttack?.call(e.attack(ch, w, strike: made.clamp(0, 2)), label, refund, shots == null ? null : () {
+      e.spendAmmo(ch, w);
+      widget.onChanged();
+    });
+    widget.onChanged();
+  }
+
+  /// Trocar a fonte da arma (bateria, carregador): a mais cheia das
+  /// reservas compatíveis; a anterior volta à mochila com o saldo dela.
+  void _reload(Capability cap) {
+    final s = context.strings;
+    final w = cap.data['weapon'] as Map<String, dynamic>;
+    final ch = c!;
+    final spare = e.compatibleSources(ch, w);
+    if (spare.isEmpty) {
+      _say('ammo.emptyNoSpare');
+      return;
+    }
+    if (!_spend(1)) return;
+    final src = e.installSource(ch, w, spare.first);
+    if (src == null) return;
+    _log(_capName(s, cap), 1, s.t('ammo.reloaded', {'item': '${src['name']}', 'c': '${e.sourceCharges(src)}', 'max': '${e.sourceMax(src)}'}));
     widget.onChanged();
   }
 
@@ -566,10 +615,14 @@ class _GameHotbarState extends State<GameHotbar> {
     final agile = '${st['traits'] ?? ''}'.toLowerCase().contains('agile');
     final used = _used;
     final made = ((used['strikes'] as num?) ?? 0).toInt();
-    final n = made.clamp(0, 2);
+    // "Próximo ataque sem penalidade" (habilidade): ignora a de ataques múltiplos.
+    final holder = c == null ? widget.token?.creature : null;
+    final free = holder?['noMap'] == true;
+    final n = free ? 0 : made.clamp(0, 2);
     final refund = _undoPoint();
     if (!_spend(1, undo: refund)) return;
     used['strikes'] = made + 1;
+    if (free) holder?.remove('noMap');
     final atk = bonus - (agile ? 4 : 5) * n;
     final label = '$_name · ${st['name']}${n > 0 ? ' (${s.t('atk.strike', {'n': '${n + 1}'})})' : ''}'
         '${_nonlethal ? ' (${s.t('cap.nonlethalTag')})' : ''}';
@@ -805,6 +858,22 @@ class _GameHotbarState extends State<GameHotbar> {
     final item = cap.data['item'] as Map<String, dynamic>;
     final g = cap.data['grant'] as Map<String, dynamic>;
     if (g['uses'] != null && _usesLeft(item, g) <= 0) return;
+    // Ação do item com regras (editor de habilidade): a mesa mira e resolve.
+    final logic = g['logic'];
+    if (logic is Map && isUsableLogic(logic) && widget.onAbilityArea != null) {
+      final refund = _undoPoint(item);
+      if (!_spend(g['cost'], undo: refund)) return;
+      final ga = GrantedAction({'name': g['name'], 'id': 'item-${item['id']}-${g['name']}'},
+          logicAction({'name': g['name'], 'id': 'item-${item['id']}-${g['name']}'}, logic, level: c?.level ?? 1),
+          source: 'item');
+      if (widget.onAbilityArea!(ga, refund)) {
+        _consumeUse(item, g);
+      } else {
+        refund();
+      }
+      widget.onChanged();
+      return;
+    }
     if (!_spend(g['cost'], undo: _undoPoint(item))) return;
     _consumeUse(item, g);
     _log('${g['name']}', g['cost'], '${g['description'] ?? ''} (${item['name']})');
@@ -818,6 +887,8 @@ class _GameHotbarState extends State<GameHotbar> {
     final s = context.strings;
     final ch = c!;
     final item = cap.data['item'] as Map<String, dynamic>;
+    // Failsafe: granada/bomba nunca é "bebida"; vira arremesso ou golpe.
+    if (how == 'consume' && !e.canConsume(item) && (e.isThrownItem(item) || e.isAttackItem(item))) how = e.isAttackItem(item) ? 'strike' : 'throw';
     if (how == 'throw' || how == 'strike') {
       final hook = widget.onThrow;
       if (hook == null) return;
@@ -974,6 +1045,8 @@ class _GameHotbarState extends State<GameHotbar> {
         return iconFor(cap.data['item'] as Map<String, dynamic>, kind: ActionKind.item);
       case 'grant':
         return iconFor(Map<String, dynamic>.from(cap.data['grant'] as Map), kind: ActionKind.item);
+      case 'reload':
+        return const ActionIconSpec('actions/recuperar_recursos');
       case 'reaction':
         return const ActionIconSpec('actions/realizar_ataque_de_oportunidade_ou_reacao');
       case 'toggle':
@@ -984,9 +1057,15 @@ class _GameHotbarState extends State<GameHotbar> {
   }
 
   Widget _icon(Capability cap, double size) {
-    final item = cap.data['item'];
-    if (cap.kind == 'item' && item is Map<String, dynamic>) {
-      // Itens: o ícone próprio do item substitui o padrão, com a aura do tier.
+    // Ações que vêm de um item (consumível, arma do inventário, poder dado
+    // por item): o ícone da própria arma/item, com a aura do tier.
+    final weapon = cap.data['weapon'];
+    final item = switch (cap.kind) {
+      'attack' || 'reload' when weapon is Map<String, dynamic> && weapon['id'] != null => weapon,
+      'item' || 'grant' => cap.data['item'],
+      _ => null,
+    };
+    if (item is Map<String, dynamic>) {
       final own = customItemIcon(item, size * 0.7);
       return SizedBox(
         width: size,
@@ -1025,6 +1104,9 @@ class _GameHotbarState extends State<GameHotbar> {
           final atk = e.attack(c!, Map<String, dynamic>.from(cap.data['weapon'] as Map));
           return '${signed(atk.line.total)} · ${atk.damage} ${damageLabel(s, e.system.raw['damageTypes'] as Map?, atk.damageType)}';
         }(),
+        // Munição: "5/10 · gasta 2 · 2 disparos".
+        if (cap.data['ammo'] case ({int charges, int max, int usage, int shots}) a)
+          s.t('ammo.state', {'c': '${a.charges}', 'max': '${a.max}', 'u': '${a.usage}', 'n': '${a.shots}'}),
       ],
       if (cap.kind == 'strike') '${(cap.data['strike'] as Map)['damage'] ?? ''}',
       if (cap.reason != null && cap.blocked) '⛔ ${s.t(cap.reason!, cap.reasonArgs)}',
@@ -1061,8 +1143,8 @@ class _GameHotbarState extends State<GameHotbar> {
               decoration: active
                   ? BoxDecoration(
                       borderRadius: BorderRadius.circular(9),
-                      boxShadow: [BoxShadow(color: HubColors.gold.withValues(alpha: 0.7), blurRadius: 10)],
-                      border: Border.all(color: HubColors.gold, width: 1.6),
+                      boxShadow: [BoxShadow(color: _k.accent.withValues(alpha: 0.7), blurRadius: 10)],
+                      border: Border.all(color: _k.accent, width: 1.6),
                     )
                   : null,
               child: Opacity(
@@ -1101,7 +1183,26 @@ class _GameHotbarState extends State<GameHotbar> {
                     Positioned(
                       left: 3,
                       bottom: 2,
-                      child: Icon(active ? Icons.toggle_on : Icons.toggle_off, size: 16, color: active ? HubColors.gold : Colors.white54),
+                      child: Icon(active ? Icons.toggle_on : Icons.toggle_off, size: 16, color: active ? _k.accent : Colors.white54),
+                    ),
+                  // Indisponível: além de apagado, um símbolo (sem depender só da cor).
+                  if (dim)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 1,
+                      child: Icon(
+                        cap.states.contains(CapState.exhausted)
+                            ? Icons.hourglass_empty
+                            : cap.states.contains(CapState.cooldown)
+                                ? Icons.timelapse
+                                : cap.states.contains(CapState.disabled)
+                                    ? Icons.schedule
+                                    : Icons.block,
+                        size: 13,
+                        color: const Color(0xFFFF6B5B),
+                        shadows: const [Shadow(blurRadius: 3)],
+                      ),
                     ),
                 ]),
               ),
@@ -1183,11 +1284,11 @@ class _GameHotbarState extends State<GameHotbar> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                   decoration: BoxDecoration(
-                    color: x == g ? HubColors.gold.withValues(alpha: 0.25) : null,
+                    color: x == g ? _k.accent.withValues(alpha: 0.25) : null,
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: HubColors.gold.withValues(alpha: x == g ? 0.9 : 0.3)),
+                    border: Border.all(color: _k.accent.withValues(alpha: x == g ? 0.9 : 0.3)),
                   ),
-                  child: Text(_groupLabel(s, x), style: const TextStyle(fontSize: 10)),
+                  child: Text(_groupLabel(s, x), style: _k.text(10)),
                 ),
               ),
           ]),
@@ -1202,13 +1303,13 @@ class _GameHotbarState extends State<GameHotbar> {
         child: Padding(
           padding: const EdgeInsets.only(left: 2, bottom: 2),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(_regionIcon(r), size: 12, color: HubColors.textMuted),
+            Icon(_regionIcon(r), size: 12, color: _k.muted),
             if (!collapsed) ...[
               const SizedBox(width: 3),
-              Text(_regionLabel(s, r), style: const TextStyle(fontSize: 10, color: HubColors.textMuted, fontWeight: FontWeight.w700)),
+              Text(_regionLabel(s, r), style: _k.text(10, color: _k.muted, weight: FontWeight.w700)),
             ],
             if (_nav == 'all' && !_locked)
-              Icon(collapsed ? Icons.chevron_right : Icons.chevron_left, size: 12, color: HubColors.textMuted),
+              Icon(collapsed ? Icons.chevron_right : Icons.chevron_left, size: 12, color: _k.muted),
           ]),
         ),
       ),
@@ -1228,17 +1329,15 @@ class _GameHotbarState extends State<GameHotbar> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
             margin: const EdgeInsets.symmetric(horizontal: 2),
-            decoration: BoxDecoration(
-              color: on ? HubColors.gold.withValues(alpha: 0.25) : Colors.black.withValues(alpha: 0.3),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: HubColors.gold.withValues(alpha: on ? 0.9 : 0.25)),
-            ),
+            decoration: on ? _k.chipOn : _k.chip,
             child: child,
           ),
         ),
       );
     }
 
+    // Penalidade de ataques múltiplos (só aparece depois do 1º ataque).
+    final strikes = ((_used['strikes'] as num?) ?? 0).toInt().clamp(0, 2);
     return Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
       for (final r in res)
         switch (r.id) {
@@ -1254,19 +1353,30 @@ class _GameHotbarState extends State<GameHotbar> {
               s.t('cap.res.${r.id}', {'n': '${r.left}', 'total': '${r.total}'})),
           'focus' => chip(
               r.id,
-              Text('${_groupLabel(s, 'focus')} ${r.left}/${r.total}', style: const TextStyle(fontSize: 11, color: Color(0xFFB9A6FF))),
+              Text('${_groupLabel(s, 'focus')} ${r.left}/${r.total}', style: _k.text(11, color: _magic)),
               s.t('spell.focus')),
           _ => chip(
               r.id,
               Text('${r.rank}º ${r.left}/${r.total}',
-                  style: TextStyle(fontSize: 11, color: r.left > 0 ? const Color(0xFFB9A6FF) : HubColors.textMuted)),
+                  style: _k.text(11, color: r.left > 0 ? _magic : _k.muted)),
               _groupLabel(s, 'rank:${r.rank}')),
         },
+      if (strikes > 0)
+        Tooltip(
+          key: const ValueKey('res-map'),
+          message: s.t('cap.mapTip', {'n': '${-5 * strikes}', 'agile': '${-4 * strikes}'}),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+            margin: const EdgeInsets.symmetric(horizontal: 2),
+            decoration: _k.chip,
+            child: Text('${s.t('cap.map')} ${-5 * strikes}', style: _k.text(11, weight: FontWeight.w700, color: const Color(0xFFE0574A))),
+          ),
+        ),
     ]);
   }
 
   /// Navegação embaixo: categorias (regiões com algo), personalizada e trava.
-  Widget _nav2(AppStrings s, Set<HotbarRegion> regions) {
+  Widget _nav2(AppStrings s, Set<HotbarRegion> regions, {bool spells = false, int hidden = 0}) {
     Widget tab(String id, String label) {
       final on = _nav == id;
       return Padding(
@@ -1277,12 +1387,10 @@ class _GameHotbarState extends State<GameHotbar> {
           onTap: () => setState(() => _nav = id),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-            decoration: BoxDecoration(
-              color: on ? HubColors.panelLight : HubColors.panel.withValues(alpha: 0.9),
-              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
-              border: Border.all(color: HubColors.gold.withValues(alpha: on ? 0.9 : 0.35)),
-            ),
-            child: Text(label, style: TextStyle(fontSize: 11, fontWeight: on ? FontWeight.w800 : null, color: on ? HubColors.gold : null)),
+            decoration: on ? _k.tabOn : _k.tab,
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: 11, fontFamily: _k.font, fontWeight: on ? FontWeight.w800 : null, color: on ? (_k.tabInkOn ?? _k.accent) : _k.tabInk)),
           ),
         ),
       );
@@ -1292,12 +1400,32 @@ class _GameHotbarState extends State<GameHotbar> {
       tab('all', s.t('cap.nav.all')),
       for (final r in HotbarRegion.values)
         if (regions.contains(r)) tab(r.name, _regionLabel(s, r)),
+      if (spells) tab('spells', s.t('cap.nav.spells')),
       tab('custom', s.t('cap.nav.custom')),
+      // Filtro do modo de jogo: mostrar também o que este modo esconde.
+      if (hidden > 0 || _state['modeAll'] == true)
+        IconButton(
+          key: const ValueKey('hotbar-mode-all'),
+          visualDensity: VisualDensity.compact,
+          tooltip: _state['modeAll'] == true
+              ? s.t('cap.modeFilterOn', {'mode': s.t('mode.${widget.mode.name}')})
+              : s.t('cap.modeShowAll', {'n': '$hidden', 'mode': s.t('mode.${widget.mode.name}')}),
+          icon: Icon(_state['modeAll'] == true ? Icons.visibility : Icons.filter_alt_outlined, size: 16, color: _k.tabInk ?? _k.muted),
+          onPressed: () {
+            if (_state['modeAll'] == true) {
+              _state.remove('modeAll');
+            } else {
+              _state['modeAll'] = true;
+            }
+            widget.onChanged();
+            setState(() {});
+          },
+        ),
       IconButton(
         key: const ValueKey('hotbar-lock'),
         visualDensity: VisualDensity.compact,
         tooltip: s.t(_locked ? 'cap.unlock' : 'cap.lock'),
-        icon: Icon(_locked ? Icons.lock : Icons.lock_open, size: 16, color: _locked ? HubColors.gold : HubColors.textMuted),
+        icon: Icon(_locked ? Icons.lock : Icons.lock_open, size: 16, color: _locked ? (_k.tabInkOn ?? _k.accent) : (_k.tabInk ?? _k.muted)),
         onPressed: () {
           if (_locked) {
             _state.remove('locked');
@@ -1311,31 +1439,40 @@ class _GameHotbarState extends State<GameHotbar> {
     ]);
   }
 
-  /// Sub-aba: troca a hotbar pela escolha do passo atual.
+  /// Volta um passo da sub-aba (no primeiro, cancela sem gastar nada).
+  void _back() => setState(() {
+        if (_step > 0) {
+          _step--;
+        } else {
+          _pending = null;
+        }
+      });
+
+  /// Sub-aba: troca a hotbar pela escolha do passo atual. Esc volta um passo.
   Widget _subTab(AppStrings s) {
     final cap = _pending!;
     final step = cap.steps[_step];
+    return CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _back},
+      child: Focus(autofocus: true, child: _subTabRow(s, cap, step)),
+    );
+  }
+
+  Widget _subTabRow(AppStrings s, Capability cap, CapStep step) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       IconButton(
         key: const ValueKey('subtab-back'),
-        tooltip: s.t('common.cancel'),
-        icon: const Icon(Icons.arrow_back, color: HubColors.gold),
-        onPressed: () => setState(() {
-          if (_step > 0) {
-            _step--;
-          } else {
-            _pending = null;
-          }
-        }),
+        tooltip: s.t('cap.backStep'),
+        icon: Icon(Icons.arrow_back, color: _k.accent),
+        onPressed: _back,
       ),
       _icon(cap, 44),
       const SizedBox(width: 8),
       Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(_capName(s, cap), style: const TextStyle(fontWeight: FontWeight.w800, color: HubColors.gold)),
-        Text('${s.t('cap.step.${step.kind.name}')} (${_step + 1}/${cap.steps.length})',
-            style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+        Text(_capName(s, cap), style: _k.text(14, weight: FontWeight.w800, color: _k.accent)),
+        Text('${s.t('cap.step.${step.kind.name}')} (${_step + 1}/${cap.steps.length})', style: _k.text(11, color: _k.muted)),
       ]),
-      Container(width: 2, height: 64, margin: const EdgeInsets.symmetric(horizontal: 10), color: _divider),
+      Container(width: 2, height: 64, margin: const EdgeInsets.symmetric(horizontal: 10), color: _k.divider),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final o in step.options)
           FilledButton.tonal(
@@ -1460,7 +1597,7 @@ class _GameHotbarState extends State<GameHotbar> {
         Padding(
           padding: const EdgeInsets.only(top: 2),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.directions_walk, size: 13, color: left > 0 ? const Color(0xFF6FE38A) : HubColors.textMuted),
+            Icon(Icons.directions_walk, size: 13, color: left > 0 ? const Color(0xFF6FE38A) : _k.muted),
             const SizedBox(width: 2),
             Text(s.t('move.squares', {'n': '$left'}), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
           ]),
@@ -1545,7 +1682,13 @@ class _GameHotbarState extends State<GameHotbar> {
 
   Widget _bar(BuildContext context) {
     final s = context.strings;
-    final all = _capabilities().where((x) => x.visible).toList();
+    final every = _capabilities().where((x) => x.visible).toList();
+    // O modo de jogo decide o que aparece (exploração sem magias nem
+    // consumíveis...); "Mostrar tudo" e os favoritos passam por cima.
+    final modeAll = _state['modeAll'] == true;
+    final all = _k.policy.filter(every, widget.mode, showAll: modeAll);
+    final hidden = modeAll ? 0 : every.length - all.length;
+    if (_nav == 'spells' && !all.any((x) => x.kind == 'spell')) _nav = 'all';
     final shown = filterByResource(all, _filter);
     final byRegion = <HotbarRegion, List<Capability>>{};
     for (final x in shown) {
@@ -1555,14 +1698,23 @@ class _GameHotbarState extends State<GameHotbar> {
     final List<Widget> sections;
     if (_nav == 'custom') {
       final custom = _custom;
-      final list = [for (final id in custom) ?shown.where((x) => x.id == id).firstOrNull];
+      final pool = filterByResource(every, _filter);
+      final list = [for (final id in custom) ?pool.where((x) => x.id == id).firstOrNull];
       sections = [
         list.isEmpty
             ? Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(s.t('cap.customEmpty'), style: const TextStyle(color: HubColors.textMuted, fontSize: 12)),
+                child: Text(s.t('cap.customEmpty'), style: _k.text(12, color: _k.muted)),
               )
             : _rows(list),
+      ];
+    } else if (_nav == 'spells') {
+      final spells = [for (final x in shown) if (x.kind == 'spell') x];
+      sections = [
+        if (spells.isNotEmpty) _region(s, HotbarRegion.classTab, spells) else Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(s.t('bar.noneHere'), style: _k.text(12, color: _k.muted)),
+        ),
       ];
     } else {
       sections = [
@@ -1572,12 +1724,12 @@ class _GameHotbarState extends State<GameHotbar> {
       if (sections.isEmpty) {
         sections.add(Padding(
           padding: const EdgeInsets.all(16),
-          child: Text(s.t('bar.noneHere'), style: const TextStyle(color: HubColors.textMuted, fontSize: 12)),
+          child: Text(s.t('bar.noneHere'), style: _k.text(12, color: _k.muted)),
         ));
       }
     }
 
-    final body = _pending != null
+    final scrolled = _pending != null
         ? _subTab(s)
         : Scrollbar(
             controller: _scroll,
@@ -1588,27 +1740,23 @@ class _GameHotbarState extends State<GameHotbar> {
               padding: const EdgeInsets.only(bottom: 8),
               child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
                 for (var k = 0; k < sections.length; k++) ...[
-                  if (k > 0) Container(width: 2, height: 112, margin: const EdgeInsets.symmetric(horizontal: 6), color: _divider),
+                  if (k > 0) Container(width: 2, height: 112, margin: const EdgeInsets.symmetric(horizontal: 6), color: _k.divider),
                   sections[k],
                 ],
               ]),
             ),
           );
+    final body = _k.screen?.call(scrolled) ?? scrolled;
 
-    final panel = Container(
+    final screen = Container(
       constraints: const BoxConstraints(minWidth: 300),
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 2),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [HubColors.panelLight.withValues(alpha: 0.95), HubColors.panel.withValues(alpha: 0.98)],
-        ),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: (_creature ? HubColors.ember : HubColors.gold).withValues(alpha: 0.55), width: 1.4),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 18)],
-      ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+      decoration: _k.panelFor(creature: _creature),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: _k.ink, fontFamily: _k.font),
+        child: IconTheme.merge(
+          data: IconThemeData(color: _k.ink),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
         _resourceBar(s, res),
         const SizedBox(height: 2),
         widget.myTurn || _pending != null
@@ -1618,11 +1766,14 @@ class _GameHotbarState extends State<GameHotbar> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)),
-                  child: Text(s.t('turn.waitYourTurn'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  child: Text(s.t('turn.waitYourTurn'), style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white)),
                 ),
               ]),
-      ]),
+          ]),
+        ),
+      ),
     );
+    final panel = _k.frame?.call(screen) ?? screen;
 
     final effects = _effects(s);
     return Padding(
@@ -1634,7 +1785,7 @@ class _GameHotbarState extends State<GameHotbar> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             ?effects,
             panel,
-            _nav2(s, {for (final x in all) x.region}),
+            _nav2(s, {for (final x in all) x.region}, spells: all.any((x) => x.kind == 'spell'), hidden: hidden),
           ]),
         ),
         const SizedBox(width: 6),

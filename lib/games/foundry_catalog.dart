@@ -16,6 +16,7 @@
 library;
 
 import 'dart:convert';
+import '../rules/creature_traits.dart';
 
 import 'foundry_text.dart';
 import 'pf2e_consolidated.dart';
@@ -826,9 +827,13 @@ class FoundryCatalog {
       final traits = <Map<String, dynamic>>[];
       final vision = '${rec['vision'] ?? sys['vision'] ?? 'normal'}';
       if (vision != 'normal') {
+        // O catálogo só diz o tipo de visão: nome e explicação vêm do
+        // glossário de sentidos (EN e PT), senão a habilidade fica sem texto.
+        final g = creatureTraitOf(vision, kind: 'sense');
         traits.add({
           'id': vision.replaceAll('-', '_'),
-          'name': _title(vision.replaceAll('-', ' ')),
+          'name': g?.name ?? _title(vision.replaceAll('-', ' ')),
+          if (g != null) 'text': {'en': '${g.description['en']}\n\n${g.vtt['en']}', 'pt': '${g.description['pt']}\n\n${g.vtt['pt']}'},
           'kind': 'passive',
           'grants': [{'type': 'sense', 'sense': vision.replaceAll('-', '_'), 'precision': 'precise'}],
         });

@@ -95,6 +95,16 @@ void main() {
       expect(byId(out, 'basic:grapple').reason, 'anc.needHands');
     });
 
+    test('SF2e sem arma: o padrão é o punho corpo a corpo, não o Lançador de Discos', () {
+      final sf = RulesEngine(_load('sf2e'));
+      final c = sf.createCharacter(name: 'Mecânica', classId: 'mechanic');
+      final main = ActionManager(sf).forCharacter(c, combat).firstWhere((x) => x.id == 'attack:main');
+      expect(main.data['unarmed'], isTrue);
+      expect(main.data['ranged'], isFalse);
+      expect((main.data['weapon'] as Map)['baseId'], 'fist');
+      expect(sf.fistBase['ranged'], isNot(true));
+    });
+
     test('personagem: ataques pelo equipamento, consumíveis com quantidade e não letal', () {
       final c = e.createCharacter(name: 'Valeros', classId: 'fighter');
       var caps = m.forCharacter(c, combat);

@@ -20,9 +20,12 @@
 ///   condicional) → senão passiva permanente.
 library;
 
+import 'dart:math' show min;
+
 import '../games/translations.dart' show originalText;
 import '../rules/ancestry_rules.dart';
 import '../rules/character.dart';
+import '../rules/item_rules.dart';
 import '../rules/rules_engine.dart';
 import 'ability_actions.dart';
 
@@ -576,14 +579,24 @@ class ActionManager {
       return i != null && i['kind'] == 'weapon' && e.weaponBase(i['baseId']) != null ? i : null;
     }
 
-    final naturals = e.unarmedAttacks(c) ?? [?e.weaponBases.where((w) => w['category'] == 'unarmed').firstOrNull];
-    Map<String, dynamic> unarmedItem(Map<String, dynamic> u) => {'kind': 'weapon', 'baseId': u['id'], 'name': u['name']};
+    // Desarmado padrão: o punho (corpo a corpo). Antes pegava a primeira arma
+    // "desarmada" da lista, que no SF2e é o Lançador de Discos (à distância).
+    // Corpo a corpo primeiro: o ataque sem arma na mão é sempre um golpe com o corpo.
+    // Corpo a corpo primeiro, mantendo a ordem (o punho continua à frente).
+    final all = e.unarmedAttacks(c) ?? [e.fistBase];
+    final naturals = [...all.where((w) => w['ranged'] != true), ...all.where((w) => w['ranged'] == true)];
+    // Golpes do compêndio não estão nas armas do sistema: levam os dados junto.
+    Map<String, dynamic> unarmedItem(Map<String, dynamic> u) =>
+        {'kind': 'weapon', 'baseId': u['id'], 'name': u['name'], if (e.weaponBase(u['id']) == null) 'natural': u};
     final mainW = weaponIn('mainHand');
     final main = mainW ?? (naturals.isEmpty ? null : unarmedItem(naturals.first));
     final off = weaponIn('offHand');
     void attack(String id, Map<String, dynamic> w, String hand, {bool unarmed = false}) {
-      final base = e.weaponBase(w['baseId']);
+      final base = e.weaponBase(w['baseId']) ?? w['natural'] as Map?;
       final ranged = base?['ranged'] == true;
+      // Munição (SF2e): disparos que a fonte instalada ainda dá.
+      final ammo = unarmed ? null : e.ammoState(c, w);
+      final spare = ammo == null ? const <Map<String, dynamic>>[] : e.compatibleSources(c, w);
       final cap = Capability(
         id: id,
         kind: 'attack',
@@ -592,11 +605,36 @@ class ActionManager {
         natures: {CapNature.attack, if (unarmed) CapNature.maneuver},
         region: HotbarRegion.common,
         cost: 1,
-        resources: {'action'},
-        data: {'weapon': w, 'hand': hand, 'ranged': ranged, 'unarmed': unarmed},
+        resources: {'action', if (ammo != null) 'ammo'},
+        quantity: ammo?.shots,
+        recovery: ammo == null ? CapRecovery.unlimited : CapRecovery.reload,
+        data: {'weapon': w, 'hand': hand, 'ranged': ranged, 'unarmed': unarmed, 'ammo': ?ammo},
       );
       _costStates(cap, used, ctx);
-      out.add(cap);
+      if (ammo != null && ammo.shots <= 0) {
+        cap.states.add(CapState.insufficientResource);
+        out.add(_withReason(cap, spare.isEmpty ? 'ammo.emptyNoSpare' : 'ammo.emptyReload',
+            {'c': '${ammo.charges}', 'max': '${ammo.max}', 'u': '${ammo.usage}'}));
+      } else {
+        out.add(cap);
+      }
+      // Trocar a fonte (bateria, carregador): com reserva compatível.
+      if (ammo != null && spare.isNotEmpty && w['id'] != null) {
+        final rc = Capability(
+          id: 'reload:${w['id']}',
+          kind: 'reload',
+          name: {'en': 'Reload: ${originalText(w['name'], '')}', 'pt': 'Recarregar: ${w['name'] is Map ? (w['name'] as Map)['pt'] ?? originalText(w['name'], '') : w['name']}'},
+          origin: CapOrigin.weapon,
+          natures: {CapNature.itemUse},
+          region: HotbarRegion.common,
+          cost: 1,
+          resources: {'action'},
+          quantity: spare.length,
+          data: {'weapon': w, 'sources': spare},
+        );
+        _costStates(rc, used, ctx);
+        out.add(_explained(rc));
+      }
     }
 
     if (main != null) attack('attack:main', main, 'bar.mainHand', unarmed: mainW == null);
@@ -712,12 +750,14 @@ class ActionManager {
       // Arma que se gasta (bomba, granada): ataque com o item, sem "consumir".
       final strike = e.isAttackItem(item);
       if (strike && !e.spentOnAttack(item)) continue;
+      // Granada/bomba sem dano (fumaça, antimagia): só arremessa.
+      final thrownOnly = !strike && e.isThrownItem(item);
       final cap = Capability(
         id: 'item:${item['id']}',
         kind: 'item',
         name: item['name'],
         origin: CapOrigin.consumable,
-        natures: {strike ? CapNature.attack : CapNature.itemUse, if ((item['use'] as Map?)?['heal'] != null) CapNature.healing},
+        natures: {strike || thrownOnly ? CapNature.attack : CapNature.itemUse, if ((item['use'] as Map?)?['heal'] != null) CapNature.healing},
         region: HotbarRegion.items,
         cost: 1,
         resources: {'action'},
@@ -727,6 +767,8 @@ class ActionManager {
           CapStep(SubTabKind.form, [
             if (strike)
               const CapOption('strike', key: 'inv.strike', cost: 1)
+            else if (thrownOnly)
+              const CapOption('throw', key: 'inv.throw', cost: 1)
             else ...[
               const CapOption('consume', key: 'inv.consume', cost: 1),
               const CapOption('throw', key: 'inv.throw', cost: 1),
@@ -883,7 +925,8 @@ class ActionManager {
   List<HotbarResource> turnResources(Map used) => [
         for (final id in const ['action', 'reaction'])
           if (perTurn(engine, id) > 0)
-            HotbarResource(id, total: perTurn(engine, id), left: perTurn(engine, id) - _used(used, id)),
+            // Ações extras (uso negativo) aumentam o total mostrado.
+            HotbarResource(id, total: perTurn(engine, id) - min(0, _used(used, id)), left: perTurn(engine, id) - _used(used, id)),
       ];
 
   // ------------------------------------------------------------ Criatura
@@ -968,3 +1011,64 @@ class ActionManager {
 /// Filtra pelas capacidades que usam o recurso [resource] (null = todas).
 List<Capability> filterByResource(List<Capability> caps, String? resource) =>
     resource == null ? caps : caps.where((c) => c.resources.contains(resource)).toList();
+
+// ------------------------------------------------------------ Modo de jogo
+
+/// Tema de uma capacidade para o filtro por modo de jogo.
+enum CapTheme { movement, stealth, attack, spell, consumable, perception, interaction, turnOnly, reaction, other }
+
+/// Ações básicas de furtividade e de percepção (IDs do PF2e/SF2e).
+const stealthActionIds = {'hide', 'sneak', 'take_cover', 'create_diversion', 'avert_gaze', 'reveal'};
+const perceptionActionIds = {'seek', 'sense_motive', 'recall', 'point_out'};
+
+/// Ações que só fazem sentido com a ordem de turnos (Atrasar, Preparar,
+/// Levantar escudo).
+const turnOnlyActionIds = {'delay', 'ready', 'raise_shield'};
+
+/// Classifica [cap] pelo que ela faz na mesa.
+CapTheme capTheme(Capability cap) {
+  final basic = cap.kind == 'basic' ? cap.id.substring('basic:'.length) : null;
+  if (basic != null) {
+    if (stealthActionIds.contains(basic)) return CapTheme.stealth;
+    if (perceptionActionIds.contains(basic)) return CapTheme.perception;
+    if (turnOnlyActionIds.contains(basic)) return CapTheme.turnOnly;
+  }
+  if (cap.kind == 'reaction' || cap.kind == 'toggle') return CapTheme.reaction;
+  if (cap.kind == 'spell') return CapTheme.spell;
+  if (cap.kind == 'item' || cap.kind == 'grant') return CapTheme.consumable;
+  if (cap.kind == 'attack' || cap.kind == 'strike' || cap.natures.contains(CapNature.attack)) return CapTheme.attack;
+  if (cap.natures.contains(CapNature.movement)) return CapTheme.movement;
+  if (cap.natures.contains(CapNature.stance)) return CapTheme.turnOnly;
+  if (cap.natures.contains(CapNature.spell)) return CapTheme.spell;
+  if (cap.natures.contains(CapNature.interaction) && basic != null) return CapTheme.interaction;
+  return CapTheme.other;
+}
+
+/// O que cada modo da mesa mostra na hotbar. Cada sistema pode ter a sua
+/// (ver `lib/ui/hotbar/`); a padrão segue o pedido para PF2e/SF2e:
+/// - exploração: movimento, furtividade, ataques (ataque surpresa),
+///   percepção e interação; sem magias, consumíveis nem ações de turno;
+/// - turnos: movimento, furtividade e magias (preparar algo complexo);
+///   consumíveis ainda escondidos;
+/// - combate: tudo.
+/// Atalhos favoritos e o botão "Mostrar tudo" passam por cima do filtro.
+class HotbarModePolicy {
+  const HotbarModePolicy({this.hidden = defaultHidden});
+
+  final Map<TableMode, Set<CapTheme>> hidden;
+
+  static const defaultHidden = <TableMode, Set<CapTheme>>{
+    TableMode.exploration: {CapTheme.spell, CapTheme.consumable, CapTheme.turnOnly},
+    TableMode.turns: {CapTheme.consumable},
+    TableMode.combat: {},
+  };
+
+  bool shows(Capability cap, TableMode mode) => !(hidden[mode] ?? const {}).contains(capTheme(cap));
+
+  /// Capacidades que o modo [mode] mostra (todas com [showAll]).
+  List<Capability> filter(List<Capability> caps, TableMode mode, {bool showAll = false}) =>
+      showAll ? caps : [for (final c in caps) if (shows(c, mode)) c];
+
+  /// Quantas o filtro escondeu (para o aviso "N escondidas neste modo").
+  int hiddenCount(List<Capability> caps, TableMode mode) => caps.where((c) => !shows(c, mode)).length;
+}

@@ -41,6 +41,8 @@ import '../widgets/turn_clock.dart';
 import '../sheet/attribute_menu.dart';
 import 'token_ring.dart';
 import 'sensed_marker.dart';
+import 'stealth_veil.dart';
+import '../../table/stealth.dart';
 import '../../rules/creature_traits.dart';
 
 export 'table_controller.dart' show TableController, TableTool;
@@ -106,6 +108,9 @@ class TableView extends StatefulWidget {
 
 class _TableViewState extends State<TableView> {
   String? _selectedToken;
+
+  /// Token com o círculo de opções aberto (fechado ao trocar de seleção).
+  String? _ringOpenFor;
 
   /// Token com a roda de condições aberta (no lugar do anel).
   String? _wheelToken;
@@ -232,11 +237,13 @@ class _TableViewState extends State<TableView> {
       _pathTimer = Timer(Duration(milliseconds: wait), () {
         if (!mounted) return;
         void step() {
-          if (mounted && widget.mode == TableMode.exploration && _dragToken == null && !TurnClock.paused) {
+          if (!mounted || TurnClock.paused) return;
+          if (widget.mode == TableMode.exploration && _dragToken == null) {
             _stepPaths();
             // Efeitos de magia contam os turnos pelo mesmo relógio (6 s).
             if (map.hasFx && map.tickFx()) ctl.save();
           }
+          _rechargeTick();
         }
 
         step();
@@ -1390,6 +1397,7 @@ class _TableViewState extends State<TableView> {
       t.elev = level;
       final escaped = [for (final o in threats) if (!_inReach(o, t)) o];
       if (escaped.isNotEmpty) ctl.onLeaveReach?.call(t, escaped);
+      ctl.onStep?.call(t);
       // Sair do lugar desfaz a cobertura.
       mover?.tags.remove('taking_cover');
       t.creature?.remove('takingCover');
@@ -1546,7 +1554,7 @@ class _TableViewState extends State<TableView> {
     if (c == null) {
       final ft = t.creature?['speedFt'];
       final feet = ft is num ? ft.toInt() : int.tryParse(RegExp(r'\d+').firstMatch('${ft ?? t.creature?['speed'] ?? ''}')?[0] ?? '');
-      return feet == null ? null : feet ~/ 5;
+      return feet == null ? null : feet ~/ 5 + creatureGmBonus(t.creature!, 'speed');
     }
     final speed = widget.engine.derived(c)['speed'];
     final grid = (widget.engine.system.mapOf('movement')['gridSquare'] as num?) ?? 1.5;
@@ -1667,6 +1675,7 @@ class _TableViewState extends State<TableView> {
     // Fim do turno: condições que caem sozinhas e efeitos "até o fim do
     // turno" (os do próprio turno de quem acabou e os de reação de todos).
     final endingToken = map.tokens.where((t) => t.id == (order[ending] as Map)['tokenId']).firstOrNull;
+    if (endingToken != null && widget.isDm) ctl.onTurnEnd?.call(endingToken);
     final endingChar = endingToken == null ? null : _characterOf(endingToken);
     if (endingChar != null) {
       widget.engine.endTurn(endingChar);
@@ -1757,8 +1766,35 @@ class _TableViewState extends State<TableView> {
         };
         continue;
       }
-      t.creature!['actionsUsed'] = <String, dynamic>{'moveLeft': widget.engine.house.freeSquares(_speedSquares(t) ?? 0, creature: true)};
+      // Ações extras guardadas por uma habilidade: valem neste turno.
+      final extra = ((t.creature!.remove('extraActions') as num?) ?? 0).toInt();
+      t.creature!['actionsUsed'] = <String, dynamic>{
+        'moveLeft': widget.engine.house.freeSquares(_speedSquares(t) ?? 0, creature: true),
+        if (extra > 0) 'action': -extra,
+      };
     }
+  }
+
+  /// Recarga fora da ordem de turnos (a cada volta de 6 s do relógio): na
+  /// exploração, no modo por turnos sem ordem e para quem está fora do
+  /// combate. Quem está na ordem rola no começo do próprio turno (ou no
+  /// turno do Mundo). Só o mestre rola; a criatura vai pela rede no save.
+  void _rechargeTick() {
+    final order = ((_combat['order'] as List?) ?? const []).whereType<Map>();
+    final inOrder = order.isNotEmpty && widget.mode != TableMode.exploration;
+    var changed = false;
+    for (final t in map.tokens.where(_isCreature)) {
+      final spent = t.creature!['spent'];
+      if (spent is! Map || spent.isEmpty) continue;
+      // Na ordem: combate (o próprio turno) ou turnos (o turno do Mundo).
+      if (inOrder && (widget.mode == TableMode.turns || order.any((e) => e['tokenId'] == t.id))) continue;
+      final before = spent.length;
+      rollRecharges(t.creature!, () => _rng.nextInt(6) + 1);
+      changed = true;
+      final back = before - ((t.creature!['spent'] as Map?)?.length ?? 0);
+      if (back > 0) widget.onLog({'label': t.name, 'expr': context.tr('recharge.back'), 'total': '↻', 'detail': ''});
+    }
+    if (changed) ctl.save();
   }
 
   /// Fim do turno de quem estava surpreso: a surpresa acaba.
@@ -2000,6 +2036,209 @@ class _TableViewState extends State<TableView> {
     ctl.save();
   }
 
+  // ------------------------------------------- Invisibilidade e percepção
+
+  bool _stealthQueued = false;
+
+  /// Ocultação de combate do token: a configurada pelo mestre ou, com a
+  /// condição Invisível, o perfil padrão (leve). Null = nenhuma. O "só
+  /// mestre" ([MapToken.hidden]) é separado e nunca é revelado por teste.
+  StealthConfig? _stealthOf(MapToken t) {
+    if (t.stealth != null) return StealthConfig.fromJson(t.stealth);
+    return _conditionsOf(t).containsKey('invisible') ? const StealthConfig() : null;
+  }
+
+  /// CD do perfil, ou a CD de Furtividade da ficha (10 + Furtividade).
+  int _stealthDc(MapToken t, StealthConfig cfg) {
+    if (cfg.dc > 0) return cfg.dc;
+    final c = _characterOf(t), e = widget.engine;
+    if (c != null) {
+      final def = e.system.skills.where((d) => d['id'] == 'stealth').firstOrNull;
+      if (def != null) return 10 + e.skill(c, def).total;
+    }
+    final sk = (t.creature?['skills'] as Map?) ?? const {};
+    for (final en in sk.entries) {
+      if ('${en.key}'.toLowerCase() == 'stealth' && en.value is num) return 10 + (en.value as num).toInt();
+    }
+    return stealthDefaultDc;
+  }
+
+  /// O observador cumpre o alcance (inclusivo) e, se o perfil exigir, a
+  /// visão (linha de visão e luz que ele enxerga).
+  bool _stealthEligible(MapToken v, MapToken t, StealthConfig cfg) {
+    if (v.id == t.id || _isDown(v)) return false;
+    if (!map.within(v.x, v.y, t.x, t.y, cfg.radius)) return false;
+    if (!cfg.requireSight) return true;
+    if (!hasLineOfSight(map, v.x, v.y, t.x, t.y)) return false;
+    return _bandOf(t) != 'dark' || _nightVision(v);
+  }
+
+  /// Visão verdadeira no alcance enxerga o invisível.
+  bool _trueSees(MapToken v, MapToken t) => v.trueSight > 0 && map.within(v.x, v.y, t.x, t.y, v.trueSight);
+
+  Map<String, dynamic> get _stealthSeen => (widget.campaign['stealthSeen'] as Map?)?.cast<String, dynamic>() ?? const {};
+
+  /// Observadores: tokens de personagem do lado oposto ao alvo.
+  Iterable<MapToken> _stealthObservers(MapToken t) =>
+      map.tokens.where((v) => v.characterId != null && v.id != t.id && _friendlySide(v) != _friendlySide(t));
+
+  /// Mesa (mestre): resolve uma vez por par observador–alvo. O resultado
+  /// fica guardado na campanha (reconectar ou recarregar não sorteia de
+  /// novo); perder o contato rearma o teste na próxima rodada (combate) ou
+  /// depois de 10 s (exploração). Buscar rola de novo para quem buscou.
+  void _syncStealth() {
+    final seen = Map<String, dynamic>.from(_stealthSeen);
+    final done = ((widget.campaign['stealthDone'] as List?) ?? const []).map((x) => '$x').toList();
+    var changed = false;
+    final combat = widget.mode != TableMode.exploration;
+    final round = ((_combat['round'] as int?) ?? 1);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    // Pedidos vindos das fichas (Buscar, ataque que rompe a fonte); cada
+    // pedido tem um id e só vale uma vez.
+    final seekers = <String>{};
+    for (final t in map.tokens) {
+      final c = _characterOf(t);
+      if (c == null) continue;
+      for (final tag in c.tags.where((x) => x.startsWith('seek:') || x.startsWith('stealthBreak:')).toList()) {
+        c.tags.remove(tag);
+        changed = true;
+        if (done.contains(tag)) continue;
+        done.add(tag);
+        if (tag.startsWith('seek:')) {
+          seekers.add(t.id);
+        } else {
+          _breakStealth(t);
+        }
+      }
+    }
+    final targets = map.tokens.where((t) => !t.hidden && _stealthOf(t) != null).toList();
+    for (final t in targets) {
+      final cfg = _stealthOf(t)!;
+      final dc = _stealthDc(t, cfg);
+      for (final v in _stealthObservers(t)) {
+        final key = stealthKey(t.id, v.id);
+        final rec = seen[key] as Map?;
+        final eligible = _stealthEligible(v, t, cfg);
+        final seeking = seekers.contains(v.id) && eligible;
+        if (!eligible) {
+          if (rec != null && rec['lost'] == null) {
+            seen[key] = {...rec, 'lost': now};
+            changed = true;
+          }
+          continue;
+        }
+        if (rec != null && !seeking) {
+          if (rec['lost'] == null) continue; // contato mantido: reaproveita
+          if (!stealthRearm(rec, combat: combat, round: round, nowMs: now)) {
+            seen[key] = Map<String, dynamic>.from(rec)..remove('lost');
+            changed = true;
+            continue;
+          }
+        }
+        // Novo contato (ou Busca): resolve uma vez.
+        final per = _perceptionOf(v);
+        final method = seeking && cfg.method != 'auto' ? 'auto' : cfg.method;
+        final d20 = method == 'auto' ? _roller.roll('1d20').total : null;
+        final ok = stealthPass(method: method, perception: per, dc: dc, d20: d20);
+        seen[key] = {'ok': ok, 'round': round, 'at': now, 'cell': [t.x, t.y]};
+        changed = true;
+        final total = method == 'fixed' ? 10 + per : (d20 == null ? null : d20 + per);
+        widget.onLog({
+          'label': '${v.name} → ${t.name}',
+          'expr': '${context.tr(seeking ? 'stealth.seek' : 'stealth.check')} ${total ?? '—'} × ${context.tr('combat.dc')} $dc',
+          'total': ok ? '👁' : '🌫',
+          'detail': context.tr(ok ? 'stealth.found' : 'stealth.missed'),
+          'hidden': true,
+        });
+      }
+    }
+    // Limpa registros de tokens que saíram do mapa ou perderam a ocultação.
+    final ids = {for (final t in targets) t.id};
+    final before = seen.length;
+    seen.removeWhere((k, _) => !ids.contains(k.split('|').first));
+    if (seen.length != before) changed = true;
+    if (!changed) return;
+    widget.campaign['stealthSeen'] = seen;
+    widget.campaign['stealthDone'] = done.length > 60 ? done.sublist(done.length - 60) : done;
+    ctl.save();
+  }
+
+  /// Encerra a fonte (perfil frágil): tira a ocultação e a condição
+  /// Invisível. Paredes, neblina e escuridão continuam valendo.
+  void _breakStealth(MapToken t) {
+    final cfg = _stealthOf(t);
+    if (cfg == null || !cfg.breakOnAttack) return;
+    t.stealth = null;
+    if (_conditionsOf(t).containsKey('invisible')) _setCondition(t, 'invisible', 0);
+    widget.onLog({'label': t.name, 'expr': context.tr('stealth.broken'), 'total': '✨', 'detail': ''});
+  }
+
+  /// O que os tokens deste jogador sabem do alvo (o mestre vê tudo).
+  StealthLook _stealthLook(MapToken t) {
+    if (!_playerView || t.hidden) return StealthLook.identified;
+    final cfg = _stealthOf(t);
+    if (cfg == null) return StealthLook.identified;
+    final viewers = _viewers.toList();
+    if (viewers.any((v) => v.id == t.id) || _friendlySide(t)) return StealthLook.identified;
+    if (_sensed(t) == SenseUse.precise) return StealthLook.identified;
+    final seen = _stealthSeen;
+    return bestLook([
+      for (final v in viewers)
+        if (_trueSees(v, t))
+          StealthLook.identified
+        else
+          stealthLookFor(cfg,
+              eligible: _stealthEligible(v, t, cfg),
+              detected: (seen[stealthKey(t.id, v.id)] as Map?)?['ok'] == true && (seen[stealthKey(t.id, v.id)] as Map?)?['lost'] == null),
+    ]);
+  }
+
+  /// Casa da pista de região (parcial): onde o contato aconteceu, sem
+  /// seguir o token depois.
+  Point<int>? _stealthRegion(MapToken t) {
+    final seen = _stealthSeen;
+    for (final v in _viewers) {
+      final cell = (seen[stealthKey(t.id, v.id)] as Map?)?['cell'];
+      if (cell is List && cell.length == 2) return Point((cell[0] as num).toInt(), (cell[1] as num).toInt());
+    }
+    return null;
+  }
+
+  /// Token, vulto fosco, pista de região ou nada, conforme o que o jogador sabe.
+  Widget? _tokenOrVeil(MapToken t) {
+    final look = _stealthLook(t);
+    switch (look) {
+      case StealthLook.identified:
+        return _token(t);
+      case StealthLook.frosted:
+        final c = _tokenCenter(t);
+        final box = cellSize * t.footprint;
+        return Positioned(
+          key: ValueKey('veil-${t.id}'),
+          left: c.dx - box / 2,
+          top: c.dy - box / 2,
+          width: box,
+          height: box,
+          child: const IgnorePointer(child: FrostedVeil()),
+        );
+      case StealthLook.region:
+        final p = _stealthRegion(t);
+        if (p == null) return null;
+        final box = cellSize * 3;
+        final c = map.center(p.x, p.y);
+        return Positioned(
+          key: ValueKey('region-${t.id}'),
+          left: c.dx - box / 2,
+          top: c.dy - box / 2,
+          width: box,
+          height: box,
+          child: const IgnorePointer(child: RegionHint()),
+        );
+      case StealthLook.none:
+        return null;
+    }
+  }
+
   // ---------------------------------------------------------- Flanqueio (Paizo)
 
   bool _offGuard(MapToken t) {
@@ -2216,6 +2455,12 @@ class _TableViewState extends State<TableView> {
       return;
     }
     if (t.id == req.actorTokenId) return;
+    // Vulto ou alvo não detectado: não pode ser mirado diretamente (o chão
+    // e as áreas continuam valendo).
+    if (_stealthLook(t) != StealthLook.identified) {
+      _snack(context.tr('stealth.noTarget'));
+      return;
+    }
     if (!_inRange(t)) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('target.outOfRange')), duration: const Duration(seconds: 2)));
       return;
@@ -2677,6 +2922,8 @@ class _TableViewState extends State<TableView> {
     final areaCells = preview == null ? const <Point<int>>{} : _areaCells(ctl.targeting!, _actorToken!, preview);
     final jumps = _jumpLandings();
     final areaHits = preview == null ? const <MapToken>[] : _areaTargets(ctl.targeting!, _actorToken!, preview, areaCells);
+    // A prévia não destaca quem o jogador não conhece (a área ainda acerta).
+    final areaShown = _playerView ? areaHits.where((t) => !t.hidden && _stealthLook(t) == StealthLook.identified).toList() : areaHits;
     if (selected?.id != _notifiedToken) {
       _notifiedToken = selected?.id;
       final id = _notifiedToken;
@@ -2699,6 +2946,13 @@ class _TableViewState extends State<TableView> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _hideQueued = false;
         if (mounted) _syncHidden();
+      });
+    }
+    if (widget.isDm && !_stealthQueued) {
+      _stealthQueued = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _stealthQueued = false;
+        if (mounted) _syncStealth();
       });
     }
     if (widget.isDm && widget.engine.conditionDef('off_guard') != null && !_flankQueued) {
@@ -2870,7 +3124,7 @@ class _TableViewState extends State<TableView> {
                                         lineWidth: ctl.targeting!.areaWidth,
                                         origin: _tokenCenter(_actorToken!),
                                         aimedLength: _aimedLength(ctl.targeting!, _actorToken!),
-                                        marks: [for (final t in areaHits) _tokenCenter(t)],
+                                        marks: [for (final t in areaShown) _tokenCenter(t)],
                                         sightTo: _sightTarget,
                                         sightBlocked: _sightTarget != null && _sightBlocked(_sightTarget!),
                                       ),
@@ -2881,13 +3135,13 @@ class _TableViewState extends State<TableView> {
                               for (final t in m.tokens)
                                 if (_tokenOnScreen(t, screen))
                                   if (_tokenShown(t, visible))
-                                    _token(t)
+                                    ?_tokenOrVeil(t)
                                   else if (!t.hidden && _sensed(t) == SenseUse.imprecise)
                                     _sensedMarker(t),
                               if (ctl.targeting != null && _targetPick != null)
                                 for (final t in m.tokens.where((t) => t.id == _targetPick)) _chanceLabel(t),
                               // Prévia da área: chance de cada alvo dentro dela.
-                              for (final t in areaHits) _chanceLabel(t),
+                              for (final t in areaShown) _chanceLabel(t),
                               ..._floats(m),
                               if (selected != null && _ringShown(selected)) _ringLayer(selected),
                               if (widget.isDm && ctl.gridPick != null) GridPickOverlay(ctl: ctl, transform: _transform),
@@ -3298,7 +3552,7 @@ class _TableViewState extends State<TableView> {
         child: IgnorePointer(
         ignoring: ctl.editMode,
         child: Opacity(
-        opacity: t.hidden || _translucent(t) ? 0.5 : 1,
+        opacity: t.hidden || _translucent(t) ? 0.5 : (!_playerView && _stealthOf(t) != null ? 0.7 : 1),
         child: Tooltip(
           message: t.name,
           waitDuration: const Duration(milliseconds: 600),
@@ -3717,7 +3971,14 @@ class _TableViewState extends State<TableView> {
                   onClose: () => setState(() => _wheelToken = null),
                 )
               else
-                TokenRing(center: _tokenCenter(t), tokenRadius: radius, scale: scale, actions: _ringActions(t)),
+                TokenRing(
+                  center: _tokenCenter(t),
+                  tokenRadius: radius,
+                  scale: scale,
+                  actions: _ringActions(t),
+                  open: _ringOpenFor == t.id,
+                  onToggle: () => setState(() => _ringOpenFor = _ringOpenFor == t.id ? null : t.id),
+                ),
             ]);
           },
         ),
@@ -4148,6 +4409,102 @@ class _TableViewState extends State<TableView> {
     );
   }
 
+  /// Painel de ocultação do token (mestre): perfil, alcance, CD, método,
+  /// visão exigida, ruptura ao atacar e prévia do que cada jogador vê.
+  List<Widget> _stealthSettings(AppStrings s, MapToken t, VoidCallback changed) {
+    final cfg = _stealthOf(t);
+    void set(StealthConfig? c) {
+      t.stealth = c?.toJson();
+      changed();
+    }
+
+    Widget stepper(String label, int value, int minV, ValueChanged<int> on) => Row(children: [
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 12))),
+          IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.remove, size: 16), onPressed: value > minV ? () => on(value - 1) : null),
+          Text(value == 0 ? s.t('stealth.dcSheet') : '$value'),
+          IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.add, size: 16), onPressed: () => on(value + 1)),
+        ]);
+    final seen = _stealthSeen;
+    String lookName(MapToken v) {
+      if (cfg == null) return s.t('stealth.look.identified');
+      final rec = seen[stealthKey(t.id, v.id)] as Map?;
+      final look = _trueSees(v, t)
+          ? StealthLook.identified
+          : stealthLookFor(cfg, eligible: _stealthEligible(v, t, cfg), detected: rec?['ok'] == true && rec?['lost'] == null);
+      return s.t('stealth.look.${look.name}');
+    }
+
+    final observers = _stealthObservers(t).toList();
+    return [
+      const Divider(height: 16),
+      Text(s.t('stealth.title'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: HubColors.gold)),
+      const SizedBox(height: 4),
+      Wrap(spacing: 4, runSpacing: 4, children: [
+        ChoiceChip(
+          key: const ValueKey('stealth-off'),
+          label: Text(s.t('stealth.off'), style: const TextStyle(fontSize: 11)),
+          selected: t.stealth == null,
+          onSelected: (_) => set(null),
+        ),
+        for (final p in stealthProfiles)
+          ChoiceChip(
+            key: ValueKey('stealth-$p'),
+            label: Text(s.t('stealth.profile.$p'), style: const TextStyle(fontSize: 11)),
+            tooltip: s.t('stealth.profileHint.$p'),
+            selected: t.stealth != null && cfg?.profile == p,
+            onSelected: (_) => set((cfg ?? const StealthConfig()).copyWith(profile: p)),
+          ),
+      ]),
+      if (t.stealth == null && cfg != null)
+        Text(s.t('stealth.fromCondition'), style: const TextStyle(fontSize: 10, color: Colors.white60)),
+      if (t.stealth != null && cfg != null) ...[
+        stepper(s.t('stealth.radius'), cfg.radius, 1, (v) => set(cfg.copyWith(radius: v))),
+        stepper(s.t('stealth.dc'), cfg.dc, 0, (v) => set(cfg.copyWith(dc: v))),
+        Wrap(spacing: 4, children: [
+          for (final m in stealthMethods)
+            ChoiceChip(
+              label: Text(s.t('stealth.method.$m'), style: const TextStyle(fontSize: 11)),
+              selected: cfg.method == m,
+              onSelected: (_) => set(cfg.copyWith(method: m)),
+            ),
+        ]),
+        SwitchListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text(s.t('stealth.requireSight'), style: const TextStyle(fontSize: 12)),
+          value: cfg.requireSight,
+          onChanged: (v) => set(cfg.copyWith(requireSight: v)),
+        ),
+        SwitchListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text(s.t('stealth.breakOnAttack'), style: const TextStyle(fontSize: 12)),
+          value: cfg.breakOnAttack,
+          onChanged: (v) => set(cfg.copyWith(breakOnAttack: v)),
+        ),
+      ],
+      if (cfg != null) ...[
+        Text('${s.t('stealth.preview')} · ${s.t('combat.dc')} ${_stealthDc(t, cfg)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+        if (observers.isEmpty)
+          Text(s.t('stealth.noObservers'), style: const TextStyle(fontSize: 11, color: Colors.white60))
+        else
+          for (final v in observers) Text('${v.name}: ${lookName(v)}', style: const TextStyle(fontSize: 11)),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const ValueKey('stealth-reset'),
+            icon: const Icon(Icons.restart_alt, size: 16),
+            label: Text(s.t('stealth.reset'), style: const TextStyle(fontSize: 12)),
+            onPressed: () {
+              widget.campaign['stealthSeen'] = Map<String, dynamic>.from(_stealthSeen)..removeWhere((k, _) => k.startsWith('${t.id}|'));
+              changed();
+            },
+          ),
+        ),
+      ],
+    ];
+  }
+
   void _changeHp(MapToken t, int delta) {
     final cr = t.creature!;
     final max = ((cr['hp'] as num?) ?? 1).toInt();
@@ -4233,6 +4590,7 @@ class _TableViewState extends State<TableView> {
           changed();
         },
       ),
+      ..._stealthSettings(s, t, changed),
       SwitchListTile(
         dense: true,
         contentPadding: EdgeInsets.zero,

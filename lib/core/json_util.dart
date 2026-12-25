@@ -24,3 +24,20 @@ bool isOpenJson(Object? v) {
   if (v is List) return v is! List<Object> && v.every(isOpenJson);
   return true;
 }
+
+final _liveLists = Expando<bool>('liveMapList');
+
+/// Lista de mapas editável em `owner[key]`, a MESMA em toda leitura: copia
+/// (com tipos abertos) só na primeira vez e marca a cópia. Copiar a cada
+/// leitura fazia o botão de remover e as edições mexerem numa cópia que já
+/// não era a salva.
+List<Map<String, dynamic>> liveMapList(Map<String, dynamic> owner, String key) {
+  final cur = owner[key];
+  if (cur is List<Map<String, dynamic>> && _liveLists[cur] == true) return cur;
+  final l = <Map<String, dynamic>>[
+    for (final m in (cur is List ? cur : const []).whereType<Map>()) mutableMap(m),
+  ];
+  _liveLists[l] = true;
+  owner[key] = l;
+  return l;
+}

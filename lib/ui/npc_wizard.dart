@@ -3,8 +3,10 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../combat/ability_logic.dart' show creatureTypes, creatureTypeOf;
 import '../combat/npc_spells.dart';
 import '../core/image_store.dart';
+import '../core/json_util.dart';
 import '../core/l10n.dart';
 import '../games/bestiary.dart';
 import '../games/translations.dart' show originalText;
@@ -104,11 +106,33 @@ class NpcWizardDialog extends StatefulWidget {
 class _NpcWizardDialogState extends State<NpcWizardDialog> {
   late Map<String, dynamic> c = widget.initial == null ? <String, dynamic>{} : Map<String, dynamic>.from(widget.initial!);
   late bool quick = widget.initial == null;
+
+  /// NPC (pessoa) ou criatura: os dois são "Customizado"; muda só o papel
+  /// sugerido e o traço humanoide. Dá para trocar no primeiro passo.
+  late bool npc = (widget.initial?['npc'] as bool?) ?? widget.npc;
+
+  /// Tipo da criatura (José, 25/12: não há mais "NPC" e "criatura"
+  /// separados; tudo é criatura, com o tipo escolhido no início). Humanoide
+  /// segue as regras do antigo NPC (atitude neutra, papel de perito).
+  late String ctype = creatureTypeOf(widget.initial) ?? (npc ? 'humanoid' : 'beast');
+
+  /// Humanoide: ancestralidade jogável opcional (null = humanoide genérico).
+  late String? ancestry = widget.initial?['ancestry'] as String?;
+
+  Map<String, dynamic>? get _ancestryDef =>
+      ancestry == null ? null : widget.engine.ancestries.where((a) => a['id'] == ancestry).firstOrNull;
+
+  /// Nome em inglês da ancestralidade (vira traço, como nas criaturas do livro).
+  String? _ancestryTrait(Map? a) => a == null ? null : (a['name'] is Map ? '${(a['name'] as Map)['en'] ?? ''}' : '${a['name']}');
+
+  /// "Humanoide (Elfo)" / "Aberração".
+  String _typeLabel(AppStrings s) =>
+      '${s.t('ctype.$ctype')}${ctype == 'humanoid' && _ancestryDef != null ? ' (${s.pick(_ancestryDef!['name'])})' : ''}';
   late String name = widget.initial == null ? '' : Bestiary.nameOf(widget.initial!);
   int step = 0;
 
   // Criação rápida.
-  late String role = '${(c['quick'] as Map?)?['role'] ?? c['role'] ?? (widget.npc ? 'skill_paragon' : 'brute')}';
+  late String role = '${(c['quick'] as Map?)?['role'] ?? c['role'] ?? (npc ? 'skill_paragon' : 'brute')}';
   late String toughness = '${(c['quick'] as Map?)?['toughness'] ?? 'normal'}';
   late String move = '${(c['quick'] as Map?)?['move'] ?? 'normal'}';
   late String size = '${c['size'] ?? 'Medium'}';
@@ -119,11 +143,7 @@ class _NpcWizardDialogState extends State<NpcWizardDialog> {
 
   Map<String, dynamic> get types => (widget.engine.system.raw['damageTypes'] as Map?)?.cast<String, dynamic>() ?? const {};
 
-  List<Map<String, dynamic>> _list(String key) {
-    final l = ((c[key] as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
-    c[key] = l;
-    return l;
-  }
+  List<Map<String, dynamic>> _list(String key) => liveMapList(c, key);
 
   /// Números da criatura pelas respostas (mantém imagens, ações, habilidades e itens).
   void _build() {
@@ -135,14 +155,14 @@ class _NpcWizardDialogState extends State<NpcWizardDialog> {
         ? quickNpc(
             bestiary: widget.bestiary,
             name: name,
-            npc: widget.npc,
+            npc: npc,
             partyLevel: widget.partyLevel,
             role: role,
             level: level,
             toughness: toughness,
             move: move,
             size: size)
-        : buildCreature(bestiary: widget.bestiary, name: name, level: level, role: role, npc: widget.npc);
+        : buildCreature(bestiary: widget.bestiary, name: name, level: level, role: role, npc: npc);
     final hadStrikes = c['strikes'] != null;
     c = {...fresh, ...keep};
     if (!hadStrikes) c['strikes'] = fresh['strikes'];
@@ -176,8 +196,25 @@ class _NpcWizardDialogState extends State<NpcWizardDialog> {
     if (c['hp'] == null) _build();
     final out = Map<String, dynamic>.from(c);
     out['name'] = {'en': name.trim(), 'pt': name.trim()};
-    out['npc'] = widget.npc;
+    out['npc'] = npc;
     out['custom'] = true;
+    out['creatureType'] = ctype;
+    // Traço do tipo (e da ancestralidade, se humanoide) na lista de traços,
+    // trocando os anteriores.
+    final oldAnc = '${widget.initial?['ancestryTrait'] ?? ''}'.toLowerCase();
+    final anc = ctype == 'humanoid' ? _ancestryDef : null;
+    final ancTrait = _ancestryTrait(anc);
+    final traits = [
+      for (final t in (out['traits'] as List?) ?? const [])
+        if (!creatureTypes.contains('$t'.toLowerCase().trim()) && (oldAnc.isEmpty || '$t'.toLowerCase().trim() != oldAnc)) t,
+    ];
+    out['traits'] = [ctype[0].toUpperCase() + ctype.substring(1), if (ancTrait != null && ancTrait.isNotEmpty) ancTrait, ...traits];
+    if (anc == null) {
+      out..remove('ancestry')..remove('ancestryTrait');
+    } else {
+      out['ancestry'] = anc['id'];
+      out['ancestryTrait'] = ancTrait;
+    }
     out['role'] = role;
     if (group.trim().isEmpty) {
       out.remove('group');
@@ -201,9 +238,9 @@ class _NpcWizardDialogState extends State<NpcWizardDialog> {
     final id = steps[step];
     return AlertDialog(
       title: Row(children: [
-        Icon(widget.npc ? Icons.person_add_alt_1 : Icons.pets, color: HubColors.gold),
+        const Icon(Icons.pets, color: HubColors.gold),
         const SizedBox(width: 10),
-        Expanded(child: Text(s.t(widget.npc ? 'nw.titleNpc' : 'nw.titleCreature'))),
+        Expanded(child: Text(s.t('nw.titleCustom', {'t': _typeLabel(s)}))),
       ]),
       content: SizedBox(
         width: 640,
@@ -259,6 +296,43 @@ class _NpcWizardDialogState extends State<NpcWizardDialog> {
   Widget _start(BuildContext context) {
     final s = context.strings;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(s.t('nw.ctype'), style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
+      const SizedBox(height: 6),
+      Wrap(key: const ValueKey('nw-kind'), spacing: 6, runSpacing: 6, children: [
+        for (final t in creatureTypes)
+          ChoiceChip(
+            key: ValueKey('nw-ctype-$t'),
+            label: Text(s.t('ctype.$t')),
+            selected: ctype == t,
+            onSelected: (_) => setState(() {
+              ctype = t;
+              npc = t == 'humanoid';
+              if (!npc) ancestry = null;
+              // Papel ainda no sugerido: acompanha o tipo.
+              if (c['role'] == null && (c['quick'] as Map?)?['role'] == null) role = npc ? 'skill_paragon' : 'brute';
+            }),
+          ),
+      ]),
+      // Humanoide: ancestralidade jogável (opcional) ou humanoide genérico.
+      if (ctype == 'humanoid' && widget.engine.ancestries.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        SizedBox(
+          width: 340,
+          child: DropdownButtonFormField<String?>(
+            key: const ValueKey('nw-ancestry'),
+            initialValue: _ancestryDef == null ? null : ancestry,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: s.t('nw.ancestry'), isDense: true),
+            items: [
+              DropdownMenuItem(value: null, child: Text(s.t('nw.genericHumanoid'))),
+              for (final a in [...widget.engine.ancestries]..sort((x, y) => s.pick(x['name']).compareTo(s.pick(y['name']))))
+                DropdownMenuItem(value: '${a['id']}', child: Text(s.pick(a['name']), overflow: TextOverflow.ellipsis)),
+            ],
+            onChanged: (v) => setState(() => ancestry = v),
+          ),
+        ),
+      ],
+      const SizedBox(height: 12),
       Text(s.t('nw.howCreate'), style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
       RadioGroup<bool>(
         groupValue: quick,
@@ -888,6 +962,7 @@ class _NpcWizardDialogState extends State<NpcWizardDialog> {
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: HubColors.gold)),
         ),
       ]),
+      Text(_typeLabel(s), key: const ValueKey('nw-review-type'), style: const TextStyle(fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
       Text('${s.t('bestiary.hpShort')} ${c['hp']} · ${s.t('bestiary.acShort')} ${c['ac']} · ${s.t('bestiary.perception')} ${c['perception']} · '
           '${saves.entries.map((e) => '${s.t('bestiary.save.${e.key}')} ${e.value}').join(' · ')}'),
@@ -921,7 +996,7 @@ class _NpcWizardDialogState extends State<NpcWizardDialog> {
           icon: const Icon(Icons.tune),
           label: Text(s.t('iw.fullEditor')),
           onPressed: () async {
-            final r = await showCreatureEditor(context, bestiary: widget.bestiary, npc: widget.npc, initial: _result());
+            final r = await showCreatureEditor(context, bestiary: widget.bestiary, npc: npc, initial: _result());
             if (r == null) return;
             setState(() {
               c = r;

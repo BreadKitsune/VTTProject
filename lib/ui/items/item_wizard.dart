@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/json_util.dart';
 import '../../core/l10n.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
@@ -100,11 +101,7 @@ class _ItemWizardDialogState extends State<ItemWizardDialog> {
 
   void _changed() => setState(() {});
 
-  List<Map<String, dynamic>> _list(String key) {
-    final l = ((item[key] as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
-    item[key] = l;
-    return l;
-  }
+  List<Map<String, dynamic>> _list(String key) => liveMapList(item, key);
 
   bool get _canNext => switch (steps[step]) {
         'identity' => '${item['name'] ?? ''}'.trim().isNotEmpty,
@@ -429,6 +426,7 @@ class _ItemWizardDialogState extends State<ItemWizardDialog> {
       Text(s.t('iw.effectsHint'), style: const TextStyle(color: HubColors.textMuted)),
       for (final h in list)
         Card(
+          key: ObjectKey(h),
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.end, children: [

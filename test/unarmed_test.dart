@@ -13,12 +13,12 @@ void main() {
   test('ataque desarmado padrão é o punho corpo a corpo (nunca o lançador de discos)', () {
     for (final id in ['pf2e', 'sf2e']) {
       final e = _engine(id);
-      expect(e.fistBase?['id'], 'fist', reason: id);
-      expect(e.fistBase?['ranged'], isNot(true), reason: id);
+      expect(e.fistBase['id'], 'fist', reason: id);
+      expect(e.fistBase['ranged'], isNot(true), reason: id);
     }
     final sf = _engine('sf2e');
     final c = sf.createCharacter(name: 'Tora', classId: 'soldier');
-    final naturals = sf.unarmedAttacks(c) ?? [?sf.fistBase];
+    final naturals = sf.unarmedAttacks(c) ?? [sf.fistBase];
     expect(naturals.map((w) => w['id']), isNot(contains('disc_thrower')));
     expect(naturals.first['ranged'], isNot(true));
   });

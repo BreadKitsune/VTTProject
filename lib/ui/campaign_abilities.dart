@@ -3,6 +3,9 @@ part of 'campaign_screen.dart';
 /// Gatilhos em andamento (um efeito que dispara outro não entra em laço).
 int _logicDepth = 0;
 
+/// Espera do gatilho "ao andar" por token (dispara quando o token para).
+final _moveTimers = <String, Timer>{};
+
 /// Habilidades com lógica na mesa (José, 24/12): ações ativas das criaturas
 /// e NPCs (alvo, área, resistência, efeitos), matilha, auras no começo do
 /// turno, gatilhos (acertar, crítico, sofrer dano, cair a 0 PV), cargas e
@@ -19,6 +22,60 @@ extension _AbilityTable on _CampaignScreenState {
   }
 
   bool _friendly(MapToken t) => t.isPlayer || t.attitude == 'friendly';
+
+  /// Nível para os dados da lógica ({level}): da criatura ou da ficha.
+  num _logicLevel(MapToken t) => (t.creature?['level'] as num?) ?? (t.characterId == null ? null : _charOfTok(t)?.level) ?? 1;
+
+  /// Os filtros da lógica [l] deixam [t] ser afetado pela habilidade de
+  /// [src]? (quem: alvo, quem usa, aliados, inimigos; tipo, grupo, nível e
+  /// condições). Sem filtro: sempre.
+  bool _logicAllows(MapToken src, MapToken t, Map l) {
+    if (!hasLogicFilter(l)) return true;
+    final cr = t.creature;
+    final ch = t.characterId == null ? null : _charOfTok(t);
+    return logicAffectsTarget(
+      l,
+      LogicTargetInfo(
+        self: t.id == src.id,
+        ally: _friendly(t) == _friendly(src),
+        // Fichas de jogador contam como humanoides.
+        type: creatureTypeOf(cr) ?? (ch != null ? 'humanoid' : null),
+        group: cr?['group'] as String?,
+        level: (cr?['level'] as num?) ?? ch?.level ?? 0,
+        conditions: _condsOf(t),
+      ),
+    );
+  }
+
+  /// Turno atual ("rodada/vez") para os limites de uso.
+  String get _turnKey => '${(_combatState?['round'] as num?) ?? 0}/${(_combatState?['current'] as num?) ?? 0}';
+
+  /// Imunidades do alvo (texto), para precisão e afins.
+  Set<String> _immunitiesOf(Combatant? cb) {
+    if (cb is! CreatureCombatant) return const {};
+    final v = cb.creature['immunities'];
+    return {for (final e in (v is Map ? v.keys : (v is List ? v : const []))) '$e'.toLowerCase()};
+  }
+
+  /// Fatos do momento para os filtros da habilidade ("se...").
+  Set<String> _logicFacts(MapToken src, MapToken? target, {bool? melee}) {
+    final out = <String>{};
+    final tcb = target == null ? null : _combatantOf(target);
+    if (target != null && tcb != null) {
+      final traits = {for (final t in ((target.creature?['traits'] as List?) ?? const [])) '$t'.toLowerCase()};
+      if (!traits.any((t) => const {'construct', 'undead', 'constructo', 'morto-vivo'}.contains(t))) out.add('target.living');
+      if (tcb.hp < tcb.maxHp) out.add('target.wounded');
+      if (_condsOf(target).contains('off_guard')) out.add('target.offGuard');
+      out.add(_friendly(target) != _friendly(src) ? 'target.enemy' : 'target.ally');
+    }
+    if (melee != null) out.add(melee ? 'strike.melee' : 'strike.ranged');
+    final scb = _combatantOf(src);
+    if (scb != null && scb.hp < scb.maxHp) out.add('self.wounded');
+    final order = (_combatState?['order'] as List?) ?? const [];
+    final cur = ((_combatState?['current'] as num?) ?? 0).toInt();
+    if (cur < order.length && (order[cur] as Map)['tokenId'] == src.id) out.add('self.ownTurn');
+    return out;
+  }
 
   LogicActor _actorOf(MapToken t, MapToken self) {
     final cr = t.creature;
@@ -65,14 +122,20 @@ extension _AbilityTable on _CampaignScreenState {
     var dmg = 0;
     var i = 0;
     String? firstType;
+    final level = _logicLevel(src);
+    final immune = _immunitiesOf(cb);
     for (final e in effects.where((e) => e['kind'] == 'damage')) {
-      final rolled = totals != null && i < totals.length ? totals[i] : _roller.roll('${e['dice'] ?? '1d6'}').total;
+      final rolled = totals != null && i < totals.length ? totals[i] : _roller.roll(resolveDice('${e['dice'] ?? '1d6'}', level)).total;
       i++;
+      if (!damagePartApplies(e, crit: crit, immunities: immune)) continue;
       final type = '${e['type'] ?? ''}';
       firstType ??= type;
+      // Só no crítico: entra uma vez, sem dobrar ((normal) × 2 + só crítico).
+      final critOnly = e['critical'] == 'only';
+      final noCrit = e['critical'] == 'none';
       final part = save && degree != null
-          ? saveDamage(rolled, degree, halfOnSave: basic)
-          : (!hit ? 0 : (crit ? rolled * 2 : rolled));
+          ? (critOnly ? rolled : saveDamage(rolled, degree, halfOnSave: basic))
+          : (!hit ? 0 : (crit && !critOnly && !noCrit ? rolled * 2 : rolled));
       dmg += cb.adjustDamage(part, type.isEmpty ? null : type);
     }
     for (final e in effects.where((e) => e['kind'] == 'special' && e['id'] == 'dropTo1')) {
@@ -87,7 +150,7 @@ extension _AbilityTable on _CampaignScreenState {
       switch (e['kind']) {
         case 'heal':
           if (!hit) break;
-          final h = _roller.roll('${e['dice'] ?? '1d8'}').total;
+          final h = _roller.roll(resolveDice('${e['dice'] ?? '1d8'}', _logicLevel(src))).total;
           _applyToTarget(t, cb, heal: h);
           _float(t, '+$h', const Color(0xFF6FE38A));
           out.add('+$h ${s.t('combat.hp')}');
@@ -108,11 +171,16 @@ extension _AbilityTable on _CampaignScreenState {
                 _applyToTarget(src, me, heal: dmg);
                 out.add(s.t('logic.sp.drainDone', {'n': '$dmg'}));
               }
-            case 'push':
-              out.add(s.t('logic.sp.pushDone'));
+            case 'push' || 'pull':
+              final n = ((e['value'] as num?) ?? 1).toInt();
+              final moved = _logicShove(src, t, e['id'] == 'pull' ? -n : n);
+              out.add(s.t(e['id'] == 'pull' ? 'logic.sp.pullDone' : 'logic.sp.pushDone', {'n': '$moved'}));
             case 'recharge':
               src.creature?.remove('spent');
               out.add(s.t('logic.sp.rechargeDone'));
+            case 'noMap':
+              src.creature?['noMap'] = true;
+              out.add(s.t('logic.sp.noMapDone'));
             case 'dropTo1':
               out.add(s.t('logic.sp.dropTo1'));
           }
@@ -129,6 +197,18 @@ extension _AbilityTable on _CampaignScreenState {
     final out = <String>[];
     for (final e in effects) {
       switch (e['kind']) {
+        case 'bonus' when e['stat'] == 'actions':
+          // Ações extras: já neste turno, se for a vez dela; senão, no próximo.
+          final v = ((e['value'] as num?) ?? 1).toInt();
+          final cr = tok.creature;
+          if (cr == null) break;
+          if (_logicFacts(tok, null).contains('self.ownTurn')) {
+            final used = (cr['actionsUsed'] as Map?) ?? (cr['actionsUsed'] = <String, dynamic>{});
+            used['action'] = ((used['action'] as num?) ?? 0) - v;
+          } else {
+            cr['extraActions'] = ((cr['extraActions'] as num?) ?? 0) + v;
+          }
+          out.add(s.t('logic.extraActions', {'n': '$v'}));
         case 'bonus':
           final stat = '${e['stat'] ?? 'attack'}';
           final v = ((e['value'] as num?) ?? 1).toInt();
@@ -139,16 +219,19 @@ extension _AbilityTable on _CampaignScreenState {
               'id': 'logic-${DateTime.now().microsecondsSinceEpoch}',
               'name': source,
               'gm': true,
-              'target': stat == 'ac' ? 'ac' : (stat == 'damage' ? 'damage' : 'roll'),
+              'target': switch (stat) { 'ac' || 'damage' || 'speed' => stat, _ => 'roll' },
               'amount': v,
               'gmExpire': {'round': round, 'index': ((_combatState?['current'] as num?) ?? 0).toInt()},
             });
           }
           out.add('${s.t('logic.stat.$stat')} +$v');
-        case 'special':
+        case 'special' when selfSpecials.contains(e['id']):
           if (e['id'] == 'recharge') {
             tok.creature?.remove('spent');
             out.add(s.t('logic.sp.rechargeDone'));
+          } else {
+            tok.creature?['noMap'] = true;
+            out.add(s.t('logic.sp.noMapDone'));
           }
         default:
           out.addAll(_logicApply(tok, tok, cb, [e], source: source));
@@ -183,6 +266,7 @@ extension _AbilityTable on _CampaignScreenState {
       _log({'label': label, 'expr': s.t('logic.target.self'), 'total': '✦', 'detail': lines.join(' · ')});
       _table.save();
       _changed();
+      if (!_isDm) _sendToHost();
       return true;
     }
     final area = target == 'area';
@@ -212,7 +296,7 @@ extension _AbilityTable on _CampaignScreenState {
         final lines = <String>[];
         for (final t in targets) {
           final cb = _combatantOf(t);
-          if (cb == null) continue;
+          if (cb == null || !_logicAllows(tok, t, a)) continue;
           Degree? deg;
           var head = cb.name;
           if (check == 'attack') {
@@ -224,6 +308,7 @@ extension _AbilityTable on _CampaignScreenState {
             final res = resolver.save(cb, saveId: saveId, dc: dc, apply: false, cheat: _cheatVs(false, cb), mask: _house.flag('cheats', 'mask'));
             deg = res.degree;
             head = '${cb.name}: ${res.total} vs ${s.t('combat.dc')} $dc · ${_degreeText(res.degree, save: true)}';
+            if (res.degree.index >= Degree.success.index) _logicSoon(t, 'saveSuccess', tok);
           }
           _lastDealt = 0;
           final parts = _logicApply(tok, t, cb, effects, degree: deg, save: check == 'save', basic: basic, totals: shared, source: name);
@@ -243,6 +328,7 @@ extension _AbilityTable on _CampaignScreenState {
         });
         _table.save();
         _changed();
+        if (!_isDm) _sendToHost();
       },
     ));
     return true;
@@ -252,7 +338,7 @@ extension _AbilityTable on _CampaignScreenState {
 
   /// Bônus das passivas na hora do golpe (matilha, sempre ativa, cargas
   /// completas): bônus no ataque, dados extras de dano e os nomes.
-  (int, List<Map<String, dynamic>>, List<String>) _logicStrikeBonus(MapToken tok, MapToken target) {
+  (int, List<Map<String, dynamic>>, List<String>) _logicStrikeBonus(MapToken tok, MapToken target, {bool? melee}) {
     var atk = 0;
     final extra = <Map<String, dynamic>>[];
     final names = <String>[];
@@ -260,7 +346,11 @@ extension _AbilityTable on _CampaignScreenState {
     final tgt = _actorOf(target, tok);
     final others = [for (final o in _table.map.tokens) if (o.id != tok.id && !o.hidden && !o.isBlank) _actorOf(o, tok)];
     final conds = _condsOf(target);
+    final facts = _logicFacts(tok, target, melee: melee);
+    final level = _logicLevel(tok);
     for (final (a, l) in _logicOf(tok)) {
+      if (!logicConditionsMet(l, facts) || !_logicAllows(tok, target, l)) continue;
+      if (tok.creature != null && !limitAllows(tok.creature!, abilityId(a), l, turnKey: _turnKey, targetId: target.id)) continue;
       final pack = isPassive(l, 'pack') && packSatisfied(l, self: self, target: tgt, others: others, targetConditions: conds);
       final always = isPassive(l, 'always');
       if (!pack && !always) continue;
@@ -270,7 +360,7 @@ extension _AbilityTable on _CampaignScreenState {
           atk += ((e['value'] as num?) ?? 0).toInt();
           used = true;
         } else if (pack && e['kind'] == 'damage') {
-          extra.add(e);
+          extra.add({...e, 'dice': resolveDice('${e['dice'] ?? '0'}', level), if (l['limit'] is Map) '_limit': abilityId(a)});
           used = true;
         } else if (pack && e['kind'] == 'bonus' && e['stat'] == 'damage') {
           extra.add({'kind': 'damage', 'dice': '${e['value'] ?? 1}', 'type': ''});
@@ -278,6 +368,30 @@ extension _AbilityTable on _CampaignScreenState {
         }
       }
       if (used) names.add('${a['name']}');
+    }
+    // Auras contínuas de aliados (ex.: Aura de Coragem): bônus enquanto dentro.
+    for (final o in _table.map.tokens) {
+      if (o.hidden || o.isBlank) continue;
+      for (final (a, l) in _logicOf(o)) {
+        if (!isPassive(l, 'aura') || l['pulse'] != 'continuous') continue;
+        final ally = _friendly(o) == _friendly(tok);
+        if ((l['who'] ?? 'enemies') == 'allies' ? !ally : ally) continue;
+        if (o.id == tok.id && l['includeSelf'] == false) continue;
+        if (!_logicAllows(o, tok, l)) continue;
+        if (logicDistance(_actorOf(tok, o), _actorOf(o, o)) > ((l['radius'] as num?) ?? 2).toInt()) continue;
+        if (!logicConditionsMet(l, _logicFacts(tok, target, melee: melee))) continue;
+        var used = false;
+        for (final e in logicEffects(l)) {
+          if (e['kind'] == 'bonus' && e['stat'] == 'attack') {
+            atk += ((e['value'] as num?) ?? 0).toInt();
+            used = true;
+          } else if (e['kind'] == 'damage' || (e['kind'] == 'bonus' && e['stat'] == 'damage')) {
+            extra.add(e['kind'] == 'damage' ? {...e, 'dice': resolveDice('${e['dice'] ?? '0'}', _logicLevel(o))} : {'kind': 'damage', 'dice': '${e['value'] ?? 1}', 'type': ''});
+            used = true;
+          }
+        }
+        if (used) names.add('${a['name']} (${o.name})');
+      }
     }
     // Bônus de dano de habilidades ativas em si mesmo (até o próximo turno).
     final cr = tok.creature;
@@ -293,8 +407,97 @@ extension _AbilityTable on _CampaignScreenState {
 
   /// Depois do golpe da criatura: gatilhos de acerto e crítico, cargas e
   /// o que estava guardado. Devolve as linhas para o registro.
-  List<String> _logicAfterStrike(MapToken tok, MapToken t, Combatant cb, {required bool hit, required bool crit, required String source}) {
-    if (_logicDepth > 0 || !hit) return const [];
+  /// Empurra (n > 0) ou puxa (n < 0) [t] em relação a [src], casa a casa,
+  /// parando em muro, terreno intransponível, borda ou outro token.
+  /// Devolve quantas casas andou.
+  int _logicShove(MapToken src, MapToken t, int n) {
+    if (n == 0 || src.id == t.id) return 0;
+    final map = _table.map;
+    var dx = (t.x - src.x).sign, dy = (t.y - src.y).sign;
+    if (dx == 0 && dy == 0) dx = 1;
+    if (n < 0) {
+      dx = -dx;
+      dy = -dy;
+    }
+    var moved = 0;
+    for (var i = 0; i < n.abs(); i++) {
+      final nx = t.x + dx, ny = t.y + dy;
+      final busy = map.tokens.any((o) => o.id != t.id && !o.isBlank && nx >= o.x && nx < o.x + o.footW && ny >= o.y && ny < o.y + o.footH);
+      if (busy || !map.canEnter(nx, ny) || map.stepBlocked(t.x, t.y, nx, ny)) break;
+      t.x = nx;
+      t.y = ny;
+      moved++;
+    }
+    if (moved > 0) _table.save();
+    return moved;
+  }
+
+  /// Gatilhos de evento ([trig]: move, miss, spellHit, saveSuccess) em
+  /// [tok]. Efeitos só em si viram bônus/cura nele; os outros vão em
+  /// [other] (quem atacou, lançou a magia...). Devolve as linhas.
+  List<String> _logicEventLines(MapToken tok, String trig, {MapToken? other}) {
+    final cr = tok.creature;
+    if (_logicDepth > 0 || !_isDm || cr == null) return const [];
+    final out = <String>[];
+    _logicDepth++;
+    try {
+      for (final (a, l) in _logicOf(tok)) {
+        if (triggerOf(l) != trig) continue;
+        final reaction = isReactionLogic(l);
+        if (reaction && !_canReactCreature(tok)) continue;
+        if (other != null && !logicConditionsMet(l, _logicFacts(tok, other))) continue;
+        if (!limitAllows(cr, abilityId(a), l, turnKey: _turnKey, targetId: other?.id)) continue;
+        final name = '${a['name']}';
+        final fx = logicEffects(l);
+        final selfOnly = l['target'] == 'self' ||
+            fx.every((e) => e['kind'] == 'heal' || e['kind'] == 'bonus' || (e['kind'] == 'special' && selfSpecials.contains(e['id'])));
+        final ocb = other == null ? null : _combatantOf(other);
+        final List<String> r;
+        if (selfOnly) {
+          r = _logicSelf(tok, fx, name);
+        } else if (other != null && ocb != null) {
+          r = _logicTriggered(tok, other, ocb, l, name);
+        } else {
+          continue;
+        }
+        recordLimitUse(cr, abilityId(a), l, turnKey: _turnKey, targetId: other?.id);
+        if (reaction) _useCreatureReaction(tok);
+        out.add('$name: ${r.join(', ')}');
+      }
+    } finally {
+      _logicDepth--;
+    }
+    return out;
+  }
+
+  /// "Ao andar": dispara uma vez por deslocamento, quando o token para
+  /// (sem pausa de 0,7 s entre casas), não a cada casa.
+  void _logicStepped(MapToken t) {
+    if (!_isDm || t.creature == null || _logicOf(t).every((x) => triggerOf(x.$2) != 'move')) return;
+    _moveTimers.remove(t.id)?.cancel();
+    _moveTimers[t.id] = Timer(const Duration(milliseconds: 700), () {
+      _moveTimers.remove(t.id);
+      if (mounted) _logicEvent(t, 'move');
+    });
+  }
+
+  /// Gatilho de evento depois do que está acontecendo agora (fora da
+  /// resolução atual, para um gatilho não ser engolido pela trava de laço).
+  void _logicSoon(MapToken t, String trig, MapToken? other) => Future.microtask(() {
+        if (mounted) _logicEvent(t, trig, other: other);
+      });
+
+  /// [_logicEventLines] com registro e salvamento.
+  void _logicEvent(MapToken tok, String trig, {MapToken? other}) {
+    final lines = _logicEventLines(tok, trig, other: other);
+    if (lines.isEmpty || !mounted) return;
+    _log({'label': tok.name, 'expr': context.strings.t('logic.triggered'), 'total': '⚡', 'detail': lines.join('\n')});
+    _table.save();
+  }
+
+  List<String> _logicAfterStrike(MapToken tok, MapToken t, Combatant cb, {required bool hit, required bool crit, required String source, bool? melee}) {
+    if (_logicDepth > 0) return const [];
+    if (!hit) return _logicEventLines(tok, 'miss', other: t);
     final s = context.strings;
     final cr = tok.creature;
     final out = <String>[];
@@ -307,11 +510,13 @@ extension _AbilityTable on _CampaignScreenState {
         if (rest.isNotEmpty) out.addAll(_logicApply(tok, t, cb, rest, source: source));
         cr?.remove('empowered');
       }
+      final facts = _logicFacts(tok, t, melee: melee);
       for (final (a, l) in _logicOf(tok)) {
         final name = '${a['name']}';
         final trig = triggerOf(l);
-        if (trig == 'hit' || (trig == 'crit' && crit)) {
-          out.add('$name: ${_logicTriggered(tok, t, cb, l, name).join(', ')}');
+        if ((trig == 'hit' || (trig == 'crit' && crit)) && logicConditionsMet(l, facts) && cr != null && limitAllows(cr, abilityId(a), l, turnKey: _turnKey, targetId: t.id)) {
+          recordLimitUse(cr, abilityId(a), l, turnKey: _turnKey, targetId: t.id);
+          out.add('$name: ${_logicTriggered(tok, t, cb, l, name, crit: crit).join(', ')}');
         }
         if (isPassive(l, 'charges') && (l['charges'] as Map?)?['gain'] == 'hit' && cr != null) {
           if (gainCharge(cr, abilityId(a), l)) {
@@ -328,19 +533,26 @@ extension _AbilityTable on _CampaignScreenState {
   }
 
   /// Efeito de gatilho em [t]: com resistência quando a lógica pede.
-  List<String> _logicTriggered(MapToken src, MapToken t, Combatant cb, Map l, String name) {
+  List<String> _logicTriggered(MapToken src, MapToken t, Combatant cb, Map l, String name, {String? key, bool crit = false}) {
     final s = context.strings;
+    if (!_logicAllows(src, t, l)) return [s.t('logic.filtered')];
     final effects = logicEffects(l);
+    final holder = src.creature;
     if (l['check'] == 'save') {
-      final dc = ((l['dc'] as num?) ?? abilityDc((src.creature?['level'] as num?) ?? 1)).toInt();
+      final dc = ((l['dc'] as num?) ?? abilityDc(_logicLevel(src))).toInt();
       final saveId = '${l['save'] ?? 'fortitude'}';
       final res = CombatResolver(roller: _roller).save(cb, saveId: saveId, dc: dc, apply: false, cheat: _cheatVs(false, cb), mask: _house.flag('cheats', 'mask'));
+      if (res.degree.index >= Degree.success.index) _logicSoon(t, 'saveSuccess', src);
+      // Resistiu bem: fica imune a esta origem (ex.: 24 h).
+      final immune = key != null && holder != null && immunityEarned(l, res.degree.index);
+      if (immune) grantImmunity(holder, key, t.id);
       return [
         '${s.t('logic.save.$saveId')} ${res.total} vs ${s.t('combat.dc')} $dc · ${_degreeText(res.degree, save: true)}',
         ..._logicApply(src, t, cb, effects, degree: res.degree, save: true, basic: l['basic'] != false, source: name),
+        if (immune) s.t('logic.immuneNow', {'h': '${(l['immunity'] as Map?)?['hours'] ?? 24}'}),
       ];
     }
-    return _logicApply(src, t, cb, effects, source: name);
+    return _logicApply(src, t, cb, effects, degree: crit ? Degree.criticalSuccess : null, source: name);
   }
 
   /// Cargas completas: cura e bônus agora em si; dano e condições ficam
@@ -446,7 +658,7 @@ extension _AbilityTable on _CampaignScreenState {
 
   /// Começo do turno de [t]: auras das criaturas em volta (inimigas de [t]),
   /// gatilhos "no começo do turno" e cargas por turno da própria criatura.
-  void _logicTurnStart(MapToken t) {
+  void _logicTurnStart(MapToken t, {bool end = false}) {
     if (!_isDm || !mounted || _logicDepth > 0) return;
     final s = context.strings;
     final lines = <String>[];
@@ -458,10 +670,15 @@ extension _AbilityTable on _CampaignScreenState {
         if (o.id == t.id || o.hidden || cb == null) continue;
         for (final (a, l) in _logicOf(o)) {
           if (!isPassive(l, 'aura')) continue;
+          // Pulso no começo (padrão) ou no fim do turno; contínua não rola.
+          final pulse = '${l['pulse'] ?? 'turnStart'}';
+          if (pulse == 'continuous' || (pulse == 'turnEnd') != end) continue;
           final enemy = _friendly(o) != _friendly(t);
           if ((l['who'] ?? 'enemies') == 'enemies' ? !enemy : enemy) continue;
           if (logicDistance(_actorOf(t, o), _actorOf(o, o)) > ((l['radius'] as num?) ?? 2).toInt()) continue;
+          if (!logicConditionsMet(l, _logicFacts(o, t)) || !_logicAllows(o, t, l)) continue;
           final key = abilityId(a);
+          if (isImmuneTo(o.creature!, key, t.id)) continue;
           final onlyConds = logicEffects(l).every((e) => e['kind'] == 'condition');
           final done = ((o.creature!['auraDone'] as Map?)?[key] as List?) ?? const [];
           // Aura só de condição (Presença Aterradora): uma vez por alvo.
@@ -469,7 +686,7 @@ extension _AbilityTable on _CampaignScreenState {
           if (onlyConds) {
             o.creature!['auraDone'] = {...((o.creature!['auraDone'] as Map?) ?? const {}), key: [...done, t.id]};
           }
-          lines.add('${a['name']} (${o.name}) → ${cb.name}: ${_logicTriggered(o, t, cb, l, '${a['name']}').join(', ')}');
+          lines.add('${a['name']} (${o.name}) → ${cb.name}: ${_logicTriggered(o, t, cb, l, '${a['name']}', key: key).join(', ')}');
         }
       }
       // A própria criatura.
@@ -477,8 +694,8 @@ extension _AbilityTable on _CampaignScreenState {
       if (cr != null) {
         for (final (a, l) in _logicOf(t)) {
           final name = '${a['name']}';
-          if (triggerOf(l) == 'turnStart') lines.add('$name: ${_logicSelf(t, logicEffects(l), name).join(', ')}');
-          if (isPassive(l, 'charges') && (l['charges'] as Map?)?['gain'] == 'turn') {
+          if (triggerOf(l) == (end ? 'turnEnd' : 'turnStart')) lines.add('$name: ${_logicSelf(t, logicEffects(l), name).join(', ')}');
+          if (!end && isPassive(l, 'charges') && (l['charges'] as Map?)?['gain'] == 'turn') {
             if (gainCharge(cr, abilityId(a), l)) {
               lines.add('$name: ${_logicPayoff(t, null, null, l, name).join(', ')}');
             } else {
@@ -491,7 +708,7 @@ extension _AbilityTable on _CampaignScreenState {
       _logicDepth--;
     }
     if (lines.isEmpty) return;
-    _log({'label': t.name, 'expr': s.t('logic.turnStart'), 'total': '⚡', 'detail': lines.join('\n')});
+    _log({'label': t.name, 'expr': s.t(end ? 'logic.turnEnd' : 'logic.turnStart'), 'total': '⚡', 'detail': lines.join('\n')});
     _table.save();
     _changed();
   }

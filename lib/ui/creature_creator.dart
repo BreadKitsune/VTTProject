@@ -234,7 +234,7 @@ class _CreatureEditorState extends State<_CreatureEditor> {
     _c['attrs'] = attrs;
 
     return AlertDialog(
-      title: Text(s.t(widget.npc ? 'cc.npcTitle' : 'cc.title')),
+      title: Text(s.t('cc.title')),
       content: SizedBox(
         width: 640,
         child: SingleChildScrollView(

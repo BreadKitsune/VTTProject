@@ -60,6 +60,9 @@ void main() {
     ));
     await tester.tap(find.text('criar'));
     await tester.pumpAndSettle();
+    // Tudo é criatura: o tipo vem no início (antes: NPC ou criatura).
+    await tester.tap(find.byKey(const ValueKey('nw-ctype-aberration')));
+    await tester.pumpAndSettle();
     for (var i = 0; i < 2; i++) {
       await tester.tap(find.byKey(const ValueKey('nw-next'))); // perguntas → ações
       await tester.pumpAndSettle();
@@ -92,6 +95,8 @@ void main() {
     expect(result!['strikes'], hasLength(2));
     expect((result!['abilities'] as List).single['rp'], isTrue);
     expect(result!['custom'], isTrue);
+    expect(result!['creatureType'], 'aberration');
+    expect(result!['traits'], contains('Aberration'));
     expect(result!['group'], 'Bandidos da Babilônia');
     expect((result!['roleplay'] as Map)['history'], 'Fugiu de casa.');
   });

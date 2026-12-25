@@ -464,6 +464,11 @@ StashResult applyStashOp(StashContext ctx, Map<String, dynamic> op) {
       base.remove(k);
     }
     base.remove('containerId'); // sai do recipiente de origem
+    // Vínculos do portador anterior: investimento e fonte instalada numa
+    // arma dele acabam; o saldo (cargas) é do objeto e vai junto.
+    base
+      ..remove('invested')
+      ..remove('installedIn');
 
     // Espaços: baú do mapa tem limite de pilhas (confere antes de mudar algo).
     final need = <StashPlace, int>{};

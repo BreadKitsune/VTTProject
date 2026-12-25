@@ -95,6 +95,10 @@ Map<String, dynamic> compendiumToInventory(RulesEngine e, AppStrings s, Map<Stri
     if (i['uuid'] != null) 'catalogRelease': ItemCatalog.release[e.system.id],
     if ((i['traitIds'] as List?)?.isNotEmpty ?? false) 'traitIds': List.of(i['traitIds'] as List),
     if (i['consumable'] == true) 'consumable': true,
+    // Arremessáveis (granada, bomba): o dano e o tipo de cada item.
+    if ('${i['damage'] ?? ''}'.trim().isNotEmpty && (i['consumable'] == true || kind == 'consumable')) 'damage': i['damage'],
+    if (i['damageType'] != null && (i['consumable'] == true || kind == 'consumable')) 'damageType': i['damageType'],
+    if (i['category'] != null && kind != 'armor') 'category': i['category'],
     if (i['rarity'] != null && i['rarity'] != 'common') 'rarity': i['rarity'],
     if (i['grade'] != null) 'grade': i['grade'],
     if (i['effectsPending'] == true) 'effectsPending': true,

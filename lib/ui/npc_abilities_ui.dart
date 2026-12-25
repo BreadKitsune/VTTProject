@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../combat/ability_logic.dart';
+import '../core/json_util.dart';
 import '../core/l10n.dart';
 import '../games/bestiary.dart';
 import '../rules/rules_engine.dart';
@@ -62,14 +63,58 @@ String logicSummary(AppStrings s, Map? logic, {Map? damageTypes}) {
         'damage' => '${e['dice']} ${damageLabel(s, damageTypes, '${e['type'] ?? ''}'.isEmpty ? null : '${e['type']}')}'.trim(),
         'heal' => '${s.t('logic.fx.heal')} ${e['dice']}',
         'condition' => '${e['id']} ${e['value'] ?? 1}',
-        'special' => s.t('logic.sp.${e['id']}'),
-        'bonus' => '${s.t('logic.stat.${e['stat']}')} +${e['value']}',
+        'special' => squareSpecials.contains(e['id'])
+            ? '${s.t('logic.sp.${e['id']}')} ${s.t('logic.squares', {'n': '${e['value'] ?? 1}'})}'
+            : s.t('logic.sp.${e['id']}'),
+        'bonus' => '${s.t('logic.stat.${e['stat']}')} +${e['value']}${e['stat'] == 'speed' ? ' ${s.t('logic.squaresShort')}' : ''}',
         _ => '',
       },
   ].where((t) => t.isNotEmpty);
   if (fx.isNotEmpty) parts.add(fx.join(', '));
+  if ((logic['affects'] ?? 'any') != 'any') parts.add(s.t('logic.affects.${logic['affects']}'));
+  if (logic['filter'] is Map && (logic['filter'] as Map).isNotEmpty) parts.add(s.t('logic.filtersOn', {'n': '${(logic['filter'] as Map).length}'}));
   if (logic['recharge'] == true) parts.add(s.t('logic.recharge'));
   return parts.join(' · ');
+}
+
+/// Cópia funda de um JSON (modelos são constantes).
+Map<String, dynamic> jsonCopy(Map m) => {
+      for (final e in m.entries)
+        '${e.key}': switch (e.value) {
+          final Map v => jsonCopy(v),
+          final List v => [for (final x in v) x is Map ? jsonCopy(x) : x],
+          final v => v,
+        },
+    };
+
+/// A frase do editor (PDF): "Quando [evento], se [condições], aplique
+/// [efeito] a [alvo]".
+String logicSentence(AppStrings s, Map? logic) {
+  if (logic == null || logic['mode'] == null) return '';
+  final event = logic['mode'] == 'active'
+      ? (logic['cost'] == 'reaction' ? s.t('logic.trig.${logic['trigger'] ?? 'damaged'}') : s.t('logic.ev.use'))
+      : switch (logic['passive']) {
+          'aura' => s.t('logic.pulse.${logic['pulse'] ?? 'turnStart'}'),
+          'trigger' => s.t('logic.trig.${logic['trigger'] ?? 'hit'}'),
+          'pack' => s.t('logic.ev.strike'),
+          'charges' => s.t('logic.ev.charges'),
+          _ => s.t('logic.ev.always'),
+        };
+  final w = (logic['when'] as Map?) ?? const {};
+  List<String> names(String k) => [for (final p in (w[k] as List?) ?? const []) s.t('logic.pred.$p')];
+  final conds = [
+    ...names('all'),
+    if (names('any').isNotEmpty) names('any').join(s.t('logic.or')),
+    for (final n in names('none')) '${s.t('logic.not')} $n',
+  ];
+  final target = logic['mode'] == 'active'
+      ? s.t('logic.target.${logic['target'] ?? 'single'}')
+      : (logic['passive'] == 'aura' ? s.t('logic.who.${logic['who'] ?? 'enemies'}') : s.t('logic.target.strike'));
+  return s.t('logic.sentence', {
+    'e': event.toLowerCase(),
+    'c': conds.isEmpty ? '' : s.t('logic.sentenceIf', {'c': conds.join(', ')}),
+    't': target.toLowerCase(),
+  });
 }
 
 /// Editor da habilidade especial por perguntas (José, 24/12). Habilidade de
@@ -99,11 +144,8 @@ class _AbilityLogicEditorState extends State<_AbilityLogicEditor> {
   late final text = TextEditingController(text: '${a['text'] ?? ''}');
 
   Map<String, dynamic> get types => (widget.engine.system.raw['damageTypes'] as Map?)?.cast<String, dynamic>() ?? const {};
-  List<Map<String, dynamic>> get effects {
-    final e = logicEffects(l);
-    l['effects'] = e;
-    return e;
-  }
+  /// Lista viva dos efeitos (a mesma em toda leitura; ver liveMapList).
+  List<Map<String, dynamic>> get effects => liveMapList(l, 'effects');
 
   void _set(String k, Object? v) => setState(() {
         if (v == null) {
@@ -189,6 +231,166 @@ class _AbilityLogicEditorState extends State<_AbilityLogicEditor> {
     ]);
   }
 
+  /// Filtros da frase "se...": cada fato pode ser exigido (todos), um entre
+  /// vários (algum) ou proibido (nenhum). Toque troca: — → todos → algum →
+  /// nenhum → —.
+  Widget _whenQuestion(AppStrings s) {
+    final w = _sub('when');
+    String? groupOf(String p) => ['all', 'any', 'none'].where((g) => ((w[g] as List?) ?? const []).contains(p)).firstOrNull;
+    void cycle(String p) {
+      final g = groupOf(p);
+      final next = switch (g) { null => 'all', 'all' => 'any', 'any' => 'none', _ => null };
+      final out = <String, dynamic>{
+        for (final k in const ['all', 'any', 'none']) k: [for (final x in (w[k] as List?) ?? const []) if (x != p) x],
+      };
+      if (next != null) (out[next] as List).add(p);
+      out.removeWhere((_, v) => (v as List).isEmpty);
+      _set('when', out.isEmpty ? null : out);
+    }
+
+    return _q(s.t('logic.q.when'), [
+      for (final p in logicPredicates)
+        InputChip(
+          key: ValueKey('al-when-$p'),
+          label: Text('${switch (groupOf(p)) { 'all' => '✓ ', 'any' => '≈ ', 'none' => '✕ ', _ => '' }}${s.t('logic.pred.$p')}'),
+          selected: groupOf(p) != null,
+          onPressed: () => cycle(p),
+        ),
+    ], hint: s.t('logic.whenHint'));
+  }
+
+  /// Limite de usos e imunidade depois de resistir.
+  Widget _limitQuestion(AppStrings s) {
+    final lim = _sub('limit');
+    final im = _sub('immunity');
+    return _q(s.t('logic.q.limit'), [
+      FilterChip(
+        key: const ValueKey('al-limit'),
+        label: Text(s.t('logic.limit')),
+        selected: lim.isNotEmpty,
+        onSelected: (v) => _set('limit', v ? {'max': 1, 'per': 'turn'} : null),
+      ),
+      if (lim.isNotEmpty) ...[
+        _stepper('', ((lim['max'] as num?) ?? 1).toInt(), (v) => _set('limit', {...lim, 'max': v}), min: 1, max: 10, show: (v) => '${v}x'),
+        for (final p in const ['turn', 'round', 'target']) _chip('per', p, s.t('logic.per.$p'), into: lim, sub: 'limit'),
+      ],
+      if (l['check'] == 'save') ...[
+        FilterChip(
+          key: const ValueKey('al-immunity'),
+          label: Text(s.t('logic.immunity')),
+          selected: im.isNotEmpty,
+          onSelected: (v) => _set('immunity', v ? {'after': 'success', 'hours': 24} : null),
+        ),
+        if (im.isNotEmpty) ...[
+          for (final d in const ['success', 'criticalSuccess']) _chip('after', d, s.t('logic.after.$d'), into: im, sub: 'immunity'),
+          _stepper(s.t('logic.hours'), ((im['hours'] as num?) ?? 24).toInt(), (v) => _set('immunity', {...im, 'hours': v}), min: 1, max: 168, show: (v) => '$v h'),
+        ],
+      ],
+    ]);
+  }
+
+  /// Quem é afetado e filtros de criatura (tipo, grupo, nível, condições).
+  Widget _filterQuestion(AppStrings s) {
+    final f = _sub('filter');
+    void setF(String k, Object? v) {
+      final n = {...f};
+      (v == null || (v is List && v.isEmpty)) ? n.remove(k) : n[k] = v;
+      _set('filter', n.isEmpty ? null : n);
+    }
+
+    List<String> of(String k) => [for (final x in (f[k] as List?) ?? const []) '$x'];
+    Widget multi(String k, String id, String label) {
+      final cur = of(k);
+      return FilterChip(
+        key: ValueKey('al-f-$k-$id'),
+        label: Text(label, style: const TextStyle(fontSize: 11)),
+        selected: cur.contains(id),
+        onSelected: (on) => setF(k, on ? [...cur, id] : (cur..remove(id))),
+      );
+    }
+
+    final conds = widget.engine.system.conditions;
+    final active = f.isNotEmpty;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _q(s.t('logic.q.affects'), [for (final a in logicAffects) _chip('affects', a, s.t('logic.affects.$a'))]),
+      ExpansionTile(
+        key: const ValueKey('al-filters'),
+        tilePadding: EdgeInsets.zero,
+        initiallyExpanded: active,
+        title: Text(active ? s.t('logic.filtersOn', {'n': '${f.length}'}) : s.t('logic.filters'),
+            style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
+        childrenPadding: const EdgeInsets.only(bottom: 8),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(s.t('logic.f.types'), style: const TextStyle(fontSize: 12)),
+          Wrap(spacing: 4, runSpacing: 4, children: [for (final t in creatureTypes) multi('types', t, s.t('ctype.$t'))]),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: 320,
+            child: TextFormField(
+              key: const ValueKey('al-f-groups'),
+              initialValue: of('groups').join(', '),
+              decoration: InputDecoration(labelText: s.t('logic.f.groups'), isDense: true),
+              onChanged: (v) => setF('groups', [for (final g in v.split(',')) if (g.trim().isNotEmpty) g.trim()]),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            FilterChip(
+              key: const ValueKey('al-f-level'),
+              label: Text(s.t('logic.f.level'), style: const TextStyle(fontSize: 11)),
+              selected: f['levelMin'] != null || f['levelMax'] != null,
+              onSelected: (on) {
+                final n = {...f}..remove('levelMin')..remove('levelMax');
+                if (on) n.addAll({'levelMin': -1, 'levelMax': max(0, widget.level.toInt())});
+                _set('filter', n.isEmpty ? null : n);
+              },
+            ),
+            if (f['levelMin'] != null || f['levelMax'] != null) ...[
+              _stepper(s.t('logic.f.min'), ((f['levelMin'] as num?) ?? -1).toInt(), (v) => setF('levelMin', v), min: -1, max: 30),
+              _stepper(s.t('logic.f.max'), ((f['levelMax'] as num?) ?? 25).toInt(), (v) => setF('levelMax', v), min: -1, max: 30),
+            ],
+          ]),
+          const SizedBox(height: 8),
+          Text(s.t('logic.f.conditions'), style: const TextStyle(fontSize: 12)),
+          Wrap(spacing: 4, runSpacing: 4, children: [for (final c in conds) multi('conditions', '${c['id']}', s.pick(c['name']))]),
+          const SizedBox(height: 8),
+          Text(s.t('logic.f.notConditions'), style: const TextStyle(fontSize: 12)),
+          Wrap(spacing: 4, runSpacing: 4, children: [for (final c in conds) multi('notConditions', '${c['id']}', s.pick(c['name']))]),
+        ],
+      ),
+    ]);
+  }
+
+  /// Simulador: o que acontece em cada grau de sucesso.
+  Widget _simulator(AppStrings s) {
+    final fx = effects;
+    final hasDmg = fx.any((e) => e['kind'] == 'damage');
+    final hasCond = fx.any((e) => e['kind'] == 'condition');
+    final save = l['check'] == 'save';
+    const names = ['critFail', 'fail', 'success', 'critSuccess'];
+    final rows = simulateLogic(l);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final r in rows)
+          Container(
+            key: ValueKey('al-sim-${r.degree}'),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(border: Border.all(color: HubColors.textMuted.withValues(alpha: 0.5)), borderRadius: BorderRadius.circular(6)),
+            child: Text(
+              [
+                s.t('logic.deg.${save ? '' : 'atk.'}${names[r.degree]}'),
+                if (hasDmg) r.damage == 0 ? s.t('logic.sim.noDamage') : (r.damage == 1 ? s.t('logic.sim.damage') : '${s.t('logic.sim.damage')} ×${r.damage == 0.5 ? '½' : r.damage.toStringAsFixed(0)}'),
+                if (hasCond) r.conditions ? (r.conditionBonus > 0 ? s.t('logic.sim.condPlus') : s.t('logic.sim.cond')) : s.t('logic.sim.noCond'),
+              ].join(' · '),
+              style: const TextStyle(fontSize: 11),
+            ),
+          ),
+      ]),
+    );
+  }
+
   Widget _effectRow(AppStrings s, Map<String, dynamic> e) {
     final list = effects;
     void upd(String k, Object? v) => setState(() {
@@ -218,6 +420,18 @@ class _AbilityLogicEditorState extends State<_AbilityLogicEditor> {
               ],
               onChanged: (v) => upd('type', v),
             ),
+          ),
+          for (final c in const ['normal', 'only', 'none'])
+            ChoiceChip(
+              key: ValueKey('al-crit-$c'),
+              label: Text(s.t('logic.crit.$c'), style: const TextStyle(fontSize: 11)),
+              selected: (e['critical'] ?? 'normal') == c,
+              onSelected: (_) => upd('critical', c == 'normal' ? null : c),
+            ),
+          FilterChip(
+            label: Text(s.t('logic.precision'), style: const TextStyle(fontSize: 11)),
+            selected: e['precision'] == true,
+            onSelected: (v) => upd('precision', v ? true : null),
           ),
         ],
       'heal' => [
@@ -254,15 +468,17 @@ class _AbilityLogicEditorState extends State<_AbilityLogicEditor> {
               onChanged: (v) => upd('id', v),
             ),
           ),
+          if (squareSpecials.contains(e['id']))
+            _stepper(s.t('logic.squaresLabel'), ((e['value'] as num?) ?? 1).toInt(), (v) => upd('value', v), min: 1, max: 10),
         ],
       _ => [
           SizedBox(
             width: 150,
             child: DropdownButtonFormField<String>(
-              initialValue: const ['attack', 'damage', 'ac'].contains(e['stat']) ? '${e['stat']}' : null,
+              initialValue: logicBonusStats.contains(e['stat']) ? '${e['stat']}' : null,
               isExpanded: true,
               decoration: InputDecoration(labelText: s.t('logic.fx.bonus'), isDense: true),
-              items: [for (final st in const ['attack', 'damage', 'ac']) DropdownMenuItem(value: st, child: Text(s.t('logic.stat.$st')))],
+              items: [for (final st in logicBonusStats) DropdownMenuItem(value: st, child: Text(s.t('logic.stat.$st')))],
               onChanged: (v) => upd('stat', v),
             ),
           ),
@@ -270,6 +486,7 @@ class _AbilityLogicEditorState extends State<_AbilityLogicEditor> {
         ],
     };
     return Padding(
+      key: ObjectKey(e), // campos de texto seguem o efeito certo ao remover
       padding: const EdgeInsets.only(top: 6),
       child: Row(children: [
         Icon(switch (e['kind']) {
@@ -281,7 +498,15 @@ class _AbilityLogicEditorState extends State<_AbilityLogicEditor> {
         }, size: 18, color: HubColors.gold),
         const SizedBox(width: 8),
         Expanded(child: Wrap(spacing: 4, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: body)),
-        IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() => list.remove(e))),
+        IconButton(
+          key: ValueKey('al-fx-remove-${list.indexOf(e)}'),
+          tooltip: s.t('logic.fx.remove'),
+          icon: const Icon(Icons.close, size: 18),
+          onPressed: () => setState(() {
+            list.remove(e);
+            if (list.isEmpty) l.remove('effects');
+          }),
+        ),
       ]),
     );
   }
@@ -339,7 +564,8 @@ class _AbilityLogicEditorState extends State<_AbilityLogicEditor> {
               _chip('who', 'enemies', s.t('logic.who.enemies')),
               _chip('who', 'allies', s.t('logic.who.allies')),
             ], hint: s.t('logic.auraHint')),
-            _checkQuestion(s, allowAttack: false),
+            _q(s.t('logic.q.pulse'), [for (final p in auraPulses) _chip('pulse', p, s.t('logic.pulse.$p'))], hint: s.t('logic.pulseHint')),
+            if (l['pulse'] != 'continuous') _checkQuestion(s, allowAttack: false),
           ]);
         case 'trigger':
           body.addAll([
@@ -377,6 +603,9 @@ class _AbilityLogicEditorState extends State<_AbilityLogicEditor> {
     }
     if (mode != null) {
       body.addAll([
+        _whenQuestion(s),
+        _limitQuestion(s),
+        _filterQuestion(s),
         const Divider(height: 24),
         Text(s.t('logic.q.effects'), style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
         for (final e in effects) _effectRow(s, e),
@@ -401,12 +630,28 @@ class _AbilityLogicEditorState extends State<_AbilityLogicEditor> {
         ]),
       ]);
     }
+    if (mode != null && l['check'] != null && l['check'] != 'auto' && effects.isNotEmpty) {
+      body.addAll([
+        const SizedBox(height: 10),
+        Text(s.t('logic.q.sim'), style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
+        _simulator(s),
+      ]);
+    }
+    final problems = validateLogic(l);
     final summary = logicSummary(s, l, damageTypes: types);
     return AlertDialog(
       title: Row(children: [
         const Icon(Icons.auto_awesome, color: HubColors.gold),
         const SizedBox(width: 10),
         Expanded(child: Text(s.t('logic.title'))),
+        PopupMenuButton<String>(
+          key: const ValueKey('al-template'),
+          tooltip: s.t('logic.templates'),
+          icon: const Icon(Icons.library_books_outlined),
+          onSelected: (k) => setState(() => l = jsonCopy(logicTemplates[k]!)),
+          itemBuilder: (_) => [for (final k in logicTemplates.keys) PopupMenuItem(value: k, child: Text(s.t('logic.tpl.$k')))],
+        ),
+        const SizedBox(width: 6),
         OutlinedButton.icon(
           key: const ValueKey('al-auto'),
           icon: const Icon(Icons.casino, size: 18),
@@ -421,8 +666,12 @@ class _AbilityLogicEditorState extends State<_AbilityLogicEditor> {
           Expanded(child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body))),
           if (summary.isNotEmpty) ...[
             const Divider(),
+            if (logicSentence(s, l) case final sentence when sentence.isNotEmpty)
+              Text(sentence, key: const ValueKey('al-sentence'), style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic)),
             DamageText(summary, style: const TextStyle(fontWeight: FontWeight.w600)),
           ],
+          for (final p in problems)
+            Text('⚠ ${s.t(p)}', style: const TextStyle(fontSize: 11, color: Color(0xFFE0A040))),
           if (((l['auto'] as List?) ?? const []).isNotEmpty)
             Text(s.t('logic.autoHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted, fontStyle: FontStyle.italic)),
         ]),

@@ -6,6 +6,7 @@ import 'ancestry_rules.dart';
 import 'character.dart';
 import 'formula.dart';
 import 'house_rules.dart';
+import 'item_rules.dart' show ammoKindOf;
 import 'sync_cache.dart';
 
 /// Modos da mesa. Level up só é permitido em [exploration].
@@ -648,6 +649,23 @@ class RulesEngine {
 
   bool hasShield(Character c) => c.shield || shieldItemOf(c) != null;
 
+  /// Runas de propriedade conhecidas que somam dano de energia.
+  static const energyRunes = {
+    'flaming': 'fire', 'frost': 'cold', 'shock': 'electricity', 'corrosive': 'acid', 'thundering': 'sonic',
+    'flamejante': 'fire', 'congelante': 'cold', 'elétrica': 'electricity', 'eletrica': 'electricity', 'corrosiva': 'acid', 'trovejante': 'sonic',
+  };
+
+  /// Dano extra das runas de propriedade instaladas (dentro dos espaços).
+  List<Map<String, dynamic>> propertyRuneDamage(Map<String, dynamic> item) {
+    if (gradeModel) return const [];
+    final slots = ((item['potency'] ?? item['enhancement']) as num? ?? 0).toInt();
+    final runes = [for (final r in (item['propertyRunes'] as List?) ?? const []) '$r'.toLowerCase().trim()].take(slots);
+    return [
+      for (final r in runes)
+        if (energyRunes[r.split(' ').first] case final t?) {'dice': '1d6', 'type': t, 'rune': r},
+    ];
+  }
+
   /// Bônus mágico de um item: runa de potência (PF2e) ou grau (SF2e:
   /// rastreamento em armas, bônus de item na CA em armaduras).
   num magicBonus(Map<String, dynamic>? item) {
@@ -993,7 +1011,10 @@ class RulesEngine {
 
   /// Descanso longo recupera todos os espaços de magia.
   void rest(Character c, {required bool long}) {
-    if (long) c.slotsUsed.clear();
+    if (!long) return;
+    c.slotsUsed.clear();
+    // Preparação diária: os investimentos do dia recomeçam pelos que ficaram.
+    c.build['investsToday'] = investedCount(c);
   }
 
   // ---------- Armas e ataques (`weapons` e `magicItems` no JSON) ----------
@@ -1003,13 +1024,24 @@ class RulesEngine {
       .whereType<Map>()
       .map((e) => Map<String, dynamic>.from(e))
       .toList();
-  Map<String, dynamic>? weaponBase(Object? id) => _systemWeapon(id) ?? naturalAttackBase(id);
+  Map<String, dynamic>? weaponBase(Object? id) => _systemWeapon(id) ?? naturalAttackBase(id) ?? (id == 'fist' ? fistBase : null);
 
   /// Ataque desarmado padrão (punho): corpo a corpo, nunca uma arma
   /// desarmada à distância (ex.: o lançador de discos do SF2e).
-  Map<String, dynamic>? get fistBase =>
+  /// Sem punho nos dados, um golpe com o corpo genérico (investida, cabeçada,
+  /// cauda...): toda criatura tem como atacar sem arma.
+  Map<String, dynamic> get fistBase =>
       _systemWeapon('fist') ??
-      weaponBases.where((w) => w['category'] == 'unarmed' && w['ranged'] != true).firstOrNull;
+      weaponBases.where((w) => w['category'] == 'unarmed' && w['ranged'] != true).firstOrNull ??
+      const {
+        'id': 'fist',
+        'name': {'en': 'Body Strike', 'pt': 'Golpe com o corpo'},
+        'category': 'unarmed',
+        'group': 'brawling',
+        'damage': '1d4',
+        'damageType': 'bludgeoning',
+        'traits': ['agile', 'finesse', 'nonlethal', 'unarmed'],
+      };
 
   Map<String, dynamic>? _systemWeapon(Object? id) =>
       id == null ? null : weaponBases.where((w) => w['id'] == id).firstOrNull;
@@ -1185,7 +1217,16 @@ class RulesEngine {
   /// Ataque com um item de arma. [strike] é o nº do ataque no turno (0, 1, 2)
   /// para a penalidade de ataques múltiplos.
   Attack attack(Character c, Map<String, dynamic> item, {int strike = 0}) {
-    var base = withCustomWeapon(weaponBase(item['baseId'])!, item);
+    // Sem base conhecida: golpe natural levado no item, ou o golpe com o corpo.
+    final known = weaponBase(item['baseId']) ?? (item['natural'] is Map ? Map<String, dynamic>.from(item['natural'] as Map) : fistBase);
+    // Arma que se gasta com dano próprio (granadas do catálogo dividem a base
+    // "grenade"): o dado e o tipo do item valem.
+    final ownDice = spentOnAttack(item) ? (RegExp(r'\d+d\d+').firstMatch('${item['damage'] ?? ''}')?[0]) : null;
+    var base = withCustomWeapon({
+      ...known,
+      'damage': ?ownDice,
+      if (ownDice != null && item['damageType'] != null) 'damageType': item['damageType'],
+    }, item);
     var traits = weaponTraits(item);
     final setFx = activeSetBonuses(c, item);
     // Efeitos em uso no ataque desarmado (ex.: Punho Flamejante).
@@ -1224,7 +1265,10 @@ class RulesEngine {
     final own = base['perItem'] == true ? (RegExp(r'(\d+d\d+)').firstMatch('${item['damage'] ?? ''}')?.group(1)) : null;
     if (own != null) base = {...base, 'damage': own, if (item['damageType'] != null) 'damageType': item['damageType']};
     final m = RegExp(r'^(\d+)d(\d+)$').firstMatch(twoHand ?? '${base['damage']}');
-    final striking = gradeModel
+    // Granada/bomba: o grau já está no dado do item (não soma dados).
+    final striking = spentOnAttack(item)
+        ? 0
+        : gradeModel
         ? ((gradeOf(item)?['dice'] as num?) ?? 0).toInt()
         : ((item['striking'] as num?) ?? 0).toInt();
     final dice = m == null ? (twoHand ?? '${base['damage']}') : '${int.parse(m[1]!) + striking}d${m[2]}';
@@ -1249,6 +1293,9 @@ class RulesEngine {
     final weaponDice = int.tryParse(RegExp(r'^(\d+)d').firstMatch(dice)?[1] ?? '') ?? 1;
     final extra = [
       ...((item['extraDamage'] as List?) ?? const []).whereType<Map>(),
+      // Runas de propriedade de energia (PF2e): +1d6 do tipo, só as que
+      // cabem nos espaços da potência.
+      for (final r in propertyRuneDamage(item)) r,
       for (final b in setFx)
         if (b['effect'] == 'extraDamage') {'dice': b['dice'] ?? '1d6', 'type': b['type']},
       for (final u in unarmedFx)
@@ -1291,13 +1338,18 @@ class RulesEngine {
     final prof = wb == null ? 0 : _weaponProf(c, wb);
     if (prof != 0) parts.add(Part('prof', prof));
     if (magic != 0) parts.add(Part('item', magic));
-    final dice = '${wb?['damage'] ?? RegExp(r'\d+d\d+').firstMatch('${item['damage'] ?? ''}')?[0] ?? '1d4'}';
-    final mod = str;
+    // Dano do próprio item (granada de fragmentação ≠ granada ácida) vence o
+    // da base. Item de arremessar sem dano (fumaça, antimagia) não fere.
+    final own = RegExp(r'\d+d\d+').firstMatch('${item['damage'] ?? ''}')?[0];
+    final harmless = own == null && wb?['damage'] == null && isThrownItem(item);
+    final dice = '${own ?? wb?['damage'] ?? '1d4'}';
+    // Bomba e granada não somam Força ao dano (só arma de arremesso comum).
+    final mod = harmless || isThrownItem(item) ? 0 : str;
     return Attack(
       item: item,
       base: {...?wb, 'ranged': true, 'range': wb?['range'] ?? 3},
       line: _withConditions(c, parts, RollKind.attack, 'str'),
-      damage: mod == 0 ? dice : (mod > 0 ? '$dice+$mod' : '$dice$mod'),
+      damage: harmless ? '0' : (mod == 0 ? dice : (mod > 0 ? '$dice+$mod' : '$dice$mod')),
       damageType: '${item['damageType'] ?? wb?['damageType'] ?? 'bludgeoning'}',
       extraDamage: const [],
       onHit: const [],
@@ -1382,6 +1434,30 @@ class RulesEngine {
     return '${item['damage'] ?? ''}'.trim().isNotEmpty || weaponBase(item['baseId'])?['damage'] != null;
   }
 
+  /// Item de arremessar que se gasta (granada, bomba, frasco de respingo),
+  /// com ou sem dano: nunca é "consumido" (bebido/comido), só arremessado.
+  bool isThrownItem(Map<String, dynamic> item) {
+    const words = {'bomb', 'grenade', 'splash'};
+    final traits = {
+      for (final t in [...((item['traitIds'] as List?) ?? const []), ...((item['traits'] as List?) ?? const [])]) '$t'.toLowerCase(),
+    };
+    if (traits.any(words.contains)) return true;
+    final cat = '${item['category'] ?? ''}'.toLowerCase();
+    if (cat.contains('grenade') || cat.contains('bomb')) return true;
+    final wb = weaponBase(item['baseId']);
+    final group = '${wb?['group'] ?? ''}'.toLowerCase();
+    return words.contains(group) || '${item['baseId'] ?? ''}'.contains('grenade') || '${item['baseId'] ?? ''}'.contains('bomb');
+  }
+
+  /// Pode ser consumido (beber, comer, aplicar)? Armas e itens de
+  /// arremessar ficam de fora: são usados como ataque.
+  bool canConsume(Map<String, dynamic> item) =>
+      item['key'] != true &&
+      !isAttackItem(item) &&
+      !isThrownItem(item) &&
+      ammoKindOf(item) == null && // bateria e munição vão na arma, não se "consomem"
+      (item['use'] is Map || isConsumable(item));
+
   /// Gasta-se ao atacar (bomba, granada): traço consumable do catálogo.
   bool spentOnAttack(Map<String, dynamic> item) =>
       isAttackItem(item) &&
@@ -1396,6 +1472,7 @@ class RulesEngine {
   /// mochila em pilha e é usada como ataque.
   bool isConsumable(Map<String, dynamic> item) {
     if (isAttackItem(item)) return spentOnAttack(item);
+    if (isThrownItem(item)) return true;
     if (item['kind'] == 'consumable' || item['use'] is Map && item['use']['treatWounds'] != true) return true;
     // Catálogos do Foundry: o traço consumable vale mesmo em arma (granada).
     if (item['consumable'] == true || ((item['traitIds'] as List?) ?? const []).contains('consumable')) return true;

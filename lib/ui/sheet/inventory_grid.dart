@@ -5,6 +5,7 @@ import '../../core/dice.dart';
 import '../../core/l10n.dart';
 import '../../core/platform.dart';
 import '../../rules/character.dart';
+import '../../rules/item_rules.dart';
 import '../../rules/item_tier.dart';
 import '../../rules/rules_engine.dart';
 import '../items/item_compendium.dart';
@@ -211,7 +212,7 @@ class _InventoryGridState extends State<InventoryGrid> {
           ),
         ),
         if (e.maxInvested > 0)
-          Text(s.t('inv.investedCount', {'n': '${e.investedCount(c)}', 'max': '${e.maxInvested}'}),
+          Text('${s.t('inv.investedCount', {'n': '${e.investedCount(c)}', 'max': '${e.maxInvested}'})} · ${s.t('inv.investsToday', {'n': '${e.investsToday(c)}'})}',
               style: TextStyle(color: context.palette.inkMuted)),
         // Só o mestre põe itens novos; jogadores recebem do mestre ou compram na criação.
         if (widget.isDm)
@@ -512,7 +513,7 @@ class _InventoryGridState extends State<InventoryGrid> {
                 for (final t in e.itemTags(item))
                   Chip(visualDensity: VisualDensity.compact, label: Text(s.t('tag.$t'), style: const TextStyle(fontSize: 10))),
               ]),
-              if (item['key'] != true && !e.isAttackItem(item) && (item['use'] is Map || e.isConsumable(item)))
+              if (e.canConsume(item))
                 Align(
                   alignment: Alignment.centerLeft,
                   child: FilledButton.tonalIcon(
@@ -572,7 +573,7 @@ class _InventoryGridState extends State<InventoryGrid> {
     final strike = e.spentOnAttack(item);
     // Item chave: não pesa, não sai do inventário nem é gasto (só o mestre tira).
     final key = item['key'] == true;
-    final consumable = !key && (tool || (e.isConsumable(item) && !e.isAttackItem(item)));
+    final consumable = !key && (tool || e.canConsume(item));
     final slot = _bestSlot(item);
     final shared = SharedInventory.current;
     final qty = (item['qty'] as num?)?.toInt() ?? 1;
@@ -770,7 +771,7 @@ class _InventoryGridState extends State<InventoryGrid> {
   Future<void> _itemMenu(Map<String, dynamic> item) async {
     if (item['kind'] == 'reading') return showReadingItem(context, item);
     final s = context.strings;
-    final consumable = e.isConsumable(item) && !e.isAttackItem(item);
+    final consumable = e.canConsume(item);
     final tool = item['use'] is Map && (item['use'] as Map)['treatWounds'] == true;
     await showDialog<void>(
       context: context,
@@ -825,14 +826,21 @@ class _InventoryGridState extends State<InventoryGrid> {
     if (result == null) return;
     if (result['_delete'] == true) {
       e.removeItem(c, item['id'] as String);
+      e.releaseOrphanSources(c);
       _selectedId = null;
     } else {
       final cellIndex = item['cell'];
-      for (final k in const ['weight', 'acBonus', 'notes', 'invested']) {
+      // Investimento pelo limite diário: tirar não devolve o uso do dia.
+      final wantInvest = result.remove('invested') == true;
+      for (final k in const ['weight', 'acBonus', 'notes']) {
         item.remove(k);
       }
       item.addAll(result);
       if (cellIndex != null) item['cell'] = cellIndex;
+      if (!e.setInvested(c, item, wantInvest) && mounted) {
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(SnackBar(content: Text(context.strings.t('inv.investLimit', {'n': '${e.investsToday(c)}', 'max': '${e.maxInvested}'}))));
+      }
     }
     widget.onChanged();
     setState(() {});

@@ -31,15 +31,42 @@ const _button = 34.0;
 /// Botões em volta do token, em sentido horário a partir do topo. Fica na
 /// cena do mapa: [scale] é o zoom atual, para os botões não mudarem de
 /// tamanho. A área vazia entre os botões não bloqueia o toque no token.
+///
+/// Fechado ([open] falso), mostra só um "+" no topo; o "+" abre o círculo
+/// inteiro, que ganha um "−" para fechar de novo (pedido do José: a tela
+/// ficava poluída com todos os ícones sempre à vista).
 class TokenRing extends StatelessWidget {
-  const TokenRing({super.key, required this.center, required this.tokenRadius, required this.scale, required this.actions});
+  const TokenRing({
+    super.key,
+    required this.center,
+    required this.tokenRadius,
+    required this.scale,
+    required this.actions,
+    this.open = true,
+    this.onToggle,
+  });
   final Offset center;
   final double tokenRadius;
   final double scale;
   final List<RingAction> actions;
+  final bool open;
+  final VoidCallback? onToggle;
+
+  /// Botões à vista: só o "+" fechado; aberto, o "−" e todas as ações.
+  List<RingAction> get shown {
+    if (onToggle == null) return actions;
+    final toggle = RingAction(
+      id: open ? 'collapse' : 'expand',
+      icon: open ? Icons.remove : Icons.add,
+      label: open ? 'ring.collapse' : 'ring.expand',
+      onTap: (_) => onToggle!(),
+    );
+    return open ? [toggle, ...actions] : [toggle];
+  }
 
   @override
   Widget build(BuildContext context) {
+    final actions = shown;
     final k = 1 / scale;
     final btn = _button * k;
     // Raio mínimo para os botões não se sobreporem.
@@ -75,7 +102,7 @@ class _RingButton extends StatelessWidget {
     final a = action;
     final color = a.color ?? HubColors.gold;
     return Tooltip(
-      message: a.label,
+      message: a.label.startsWith('ring.') ? context.strings.t(a.label) : a.label,
       waitDuration: const Duration(milliseconds: 300),
       child: Stack(clipBehavior: Clip.none, children: [
         Positioned.fill(

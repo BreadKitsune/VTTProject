@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/json_util.dart';
 import '../../core/l10n.dart';
 import '../../games/translations.dart';
 import '../../rules/character.dart';
 import '../../rules/crafting.dart';
+import '../../rules/item_rules.dart';
 import '../../rules/item_tier.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
@@ -17,6 +19,7 @@ import 'item_drag.dart';
 import 'item_compendium.dart' show createCustomItem;
 import 'item_wizard.dart' show showItemWizard;
 import 'item_aura.dart' show itemIconWidget;
+import '../npc_abilities_ui.dart' show showAbilityLogicEditor, logicSummary;
 
 const itemKinds = ['weapon', 'armor', 'shield', 'wondrous', 'consumable', 'gear', 'reading'];
 
@@ -190,6 +193,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
   @override
   void dispose() {
     _namePt.dispose();
+    _runeText.dispose();
     for (final p in _pages) {
       p.dispose();
     }
@@ -276,11 +280,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
   RulesEngine get e => widget.engine;
   String get kind => _item['kind'] as String;
 
-  List<Map<String, dynamic>> _list(String key) {
-    final l = ((_item[key] as List?) ?? []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
-    _item[key] = l;
-    return l;
-  }
+  List<Map<String, dynamic>> _list(String key) => liveMapList(_item, key);
 
   Widget _num(String key, String label, {bool decimal = false, double width = 110}) => SizedBox(
         width: width,
@@ -295,6 +295,95 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
           },
         ),
       );
+
+  final _runeText = TextEditingController();
+
+  /// Runas de propriedade (PF2e): uma por ponto de potência; prévia do dano
+  /// e do ataque, e aviso das que ficam sem espaço (não valem até o mestre
+  /// resolver).
+  List<Widget> _runeSection(AppStrings s) {
+    final runes = e.propertyRunes(_item);
+    final slots = e.propertySlots(_item);
+    final over = e.runesOverflow(_item, slots);
+    void setRunes(List<String> l) => setState(() => l.isEmpty ? _item.remove('propertyRunes') : _item['propertyRunes'] = l);
+    final potency = ((_item['potency'] ?? _item['enhancement']) as num? ?? 0).toInt();
+    return [
+      const SizedBox(height: 8),
+      Text(s.t('item.runes', {'n': '${runes.length}', 'max': '$slots'})),
+      Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        for (final r in runes)
+          InputChip(
+            label: Text(r, style: TextStyle(decoration: over.contains(r) ? TextDecoration.lineThrough : null)),
+            onDeleted: () => setRunes([...runes]..remove(r)),
+          ),
+        SizedBox(
+          width: 200,
+          child: TextField(
+            key: const ValueKey('item-rune-add'),
+            controller: _runeText,
+            enabled: runes.length < slots,
+            decoration: InputDecoration(isDense: true, hintText: s.t(runes.length < slots ? 'item.runeAdd' : 'item.runeNoSlot')),
+            onSubmitted: (v) {
+              final t = v.trim();
+              if (t.isEmpty || runes.contains(t)) return;
+              _runeText.clear();
+              setRunes([...runes, t]);
+            },
+          ),
+        ),
+      ]),
+      Text(
+        [
+          if (e.strikingPreview(_item).contains('→')) e.strikingPreview(_item),
+          if (potency > 0) s.t('item.runeAttack', {'n': '$potency'}),
+          for (final d in e.propertyRuneDamage(_item)) '+${d['dice']} ${d['type']}',
+        ].join(' · '),
+        style: const TextStyle(fontSize: 12, color: HubColors.textMuted),
+      ),
+      if (over.isNotEmpty)
+        Text(s.t('item.runeOverflow', {'r': over.join(', ')}), style: const TextStyle(fontSize: 12, color: Color(0xFFE0A040))),
+    ];
+  }
+
+  /// Alimentação da arma (SF2e): bateria, projétil, químico ou nenhuma, e
+  /// quanto gasta por ataque.
+  List<Widget> _feedSection(AppStrings s) {
+    final feed = e.feedOf(_item);
+    return [
+      const SizedBox(height: 8),
+      Text(s.t('ammo.feed')),
+      Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        for (final f in const ['none', 'battery', 'projectile', 'chemical'])
+          ChoiceChip(
+            key: ValueKey('item-feed-$f'),
+            label: Text(s.t('ammo.kind.$f')),
+            selected: (feed ?? 'none') == f,
+            onSelected: (_) => setState(() => _item['feed'] = f),
+          ),
+        if (feed != null) _numStepper(s.t('ammo.usage'), e.usageOf(_item), (v) => setState(() => _item['usage'] = v), min: 1, max: 20),
+      ]),
+    ];
+  }
+
+  /// Fonte de munição (bateria, carregador, tanque): capacidade e saldo.
+  List<Widget> _sourceSection(AppStrings s) => [
+        const SizedBox(height: 8),
+        Text(s.t('ammo.source', {'k': s.t('ammo.kind.${ammoKindOf(_item)}')})),
+        Wrap(spacing: 12, children: [
+          _numStepper(s.t('ammo.max'), e.sourceMax(_item), (v) => setState(() {
+                _item['max'] = v;
+                if (e.sourceCharges(_item) > v) _item['charges'] = v;
+              }), min: 1, max: 999),
+          _numStepper(s.t('ammo.charges'), e.sourceCharges(_item), (v) => setState(() => _item['charges'] = v), min: 0, max: e.sourceMax(_item)),
+        ]),
+      ];
+
+  Widget _numStepper(String label, int value, ValueChanged<int> on, {int min = 0, int max = 99}) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(label, style: const TextStyle(fontSize: 12)),
+        IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.remove, size: 16), onPressed: value <= min ? null : () => on(value - 1)),
+        Text('$value', style: const TextStyle(fontWeight: FontWeight.w800)),
+        IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.add, size: 16), onPressed: value >= max ? null : () => on(value + 1)),
+      ]);
 
   Widget _chips(String key, int max, {List<Object?>? names, String prefix = '+'}) {
     final s = context.strings;
@@ -563,8 +652,11 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
                 Text(s.t('item.striking')),
                 _chips('striking', (magic['maxStriking'] as num?)?.toInt() ?? 3,
                     names: magic['strikingNames'] as List?),
+                ..._runeSection(s),
               ],
             ],
+            if (e.gradeModel && kind == 'weapon') ..._feedSection(s),
+            if (e.gradeModel && ammoKindOf(_item) != null) ..._sourceSection(s),
             const SizedBox(height: 8),
             SizedBox(
               width: 220,
@@ -602,7 +694,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
             if (kind == 'weapon') ...[
               SectionTitle(s.t('item.extraDamage')),
               for (final x in _list('extraDamage'))
-                Row(children: [
+                Row(key: ObjectKey(x), children: [
                   SizedBox(
                     width: 100,
                     child: TextFormField(
@@ -651,7 +743,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
               // ---------- Efeitos ao acertar ----------
               SectionTitle(s.t('item.onHit')),
               for (final h in _list('onHit'))
-                Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.end, children: [
+                Wrap(key: ObjectKey(h), spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.end, children: [
                   SizedBox(
                     width: 190,
                     child: DropdownButtonFormField<String>(
@@ -720,7 +812,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
             SectionTitle(s.t('item.skillMods')),
             Text(s.t('item.skillModsHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
             for (final m in _list('skillMods'))
-              Row(children: [
+              Row(key: ObjectKey(m), children: [
                 Expanded(
                   child: DropdownButtonFormField<String>(
                     initialValue: m['skill'] as String?,
@@ -923,8 +1015,29 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
           ),
           const SizedBox(width: 8),
           uses(),
+          // Regras da ação (efeitos, alvo, filtros de quem é afetado), com o
+          // mesmo editor das habilidades das criaturas.
+          IconButton(
+            key: ValueKey('item-grant-logic-${_list('grants').indexOf(g)}'),
+            tooltip: s.t('logic.configure'),
+            icon: Icon(Icons.tune, color: g['logic'] is Map ? HubColors.gold : null),
+            onPressed: () async {
+              final edited = await showAbilityLogicEditor(context,
+                  engine: e,
+                  level: ((_item['level'] as num?) ?? 1),
+                  ability: {'name': g['name'] ?? '', 'text': g['description'] ?? '', if (g['logic'] is Map) 'logic': g['logic']});
+              if (edited == null || !mounted) return;
+              setState(() => edited['logic'] is Map ? g['logic'] = edited['logic'] : g.remove('logic'));
+            },
+          ),
           remove,
         ]),
+        if (g['logic'] is Map)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(logicSummary(s, g['logic'] as Map, damageTypes: e.system.raw['damageTypes'] as Map?),
+                style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+          ),
         TextFormField(
           initialValue: '${g['description'] ?? ''}',
           minLines: 1,

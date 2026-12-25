@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../combat/ability_logic.dart' show logicOf;
+import '../combat/ability_logic.dart' show logicOf, creatureTypeOf;
 import '../core/image_store.dart';
 import '../core/l10n.dart';
 import '../games/bestiary.dart';
@@ -77,7 +77,8 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
   /// Custom: lista agrupada pelos grupos de NPCs.
   bool _byGroup = true;
 
-  /// Aba do mestre: "existing" (compêndio), "npc" ou "custom".
+  /// Aba do mestre: "existing" (compêndio) ou "custom" (NPCs e criaturas
+  /// feitos na campanha, juntos: "Customizado").
   String _tab = 'existing';
 
   static const _sizeOrder = ['Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan'];
@@ -100,8 +101,7 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
   List<Map<String, dynamic>> get _pool {
     final b = _b!;
     if (_tab == 'existing') return b.creatures;
-    final npc = _tab == 'npc';
-    return (widget.custom ?? const []).where((c) => (c['npc'] == true) == npc).toList();
+    return widget.custom ?? const [];
   }
 
   bool _matches(Map<String, dynamic> c) {
@@ -155,7 +155,6 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
       showSelectedIcon: !compact,
       segments: [
         ButtonSegment(value: 'existing', label: label('bestiary.tab.existing'), tooltip: s.t('bestiary.tab.existing'), icon: const Icon(Icons.menu_book, size: 16)),
-        ButtonSegment(value: 'npc', label: label('bestiary.tab.npc'), tooltip: s.t('bestiary.tab.npc'), icon: const Icon(Icons.person, size: 16)),
         ButtonSegment(value: 'custom', label: label('bestiary.tab.custom'), tooltip: s.t('bestiary.tab.custom'), icon: const Icon(Icons.build, size: 16)),
       ],
       selected: {_tab},
@@ -326,25 +325,24 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
 
   Widget _createButton(BuildContext context, Bestiary b) {
     final s = context.strings;
-    final npc = _tab == 'npc';
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(s.t(npc ? 'bestiary.npcHint' : 'bestiary.customHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+        Text(s.t('bestiary.customHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
         const SizedBox(height: 6),
         FilledButton.tonalIcon(
           key: const ValueKey('bestiary-new'),
           onPressed: widget.custom == null
               ? null
               : () async {
-                  final c = await _create(context, b, npc);
+                  final c = await _create(context, b, true);
                   if (c == null) return;
                   widget.custom!.add(c);
                   widget.onCustomChanged?.call();
                   setState(() {});
                 },
           icon: const Icon(Icons.add),
-          label: Text(s.t(npc ? 'bestiary.newNpc' : 'bestiary.newCustom')),
+          label: Text(s.t('bestiary.newCustom')),
         ),
       ]),
     );
@@ -353,15 +351,19 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
   /// NPCs ou criaturas customizadas da campanha (por grupo), com editar e apagar.
   Widget _customList(BuildContext context, Bestiary b, List<Map<String, dynamic>> list) {
     final s = context.strings;
-    final npc = _tab == 'npc';
     Widget row(Map<String, dynamic> c) => Row(children: [
           _portraitButton(context, c),
+          Tooltip(
+            message: s.t('ctype.${creatureTypeOf(c) ?? (c['npc'] == true ? 'humanoid' : 'beast')}'),
+            child: Icon((creatureTypeOf(c) ?? (c['npc'] == true ? 'humanoid' : '')) == 'humanoid' ? Icons.person : Icons.pets,
+                size: 14, color: HubColors.textMuted),
+          ),
           Expanded(child: _tile(context, c, draggable: true)),
           IconButton(
             tooltip: s.t('item.edit'),
             icon: const Icon(Icons.edit, size: 18),
             onPressed: () async {
-              final edited = await _create(context, b, npc, c);
+              final edited = await _create(context, b, c['npc'] == true, c);
               if (edited == null) return;
               final i = widget.custom!.indexOf(c);
               if (i >= 0) widget.custom![i] = edited;

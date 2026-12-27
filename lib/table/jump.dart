@@ -92,7 +92,7 @@ bool _arcClear(TableMap map, int x0, int y0, int x1, int y1, int from, int to, i
     if (map.stepBlocked(q.x, q.y, p.x, p.y, size: size)) return false;
     if (i == n) break;
     // No ar: passa por cima de lava, baú e abismo, mas não de sólidos.
-    if (!map.canEnter(p.x, p.y, size: size, fly: true)) return false;
+    if (!map.canEnter(p.x, p.y, size: size, fly: true, flyWalls: false)) return false;
     if (map.topLevel(p.x, p.y) > arcHeight(i / n, from, to, peak) + 1e-6) return false;
   }
   return true;

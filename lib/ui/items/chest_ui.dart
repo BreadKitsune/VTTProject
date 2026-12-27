@@ -17,6 +17,7 @@ import '../../table/table_map.dart';
 import '../table/table_controller.dart';
 import '../theme.dart';
 import 'item_compendium.dart';
+import 'item_drag.dart';
 import 'item_slot.dart';
 import 'reward_dialog.dart';
 import 'stash_ui.dart';
@@ -63,8 +64,8 @@ class _ChestDialogState extends State<ChestDialog> {
 
   String? _selectedId;
   String? _charId;
-  String _q = '';
-  ItemCatalog? _cat;
+  /// Mestre: painel de itens aberto ao lado (filtros e botão +).
+  bool _adding = false;
 
   SharedInventory get sh => widget.shared;
   RulesEngine get e => sh.engine;
@@ -76,16 +77,6 @@ class _ChestDialogState extends State<ChestDialog> {
   bool get _reach => sh.isDm || (sh.reach?.call(sh.actor, widget.mapId, widget.chestId) ?? false);
 
   List<Character> get _own => [for (final c in sh.characters()) if (sh.controlsChar(c)) c];
-
-  @override
-  void initState() {
-    super.initState();
-    if (sh.isDm) {
-      ItemCatalog.load(e.system.id).then((c) {
-        if (mounted) setState(() => _cat = c);
-      });
-    }
-  }
 
   void _snack(String text) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text)));
 
@@ -325,7 +316,7 @@ class _ChestDialogState extends State<ChestDialog> {
   Widget _draggable(_Drag data, Widget child) {
     final feedback = Material(
       color: Colors.transparent,
-      child: ItemSlot(engine: e, item: data.from == 'compendium' ? {'name': data.item['name'], 'kind': data.item['kind']} : data.item, size: _cell, highlight: true),
+      child: ItemSlot(engine: e, item: data.item, size: _cell, highlight: true),
     );
     return isMobile
         ? LongPressDraggable<_Drag>(data: data, feedback: feedback, childWhenDragging: Opacity(opacity: 0.3, child: child), child: child)
@@ -340,19 +331,24 @@ class _ChestDialogState extends State<ChestDialog> {
       width: cols * (_cell + 6),
       child: Wrap(spacing: 6, runSpacing: 6, children: [
         for (var i = 0; i < chest.slots; i++)
-          DragTarget<_Drag>(
-            onWillAcceptWithDetails: (d) => switch (d.data.from) {
-              'chest' => sh.isDm,
-              'compendium' => sh.isDm,
-              _ => _reach,
+          // _Drag (baú/mochila) ou ItemDrag (painel de itens do mestre).
+          DragTarget<Object>(
+            onWillAcceptWithDetails: (d) => switch (d.data) {
+              ItemDrag() => sh.isDm,
+              _Drag(from: 'chest') => sh.isDm,
+              _Drag() => _reach,
+              _ => false,
             },
             onAcceptWithDetails: (d) {
               final data = d.data;
+              if (data is ItemDrag) {
+                _dmAdd([(data.build(), layout[i] == null ? i : null)]);
+                return;
+              }
+              if (data is! _Drag) return;
               switch (data.from) {
                 case 'chest':
                   _dmMove(chest, data.item, i, layout);
-                case 'compendium':
-                  _dmAdd([(compendiumToInventory(e, s, data.item), layout[i] == null ? i : null)]);
                 default:
                   final c = sh.characters().where((x) => x.id == data.charId).firstOrNull;
                   if (c != null) _deposit(chest, c, data.item);
@@ -428,42 +424,24 @@ class _ChestDialogState extends State<ChestDialog> {
     );
   }
 
-  /// Mestre: compêndio ao lado (arrastar para um espaço ou tocar em +).
-  Widget _compendiumSide(AppStrings s, ChestObj chest) {
-    final cat = _cat;
-    if (cat == null) return const Center(child: CircularProgressIndicator());
-    final list = filterItems(s, cat.items.where((i) => i['starship'] != true).toList(), _q, null, index: cat.searchIndex);
-    final pt = GameTranslations.language != null;
+  /// Mestre: painel de itens do sistema ao lado, com os filtros do
+  /// compêndio (categoria, traço, nível, raridade, consumíveis...). Arrastar
+  /// para um espaço ou tocar em + guarda no baú.
+  Widget _itemsSide(AppStrings s) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      TextField(
-        decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: s.t('itemc.search'), isDense: true),
-        onChanged: (v) => setState(() => _q = v),
-      ),
       Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.only(bottom: 4),
         child: Text(s.t('chest.dragHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
       ),
       Expanded(
-        child: ListView.builder(
-          itemCount: list.length,
-          itemBuilder: (context, i) {
-            final it = list[i];
-            final price = it['price'] is num ? lotPrice(e.formatMoney((it['price'] as num).round(), s.pick), (it['per'] as num?)?.toInt(), pt: pt) : '—';
-            return _draggable(
-              _Drag('compendium', it),
-              ListTile(
-                dense: true,
-                leading: Icon(Icons.drag_indicator, color: HubColors.gold.withValues(alpha: 0.7)),
-                title: Text(shownItemName(s, it), maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text('${s.t('item.levelN', {'n': '${it['level'] ?? 0}'})} · $price', style: const TextStyle(fontSize: 11)),
-                trailing: IconButton(
-                  tooltip: s.t('chest.add'),
-                  icon: const Icon(Icons.add_circle_outline),
-                  onPressed: () => _dmAdd([(compendiumToInventory(e, s, it), null)]),
-                ),
-              ),
-            );
-          },
+        child: ItemCompendiumPanel(
+          key: const ValueKey('chest-items'),
+          engine: e,
+          isDm: true,
+          characters: const [],
+          onChanged: () {},
+          addTooltip: s.t('chest.add'),
+          onAdd: (it) => _dmAdd([(compendiumToInventory(e, s, it), null)]),
         ),
       ),
     ]);
@@ -486,7 +464,8 @@ class _ChestDialogState extends State<ChestDialog> {
         final screen = MediaQuery.sizeOf(context);
         final wide = screen.width > 820;
         // Celular deitado/janela baixa: o diálogo encolhe e a lista rola.
-        final height = (wide ? 440.0 : 640.0).clamp(280.0, (screen.height - 200).clamp(280.0, 640.0));
+        final adding = sh.isDm && _adding;
+        final height = (wide ? (adding ? 600.0 : 440.0) : 640.0).clamp(280.0, (screen.height - 200).clamp(280.0, 640.0));
         final grid = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Text(s.t('chest.slots', {'n': '${usedSlots(chest)}', 'max': '${chest.slots}'}), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
           const SizedBox(height: 6),
@@ -511,7 +490,7 @@ class _ChestDialogState extends State<ChestDialog> {
           ]),
           if (!reach) Text(s.t('chest.tooFar'), style: const TextStyle(color: HubColors.ember, fontSize: 12)),
         ]);
-        final side = sh.isDm ? _compendiumSide(s, chest) : _ownSide(s, chest);
+        final Widget? side = sh.isDm ? (adding ? _itemsSide(s) : null) : _ownSide(s, chest);
         return AlertDialog(
           title: Row(children: [
             Icon(chest.isDrop ? Icons.auto_awesome : Icons.inventory_2_outlined, color: HubColors.gold),
@@ -527,6 +506,14 @@ class _ChestDialogState extends State<ChestDialog> {
             if (sh.isDm) ...[
               IconButton(tooltip: s.t('chest.rename'), icon: const Icon(Icons.drive_file_rename_outline), onPressed: () => _rename(chest)),
               IconButton(tooltip: s.t('chest.addManual'), icon: const Icon(Icons.add_box_outlined), onPressed: () => _manualAdd(chest)),
+              IconButton(
+                key: const ValueKey('chest-add-items'),
+                tooltip: s.t(adding ? 'chest.closeItems' : 'chest.addItems'),
+                isSelected: adding,
+                icon: const Icon(Icons.playlist_add),
+                selectedIcon: const Icon(Icons.playlist_add_check),
+                onPressed: () => setState(() => _adding = !_adding),
+              ),
               FilledButton.tonalIcon(
                 icon: const Icon(Icons.auto_awesome, size: 16),
                 label: Text(s.t('chest.generate')),
@@ -535,19 +522,21 @@ class _ChestDialogState extends State<ChestDialog> {
             ],
           ]),
           content: SizedBox(
-            width: wide ? 820 : 420,
-            height: height,
-            child: wide
-                ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    SingleChildScrollView(child: grid),
-                    const SizedBox(width: 16),
-                    Expanded(child: side),
-                  ])
-                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Flexible(flex: 3, child: SingleChildScrollView(child: grid)),
-                    const Divider(),
-                    Expanded(flex: 2, child: side),
-                  ]),
+            width: side == null ? 300 : (wide ? (adding ? min(1180.0, screen.width - 80) : 820) : 420),
+            height: side == null ? null : height,
+            child: side == null
+                ? SingleChildScrollView(child: grid)
+                : wide
+                    ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        SingleChildScrollView(child: grid),
+                        const SizedBox(width: 16),
+                        Expanded(child: side),
+                      ])
+                    : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Flexible(flex: 3, child: SingleChildScrollView(child: grid)),
+                        const Divider(),
+                        Expanded(flex: 2, child: side),
+                      ]),
           ),
           actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(s.t('common.close')))],
         );

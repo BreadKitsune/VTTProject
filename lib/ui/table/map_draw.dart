@@ -390,6 +390,10 @@ class MapDrawSession extends ChangeNotifier {
       case 'calibrate':
         // Caixa livre sobre um quadrado da imagem (sem encaixe).
         if (pts.isEmpty) dragA = dragB = p;
+      case 'treeBrush':
+        ctl.pushUndo();
+        _treeLast = p;
+        _treeBrush(p);
       default:
         _pendingTap = p;
     }
@@ -400,7 +404,12 @@ class MapDrawSession extends ChangeNotifier {
   void panUpdate(Offset p) {
     p = _in(p);
     hover = p;
-    if (stroke.isNotEmpty) {
+    if (tool == 'treeBrush') {
+      if (_treeLast == null || (_treeLast! - p).distance > ctl.brush * 0.6) {
+        _treeLast = p;
+        _treeBrush(p);
+      }
+    } else if (stroke.isNotEmpty) {
       if ((stroke.last - p).distance > ctl.brush / 3) stroke.add(p);
     } else if (dragA != null) {
       dragB = tool == 'rect' ? snap(p, step: TableMap.cell) : p;
@@ -409,6 +418,11 @@ class MapDrawSession extends ChangeNotifier {
   }
 
   void panEnd() {
+    if (tool == 'treeBrush') {
+      _treeLast = null;
+      notifyListeners();
+      return;
+    }
     final pending = _pendingTap;
     _pendingTap = null;
     if (pending != null) {
@@ -506,6 +520,13 @@ class MapDrawSession extends ChangeNotifier {
         _doorTap(raw);
       case 'chest':
         _placeChest(raw);
+      case 'furniture':
+        _placeFurniture(raw);
+      case 'tree':
+        _placeTree(raw);
+      case 'treeBrush':
+        ctl.pushUndo();
+        _treeBrush(raw);
       case 'select':
         final d = map.doorAt(raw, tol: 16);
         final cc = map.cellAt(raw);
@@ -546,7 +567,7 @@ class MapDrawSession extends ChangeNotifier {
   void _commitShape(Offset a, Offset b) {
     if (tool == 'calibrate') {
       ctl.pushUndo();
-      map.calibrateBackground(Rect.fromPoints(a, b));
+      map.calibrateBackground(Rect.fromPoints(a, b), centered: ctl.gridCenter);
       ctl.setTool(TableTool.move);
       onMessage?.call('bg.calibrated');
       _changed();
@@ -594,10 +615,25 @@ class MapDrawSession extends ChangeNotifier {
 
   void _eraseAt(Offset p) {
     final cc = map.cellAt(p);
+    // Árvore: o tronco na casa ou, sem tronco, a copa mais perto do toque.
+    final tree = ctl.layer == EditLayer.object ? (map.treeAt(cc.x, cc.y) ?? _canopyAt(p)) : null;
+    if (tree != null) {
+      ctl.pushUndo();
+      map.trees.remove(tree);
+      _changed();
+      return;
+    }
     final chest = ctl.layer == EditLayer.object ? map.chestAt(cc.x, cc.y) : null;
     if (chest != null) {
       ctl.pushUndo();
       map.chests.remove(chest);
+      _changed();
+      return;
+    }
+    final furn = ctl.layer == EditLayer.object ? map.furnitureAt(cc.x, cc.y) : null;
+    if (furn != null) {
+      ctl.pushUndo();
+      map.furniture.remove(furn);
       _changed();
       return;
     }
@@ -633,6 +669,7 @@ class MapDrawSession extends ChangeNotifier {
     if (!map.inside(c.x, c.y)) return;
     final k = map.key(c.x, c.y);
     if (map.chestAt(c.x, c.y) != null ||
+        map.furnitureAt(c.x, c.y) != null ||
         map.tokens.any((t) => t.covers(c.x, c.y)) ||
         ((map.walls.isNotEmpty || map.doors.isNotEmpty) && map.geo.solid[k] == 1)) {
       onMessage?.call('chest.cellBusy');
@@ -641,6 +678,115 @@ class MapDrawSession extends ChangeNotifier {
     ctl.pushUndo();
     map.chests.add(ChestObj(id: TableMap.newId(), tile: ctl.chestTile, x: c.x, y: c.y));
     _changed();
+  }
+
+  // ---------------------------------------------------------------- Mobília
+
+  /// Peça de mobília que a ferramenta colocaria com o ponteiro em [raw]
+  /// (o ponteiro fica no meio da peça).
+  FurnitureObj furnitureAtPointer(Offset raw) {
+    final c = map.cellAt(raw);
+    final f = FurnitureObj(id: '', tile: ctl.furnitureTile, x: 0, y: 0, rot: ctl.furnitureRot, solid: ctl.furnitureSolid, layer: ctl.drawLayer);
+    return f
+      ..x = c.x - (f.w - 1) ~/ 2
+      ..y = c.y - (f.h - 1) ~/ 2;
+  }
+
+  /// A peça cabe? Casas dentro do mapa, sem baú, tronco, outra peça, token
+  /// ou muro.
+  bool furnitureFits(FurnitureObj f) {
+    for (final (x, y) in f.cells) {
+      if (!map.inside(x, y) || map.chestAt(x, y) != null || map.treeAt(x, y) != null || map.furnitureAt(x, y) != null) return false;
+      if (map.tokens.any((t) => t.covers(x, y))) return false;
+      if ((map.walls.isNotEmpty || map.doors.isNotEmpty) && map.geo.solid[map.key(x, y)] == 1) return false;
+    }
+    return true;
+  }
+
+  void _placeFurniture(Offset raw) {
+    final f = furnitureAtPointer(raw);
+    if (!furnitureFits(f)) {
+      onMessage?.call('chest.cellBusy');
+      return;
+    }
+    ctl.pushUndo();
+    map.furniture.add(FurnitureObj(id: TableMap.newId(), tile: f.tile, x: f.x, y: f.y, rot: f.rot, solid: f.solid, layer: f.layer));
+    _changed();
+  }
+
+  // ---------------------------------------------------------------- Árvores
+
+  Offset? _treeLast;
+  final _rng = Random();
+
+  /// A casa pode receber um tronco (sem token, baú, outro tronco ou muro)?
+  bool _treeFits(int x, int y) {
+    if (!map.inside(x, y) || map.treeAt(x, y) != null || map.chestAt(x, y) != null || map.furnitureAt(x, y) != null) return false;
+    if (map.tokens.any((t) => t.covers(x, y))) return false;
+    return !((map.walls.isNotEmpty || map.doors.isNotEmpty) && map.geo.solid[map.key(x, y)] == 1);
+  }
+
+  TreeObj _newTree(int x, int y, {bool vary = false}) => TreeObj(
+        id: TableMap.newId(),
+        x: x,
+        y: y,
+        top: ctl.treeTop,
+        bottom: ctl.treeBottom,
+        canopy: vary ? randomCanopy(_rng, ctl.treeCanopy) : ctl.treeCanopy,
+        solid: ctl.treeSolid,
+        dx: vary ? (_rng.nextDouble() - 0.5) * 0.6 : 0,
+        dy: vary ? (_rng.nextDouble() - 0.5) * 0.6 : 0,
+        rot: vary ? _rng.nextDouble() : 0,
+        layer: ctl.drawLayer,
+      );
+
+  /// Árvore: uma casa livre.
+  void _placeTree(Offset raw) {
+    final c = map.cellAt(raw);
+    if (!_treeFits(c.x, c.y)) {
+      onMessage?.call('chest.cellBusy');
+      return;
+    }
+    ctl.pushUndo();
+    map.trees.add(_newTree(c.x, c.y, vary: ctl.treeVary));
+    _changed();
+  }
+
+  /// Pincel de árvores: espalha árvores no círculo do pincel (densidade por
+  /// casa), com copas variadas e sem encostar tronco em tronco.
+  void _treeBrush(Offset p) {
+    final r = max(ctl.brush, TableMap.cell * 0.75);
+    final cells = <Point<int>>[];
+    final c0 = map.cellAt(p);
+    final reach = (r / TableMap.cell).ceil();
+    for (var y = c0.y - reach; y <= c0.y + reach; y++) {
+      for (var x = c0.x - reach; x <= c0.x + reach; x++) {
+        if (!map.inside(x, y) || (map.center(x, y) - p).distance > r) continue;
+        cells.add(Point(x, y));
+      }
+    }
+    cells.shuffle(_rng);
+    var want = max(1, (cells.length * ctl.treeDensity).round());
+    var added = 0;
+    for (final c in cells) {
+      if (want <= 0) break;
+      // Um tronco por vizinhança (troncos colados parecem um muro).
+      if (map.trees.any((t) => (t.x - c.x).abs() <= 1 && (t.y - c.y).abs() <= 1)) continue;
+      if (!_treeFits(c.x, c.y)) continue;
+      map.trees.add(_newTree(c.x, c.y, vary: true));
+      want--;
+      added++;
+    }
+    if (added > 0) _changed();
+  }
+
+  /// Copa sob o ponto (a mais de cima).
+  TreeObj? _canopyAt(Offset p) {
+    for (final t in map.trees.reversed) {
+      final c = map.center(t.x, t.y) + Offset(t.dx, t.dy) * TableMap.cell;
+      if ((c - p).distance <= t.canopy * TableMap.cell / 2) return t;
+    }
+    return null;
   }
 
   // ---------------------------------------------------------------- Portas
@@ -727,7 +873,7 @@ class MapDrawSession extends ChangeNotifier {
         if (clean.isEmpty || (clean.last - p).distance > 0.5) clean.add(p);
       }
       if (clean.length < 2) continue;
-      map.walls.insert(at++, WallLine(id: TableMap.newId(), tile: w.tile, pts: clean, thickness: w.thickness));
+      map.walls.insert(at++, WallLine(id: TableMap.newId(), tile: w.tile, pts: clean, thickness: w.thickness, blocksFly: w.blocksFly));
     }
   }
 
@@ -770,6 +916,7 @@ class MapDrawSession extends ChangeNotifier {
 
   void _commitWall(WallLine w) {
     ctl.pushUndo();
+    w.blocksFly = ctl.wallBlocksFly;
     map.walls.add(w);
     _changed();
   }
@@ -821,6 +968,20 @@ class MapDrawOverlay extends CustomPainter {
     if (ctl.layer == EditLayer.relief || (ctl.layer == EditLayer.floor && ctl.reliefLevel != null && ctl.reliefLevel != 0) ||
         map.hasRelief) {
       _reliefMarks(canvas, map, s, h);
+    }
+
+    // Pincel de árvores: o círculo onde elas vão nascer; árvore única: a casa.
+    if (s.tool == 'treeBrush' && h != null) {
+      canvas.drawCircle(h, max(ctl.brush, TableMap.cell * 0.75), gold);
+      return;
+    }
+    if (s.tool == 'tree' && h != null) {
+      final c = map.cellAt(h);
+      if (map.inside(c.x, c.y)) {
+        canvas.drawCircle(map.center(c.x, c.y), ctl.treeCanopy * TableMap.cell / 2, gold);
+        canvas.drawPath(Path()..addPolygon(map.polygon(c.x, c.y), true), fill);
+      }
+      return;
     }
 
     // Pincel.
@@ -912,6 +1073,19 @@ class MapDrawOverlay extends CustomPainter {
         paintDoor(canvas, d, opacity: 0.8);
         _arrow(canvas, d.mid, d.mid + d.swingDir * 26);
       }
+    }
+
+    // Mobília: as casas que a peça vai ocupar (vermelho = não cabe).
+    if (s.tool == 'furniture' && h != null) {
+      final f = s.furnitureAtPointer(h);
+      final ok = s.furnitureFits(f);
+      final bad = Paint()..color = Colors.red.withValues(alpha: 0.25);
+      for (final (x, y) in f.cells) {
+        final poly = Path()..addPolygon(map.polygon(x, y), true);
+        canvas.drawPath(poly, ok ? fill : bad);
+        canvas.drawPath(poly, ok ? gold : (Paint()..color = Colors.redAccent..style = PaintingStyle.stroke..strokeWidth = 2));
+      }
+      return;
     }
 
     // Baú: a casa onde ele vai ficar.

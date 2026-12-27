@@ -19,6 +19,7 @@ import '../house_rules_ui.dart';
 import '../widgets/damage_icons.dart';
 import '../widgets/rule_term.dart';
 import 'attribute_menu.dart';
+import 'actions_tab.dart';
 import 'class_tab.dart';
 import 'inventory_grid.dart';
 import 'spells_tab.dart';
@@ -134,7 +135,7 @@ class CharacterSheet extends StatelessWidget {
     return Card(
       color: skin.isHub ? null : skin.palette.bg,
       child: DefaultTabController(
-        length: 6,
+        length: 7,
         child: Column(
           children: [
             TabBar(
@@ -142,6 +143,7 @@ class CharacterSheet extends StatelessWidget {
                 Tab(text: s.t('sheet.tab.general')),
                 Tab(text: s.t('sheet.tab.class')),
                 Tab(text: s.t('sheet.tab.abilities')),
+                Tab(text: s.t('sheet.tab.actions')),
                 Tab(text: s.t('sheet.tab.spells')),
                 Tab(text: s.t('side.inventory')),
                 Tab(text: s.t('rp.tab')),
@@ -154,6 +156,7 @@ class CharacterSheet extends StatelessWidget {
                   general,
                   ClassFeaturesTab(sheet: this),
                   AbilitiesTab(sheet: this),
+                  ActionsTab(key: ValueKey('acts-${character.id}'), sheet: this),
                   SpellsTab(sheet: this),
                   InventoryGrid(key: ValueKey('inv-${character.id}'), engine: engine, character: character, onChanged: onChanged, isDm: isDm),
                   _RoleplayTab(key: ValueKey('rp-${character.id}'), sheet: this),

@@ -1,6 +1,7 @@
 import '../../core/identity.dart';
 import '../../games/translations.dart';
 import 'dart:convert';
+import 'dart:math' show max;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n.dart';
 import '../../games/item_data.dart';
 import '../../rules/character.dart';
+import '../../rules/class_kits.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
 import '../widgets/damage_icons.dart';
@@ -246,12 +248,18 @@ class ItemCompendiumPanel extends StatefulWidget {
     required this.onChanged,
     this.library,
     this.onLog,
+    this.onAdd,
+    this.addTooltip,
   });
 
   final RulesEngine engine;
   final bool isDm;
   final List<Character> characters;
   final VoidCallback onChanged;
+
+  /// Escolher itens para um destino (baú): cada linha ganha um botão +.
+  final void Function(Map<String, dynamic> item)? onAdd;
+  final String? addTooltip;
 
   /// Itens customizados da mesa (só o mestre: aba "Customizados").
   final List<Map<String, dynamic>>? library;
@@ -447,7 +455,14 @@ class _ItemCompendiumPanelState extends State<ItemCompendiumPanel> {
               engine: widget.engine,
               item: list[i],
               texts: _texts,
-
+              trailing: widget.onAdd == null
+                  ? null
+                  : IconButton(
+                      key: ValueKey('itemc-add-${list[i]['id'] ?? i}'),
+                      tooltip: widget.addTooltip,
+                      icon: const Icon(Icons.add_circle_outline),
+                      onPressed: () => widget.onAdd!(list[i]),
+                    ),
               onTap: () => showCompendiumItem(context,
                   engine: widget.engine,
                   item: list[i],
@@ -809,20 +824,62 @@ Future<Map<String, dynamic>?> createCustomItem(BuildContext context,
   return item;
 }
 
+/// Dano médio do item ("2d6+1 P" → 8); null se não causa dano.
+double? itemAvgDamage(Map i) {
+  final t = '${i['damage'] ?? ''}';
+  final m = RegExp(r'(\d+)d(\d+)(?:\s*\+\s*(\d+))?').firstMatch(t);
+  if (m != null) return int.parse(m[1]!) * (int.parse(m[2]!) + 1) / 2 + int.parse(m[3] ?? '0');
+  final flat = RegExp(r'^\s*(\d+)\b').firstMatch(t);
+  return flat == null ? null : double.parse(flat[1]!);
+}
+
+/// Resultado da compra inicial: itens de inventário, troco e o carrinho
+/// (entradas do catálogo, para reabrir a loja com as mesmas compras).
+typedef ShopResult = ({List<Map<String, dynamic>> items, int change, List<Map<String, dynamic>> cart});
+
+/// Carrinho → inventário: compras iguais viram uma pilha só, e munição
+/// vendida em pacote (`per`) vem com a quantidade do pacote.
+ShopResult shopResult(RulesEngine e, AppStrings s, List<Map<String, dynamic>> cart, int budget) {
+  final count = <String, (Map<String, dynamic>, int)>{};
+  for (final it in cart) {
+    final k = '${it['id']}';
+    count[k] = (it, (count[k]?.$2 ?? 0) + 1);
+  }
+  final spent = cart.fold(0, (a, i) => a + ((i['price'] as num?) ?? 0).toInt());
+  return (
+    items: [
+      for (final (it, n) in count.values) compendiumToInventory(e, s, it, qty: n * max(1, ((it['per'] as num?) ?? 1).toInt())),
+    ],
+    change: budget - spent,
+    cart: List.of(cart),
+  );
+}
+
+/// Kit inicial da classe já comprado (sem abrir a loja).
+Future<ShopResult> buyClassKit(RulesEngine e, AppStrings s, Map<String, dynamic>? cls, int budget) async {
+  final cat = await ItemCatalog.load(e.system.id);
+  return shopResult(e, s, classKit(e, cls, cat.items, budget), budget);
+}
+
 /// Loja da criação de personagem (PF2e/SF2e): gasta o dinheiro inicial em
-/// itens comuns de nível 0 ou 1. Devolve (itens comprados, troco) ou null.
-Future<(List<Map<String, dynamic>>, int)?> showStartingShop(BuildContext context,
-    {required RulesEngine engine, required int budget, Map<String, dynamic>? cls, bool showAll = false}) {
-  return showDialog<(List<Map<String, dynamic>>, int)>(
+/// itens comuns de nível 0 ou 1. [cart]: compras já feitas (reabrir).
+Future<ShopResult?> showStartingShop(BuildContext context,
+    {required RulesEngine engine,
+    required int budget,
+    Map<String, dynamic>? cls,
+    bool showAll = false,
+    List<Map<String, dynamic>> cart = const []}) {
+  return showDialog<ShopResult>(
     context: context,
-    builder: (_) => _Shop(engine: engine, budget: budget, cls: cls, showAll: showAll),
+    builder: (_) => _Shop(engine: engine, budget: budget, cls: cls, showAll: showAll, initialCart: cart),
   );
 }
 
 class _Shop extends StatefulWidget {
-  const _Shop({required this.engine, required this.budget, this.cls, this.showAll = false});
+  const _Shop({required this.engine, required this.budget, this.cls, this.showAll = false, this.initialCart = const []});
   final RulesEngine engine;
   final int budget;
+  final List<Map<String, dynamic>> initialCart;
 
   /// Classe escolhida: por padrão a loja mostra só o que ela sabe usar.
   final Map<String, dynamic>? cls;
@@ -836,7 +893,17 @@ class _ShopState extends State<_Shop> {
   ItemCatalog? _cat;
   String _q = '';
   String? _category;
-  late bool _showAll = widget.showAll;
+
+  /// Só o que a classe escolhida sabe usar (armas e armaduras proficientes).
+  late bool _proficient = !widget.showAll;
+
+  /// Dano médio mínimo (0 = qualquer) e tipos de dano marcados.
+  double _minDamage = 0;
+  final Set<String> _damageTypes = {};
+
+  /// Dano mínimo pelo dado (média): 1d4, 1d6, 1d8, 1d10, 1d12, 2d8.
+  static const _damageSteps = {'1d4': 2.5, '1d6': 3.5, '1d8': 4.5, '1d10': 5.5, '1d12': 6.5, '2d8': 9.0};
+
 
   /// Só itens que cabem no dinheiro inicial.
   bool _affordable = true;
@@ -850,7 +917,7 @@ class _ShopState extends State<_Shop> {
     final use = i['use'];
     return use is Map && (use['heal'] != null || use['tempHp'] != null || use['treatWounds'] == true);
   }
-  final List<Map<String, dynamic>> _cart = [];
+  late final List<Map<String, dynamic>> _cart = List.of(widget.initialCart);
 
   int get _spent => _cart.fold(0, (a, i) => a + ((i['price'] as num?) ?? 0).toInt());
 
@@ -868,9 +935,10 @@ class _ShopState extends State<_Shop> {
     final e = widget.engine;
     final cat = _cat;
     final left = widget.budget - _spent;
-    final list = cat == null
+    final damageTypes = e.system.raw['damageTypes'] as Map?;
+    final base = cat == null
         ? const <Map<String, dynamic>>[]
-        : (filterItems(s, cat.items, _q, _category)
+        : filterItems(s, cat.items, _q, _category)
             .where((i) =>
                 i['price'] != null &&
                 ((i['level'] as num?) ?? 0) <= 1 &&
@@ -878,14 +946,28 @@ class _ShopState extends State<_Shop> {
                 i['starship'] != true &&
                 (!_affordable || ((i['price'] as num?) ?? 0) <= widget.budget) &&
                 (!_essentials || essential(i)) &&
-                (_showAll || e.classCanUse(widget.cls, i)))
-            .toList()
+                (!_proficient || e.classCanUse(widget.cls, i)))
+            .toList();
+    // Tipos de dano do que sobrou (armas, granadas e outros consumíveis).
+    final typesHere = {
+      for (final i in base)
+        if (itemAvgDamage(i) != null && '${i['damageType'] ?? ''}'.isNotEmpty) '${i['damageType']}',
+    }.toList()
+      ..sort((a, b) => damageLabel(s, damageTypes, a).compareTo(damageLabel(s, damageTypes, b)));
+    final byDamage = _minDamage > 0 || _damageTypes.isNotEmpty;
+    final list = base
+        .where((i) =>
+            !byDamage ||
+            ((itemAvgDamage(i) ?? -1) >= _minDamage &&
+                itemAvgDamage(i) != null &&
+                (_damageTypes.isEmpty || _damageTypes.contains('${i['damageType']}'))))
+        .toList()
           // Itens importantes primeiro: armaduras, armas e escudos, depois o resto.
           ..sort((a, b) {
             int rank(Map i) => switch ('${i['kind']}') { 'armor' => 0, 'weapon' => 1, 'shield' => 2, _ => 3 };
             final r = rank(a).compareTo(rank(b));
             return r != 0 ? r : itemName(s, a).compareTo(itemName(s, b));
-          }));
+          });
     Widget tile(BuildContext context, int i) {
       final it = list[i];
       final price = ((it['price'] as num?) ?? 0).toInt();
@@ -943,25 +1025,52 @@ class _ShopState extends State<_Shop> {
                           selected: _essentials,
                           onSelected: (v) => setState(() => _essentials = v),
                         ),
+                        if (widget.cls != null)
+                          FilterChip(
+                            key: const ValueKey('shop-proficient'),
+                            label: Text(s.t('shop.proficient')),
+                            tooltip: s.t('shop.proficientHint'),
+                            selected: _proficient,
+                            onSelected: (v) => setState(() => _proficient = v),
+                          ),
                       ]),
-                      if (widget.cls != null)
-                        SwitchListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          value: _showAll,
-                          title: Text(s.t('prof.showAll')),
-                          onChanged: (v) => setState(() => _showAll = v),
+                      // Dano: mínimo pelo dado e tipos (armas, granadas...).
+                      Row(children: [
+                        Text('${s.t('itemc.damage')}:', style: const TextStyle(fontSize: 12)),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: DropdownButton<double>(
+                          key: const ValueKey('shop-min-damage'),
+                          value: _minDamage,
+                          isDense: true,
+                          isExpanded: true,
+                          items: [
+                            DropdownMenuItem(value: 0, child: Text(s.t('shop.anyDamage'), style: const TextStyle(fontSize: 12))),
+                            for (final st in _damageSteps.entries)
+                              DropdownMenuItem(
+                                  value: st.value, child: Text(s.t('shop.minDamage', {'dice': st.key}), style: const TextStyle(fontSize: 12))),
+                          ],
+                          onChanged: (v) => setState(() => _minDamage = v ?? 0),
                         ),
+                        ),
+                      ]),
+                      if (typesHere.isNotEmpty || _damageTypes.isNotEmpty)
+                        Wrap(spacing: 4, runSpacing: 2, children: [
+                          for (final t in {...typesHere, ..._damageTypes})
+                            FilterChip(
+                              key: ValueKey('shop-dmg-$t'),
+                              visualDensity: VisualDensity.compact,
+                              label: DamageText(damageLabel(s, damageTypes, t), style: const TextStyle(fontSize: 11)),
+                              selected: _damageTypes.contains(t),
+                              onSelected: (v) => setState(() => v ? _damageTypes.add(t) : _damageTypes.remove(t)),
+                            ),
+                        ]),
                     ];
-                    if (box.maxHeight < 360) {
-                      return CustomScrollView(slivers: [
-                        SliverList.list(children: filters),
-                        SliverList.builder(itemCount: list.length, itemBuilder: tile),
-                      ]);
-                    }
-                    return Column(children: [
-                      ...filters,
-                      Expanded(child: ListView.builder(itemCount: list.length, itemBuilder: tile)),
+                    // Filtros e lista rolam juntos (os filtros crescem com os
+                    // tipos de dano e não cabem em telas baixas ou estreitas).
+                    return CustomScrollView(slivers: [
+                      SliverList.list(children: filters),
+                      SliverList.builder(itemCount: list.length, itemBuilder: tile),
                     ]);
                   }),
                 ),
@@ -969,7 +1078,25 @@ class _ShopState extends State<_Shop> {
                 Expanded(
                   flex: 2,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(s.t('shop.cart'), style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
+                    Row(children: [
+                      Expanded(child: Text(s.t('shop.cart'), style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold))),
+                      if (_cart.isNotEmpty)
+                        IconButton(
+                          key: const ValueKey('shop-clear'),
+                          tooltip: s.t('shop.clear'),
+                          icon: const Icon(Icons.remove_shopping_cart_outlined, size: 18),
+                          onPressed: () => setState(_cart.clear),
+                        ),
+                    ]),
+                    // Kit inicial da classe: troca o carrinho pelo kit.
+                    OutlinedButton.icon(
+                      key: const ValueKey('shop-kit'),
+                      icon: const Icon(Icons.backpack_outlined, size: 16),
+                      label: Text(s.t('shop.kit')),
+                      onPressed: () => setState(() => _cart
+                        ..clear()
+                        ..addAll(classKit(e, widget.cls, cat.items, widget.budget))),
+                    ),
                     Expanded(
                       child: ListView(children: [
                         for (final it in _cart)
@@ -992,7 +1119,7 @@ class _ShopState extends State<_Shop> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text(s.t('common.cancel'))),
         FilledButton(
-          onPressed: () => Navigator.pop(context, ([for (final it in _cart) compendiumToInventory(e, s, it)], left)),
+          onPressed: () => Navigator.pop(context, shopResult(e, s, _cart, widget.budget)),
           child: Text(s.t('shop.confirm')),
         ),
       ],

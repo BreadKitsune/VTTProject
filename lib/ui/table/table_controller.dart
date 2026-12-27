@@ -19,7 +19,7 @@ const layerTools = {
   // "Relevo" agora é só das rampas; o nível vem junto com o chão.
   EditLayer.relief: ['brush', 'rect', 'circle', 'poly', 'ramp', 'erase'],
   EditLayer.wall: ['line', 'rect', 'circle', 'poly', 'curve', 'erase'],
-  EditLayer.object: ['door', 'chest', 'select', 'erase'],
+  EditLayer.object: ['door', 'chest', 'furniture', 'tree', 'treeBrush', 'select', 'erase'],
 };
 
 /// Estado compartilhado da mesa: mapas, mapa ativo e ferramentas do editor.
@@ -55,6 +55,27 @@ class TableController extends ChangeNotifier {
   String wallTile = 'wall/stone_brick';
   String doorTile = 'door/wooden';
   String chestTile = objectCatalog.first.id;
+
+  // Mobília: peça, giro (quartos de volta) e se bloqueia a passagem.
+  String furnitureTile = furnitureCatalog.first.id;
+  int furnitureRot = 0;
+  bool furnitureSolid = furnitureCatalog.first.solid;
+
+  /// Escolhe a peça de mobília (o bloqueio volta ao padrão dela).
+  void pickFurniture(String id) {
+    furnitureTile = id;
+    furnitureSolid = furnitureDef(id)?.solid ?? false;
+    setShapeTool('furniture');
+  }
+
+  // Árvores: estilo da copa e do tronco, copa (casas), tronco sólido e
+  // densidade do pincel (árvores por casa dentro do pincel).
+  String treeTop = 'oak_forest';
+  String treeBottom = 'oak_forest';
+  double treeCanopy = 3;
+  bool treeSolid = true;
+  bool treeVary = true;
+  double treeDensity = 0.12;
   String liquidTile = 'liquid/shallow_water';
   String reliefTile = 'relief/rock';
 
@@ -98,6 +119,9 @@ class TableController extends ChangeNotifier {
 
   /// Escala da espessura dos muros (1 = 1/4 de casa).
   double wallThickness = 1;
+
+  /// Muros novos vão até o teto (barram quem voa)?
+  bool wallBlocksFly = false;
 
   /// Encaixar na grade (meia casa; retângulo na casa inteira).
   bool snap = true;
@@ -147,6 +171,12 @@ class TableController extends ChangeNotifier {
           else
             c,
       ]);
+    m.trees
+      ..clear()
+      ..addAll(old.trees);
+    m.furniture
+      ..clear()
+      ..addAll(old.furniture);
     m.liquids
       ..clear()
       ..addAll(old.liquids);
@@ -308,12 +338,28 @@ class TableController extends ChangeNotifier {
   /// Seleção manual do grid sobre a imagem (caixa de uma casa, px do mapa).
   Rect? gridPick;
 
+  /// Resposta de "Centralizar o grid no desenho?" ao desenhar a casa do grid
+  /// (calibrar ou selecionar à mão): true = a casa desenhada vira uma casa
+  /// do grid; false = o grid parte do canto superior esquerdo da imagem.
+  bool gridCenter = true;
+
   /// Altura da ponte do pincel de ponte (null = a das bordas, automática).
   int? bridgeHeight;
 
   /// Mestre: altura de onde olha o mapa (pontes acima dela ficam só como
   /// sombra). Null = vê tudo.
   int? viewLevel;
+
+  /// Filtro de visão do mestre: 'manual' (o seletor de altitude), 'ground'
+  /// (sempre o solo), 'top' (sempre o ponto mais alto) ou 'players' (o ponto
+  /// mais alto onde há jogadores).
+  String viewMode = 'manual';
+
+  /// Mestre vê dentro das copas das árvores (folhagem semitransparente).
+  bool seeCanopies = false;
+
+  /// Turnos/combate: a altitude acompanha o token da vez (para todos).
+  bool followTurn = true;
 
   /// Camada de desenho ativa ('' = Base): o chão novo vai para ela.
   String drawLayer = '';

@@ -20,8 +20,16 @@ class MapGenResult {
 
 const double _c = TableMap.cell;
 
-MapGenResult generateMap(TableMap map, String mode, {int? seed}) {
+/// Camadas de desenho do mapa gerado (o mestre liga e desliga cada uma).
+const _lTerrain = 'gen-terrain', _lBuild = 'gen-build', _lVeg = 'gen-veg';
+
+/// [layerNames]: nomes das camadas (terrain, build, veg) no idioma da mesa.
+MapGenResult generateMap(TableMap map, String mode, {int? seed, Map<String, String>? layerNames}) {
   final rnd = Random(seed);
+  map.trees.clear();
+  map.furniture.clear();
+  map.chests.removeWhere((c) => !c.isDrop);
+  map.drawLayers.clear();
   map.grid = 'square'; // a planta é feita em quadrados
   map.floors.clear();
   map.walls.clear();
@@ -60,6 +68,29 @@ MapGenResult generateMap(TableMap map, String mode, {int? seed}) {
       ),
     );
   }
+  // Muros até o teto (José, 27/12): cavernas, masmorras e laboratórios
+  // barram até quem voa; na cidade e ao ar livre quem voa passa por cima.
+  if (_roofed.contains(mode) || !_openAir.contains(mode)) {
+    for (final w in map.walls) {
+      w.blocksFly = true;
+    }
+  }
+  // Camadas: o que não foi marcado como construção vira terreno.
+  for (final f in map.floors) {
+    if (f.layer.isEmpty) f.layer = _lTerrain;
+  }
+  final names = layerNames ?? const {'terrain': 'Terreno', 'build': 'Construções', 'veg': 'Vegetação'};
+  for (final (id, key, used) in [
+    (_lTerrain, 'terrain', map.floors.any((f) => f.layer == _lTerrain)),
+    (_lBuild, 'build', map.floors.any((f) => f.layer == _lBuild)),
+    (_lVeg, 'veg', map.trees.isNotEmpty),
+  ]) {
+    if (used) map.drawLayers.add(DrawLayer(id: id, name: names[key] ?? key));
+  }
+  // Troncos e baús ocupam a casa: ficam fora das casas por onde se anda.
+  r.floorCells.removeAll(map.trunkCells);
+  r.floorCells.removeAll([for (final c in map.chests) if (!c.isDrop) map.key(c.x, c.y)]);
+  r.floorCells.removeAll(map.furnitureCells);
   map.layersChanged();
   map.lights.removeWhere((l) => !r.floorCells.contains(map.key(l.x, l.y)));
   if (r.floorCells.isNotEmpty) {
@@ -73,6 +104,154 @@ MapGenResult generateMap(TableMap map, String mode, {int? seed}) {
 
 /// Modos ao ar livre: sem muro na borda.
 const _openAir = {'cidade', 'gruta', 'tundra', 'deserto'};
+
+/// Mapas fechados por cima: os muros barram o voo.
+const _roofed = {'caverna', 'masmorra', 'laboratorio'};
+
+/// A casa (x,y) pode receber um baú sem fechar passagem? Os vizinhos de
+/// piso em volta dela formam um anel só (contínuo) e ela encosta numa parede.
+bool _safeSpot(TableMap map, Set<int> floor, int x, int y) {
+  if (map.cells.rampIndex.containsKey(map.key(x, y))) return false;
+  final ring = _ring(map, (k) => floor.contains(k), x, y);
+  // Encosta numa parede (vizinho de lado sem piso) e não fecha passagem.
+  return ring.contains(false) && ![1, 3, 5, 7].every((i) => ring[i]) && _oneRun(ring);
+}
+
+/// Os 8 vizinhos em volta de (x,y), em ordem: livres e no mesmo nível (um
+/// degrau de relevo também fecha a passagem)?
+List<bool> _ring(TableMap map, bool Function(int k) free, int x, int y) {
+  const ring = [(-1, -1), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0)];
+  final level = map.elevAt(x, y);
+  return [
+    for (final (dx, dy) in ring)
+      map.inside(x + dx, y + dy) && free(map.key(x + dx, y + dy)) && map.elevAt(x + dx, y + dy) == level,
+  ];
+}
+
+/// Os vizinhos livres formam um trecho contínuo só (ocupar o meio não
+/// separa nada)? Todos livres também serve.
+bool _oneRun(List<bool> ring) {
+  if (!ring.contains(true)) return false;
+  if (!ring.contains(false)) return true;
+  var runs = 0;
+  for (var i = 0; i < 8; i++) {
+    if (ring[i] && !ring[(i + 7) % 8]) runs++;
+  }
+  return runs == 1;
+}
+
+/// Põe um baú numa das casas candidatas, longe das portas (quem entra não
+/// tromba nele). Devolve null se nenhuma servir.
+ChestObj? _addChest(TableMap map, Random rnd, Iterable<Point<int>> cands, List<String> tiles, {double locked = 0.2}) {
+  final doorMids = [for (final d in map.doors) (d.a + d.b) / 2];
+  final ok = [
+    for (final p in cands)
+      if (!map.chests.any((c) => (c.x - p.x).abs() <= 1 && (c.y - p.y).abs() <= 1) &&
+          !map.trunkCells.contains(map.key(p.x, p.y)) &&
+          !map.furniture.any((f) => f.cells.any((c) => (c.$1 - p.x).abs() <= 1 && (c.$2 - p.y).abs() <= 1)) &&
+          !doorMids.any((m) => (m - Offset((p.x + 0.5) * _c, (p.y + 0.5) * _c)).distance < 1.6 * _c))
+        p,
+  ];
+  if (ok.isEmpty) return null;
+  final p = ok[rnd.nextInt(ok.length)];
+  final c = ChestObj(
+      id: TableMap.newId(), tile: tiles[rnd.nextInt(tiles.length)], x: p.x, y: p.y, locked: rnd.nextDouble() < locked);
+  map.chests.add(c);
+  return c;
+}
+
+/// Baús nas salas (menos a primeira, a da chegada): casas da sala junto da
+/// parede que não fecham passagem nem ficam na boca de uma entrada.
+void _roomChests(TableMap map, Random rnd, Iterable<DungeonRect> rooms, Set<int> floor, List<String> tiles, double chance,
+    {double locked = 0.2}) {
+  for (final r in rooms) {
+    if (rnd.nextDouble() > chance) continue;
+    _addChest(
+      map,
+      rnd,
+      [
+        for (var y = r.y; y < r.y + r.h; y++)
+          for (var x = r.x; x < r.x + r.w; x++)
+            if (floor.contains(map.key(x, y)) &&
+                map.elevAt(x, y) > TableMap.abyssLevel &&
+                _safeSpot(map, floor, x, y) &&
+                // Nenhuma entrada (piso de fora da sala) encostada.
+                ![(0, -1), (1, 0), (0, 1), (-1, 0)].any((d) =>
+                    !r.contains(x + d.$1, y + d.$2) &&
+                    map.inside(x + d.$1, y + d.$2) &&
+                    floor.contains(map.key(x + d.$1, y + d.$2))))
+              Point(x, y),
+      ],
+      tiles,
+      locked: locked,
+    );
+  }
+}
+
+/// Bosques: árvores em manchas (mais densas perto de alguns centros), sem
+/// troncos vizinhos (sempre sobra passagem), fora da água, das rampas e
+/// das pontes. Copas de tamanhos variados. Devolve as casas dos troncos.
+Set<int> _forest(TableMap map, Random rnd, Set<int> allowed, List<String> styles,
+    {double density = 0.08, List<String>? highStyles}) {
+  final out = <int>{};
+  if (allowed.isEmpty || styles.isEmpty) return out;
+  final w = map.width;
+  map.layersChanged();
+  final info = map.cells;
+  final list = allowed.toList()..shuffle(rnd);
+  final groves = [for (var i = 0; i < max(2, allowed.length ~/ 170); i++) list[rnd.nextInt(list.length)]];
+  final radius = 4.0 + rnd.nextDouble() * 4;
+  bool nearRamp(int x, int y) => [(0, 0), (0, -1), (1, 0), (0, 1), (-1, 0)]
+      .any((d) => map.inside(x + d.$1, y + d.$2) && info.rampIndex.containsKey(map.key(x + d.$1, y + d.$2)));
+  for (final k in list) {
+    final x = k % w, y = k ~/ w;
+    if (info.liquidCover[k] > 0.15 || map.isBridge(x, y) || map.elevAt(x, y) <= TableMap.abyssLevel) continue;
+    if (nearRamp(x, y)) continue;
+    var d = double.infinity;
+    for (final g in groves) {
+      d = min(d, sqrt(pow(g % w - x, 2) + pow(g ~/ w - y, 2)));
+    }
+    final p = density * (0.25 + 2.4 * exp(-pow(d / radius, 2)));
+    if (rnd.nextDouble() > p) continue;
+    var crowded = false;
+    for (var dy = -1; dy <= 1 && !crowded; dy++) {
+      for (var dx = -1; dx <= 1; dx++) {
+        if (out.contains(map.key(x + dx, y + dy)) && map.inside(x + dx, y + dy)) crowded = true;
+      }
+    }
+    if (crowded) continue;
+    // O tronco não pode fechar uma passagem estreita.
+    if (!_oneRun(_ring(map, (j) => !out.contains(j) && map.elevAt(j % w, j ~/ w) > TableMap.abyssLevel, x, y))) continue;
+    final pool = highStyles != null && map.elevAt(x, y) >= 2 ? highStyles : styles;
+    final style = pool[rnd.nextInt(pool.length)];
+    final pine = style.startsWith('pine');
+    map.trees.add(TreeObj(
+      id: TableMap.newId(),
+      x: x,
+      y: y,
+      top: style,
+      bottom: style,
+      canopy: randomCanopy(rnd, pine ? 2.4 : 3.2),
+      dx: (rnd.nextDouble() - 0.5) * 0.5,
+      dy: (rnd.nextDouble() - 0.5) * 0.5,
+      rot: rnd.nextDouble(),
+      layer: _lVeg,
+    ));
+    out.add(k);
+  }
+  map.layersChanged();
+  return out;
+}
+
+/// Ponto dentro do polígono (em casas), pelo método do raio.
+bool _inPoly(List<Offset> poly, Offset p) {
+  var inside = false;
+  for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    final a = poly[i], b = poly[j];
+    if ((a.dy > p.dy) != (b.dy > p.dy) && p.dx < (b.dx - a.dx) * (p.dy - a.dy) / (b.dy - a.dy) + a.dx) inside = !inside;
+  }
+  return inside;
+}
 
 String? _pick(Random rnd, TileLayer layer, String mode, {String? role, bool Function(TileDef)? avoid}) {
   var list = tilesOf(layer, gen: mode, role: role).where((t) => avoid == null || !avoid(t)).toList();
@@ -375,6 +554,7 @@ MapGenResult _dungeon(TableMap map, Random rnd) {
         tile: accent,
         kind: 'rect',
         pts: [Offset(r.x * _c, r.y * _c), Offset((r.x + r.w) * _c, (r.y + r.h) * _c)],
+        layer: _lBuild,
       ),
     );
   }
@@ -400,6 +580,10 @@ MapGenResult _dungeon(TableMap map, Random rnd) {
       }
     }
   }
+  // Baús: em algumas salas; nas secretas, quase sempre (e mais ricos).
+  _roomChests(map, rnd, layout.rooms.skip(1), floor, const ['chest/wood', 'chest/wood', 'chest/steel', 'chest/royal'], 0.45,
+      locked: 0.35);
+  _roomChests(map, rnd, secret, floor, const ['chest/steel', 'chest/royal', 'chest/royal'], 0.85, locked: 0.5);
   // Salas secretas também ficam fora do caminho a pé.
   for (final r in secret) {
     for (var y = r.y; y < r.y + r.h; y++) {
@@ -555,6 +739,18 @@ MapGenResult _cave(TableMap map, Random rnd) {
   final starts = walk.where(roomy).toList();
   final pool = starts.isEmpty ? walk.toList() : starts;
   final start = pool.isEmpty ? 0 : pool.reduce((a, b) => (a % w + a ~/ w) <= (b % w + b ~/ w) ? a : b);
+  // Um a três baús escondidos longe da entrada.
+  map.layersChanged();
+  final spots = [
+    for (final k in walk)
+      if ((k % w - start % w).abs() + (k ~/ w - start ~/ w).abs() > 8 &&
+          map.cells.liquidCover[k] == 0 &&
+          _safeSpot(map, walk, k % w, k ~/ w))
+        Point(k % w, k ~/ w),
+  ];
+  for (var i = 1 + rnd.nextInt(3); i > 0; i--) {
+    _addChest(map, rnd, spots, const ['chest/wood', 'chest/steel', 'chest/steel', 'chest/royal'], locked: 0.3);
+  }
   return MapGenResult(walk, [DungeonRect(start % w, start ~/ w, 1, 1)]);
 }
 
@@ -658,6 +854,7 @@ MapGenResult _lab(TableMap map, Random rnd) {
         tile: t,
         kind: 'rect',
         pts: [Offset(r.x * _c, r.y * _c), Offset((r.x + r.w) * _c, (r.y + r.h) * _c)],
+        layer: _lBuild,
       ),
     );
   }
@@ -670,6 +867,7 @@ MapGenResult _lab(TableMap map, Random rnd) {
       _door(map, rnd, a, b, doorTile, lockedChance: true);
     }
   }
+  _roomChests(map, rnd, rooms.skip(1), floor, const ['chest/scifi', 'chest/scifi', 'chest/scifi_weapons'], 0.5, locked: 0.4);
   if (rooms.isEmpty) rooms.add(DungeonRect(1, 1, 1, 1));
   return MapGenResult(floor, rooms);
 }
@@ -739,52 +937,78 @@ MapGenResult _city(TableMap map, Random rnd) {
         taken.add(yy * w + xx);
       }
     }
+    final wallsBefore = map.walls.length, doorsBefore = map.doors.length;
     final wt = rnd.nextDouble() < 0.7 ? wallTile : _pick(rnd, TileLayer.wall, 'cidade', avoid: (t) => t.seeThrough)!;
+    // Forma: caixote simples, casa de cantos chanfrados ou em L.
+    final roll = hw >= 6 && hh >= 5 ? rnd.nextDouble() : 0.0;
+    final shape = roll < 0.5 ? 0 : (roll < 0.78 ? 1 : 2);
+    final cut = shape == 1 ? (hw >= 8 && hh >= 7 ? 2 : 1) : 0;
+    late final List<Offset> poly; // cantos em casas, em volta da casa
+    (int, int, int, int)? innerLine; // em L: a parede que separa as alas
+    if (shape == 0) {
+      poly = [Offset(x * 1.0, y * 1.0), Offset((x + hw) * 1.0, y * 1.0), Offset((x + hw) * 1.0, (y + hh) * 1.0), Offset(x * 1.0, (y + hh) * 1.0)];
+    } else if (shape == 1) {
+      final c = cut.toDouble(), x0 = x * 1.0, y0 = y * 1.0, x1 = (x + hw) * 1.0, y1 = (y + hh) * 1.0;
+      poly = [
+        Offset(x0 + c, y0), Offset(x1 - c, y0), Offset(x1, y0 + c), Offset(x1, y1 - c),
+        Offset(x1 - c, y1), Offset(x0 + c, y1), Offset(x0, y1 - c), Offset(x0, y0 + c),
+      ];
+    } else {
+      // Recorte no canto de cima à direita, espelhado para o canto sorteado.
+      final nw = 2 + rnd.nextInt(max(1, hw - 4)), nh = 2 + rnd.nextInt(max(1, hh - 4));
+      final fx = rnd.nextBool(), fy = rnd.nextBool();
+      Offset tr(num px, num py) => Offset(x + (fx ? hw - px : px).toDouble(), y + (fy ? hh - py : py).toDouble());
+      poly = [tr(0, 0), tr(hw - nw, 0), tr(hw - nw, nh), tr(hw, nh), tr(hw, hh), tr(0, hh)];
+      final (la, lb) = rnd.nextBool() ? (tr(hw - nw, nh), tr(hw - nw, hh)) : (tr(0, nh), tr(hw - nw, nh));
+      innerLine = (min(la.dx, lb.dx).round(), min(la.dy, lb.dy).round(), max(la.dx, lb.dx).round(), max(la.dy, lb.dy).round());
+    }
+    final n = poly.length;
     map.floors.add(
-      FloorShape(
-        id: TableMap.newId(),
-        tile: indoorPick(),
-        kind: 'rect',
-        pts: [Offset(x * _c, y * _c), Offset((x + hw) * _c, (y + hh) * _c)],
-      ),
+      shape == 0
+          ? FloorShape(
+              id: TableMap.newId(),
+              tile: indoorPick(),
+              kind: 'rect',
+              pts: [Offset(x * _c, y * _c), Offset((x + hw) * _c, (y + hh) * _c)],
+              layer: _lBuild)
+          : FloorShape(id: TableMap.newId(), tile: indoorPick(), kind: 'poly', pts: [for (final p in poly) p * _c], layer: _lBuild),
     );
-    // Lado da porta: o que fica mais perto de uma rua.
-    int distRoad(int cx, int cy, int dx, int dy) {
-      for (var s = 1; s < 40; s++) {
-        final k = (cy + dy * s) * w + cx + dx * s;
-        if (roadCells.contains(k)) return s;
-        if (cx + dx * s < 0 || cy + dy * s < 0 || cx + dx * s >= w || cy + dy * s >= h) break;
+    // Lado de cada parede em casas (na diagonal, o tamanho do chanfro).
+    final len = [
+      for (var i = 0; i < n; i++) max((poly[(i + 1) % n].dx - poly[i].dx).abs(), (poly[(i + 1) % n].dy - poly[i].dy).abs()).round(),
+    ];
+    bool straight(int e) => poly[e].dx == poly[(e + 1) % n].dx || poly[e].dy == poly[(e + 1) % n].dy;
+    // Distância até a rua saindo pelo meio da parede.
+    int distRoad(int e) {
+      final a = poly[e], b = poly[(e + 1) % n], mid = (a + b) / 2, d = b - a;
+      var out = Offset(-d.dy, d.dx) / d.distance;
+      if (_inPoly(poly, mid + out * 0.5)) out = -out;
+      final p = mid + out * 0.5;
+      final cx = p.dx.floor(), cy = p.dy.floor(), ox = out.dx.round(), oy = out.dy.round();
+      for (var s = 0; s < 40; s++) {
+        final xx = cx + ox * s, yy = cy + oy * s;
+        if (xx < 0 || yy < 0 || xx >= w || yy >= h) break;
+        if (roadCells.contains(yy * w + xx)) return s;
       }
       return 999;
     }
 
-    final sides = [
-      (0, distRoad(x + hw ~/ 2, y, 0, -1)), // cima
-      (1, distRoad(x + hw - 1, y + hh ~/ 2, 1, 0)), // direita
-      (2, distRoad(x + hw ~/ 2, y + hh - 1, 0, 1)), // baixo
-      (3, distRoad(x, y + hh ~/ 2, -1, 0)), // esquerda
-    ]..sort((a, b) => a.$2.compareTo(b.$2));
-    final doorSide = sides.first.$1;
-    // Cantos da casa no sentido horário; cada lado dividido em casas.
-    final corners = [
-      Offset(x * _c, y * _c),
-      Offset((x + hw) * _c, y * _c),
-      Offset((x + hw) * _c, (y + hh) * _c),
-      Offset(x * _c, (y + hh) * _c),
-    ];
+    final doorable = [for (var e = 0; e < n; e++) if (straight(e) && len[e] >= 3) e]
+      ..sort((p, q) => distRoad(p).compareTo(distRoad(q)));
+    final doorSide = doorable.first;
+    final corners = [for (final p in poly) p * _c];
     // Aberturas: (lado, índice da casa no lado, porta?)
     final openings = <(int, int, bool)>[];
-    final len = [hw, hh, hw, hh];
     openings.add((doorSide, 1 + rnd.nextInt(max(1, len[doorSide] - 2)), true));
-    for (var sd = 0; sd < 4; sd++) {
+    for (final sd in doorable) {
       if (sd == doorSide || glass == null || rnd.nextDouble() < 0.4) continue;
       openings.add((sd, 1 + rnd.nextInt(max(1, len[sd] - 2)), false));
     }
     // Monta o contorno em trechos sólidos separados pelas aberturas.
     final run = <Offset>[corners[0]];
     final runs = <List<Offset>>[];
-    for (var sd = 0; sd < 4; sd++) {
-      final a = corners[sd], b = corners[(sd + 1) % 4];
+    for (var sd = 0; sd < n; sd++) {
+      final a = corners[sd], b = corners[(sd + 1) % n];
       final step = (b - a) / len[sd].toDouble();
       final ops = openings.where((o) => o.$1 == sd).toList()..sort((p, q) => p.$2.compareTo(q.$2));
       for (final o in ops) {
@@ -803,17 +1027,47 @@ MapGenResult _city(TableMap map, Random rnd) {
       run.add(b);
     }
     // O último trecho emenda com o primeiro (os dois passam pelo canto 0).
-    if (runs.isEmpty) {
-      map.walls.add(WallLine(id: TableMap.newId(), tile: wt, pts: corners, closed: true));
-    } else {
-      runs[0] = [...run.sublist(0, run.length - 1), ...runs[0]];
-      for (final r in runs) {
-        map.walls.add(WallLine(id: TableMap.newId(), tile: wt, pts: _simplifyOpen(r)));
-      }
+    runs[0] = [...run.sublist(0, run.length - 1), ...runs[0]];
+    for (final r in runs) {
+      map.walls.add(WallLine(id: TableMap.newId(), tile: wt, pts: _simplifyOpen(r)));
     }
     // Quartos e salas por dentro.
-    _rooms(map, rnd, house, openings, doorTile, wt, indoorPick);
+    if (shape == 0) {
+      _rooms(map, rnd, house, openings, doorTile, wt, indoorPick);
+    } else if (shape == 1) {
+      // Lados retos do chanfro (pares) viram os lados do caixote.
+      _rooms(map, rnd, house, [for (final (e, i, d) in openings) if (e.isEven) (e ~/ 2, i + cut, d)], doorTile, wt, indoorPick,
+          rectFloors: false);
+    } else if (innerLine != null) {
+      _innerWall(map, rnd, innerLine.$1, innerLine.$2, innerLine.$3, innerLine.$4, wt, doorTile);
+    }
+    bool inHouse(num px, num py) => _inPoly(poly, Offset(px.toDouble(), py.toDouble()));
+    // Mobília: quarto com cama e sala com mesa e cadeira (num cômodo só, se
+    // a casa não tiver dois).
+    _furnishHouse(map, rnd, {
+      for (var yy = y; yy < y + hh; yy++)
+        for (var xx = x; xx < x + hw; xx++)
+          if ([(0.2, 0.2), (0.8, 0.2), (0.2, 0.8), (0.8, 0.8)].every((o) => inHouse(xx + o.$1, yy + o.$2))) Point(xx, yy),
+    }, wallsFrom: wallsBefore, doorsFrom: doorsBefore);
+    // Baú junto de uma parede de fora, longe das portas.
+    if (rnd.nextDouble() < 0.75) {
+      _addChest(
+        map,
+        rnd,
+        [
+          for (var yy = y; yy < y + hh; yy++)
+            for (var xx = x; xx < x + hw; xx++)
+              if ([(0.2, 0.2), (0.8, 0.2), (0.2, 0.8), (0.8, 0.8)].every((o) => inHouse(xx + o.$1, yy + o.$2)) &&
+                  [(0, -1), (1, 0), (0, 1), (-1, 0)].any((d) => !inHouse(xx + 0.5 + d.$1, yy + 0.5 + d.$2)))
+                Point(xx, yy),
+        ],
+        const ['chest/wood', 'chest/wood', 'chest/wood', 'chest/wood', 'chest/wood', 'chest/steel', 'chest/royal'],
+      );
+    }
   }
+  // Árvores no gramado (fora das ruas e das casas).
+  _forest(map, rnd, {for (var k = 0; k < w * h; k++) if (!taken.contains(k)) k},
+      const ['oak_spring', 'oak_forest', 'oak_forest', 'oak_autumn'], density: 0.05);
   final floor = <int>{
     for (var y = 0; y < h; y++)
       for (var x = 0; x < w; x++) y * w + x,
@@ -827,11 +1081,167 @@ MapGenResult _city(TableMap map, Random rnd) {
   return MapGenResult(floor, [start, ...houses]);
 }
 
+/// Mobília de uma casa gerada ([cells]: as casas de dentro; muros e portas
+/// dela a partir de [wallsFrom]/[doorsFrom]). Os cômodos saem das paredes:
+/// casas vizinhas separadas por muro ou porta ficam em cômodos diferentes.
+/// Quarto (o menor cômodo onde a cama cabe) com cama; sala (o maior dos
+/// outros) com mesa e cadeira virada para ela. Sem dois cômodos, tudo no
+/// mesmo. Nada encosta nas portas nem fecha a passagem do cômodo.
+void _furnishHouse(TableMap map, Random rnd, Set<Point<int>> cells, {required int wallsFrom, required int doorsFrom}) {
+  if (cells.isEmpty) return;
+  final segs = <(Offset, Offset)>[
+    for (final w in map.walls.skip(wallsFrom))
+      for (var i = 0; i + 1 < w.pts.length; i++) (w.pts[i], w.pts[i + 1]),
+    for (final d in map.doors.skip(doorsFrom)) (d.a, d.b),
+  ];
+  bool blocked(Offset mid) => segs.any((s) => _segDist(mid, s.$1, s.$2) < _c * 0.1);
+  // Cômodos (componentes ligados sem atravessar parede).
+  final rooms = <Set<Point<int>>>[];
+  final seen = <Point<int>>{};
+  for (final c0 in cells) {
+    if (!seen.add(c0)) continue;
+    final room = <Point<int>>{c0};
+    final queue = [c0];
+    while (queue.isNotEmpty) {
+      final p = queue.removeLast();
+      for (final (dx, dy) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+        final q = Point(p.x + dx, p.y + dy);
+        if (!cells.contains(q) || seen.contains(q)) continue;
+        final mid = Offset((p.x + 0.5 + dx / 2) * _c, (p.y + 0.5 + dy / 2) * _c);
+        if (blocked(mid)) continue;
+        seen.add(q);
+        room.add(q);
+        queue.add(q);
+      }
+    }
+    rooms.add(room);
+  }
+  // Casas junto das portas (dos dois lados) ficam livres.
+  final doorCells = <Point<int>>{
+    for (final d in map.doors.skip(doorsFrom))
+      for (final s in const [-0.5, 0.5])
+        () {
+          final m = (d.a + d.b) / 2, dir = d.b - d.a;
+          final n = Offset(-dir.dy, dir.dx) / dir.distance;
+          final p = m + n * (s * _c);
+          return Point((p.dx / _c).floor(), (p.dy / _c).floor());
+        }(),
+  };
+  final used = <Point<int>>{}, solid = <Point<int>>{};
+
+  /// Cabe a peça sem fechar a passagem? (o resto do cômodo continua ligado)
+  bool fits(FurnitureObj f, Set<Point<int>> room) {
+    final mine = [for (final (x, y) in f.cells) Point(x, y)];
+    if (mine.any((p) => !room.contains(p) || used.contains(p) || doorCells.contains(p))) return false;
+    if (!f.solid) return true;
+    final left = room.difference({...solid, ...mine});
+    if (left.isEmpty) return false;
+    final reach = <Point<int>>{left.first};
+    final queue = [left.first];
+    while (queue.isNotEmpty) {
+      final p = queue.removeLast();
+      for (final (dx, dy) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+        final q = Point(p.x + dx, p.y + dy);
+        if (left.contains(q) && reach.add(q)) queue.add(q);
+      }
+    }
+    return reach.length == left.length;
+  }
+
+  bool byWall(FurnitureObj f, Set<Point<int>> room) =>
+      f.cells.any((c) => const [(1, 0), (-1, 0), (0, 1), (0, -1)].any((d) => !room.contains(Point(c.$1 + d.$1, c.$2 + d.$2))));
+
+  /// Põe a peça [tile] num lugar sorteado do cômodo (junto da parede, se
+  /// [wall]); devolve a peça ou null.
+  FurnitureObj? place(String tile, Set<Point<int>> room, {bool wall = false}) {
+    final opts = <FurnitureObj>[];
+    for (final p in room) {
+      for (var rot = 0; rot < 4; rot++) {
+        final f = FurnitureObj(id: TableMap.newId(), tile: tile, x: p.x, y: p.y, rot: rot, layer: _lBuild);
+        if (fits(f, room) && (!wall || byWall(f, room))) opts.add(f);
+      }
+    }
+    if (opts.isEmpty) return null;
+    final f = opts[rnd.nextInt(opts.length)];
+    map.furniture.add(f);
+    final cs = [for (final (x, y) in f.cells) Point(x, y)];
+    used.addAll(cs);
+    if (f.solid) solid.addAll(cs);
+    return f;
+  }
+
+  /// Cadeira numa casa ao lado da mesa, virada para ela.
+  void chairBy(FurnitureObj table, Set<Point<int>> room) {
+    final opts = <FurnitureObj>[];
+    for (final (tx, ty) in table.cells) {
+      // Direção da cadeira para a mesa → giro (0 = olhando para baixo).
+      for (final (dx, dy, rot) in const [(0, -1, 0), (1, 0, 1), (0, 1, 2), (-1, 0, 3)]) {
+        final f = FurnitureObj(id: TableMap.newId(), tile: 'medieval_cadeira', x: tx + dx, y: ty + dy, rot: rot, layer: _lBuild);
+        if (!table.covers(f.x, f.y) && fits(f, room)) opts.add(f);
+      }
+    }
+    if (opts.isEmpty) return;
+    final f = opts[rnd.nextInt(opts.length)];
+    map.furniture.add(f);
+    used.add(Point(f.x, f.y));
+  }
+
+  rooms.sort((a, b) => a.length.compareTo(b.length));
+  final served = rnd.nextBool() ? '_servida' : '';
+  final tables = [
+    'medieval_mesa_retangular$served',
+    'medieval_mesa_redonda$served',
+  ];
+  // Sala: o maior cômodo; quarto: o menor dos outros onde a cama cabe.
+  final living = rooms.last;
+  FurnitureObj? bed;
+  for (final r in rooms) {
+    if (identical(r, living) && rooms.length > 1) continue;
+    bed = place('medieval_cama', r, wall: true);
+    if (bed != null) break;
+  }
+  bed ??= place('medieval_cama', living, wall: true);
+  // Mesa grande só em sala folgada; senão a redonda.
+  FurnitureObj? table;
+  for (final t in living.length >= 16 ? tables : tables.reversed) {
+    table = place(t, living);
+    if (table != null) break;
+  }
+  if (table == null) {
+    // Sala pequena demais: tenta nos outros cômodos.
+    for (final r in rooms.reversed.skip(1)) {
+      table = place(tables[1], r);
+      if (table != null) break;
+    }
+  }
+  if (table != null) {
+    final room = rooms.firstWhere((r) => r.contains(Point(table!.x, table.y)));
+    chairBy(table, room);
+    if (rnd.nextDouble() < 0.5) chairBy(table, room);
+    // Às vezes uma poltrona ou pufe na sala.
+    if (rnd.nextDouble() < 0.35) place(rnd.nextBool() ? 'medieval_poltrona' : 'medieval_pufe', room, wall: true);
+  }
+}
+
 /// Divide a casa em sala e quartos: uma parede interna com porta (longe das
 /// portas e janelas de fora) e, se couber, outra parede num dos lados. Cada
 /// cômodo novo pode ter outro piso.
+/// Parede interna de (x0,y0) a (x1,y1) em casas, com porta numa casa do meio.
+void _innerWall(TableMap map, Random rnd, int x0, int y0, int x1, int y1, String wallTile, String doorTile) {
+  final vertical = x0 == x1;
+  final len = vertical ? y1 - y0 : x1 - x0;
+  if (len < 2) return;
+  final d = 1 + rnd.nextInt(max(1, len - 2));
+  Offset at(int s) => vertical ? Offset(x0 * _c, (y0 + s) * _c) : Offset((x0 + s) * _c, y0 * _c);
+  map.walls.add(WallLine(id: TableMap.newId(), tile: wallTile, pts: [at(0), at(d)]));
+  map.walls.add(WallLine(id: TableMap.newId(), tile: wallTile, pts: [at(d + 1), at(len)]));
+  map.doors.add(DoorObj(id: TableMap.newId(), tile: doorTile, a: at(d), b: at(d + 1), side: rnd.nextBool() ? 1 : -1));
+}
+
+/// [rectFloors]: cômodos com piso próprio em retângulo (não nas casas
+/// chanfradas, onde o retângulo passaria do canto).
 void _rooms(TableMap map, Random rnd, DungeonRect r, List<(int, int, bool)> openings, String doorTile, String wallTile,
-    String Function() floorPick) {
+    String Function() floorPick, {bool rectFloors = true}) {
   // Deslocamentos (a partir do canto de cima/esquerda) tocados pelas aberturas.
   Set<int> touched(bool vertical) {
     final out = <int>{};
@@ -844,22 +1254,16 @@ void _rooms(TableMap map, Random rnd, DungeonRect r, List<(int, int, bool)> open
     return out;
   }
 
-  // Parede de (x0,y0) a (x1,y1) em casas, com porta numa casa do meio.
-  void wall(int x0, int y0, int x1, int y1) {
-    final vertical = x0 == x1;
-    final len = vertical ? y1 - y0 : x1 - x0;
-    if (len < 2) return;
-    final d = 1 + rnd.nextInt(max(1, len - 2));
-    Offset at(int s) => vertical ? Offset(x0 * _c, (y0 + s) * _c) : Offset((x0 + s) * _c, y0 * _c);
-    map.walls.add(WallLine(id: TableMap.newId(), tile: wallTile, pts: [at(0), at(d)]));
-    map.walls.add(WallLine(id: TableMap.newId(), tile: wallTile, pts: [at(d + 1), at(len)]));
-    map.doors.add(DoorObj(id: TableMap.newId(), tile: doorTile, a: at(d), b: at(d + 1), side: rnd.nextBool() ? 1 : -1));
-  }
+  void wall(int x0, int y0, int x1, int y1) => _innerWall(map, rnd, x0, y0, x1, y1, wallTile, doorTile);
 
   void floorRect(int x0, int y0, int x1, int y1) {
-    if (rnd.nextDouble() < 0.4) return;
+    if (!rectFloors || rnd.nextDouble() < 0.4) return;
     map.floors.add(FloorShape(
-        id: TableMap.newId(), tile: floorPick(), kind: 'rect', pts: [Offset(x0 * _c, y0 * _c), Offset(x1 * _c, y1 * _c)]));
+        id: TableMap.newId(),
+        tile: floorPick(),
+        kind: 'rect',
+        pts: [Offset(x0 * _c, y0 * _c), Offset(x1 * _c, y1 * _c)],
+        layer: _lBuild));
   }
 
   final vertical = r.w >= r.h;
@@ -1252,6 +1656,23 @@ MapGenResult _outdoor(TableMap map, Random rnd, String mode) {
   }
   _connectLevels(map, rnd, all);
   map.layersChanged();
+  // Árvores: carvalhos e pinheiros na gruta (pinheiros no alto), pinheiros
+  // com neve na tundra; o deserto fica sem.
+  if (mode != 'deserto') {
+    final autumn = base == 'floor/dead_grass';
+    all.removeAll(_forest(
+      map,
+      rnd,
+      all,
+      mode == 'tundra'
+          ? const ['pine_light_snow', 'pine_heavy_snow', 'pine_heavy_snow', 'pine_mature']
+          : autumn
+              ? const ['oak_autumn', 'oak_autumn', 'oak_ancient', 'pine_mature']
+              : const ['oak_spring', 'oak_forest', 'oak_forest', 'oak_ancient', 'pine_young', 'pine_mature'],
+      density: mode == 'tundra' ? 0.07 : 0.09,
+      highStyles: mode == 'tundra' ? const ['pine_heavy_snow'] : const ['pine_young', 'pine_mature', 'pine_light_snow'],
+    ));
+  }
   // Começo: uma casa no nível 0 perto do canto de cima à esquerda.
   final start = all.where((k) => map.elevAt(k % w, k ~/ w) == 0).fold<int?>(
           null, (b, k) => b == null || (k % w + k ~/ w) < (b % w + b ~/ w) ? k : b) ??

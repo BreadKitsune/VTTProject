@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n.dart';
 
+import '../../rules/ancestry_rules.dart';
 import '../../rules/rules_engine.dart';
 import '../widgets/rule_term.dart';
 import '../widgets/safe_build.dart';
@@ -81,6 +82,32 @@ class SpellsTab extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(s.t('spell.prepareLocked'), style: TextStyle(fontSize: 12, color: context.palette.danger)),
+          ),
+      ],
+      // Magias inatas (ancestralidade e talentos): conjura quem não é conjurador.
+      if (e.innateSpellsOf(c) case final innate when innate.isNotEmpty) ...[
+        SheetTitle(s.t('anc.innateSpells')),
+        Wrap(spacing: 10, runSpacing: 10, children: [
+          _stat(context, s.t('spell.dc'), '${e.innateSpellDc(c)}'),
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => sheet.onRoll(s.t('spell.attack'), StatLine([Part('base', e.innateSpellAttack(c))])),
+            child: _stat(context, s.t('spell.attack'), signed(e.innateSpellAttack(c)), rollable: true),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        for (final sp in innate)
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.auto_awesome, size: 18, color: context.palette.accent),
+            title: Text(s.pick(sp['name'])),
+            subtitle: Text([
+              if (sp['tradition'] != null) s.t('npcSpell.trad.${sp['tradition']}'),
+              e.isCantrip(sp) ? s.t('spell.cantripShort') : s.t('spell.rankN', {'n': '${sp['innateRank']}'}),
+              if (sp['atWill'] == true) s.t('anc.atWill') else if (sp['uses'] != null) '${e.innateUsesLeft(c, sp)}/${sp['uses']}',
+              s.pick(sp['grantedBy']),
+            ].join(' · '), style: const TextStyle(fontSize: 11)),
           ),
       ],
       if (slots.isNotEmpty) ...[

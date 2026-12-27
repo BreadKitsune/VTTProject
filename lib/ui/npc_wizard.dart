@@ -4,12 +4,14 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../combat/ability_logic.dart' show creatureTypes, creatureTypeOf;
+import '../combat/movement_modes.dart' show moveModes, parseSpeeds;
 import '../combat/npc_spells.dart';
 import '../core/image_store.dart';
 import '../core/json_util.dart';
 import '../core/l10n.dart';
 import '../games/bestiary.dart';
 import '../games/translations.dart' show originalText;
+import '../rules/creature_art.dart';
 import '../rules/rules_engine.dart';
 import 'bestiary_panel.dart' show creatureAbilityText;
 import 'creature_creator.dart';
@@ -39,6 +41,30 @@ Future<Map<String, dynamic>?> showNpcWizard(BuildContext context,
       builder: (_) => NpcWizardDialog(bestiary: bestiary, engine: engine, npc: npc, partyLevel: partyLevel, initial: initial, custom: custom),
     );
 
+/// Tamanhos de criatura (PF2e e SF2e).
+const creatureSizes = ['Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan'];
+
+/// Modos de movimento da criatura customizada, na ordem da tela.
+const creatureMoveKinds = ['walk', ...moveModes];
+
+/// Deslocamentos (pés por modo) → texto do bestiário ("25 feet, fly 30
+/// feet, swim 20 feet"), que o mapa e a hotbar já leem.
+String speedText(Map<String, int> speeds) => [
+      if (speeds['walk'] case final w?) '$w feet',
+      for (final m in moveModes)
+        if (speeds[m] case final ft?) '$m $ft feet',
+    ].join(', ');
+
+/// Deslocamentos de uma criatura em pés por modo (andar incluído).
+Map<String, int> creatureSpeeds(Map? c) {
+  final text = '${c?['speed'] ?? ''}';
+  final out = {for (final e in parseSpeeds(text).entries) if (e.value > 0) e.key: e.value};
+  final ft = c?['speedFt'];
+  if (!out.containsKey('walk') && ft is num && ft > 0) out['walk'] = ft.toInt();
+  if (out.isEmpty) out['walk'] = 25;
+  return out;
+}
+
 /// Grupos de NPCs já usados na mesa (ex.: "Bandidos da Babilônia").
 List<String> npcGroups(Iterable<Map> creatures) =>
     ({for (final c in creatures) if ('${c['group'] ?? ''}'.trim().isNotEmpty) '${c['group']}'.trim()}.toList()..sort());
@@ -64,6 +90,7 @@ Map<String, dynamic> quickNpc({
   required String toughness,
   required String move,
   required String size,
+  Map<String, int>? speeds,
 }) {
   // Nível escolhido na pergunta (ou o do grupo + a força, nas versões antigas).
   level = (level ?? partyLevel + power).clamp(-1, 24);
@@ -84,6 +111,10 @@ Map<String, dynamic> quickNpc({
   final ft = switch (move) { 'slow' => 15, 'fast' => 35, _ => 25 };
   c['speedFt'] = ft;
   c['speed'] = move == 'fly' ? '25 feet, fly 30 feet' : '$ft feet';
+  if (speeds != null && speeds.isNotEmpty) {
+    c['speed'] = speedText(speeds);
+    c['speedFt'] = speeds['walk'] ?? 0;
+  }
   c['size'] = size;
   c['quick'] = {'role': role, 'power': level - partyLevel, 'level': level, 'toughness': toughness, 'move': move};
   return c;
@@ -135,7 +166,11 @@ class _NpcWizardDialogState extends State<NpcWizardDialog> {
   late String role = '${(c['quick'] as Map?)?['role'] ?? c['role'] ?? (npc ? 'skill_paragon' : 'brute')}';
   late String toughness = '${(c['quick'] as Map?)?['toughness'] ?? 'normal'}';
   late String move = '${(c['quick'] as Map?)?['move'] ?? 'normal'}';
-  late String size = '${c['size'] ?? 'Medium'}';
+  late String size = creatureSizes.contains(c['size']) ? '${c['size']}' : 'Medium';
+
+  /// Deslocamento por modo em pés (José, 27/12: uma criatura pode andar,
+  /// voar, nadar, escalar e cavar ao mesmo tempo).
+  late final Map<String, int> speeds = widget.initial == null ? {'walk': 25} : creatureSpeeds(widget.initial);
   late int level = (c['level'] as num?)?.toInt() ?? widget.partyLevel;
   late String group = '${c['group'] ?? ''}';
 
@@ -148,7 +183,7 @@ class _NpcWizardDialogState extends State<NpcWizardDialog> {
   /// Números da criatura pelas respostas (mantém imagens, ações, habilidades e itens).
   void _build() {
     final keep = {
-      for (final k in const ['id', 'tokenImage', 'portrait', 'strikes', 'abilities', 'gear', 'notes', 'traits', 'spellcasting', 'roleplay', 'group'])
+      for (final k in const ['id', 'tokenImage', 'art', 'portrait', 'strikes', 'abilities', 'gear', 'notes', 'traits', 'spellcasting', 'roleplay', 'group'])
         if (c[k] != null) k: c[k],
     };
     final fresh = quick
@@ -161,8 +196,14 @@ class _NpcWizardDialogState extends State<NpcWizardDialog> {
             level: level,
             toughness: toughness,
             move: move,
-            size: size)
+            size: size,
+            speeds: speeds)
         : buildCreature(bestiary: widget.bestiary, name: name, level: level, role: role, npc: npc);
+    if (!quick) {
+      fresh['size'] = size;
+      fresh['speed'] = speedText(speeds);
+      fresh['speedFt'] = speeds['walk'] ?? 0;
+    }
     final hadStrikes = c['strikes'] != null;
     c = {...fresh, ...keep};
     if (!hadStrikes) c['strikes'] = fresh['strikes'];
@@ -394,12 +435,68 @@ class _NpcWizardDialogState extends State<NpcWizardDialog> {
       ),
       _question<String>(context, s.t('nw.q.tough'), toughness,
           {for (final k in const ['frail', 'normal', 'tough']) k: s.t('nw.q.tough.$k')}, (v) => toughness = v),
-      _question<String>(context, s.t('nw.q.move'), move,
-          {for (final k in const ['slow', 'normal', 'fast', 'fly']) k: s.t('nw.q.move.$k')}, (v) => move = v),
-      _question<String>(context, s.t('nw.q.size'), size,
-          {for (final k in const ['Small', 'Medium', 'Large']) k: s.t('nw.q.size.$k')}, (v) => size = v),
+      _sizeAndMovement(context),
     ]);
   }
+
+  /// Tamanho e deslocamentos (criação rápida e completa).
+  Widget _sizeAndMovement(BuildContext context) {
+    final s = context.strings;
+    Widget stepper(String mode) {
+      final ft = speeds[mode]!;
+      void set(int v) => setState(() => speeds[mode] = v.clamp(5, 200));
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        IconButton(
+            key: ValueKey('nw-speed-$mode-down'),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.remove, size: 18),
+            onPressed: ft <= 5 ? null : () => set(ft - 5)),
+        Text(s.t('nw.move.ft', {'ft': '$ft', 'm': (ft * 0.3).toStringAsFixed(1).replaceAll('.0', '')}),
+            key: ValueKey('nw-speed-$mode'), style: const TextStyle(fontWeight: FontWeight.w700)),
+        IconButton(
+            key: ValueKey('nw-speed-$mode-up'),
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.add, size: 18),
+            onPressed: () => set(ft + 5)),
+      ]);
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _question<String>(context, s.t('nw.q.size'), size, {for (final k in creatureSizes) k: s.t('nw.q.size.$k')}, (v) => size = v),
+      Text(s.t('nw.move.title'), style: const TextStyle(fontWeight: FontWeight.w700)),
+      Text(s.t('nw.move.hint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+      const SizedBox(height: 4),
+      for (final m in creatureMoveKinds)
+        Row(children: [
+          SizedBox(
+            width: 150,
+            child: FilterChip(
+              key: ValueKey('nw-move-$m'),
+              avatar: Icon(_moveIcon(m), size: 16),
+              label: Text(s.t('nw.move.$m')),
+              selected: speeds.containsKey(m),
+              // Precisa de pelo menos um modo.
+              onSelected: (on) => setState(() {
+                if (on) {
+                  speeds[m] = m == 'walk' ? 25 : (speeds['walk'] ?? 25);
+                } else if (speeds.length > 1) {
+                  speeds.remove(m);
+                }
+              }),
+            ),
+          ),
+          if (speeds.containsKey(m)) stepper(m),
+        ]),
+    ]);
+  }
+
+  static IconData _moveIcon(String m) => switch (m) {
+        'fly' => Icons.flight,
+        'swim' => Icons.pool,
+        'climb' => Icons.terrain,
+        'burrow' => Icons.landslide_outlined,
+        _ => Icons.directions_walk,
+      };
 
   // -------------------------------------------------- Completa: básico
 
@@ -423,6 +520,8 @@ class _NpcWizardDialogState extends State<NpcWizardDialog> {
       Text(s.t('cc.role.${role}Hint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
       const SizedBox(height: 10),
       Text(s.t('nw.basicsHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+      const SizedBox(height: 12),
+      _sizeAndMovement(context),
     ]);
   }
 
@@ -486,6 +585,8 @@ class _NpcWizardDialogState extends State<NpcWizardDialog> {
     Widget pick(String key, String label, String folder, {required bool round}) {
       final path = c[key] as String?;
       final has = path != null && File(path).existsSync();
+      // Token sem arquivo próprio: a imagem do bestiário escolhida.
+      final art = key == 'tokenImage' && !has ? creatureArtFor(widget.engine.system.id, {'art': c['art']}) : null;
       return Column(children: [
         Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
@@ -503,13 +604,26 @@ class _NpcWizardDialogState extends State<NpcWizardDialog> {
               shape: round ? BoxShape.circle : BoxShape.rectangle,
               borderRadius: round ? null : BorderRadius.circular(8),
               border: Border.all(color: HubColors.gold.withValues(alpha: 0.6)),
-              image: has ? DecorationImage(image: FileImage(File(path)), fit: BoxFit.cover) : null,
+              image: has
+                  ? DecorationImage(image: FileImage(File(path)), fit: BoxFit.cover)
+                  : (art == null ? null : DecorationImage(image: AssetImage(art), fit: BoxFit.cover)),
             ),
             alignment: Alignment.center,
-            child: has ? null : const Icon(Icons.add_photo_alternate_outlined, size: 36, color: HubColors.textMuted),
+            child: has || art != null ? null : const Icon(Icons.add_photo_alternate_outlined, size: 36, color: HubColors.textMuted),
           ),
         ),
-        if (has) TextButton(onPressed: () => setState(() => c.remove(key)), child: Text(s.t('nw.removeImage'))),
+        if (key == 'tokenImage' && creatureArtsOf(widget.engine.system.id).isNotEmpty)
+          TextButton.icon(
+            key: const ValueKey('nw-art'),
+            icon: const Icon(Icons.collections_outlined, size: 18),
+            label: Text(s.t('nw.artGallery')),
+            onPressed: () async {
+              final a = await pickCreatureArt(context, widget.engine.system.id, c['art'] as String?);
+              if (a != null) setState(() => c..remove('tokenImage')..['art'] = a);
+            },
+          ),
+        if (has || art != null)
+          TextButton(onPressed: () => setState(() => c..remove(key)..remove(key == 'tokenImage' ? 'art' : '-')), child: Text(s.t('nw.removeImage'))),
       ]);
     }
 
@@ -1017,3 +1131,54 @@ Map<String, dynamic> jsonCopy(Map m) => {
                 ? [for (final v in e.value as List) v is Map ? jsonCopy(v) : v]
                 : e.value,
     };
+
+/// Galeria das imagens de token do bestiário do sistema, por grupo
+/// (criaturas, humanoides, peões). Devolve o asset escolhido.
+Future<String?> pickCreatureArt(BuildContext context, String system, [String? current]) {
+  final s = context.strings;
+  final pt = s.language == AppLanguage.pt;
+  final arts = creatureArtsOf(system);
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(s.t('nw.artGallery')),
+      content: SizedBox(
+        width: 560,
+        height: 480,
+        child: ListView(children: [
+          for (final g in creatureArtGroups)
+            if (arts.any((a) => a.group == g)) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(s.t('nw.artGroup.$g'), style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
+              ),
+              Wrap(spacing: 10, runSpacing: 10, children: [
+                for (final a in arts.where((a) => a.group == g))
+                  InkWell(
+                    key: ValueKey('art-${a.file}'),
+                    onTap: () => Navigator.pop(ctx, a.asset),
+                    child: SizedBox(
+                      width: 96,
+                      child: Column(children: [
+                        Container(
+                          width: 80,
+                          height: 80,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: a.asset == current ? HubColors.gold : Colors.black45, width: a.asset == current ? 3 : 1),
+                            image: DecorationImage(image: AssetImage(a.asset), fit: BoxFit.cover),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(a.name(pt), textAlign: TextAlign.center, style: const TextStyle(fontSize: 11), maxLines: 2),
+                      ]),
+                    ),
+                  ),
+              ]),
+            ],
+        ]),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.cancel')))],
+    ),
+  );
+}

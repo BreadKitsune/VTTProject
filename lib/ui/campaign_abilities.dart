@@ -313,6 +313,7 @@ extension _AbilityTable on _CampaignScreenState {
           _lastDealt = 0;
           final parts = _logicApply(tok, t, cb, effects, degree: deg, save: check == 'save', basic: basic, totals: shared, source: name);
           if (_lastDealt > 0) _notifyAttacked(t, tok.name, attackerId: tok.id);
+          _reactAfterHit(tok, t, attack: check == 'attack' ? deg : null, save: check == 'save' ? deg : null, damage: _lastDealt);
           lines.add([head, ...parts].join(' · '));
         }
         if (cr != null) markSpent(cr, ga);

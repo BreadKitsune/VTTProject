@@ -57,6 +57,8 @@ Object? paizoCostField(Object? v) {
   if (t.startsWith('three')) return 3;
   if (t.startsWith('two')) return 2;
   if (t.startsWith('single') || t.startsWith('one')) return 1;
+  // Catálogo do Foundry: o custo vem como número ("2").
+  if (const {'1', '2', '3'}.contains(t)) return int.parse(t);
   return null;
 }
 

@@ -23,6 +23,7 @@ import 'level_up_dialog.dart' show showFeatPicker;
 import 'proficiency_view.dart';
 import '../../rules/catalog_build.dart';
 import 'sheet_style.dart';
+import 'ancestry_images.dart';
 
 part 'new_character_catalog.dart';
 part 'new_character_pf2e.dart';
@@ -81,6 +82,15 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
   List<Map<String, dynamic>>? _bought;
   int _change = 0;
 
+  /// Carrinho da última compra (a loja reabre com ele para ajustar).
+  List<Map<String, dynamic>> _cart = const [];
+
+  void _setShop(ShopResult r) => setState(() {
+        _bought = r.items;
+        _change = r.change;
+        _cart = r.cart;
+      });
+
   bool get _usesShop => e.startingMoney != null;
 
   /// Itens iniciais: por padrão só os que a classe sabe usar.
@@ -101,6 +111,8 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
   @override
   void initState() {
     super.initState();
+    // Lê a lista de imagens já no começo: na etapa da raça elas aparecem sem atraso.
+    AncestryImages.assets();
     _method = _methods.firstOrNull ?? 'boosts';
     _resetMethod();
   }
@@ -435,7 +447,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       ]),
       content: SizedBox(
         width: wide ? 860 : 520,
-        height: 560,
+        height: _contentHeight,
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: body),
         ),
@@ -501,12 +513,23 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
           ),
       ]);
 
+  static const double _contentHeight = 560;
+
+  /// Lista e detalhe lado a lado. Na tela larga, cada um rola sozinho: a
+  /// lista fica à vista enquanto se lê o detalhe.
   Widget _sideBySide(bool wide, Widget list, List<Widget> detail) => wide
-      ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 240, child: list),
-          const SizedBox(width: 16),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: detail)),
-        ])
+      ? SizedBox(
+          height: _contentHeight,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 240, child: SingleChildScrollView(child: list)),
+            const SizedBox(width: 16),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: detail),
+              ),
+            ),
+          ]),
+        )
       : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [list, const Divider(), ...detail]);
 
   Widget _para(String text, {bool muted = false}) => Padding(
@@ -524,6 +547,8 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         _para(s.t('wiz.pickAncestry'), muted: true)
       else ...[
         Text(s.pick(a['name']), style: TextStyle(fontFamily: headingFont, fontSize: 22, color: context.palette.accent)),
+        // Imagens da ancestralidade (e variantes), logo abaixo do nome.
+        AncestryImages(key: ValueKey('anc-imgs-${a['id']}'), systemId: e.system.id, ancestry: a),
         if ('${a['description'] ?? ''}'.isNotEmpty) _para(s.pick(a['description'])),
         if ('${a['physical'] ?? ''}'.isNotEmpty) ...[
           Text(s.t('wiz.physical'), style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -615,6 +640,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         _para(s.t('wiz.pickClass'), muted: true)
       else ...[
         Text(s.pick(c['name']), style: TextStyle(fontFamily: headingFont, fontSize: 22, color: context.palette.accent)),
+        AncestryImages(key: ValueKey('cls-imgs-${c['id']}'), systemId: e.system.id, ancestry: c, folder: 'classes'),
         Text(s.t('wiz.role'), style: const TextStyle(fontWeight: FontWeight.w700)),
         _para('${c['description'] ?? ''}'.isEmpty ? '—' : s.pick(c['description'])),
         Text(s.t('wiz.primary'), style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -857,19 +883,27 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
         Text(s.t('gen.shopHint', {'money': s.pick(e.currencyCfg['startingText'])}),
             style: TextStyle(fontSize: 12, color: context.palette.inkMuted)),
         const SizedBox(height: 6),
-        FilledButton.tonalIcon(
-          icon: const Icon(Icons.storefront),
-          label: Text(_bought == null ? s.t('gen.openShop') : s.t('gen.reopenShop')),
-          onPressed: () async {
-            final r = await showStartingShop(context,
-                engine: e, budget: e.startingMoney!, cls: _class, showAll: _showAllItems);
-            if (r != null) {
-              setState(() {
-                _bought = r.$1;
-                _change = r.$2;
-              });
-            }
-          },
+        Wrap(spacing: 8, runSpacing: 6, children: [
+          FilledButton.tonalIcon(
+            icon: const Icon(Icons.storefront),
+            label: Text(_bought == null ? s.t('gen.openShop') : s.t('gen.reopenShop')),
+            onPressed: () async {
+              final r = await showStartingShop(context,
+                  engine: e, budget: e.startingMoney!, cls: _class, showAll: _showAllItems, cart: _cart);
+              if (r != null) _setShop(r);
+            },
+          ),
+          // Melhor kit inicial da classe: compra na hora; dá para refazer à mão.
+          OutlinedButton.icon(
+            key: const ValueKey('gen-class-kit'),
+            icon: const Icon(Icons.backpack_outlined),
+            label: Text(s.t('gen.classKit')),
+            onPressed: _class == null ? null : () async => _setShop(await buyClassKit(e, s, _class, e.startingMoney!)),
+          ),
+        ]),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(s.t('gen.classKitHint'), style: TextStyle(fontSize: 11, color: context.palette.inkMuted)),
         ),
         if (_bought != null)
           Padding(

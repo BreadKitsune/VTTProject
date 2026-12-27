@@ -55,6 +55,8 @@ extension _PfSteps on _NewCharacterDialogState {
       else ...[
         Text(s.pick(a['name']), style: TextStyle(fontFamily: headingFont, fontSize: 22, color: context.palette.accent)),
         Text('${a['source']}', style: TextStyle(fontSize: 11, color: context.palette.inkMuted)),
+        const SizedBox(height: 8),
+        AncestryImages(key: ValueKey('anc-imgs-${a['id']}'), systemId: e.system.id, ancestry: a),
         if ('${a['description'] ?? ''}'.isNotEmpty) _para(s.pick(a['description'])),
         Wrap(spacing: 6, runSpacing: 4, children: [
           Chip(visualDensity: VisualDensity.compact, label: Text('${s.t('wiz.field.hp')}: ${creation['ancestryHp'] ?? (a['fields'] as Map)['hp']}', style: const TextStyle(fontSize: 11))),
@@ -256,6 +258,8 @@ extension _PfSteps on _NewCharacterDialogState {
       else ...[
         Text(s.pick(c['name']), style: TextStyle(fontFamily: headingFont, fontSize: 22, color: context.palette.accent)),
         Text('${c['source'] ?? ''}', style: TextStyle(fontSize: 11, color: context.palette.inkMuted)),
+        const SizedBox(height: 8),
+        AncestryImages(key: ValueKey('cls-imgs-${c['id']}'), systemId: e.system.id, ancestry: c, folder: 'classes'),
         _para('${c['description'] ?? ''}'.isEmpty ? '—' : s.pick(c['description'])),
         _para(s.t('wiz.hp', {'hp': '${(c['fields'] as Map?)?['hp']}'})),
         ClassProficiencies(engine: e, cls: c),

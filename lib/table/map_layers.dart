@@ -204,11 +204,237 @@ class ObjectDef {
 }
 
 const objectCatalog = <ObjectDef>[
+  ObjectDef('chest/wood', 'Baú de madeira', 'Wooden chest'),
+  ObjectDef('chest/steel', 'Baú de aço', 'Steel chest'),
+  ObjectDef('chest/royal', 'Baú real', 'Royal chest'),
   ObjectDef('chest/scifi', 'Baú sci-fi', 'Sci-fi chest'),
   ObjectDef('chest/scifi_weapons', 'Baú de armas sci-fi', 'Sci-fi weapons chest'),
 ];
 
 ObjectDef? objectDef(String? id) => objectCatalog.where((o) => o.id == id).firstOrNull;
+
+// ============================================================================
+// Árvores: tronco (sólido, embaixo dos tokens) e copa (cobre o que estiver
+// embaixo; fica semitransparente para quem está sob ela).
+// ============================================================================
+//
+// Texturas em `assets/objects/tree/<estilo>_trunk.png` e `_canopy.png`
+// (560 px na origem, centro no meio). O tronco e a copa podem vir de estilos
+// diferentes (ex.: tronco de pinheiro adulto com copa de neve intensa).
+
+class TreeStyle {
+  const TreeStyle(this.id, this.pt, this.en, this.trunkPx);
+  final String id;
+  final String pt;
+  final String en;
+
+  /// Raio sugerido do tronco na textura de 560 px (colisao.json).
+  final int trunkPx;
+
+  String get kind => id.split('_').first;
+  String get canopyAsset => 'assets/objects/tree/${id}_canopy.png';
+  String get trunkAsset => 'assets/objects/tree/${id}_trunk.png';
+  String name(bool pt) => pt ? this.pt : en;
+}
+
+const treeStyles = <TreeStyle>[
+  TreeStyle('oak_spring', 'Carvalho (primavera)', 'Oak (spring)', 17),
+  TreeStyle('oak_forest', 'Carvalho (floresta)', 'Oak (forest)', 29),
+  TreeStyle('oak_autumn', 'Carvalho (outono)', 'Oak (autumn)', 23),
+  TreeStyle('oak_ancient', 'Carvalho antigo', 'Ancient oak', 35),
+  TreeStyle('pine_young', 'Pinheiro jovem', 'Young pine', 26),
+  TreeStyle('pine_mature', 'Pinheiro adulto', 'Mature pine', 41),
+  TreeStyle('pine_light_snow', 'Pinheiro (neve leve)', 'Pine (light snow)', 30),
+  TreeStyle('pine_heavy_snow', 'Pinheiro (neve intensa)', 'Pine (heavy snow)', 40),
+];
+
+TreeStyle? treeStyle(String? id) => treeStyles.where((t) => t.id == id).firstOrNull;
+
+/// Copa mínima e máxima, em casas de diâmetro.
+const treeCanopyMin = 1.0, treeCanopyMax = 7.0;
+
+/// Tamanho da caixa do tronco (as raízes ocupam ~metade da textura, então o
+/// tronco desenhado cobre a própria casa).
+const treeTrunkCells = 2.0;
+
+class TreeObj {
+  TreeObj({
+    required this.id,
+    required this.x,
+    required this.y,
+    this.top = 'oak_forest',
+    this.bottom = 'oak_forest',
+    this.canopy = 3,
+    this.solid = true,
+    this.dx = 0,
+    this.dy = 0,
+    this.rot = 0,
+    this.layer = '',
+  });
+
+  final String id;
+
+  /// Casa do tronco (a que bloqueia, se [solid]).
+  int x;
+  int y;
+
+  /// Estilo da copa ([top]) e do tronco ([bottom]).
+  String top;
+  String bottom;
+
+  /// Diâmetro da copa em casas.
+  double canopy;
+
+  /// O tronco bloqueia a casa para os tokens (quem voa passa).
+  bool solid;
+
+  /// Deslocamento dentro da casa (−0,4 a 0,4), para o pincel não parecer grade.
+  double dx;
+  double dy;
+
+  /// Giro da copa em voltas (0 a 1), para árvores iguais não ficarem idênticas.
+  double rot;
+
+  /// Camada de desenho ('' = Base).
+  String layer;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'x': x,
+        'y': y,
+        't': top,
+        'b': bottom,
+        'c': double.parse(canopy.toStringAsFixed(2)),
+        if (!solid) 's': false,
+        if (dx != 0) 'dx': double.parse(dx.toStringAsFixed(2)),
+        if (dy != 0) 'dy': double.parse(dy.toStringAsFixed(2)),
+        if (rot != 0) 'r': double.parse(rot.toStringAsFixed(3)),
+        if (layer.isNotEmpty) 'l': layer,
+      };
+
+  factory TreeObj.fromJson(Map<String, dynamic> j) {
+    String style(Object? v) => treeStyle('$v') == null ? 'oak_forest' : '$v';
+    double n(Object? v, double d) => v is num ? v.toDouble() : d;
+    return TreeObj(
+      id: '${j['id'] ?? ''}',
+      x: n(j['x'], 0).toInt(),
+      y: n(j['y'], 0).toInt(),
+      top: style(j['t']),
+      bottom: style(j['b'] ?? j['t']),
+      canopy: n(j['c'], 3).clamp(treeCanopyMin, treeCanopyMax),
+      solid: j['s'] != false,
+      dx: n(j['dx'], 0).clamp(-0.45, 0.45),
+      dy: n(j['dy'], 0).clamp(-0.45, 0.45),
+      rot: n(j['r'], 0),
+      layer: '${j['l'] ?? ''}',
+    );
+  }
+}
+
+// ============================================================================
+// Mobília (mesas, cadeiras, camas...): ocupa [w]×[h] casas, gira de 90 em
+// 90 graus e pode bloquear a passagem (como o baú; quem voa passa).
+// ============================================================================
+//
+// Texturas em `assets/objects/furniture/<estilo>_<peça>.png` (quadradas,
+// peça no meio). A imagem é desenhada num quadrado do maior lado da peça,
+// centrado nas casas dela. Para uma peça nova: o PNG e uma linha aqui.
+
+class FurnitureDef {
+  const FurnitureDef(this.id, this.pt, this.en, {this.w = 1, this.h = 1, this.solid = false});
+
+  /// `estilo_peça` (também é o nome da textura).
+  final String id;
+  final String pt;
+  final String en;
+
+  /// Casas ocupadas sem giro (largura × altura).
+  final int w;
+  final int h;
+
+  /// Bloqueia a passagem por padrão (mesas, camas); cadeiras não.
+  final bool solid;
+
+  String get style => id.split('_').first;
+  String get asset => 'assets/objects/furniture/$id.png';
+  String name(bool pt) => pt ? this.pt : en;
+}
+
+const furnitureStyles = ['medieval', 'scifi'];
+
+const furnitureCatalog = <FurnitureDef>[
+  FurnitureDef('medieval_cadeira', 'Cadeira', 'Chair'),
+  FurnitureDef('medieval_poltrona', 'Poltrona', 'Armchair'),
+  FurnitureDef('medieval_pufe', 'Pufe', 'Pouf'),
+  FurnitureDef('medieval_pedestal', 'Pedestal', 'Pedestal', solid: true),
+  FurnitureDef('medieval_cama', 'Cama', 'Bed', h: 2, solid: true),
+  FurnitureDef('medieval_mesa_redonda', 'Mesa redonda', 'Round table', w: 2, h: 2, solid: true),
+  FurnitureDef('medieval_mesa_redonda_servida', 'Mesa redonda servida', 'Round table (served)', w: 2, h: 2, solid: true),
+  FurnitureDef('medieval_mesa_retangular', 'Mesa retangular', 'Rectangular table', w: 3, h: 2, solid: true),
+  FurnitureDef('medieval_mesa_retangular_servida', 'Mesa retangular servida', 'Rectangular table (served)', w: 3, h: 2, solid: true),
+  FurnitureDef('scifi_cadeira', 'Cadeira sci-fi', 'Sci-fi chair'),
+  FurnitureDef('scifi_poltrona', 'Poltrona sci-fi', 'Sci-fi armchair'),
+  FurnitureDef('scifi_pufe', 'Pufe sci-fi', 'Sci-fi pouf'),
+  FurnitureDef('scifi_pedestal', 'Pedestal sci-fi', 'Sci-fi pedestal', solid: true),
+  FurnitureDef('scifi_cama', 'Cama sci-fi', 'Sci-fi bed', h: 2, solid: true),
+  FurnitureDef('scifi_mesa_redonda', 'Mesa redonda sci-fi', 'Sci-fi round table', w: 2, h: 2, solid: true),
+  FurnitureDef('scifi_mesa_redonda_servida', 'Mesa redonda servida sci-fi', 'Sci-fi round table (served)', w: 2, h: 2, solid: true),
+  FurnitureDef('scifi_mesa_retangular', 'Mesa retangular sci-fi', 'Sci-fi rectangular table', w: 3, h: 2, solid: true),
+  FurnitureDef('scifi_mesa_retangular_servida', 'Mesa retangular servida sci-fi', 'Sci-fi rectangular table (served)', w: 3, h: 2, solid: true),
+];
+
+FurnitureDef? furnitureDef(String? id) => furnitureCatalog.where((f) => f.id == id).firstOrNull;
+
+/// Peça de mobília no mapa: casa de cima à esquerda ([x], [y]) e giro em
+/// quartos de volta ([rot] 0 a 3; ímpar troca largura e altura).
+class FurnitureObj {
+  FurnitureObj({required this.id, required this.tile, required this.x, required this.y, this.rot = 0, bool? solid, this.layer = ''})
+      : solid = solid ?? furnitureDef(tile)?.solid ?? false;
+
+  final String id;
+  String tile;
+  int x;
+  int y;
+  int rot;
+  bool solid;
+
+  /// Camada de desenho ('' = Base).
+  String layer;
+
+  FurnitureDef? get def => furnitureDef(tile);
+  int get w => rot.isOdd ? (def?.h ?? 1) : (def?.w ?? 1);
+  int get h => rot.isOdd ? (def?.w ?? 1) : (def?.h ?? 1);
+
+  bool covers(int cx, int cy) => cx >= x && cx < x + w && cy >= y && cy < y + h;
+
+  Iterable<(int, int)> get cells sync* {
+    for (var j = 0; j < h; j++) {
+      for (var i = 0; i < w; i++) {
+        yield (x + i, y + j);
+      }
+    }
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        't': tile,
+        'x': x,
+        'y': y,
+        if (rot != 0) 'r': rot,
+        's': solid,
+        if (layer.isNotEmpty) 'l': layer,
+      };
+
+  factory FurnitureObj.fromJson(Map<String, dynamic> j) => FurnitureObj(
+        id: '${j['id'] ?? ''}',
+        tile: '${j['t'] ?? furnitureCatalog.first.id}',
+        x: (j['x'] as num?)?.toInt() ?? 0,
+        y: (j['y'] as num?)?.toInt() ?? 0,
+        rot: ((j['r'] as num?)?.toInt() ?? 0) % 4,
+        solid: j['s'] is bool ? j['s'] as bool : null,
+        layer: '${j['l'] ?? ''}',
+      );
+}
 
 /// "Textura" dos itens largados no chão: pilha sem imagem, desenhada como
 /// uma estrela branca girando. Não ocupa a casa (dá para passar por cima).
@@ -466,7 +692,14 @@ class Ramp {
 
 /// Muro: linha com vértices (aberta ou fechada) ou curva (início, controle, fim).
 class WallLine {
-  WallLine({required this.id, required this.tile, required this.pts, this.closed = false, this.curve = false, this.thickness = 1});
+  WallLine(
+      {required this.id,
+      required this.tile,
+      required this.pts,
+      this.closed = false,
+      this.curve = false,
+      this.thickness = 1,
+      this.blocksFly = false});
 
   final String id;
   String tile;
@@ -476,6 +709,10 @@ class WallLine {
 
   /// Escala da espessura: 1 = 12 px (1/4 de casa).
   double thickness;
+
+  /// Vai até o teto (cavernas, masmorras): quem voa também não passa. Sem
+  /// isso, quem voa passa por cima (muros e casas da cidade).
+  bool blocksFly;
 
   double get width => 12 * thickness;
   bool get seeThrough => tileDef(tile)?.seeThrough ?? false;
@@ -505,6 +742,7 @@ class WallLine {
         if (closed) 'closed': true,
         if (curve) 'curve': true,
         'thickness': thickness,
+        if (blocksFly) 'fly': true,
       };
   factory WallLine.fromJson(Map<String, dynamic> j) => WallLine(
         id: '${j['id']}',
@@ -513,6 +751,7 @@ class WallLine {
         closed: j['closed'] == true,
         curve: j['curve'] == true,
         thickness: (j['thickness'] as num?)?.toDouble() ?? 1,
+        blocksFly: j['fly'] == true,
       );
 }
 
@@ -674,11 +913,14 @@ double? rayHit(Offset p, Offset q, Offset a, Offset b) {
 }
 
 class WallSeg {
-  const WallSeg(this.a, this.b, this.half, {required this.sight, required this.move, this.doorId});
+  const WallSeg(this.a, this.b, this.half, {required this.sight, required this.move, this.doorId, this.fly = true});
   final Offset a, b;
   final double half;
   final bool sight;
   final bool move;
+
+  /// Também barra quem voa.
+  final bool fly;
   final String? doorId;
 }
 
@@ -695,15 +937,18 @@ class WallGeometry {
     for (final w in walls) {
       final p = w.path;
       for (var i = 0; i + 1 < p.length; i++) {
-        segs.add(WallSeg(p[i], p[i + 1], w.width / 2, sight: !w.seeThrough, move: true));
+        segs.add(WallSeg(p[i], p[i + 1], w.width / 2, sight: !w.seeThrough, move: true, fly: w.blocksFly));
       }
     }
+    // Porta fechada barra o voo se estiver presa num muro que barra.
+    final flyEnds = [for (final w in walls) if (w.blocksFly) ...w.vertices];
+    bool flyDoor(DoorObj d) => flyEnds.any((v) => (v - d.a).distance < 2 || (v - d.b).distance < 2);
     for (final d in doors) {
       if (d.open) {
         openDoors.add(d);
         continue;
       }
-      segs.add(WallSeg(d.a, d.b, d.width / 2, sight: true, move: true, doorId: d.id));
+      segs.add(WallSeg(d.a, d.b, d.width / 2, sight: true, move: true, doorId: d.id, fly: flyDoor(d)));
     }
     _bw = max(1, (cols + 2));
     _bh = max(1, (rows + 2));
@@ -730,8 +975,10 @@ class WallGeometry {
 
   /// A casa [k] dá passagem a esse tamanho? (sólida pelos muros só se uma
   /// porta aberta que passa por ela comportar a criatura)
-  bool passable(int k, String sizeCategory) {
+  bool passable(int k, String sizeCategory, {bool fly = false}) {
     if (solid[k] == 0) return true;
+    // Voando: só os muros até o teto contam.
+    if (fly && solidFly[k] == 0) return true;
     return doorCells[k]?.any((d) => d.fits(sizeCategory, cell)) ?? false;
   }
 
@@ -765,11 +1012,16 @@ class WallGeometry {
   /// Casas cobertas em 40% ou mais por muro/porta fechada (bloqueiam passagem).
   late final Uint8List solid;
 
+  /// O mesmo, só com os muros que barram o voo.
+  late final Uint8List solidFly = segs.every((s) => s.fly) ? solid : _computeCover(flyOnly: true);
+
   bool get isEmpty => segs.isEmpty;
 
-  void _computeSolid() {
-    solid = Uint8List(cellCenters.length);
-    if (segs.isEmpty) return;
+  void _computeSolid() => solid = _computeCover();
+
+  Uint8List _computeCover({bool flyOnly = false}) {
+    final solid = Uint8List(cellCenters.length);
+    if (segs.isEmpty) return solid;
     const n = 6; // 6×6 amostras por casa
     final half = cell / 2;
     for (var k = 0; k < cellCenters.length; k++) {
@@ -782,7 +1034,7 @@ class WallGeometry {
           final p = Offset(c.dx - half + (ix + 0.5) * cell / n, c.dy - half + (iy + 0.5) * cell / n);
           for (final i in cands) {
             final s = segs[i];
-            if (s.move && distToSegment(p, s.a, s.b) <= s.half) {
+            if (s.move && (!flyOnly || s.fly) && distToSegment(p, s.a, s.b) <= s.half) {
               covered++;
               break;
             }
@@ -791,6 +1043,7 @@ class WallGeometry {
       }
       if (covered >= n * n * 0.4) solid[k] = 1;
     }
+    return solid;
   }
 
   /// Segmentos perto de um ponto (pela grade de baldes).
@@ -812,7 +1065,7 @@ class WallGeometry {
   }
 
   /// A linha p→q cruza algum muro que bloqueia visão ([sight]) ou passagem?
-  bool crosses(Offset p, Offset q, {required bool sight}) {
+  bool crosses(Offset p, Offset q, {required bool sight, bool fly = false}) {
     if (segs.isEmpty) return false;
     _tick++;
     var x = (p.dx / cell).floor(), y = (p.dy / cell).floor();
@@ -831,6 +1084,7 @@ class WallGeometry {
           _stamp[i] = _tick;
           final s = segs[i];
           if (sight ? !s.sight : !s.move) continue;
+          if (fly && !sight && !s.fly) continue;
           if (segmentsIntersect(p, q, s.a, s.b)) return true;
         }
       }
@@ -923,4 +1177,16 @@ class WallGeometry {
     }
     return best;
   }
+}
+
+/// Copa variada em volta de [base] (casas): umas só cobrem o tronco, a
+/// maioria fica perto do tamanho escolhido e algumas abrem bem largas.
+double randomCanopy(Random r, double base) {
+  final roll = r.nextDouble();
+  final f = roll < 0.2
+      ? 0.4 + r.nextDouble() * 0.25
+      : roll < 0.8
+          ? 0.8 + r.nextDouble() * 0.45
+          : 1.3 + r.nextDouble() * 0.6;
+  return (base * f).clamp(treeCanopyMin, treeCanopyMax);
 }

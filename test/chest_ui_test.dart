@@ -5,6 +5,7 @@ import 'package:hub_augusto_vtt/core/settings.dart';
 import 'package:hub_augusto_vtt/games/game_system.dart';
 import 'package:hub_augusto_vtt/rules/character.dart';
 import 'package:hub_augusto_vtt/rules/rules_engine.dart';
+import 'package:hub_augusto_vtt/ui/items/item_compendium.dart';
 import 'package:hub_augusto_vtt/rules/shared_stash.dart';
 import 'package:hub_augusto_vtt/table/table_map.dart';
 import 'package:hub_augusto_vtt/ui/items/chest_ui.dart';
@@ -82,7 +83,7 @@ void main() {
       final (table, sh, ctx) = await setup(tester, dm: false, near: true);
       showChestDialog(ctx, shared: sh, table: table, mapId: 'm1', chestId: 'c1');
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Baú sci-fi'), findsOneWidget);
+      expect(find.text('Baú de madeira'), findsOneWidget);
       expect(find.text('1/16 espaços'), findsOneWidget);
       expect(find.text('Chegue corpo a corpo do baú com um token seu para abrir.'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -113,6 +114,30 @@ void main() {
     for (final t in ['Recompensa por nível', 'Valor médio', 'Compra a partir de um valor', 'Totalmente aleatório']) {
       expect(find.text(t), findsOneWidget);
     }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('mestre abre a lista de itens com filtros ao lado e adiciona', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final (table, sh, ctx) = await setup(tester, dm: true, near: false);
+    showChestDialog(ctx, shared: sh, table: table, mapId: 'm1', chestId: 'c1');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('chest-items')), findsNothing);
+    await tester.runAsync(() => ItemCatalog.load(sh.engine.system.id));
+    await tester.tap(find.byKey(const ValueKey('chest-add-items')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400)); // catálogo do cache
+    expect(find.byKey(const ValueKey('chest-items')), findsOneWidget);
+    expect(find.byType(RangeSlider), findsOneWidget); // filtro de nível
+    expect(find.textContaining('{en:'), findsNothing); // nomes legíveis
+    final add = find.byWidgetPredicate((w) => w.key is ValueKey && '${(w.key as ValueKey).value}'.startsWith('itemc-add-'));
+    expect(add, findsWidgets);
+    final before = table.maps.first.chests.first.items.length;
+    await tester.tap(add.first);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(table.maps.first.chests.first.items.length, before + 1);
     expect(tester.takeException(), isNull);
   });
 }

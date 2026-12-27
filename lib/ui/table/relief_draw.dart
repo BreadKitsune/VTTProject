@@ -115,6 +115,7 @@ void _paintBridgesAndRamps(Canvas canvas, TableMap map) {
     final cells = ramp.cells.where((c) => map.inside(c.$1, c.$2)).toList();
     if (cells.isEmpty) continue;
     final up = map.topLevel(ramp.bx, ramp.by) >= map.topLevel(ramp.ax, ramp.ay);
+    _rampSides(canvas, map, up ? cells : cells.reversed.toList());
     final band = Paint()..color = const Color(0xFFFFE9B0).withValues(alpha: 0.10);
     final arrow = Paint()
       ..color = const Color(0xFFFFE9B0).withValues(alpha: 0.55)
@@ -260,6 +261,70 @@ void _paintShapeRelief(Canvas canvas, TableMap map) {
 
 /// Ondulação da borda de baixo da parede (contínua entre casas vizinhas,
 /// porque depende só da posição no mapa).
+/// Laterais da rampa: a parede de relevo acompanha a subida, rente ao chão
+/// na base e crescendo até a altura do topo, e o piso da rampa clareia aos
+/// poucos. [cells] vão de baixo para cima.
+void _rampSides(Canvas canvas, TableMap map, List<(int, int)> cells) {
+  final low = map.topLevel(cells.first.$1, cells.first.$2);
+  final high = map.topLevel(cells.last.$1, cells.last.$2);
+  final rise = high - low;
+  if (rise <= 0 || cells.length < 2) return;
+  // A subida termina onde começa a primeira casa já no nível de cima.
+  var k = cells.indexWhere((c) => map.topLevel(c.$1, c.$2) >= high);
+  if (k <= 0) k = cells.length - 1;
+  double heightAt(double i) => low + rise * (i / k).clamp(0.0, 1.0);
+  final ramp = {for (final c in cells) map.key(c.$1, c.$2)};
+  final tile = map.cliffTiles[map.key(cells.last.$1, cells.last.$2)] ?? defaultCliffTile;
+  for (var i = 0; i < k; i++) {
+    final (x, y) = cells[i];
+    final (qx, qy) = cells[i + 1];
+    final (px, py) = cells[max(0, i - 1)];
+    // Direção da subida, presa aos eixos da grade.
+    var dx = qx - px, dy = qy - py;
+    if (dx.abs() >= dy.abs()) {
+      dx = dx.sign;
+      dy = 0;
+    } else {
+      dx = 0;
+      dy = dy.sign;
+    }
+    if (dx == 0 && dy == 0) continue;
+    final r = Rect.fromLTWH(x * _cell, y * _cell, _cell, _cell);
+    final h0 = heightAt(i.toDouble()), h1 = heightAt(i + 1.0);
+    // Piso subindo: cada vez mais claro.
+    final tone = reliefTone(rise);
+    canvas.drawRect(r, Paint()..color = tone.withValues(alpha: tone.a * (((h0 + h1) / 2 - low) / rise)));
+    final dir = Offset(dx.toDouble(), dy.toDouble());
+    for (final side in [Offset(-dir.dy, dir.dx), Offset(dir.dy, -dir.dx)]) {
+      final nx = x + side.dx.round(), ny = y + side.dy.round();
+      if (!map.inside(nx, ny) || ramp.contains(map.key(nx, ny))) continue;
+      final floor = map.topLevel(nx, ny);
+      final d0 = h0 - floor, d1 = h1 - floor;
+      if (d0 <= 0 && d1 <= 0) continue;
+      double width(double d) => d <= 0 ? 0 : (0.13 * min(d, 4.0)).clamp(0.04, 0.92) * _cell;
+      final mid = r.center + side * (_cell / 2);
+      final e0 = mid - dir * (_cell / 2), e1 = mid + dir * (_cell / 2);
+      final wedge = Path()
+        ..moveTo(e0.dx, e0.dy)
+        ..lineTo(e1.dx, e1.dy)
+        ..lineTo((e1 + side * width(d1)).dx, (e1 + side * width(d1)).dy)
+        ..lineTo((e0 + side * width(d0)).dx, (e0 + side * width(d0)).dy)
+        ..close();
+      canvas.drawPath(
+        wedge.shift(side * 2.5),
+        Paint()
+          ..color = Colors.black.withValues(alpha: 0.4)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+      );
+      canvas.drawPath(wedge, TileTextures.instance.paint(tile, world: 96));
+      canvas.drawPath(wedge, Paint()..color = Colors.black.withValues(alpha: 0.22));
+      canvas.drawLine(e0, e1, Paint()
+        ..color = Colors.white.withValues(alpha: 0.22)
+        ..strokeWidth = 1.5);
+    }
+  }
+}
+
 double _wave(double t) => sin(t * 0.13) * 0.55 + sin(t * 0.047 + 1.7) * 0.3 + sin(t * 0.31 + 0.4) * 0.15;
 
 void _cliff(Canvas canvas, int x, int y, int dx, int dy, int diff, String tile, {bool abyss = false}) {

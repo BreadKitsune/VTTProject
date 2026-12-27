@@ -19,10 +19,88 @@ const drawToolIcons = {
   'curve': Icons.gesture,
   'door': Icons.door_front_door_outlined,
   'chest': Icons.inventory_2_outlined,
+  'furniture': Icons.chair_outlined,
+  'tree': Icons.park_outlined,
+  'treeBrush': Icons.forest_outlined,
   'select': Icons.ads_click,
   'river': Icons.water,
   'ramp': Icons.stairs_outlined,
 };
+
+/// Camada de objetos: que tipo de objeto a ferramenta atual coloca
+/// ('door', 'chest' ou 'tree'). Cada tipo tem as suas texturas; objetos
+/// novos (mesas, cadeiras...) entram como outro tipo, pelo prefixo do id
+/// no catálogo de objetos.
+String objectKindOf(TableController ctl) => switch (ctl.shapeTool) {
+      'chest' => 'chest',
+      'furniture' => 'furniture',
+      'tree' || 'treeBrush' => 'tree',
+      _ => 'door',
+    };
+
+/// Textura do objeto (baú, árvore) em miniatura.
+Widget objectSwatch(String asset, double size) =>
+    Image.asset(asset, width: size, height: size, filterQuality: FilterQuality.medium, errorBuilder: (_, _, _) => SizedBox(width: size, height: size));
+
+/// Nome da textura ativa do objeto (null = é porta, usa a textura comum).
+String? objectTextureName(TableController ctl, bool pt) => switch (objectKindOf(ctl)) {
+      'chest' => objectDef(ctl.chestTile)?.name(pt),
+      'furniture' => furnitureDef(ctl.furnitureTile)?.name(pt),
+      'tree' => [treeStyle(ctl.treeTop)?.name(pt), if (ctl.treeBottom != ctl.treeTop) treeStyle(ctl.treeBottom)?.name(pt)]
+          .whereType<String>()
+          .join(' / '),
+      _ => null,
+    };
+
+/// Opções da mobília: girar a peça (90°) e se ela bloqueia a passagem.
+class FurnitureOptions extends StatelessWidget {
+  const FurnitureOptions({super.key, required this.ctl});
+  final TableController ctl;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    return Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      OutlinedButton.icon(
+        key: const ValueKey('furn-rotate'),
+        icon: const Icon(Icons.rotate_90_degrees_cw_outlined, size: 16),
+        label: Text('${s.t('editor.furnitureRotate')} (${ctl.furnitureRot * 90}°)'),
+        onPressed: () {
+          ctl.furnitureRot = (ctl.furnitureRot + 1) % 4;
+          ctl.touch();
+        },
+      ),
+      FilterChip(
+        key: const ValueKey('furn-solid'),
+        label: Text(s.t('editor.furnitureSolid')),
+        tooltip: s.t('editor.furnitureSolidHint'),
+        selected: ctl.furnitureSolid,
+        onSelected: (v) {
+          ctl.furnitureSolid = v;
+          ctl.touch();
+        },
+      ),
+    ]);
+  }
+}
+
+/// Peças de mobília por estilo (medieval, sci-fi), com miniatura.
+Widget furnitureGrid(TableController ctl, bool pt, Widget Function(FurnitureDef f, bool on) tile) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final st in furnitureStyles) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 4),
+            child: Text(st == 'scifi' ? 'Sci-fi' : 'Medieval', style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+          ),
+          Wrap(spacing: 4, runSpacing: 4, children: [
+            for (final f in furnitureCatalog)
+              if (f.style == st) tile(f, ctl.shapeTool == 'furniture' && ctl.furnitureTile == f.id),
+          ]),
+        ],
+      ],
+    );
 
 /// Textura da camada atual do editor.
 String selectedTileOf(TableController ctl) => switch (ctl.layer) {
@@ -93,7 +171,7 @@ String activeToolLabel(AppStrings s, TableController ctl) {
   if (ctl.tool != TableTool.draw) return s.t('editor.tool.cells');
   final pt = s.language == AppLanguage.pt;
   final layer = ctl.map.imageMode && ctl.layer == EditLayer.floor ? s.t('editor.layer.zones') : s.t('editor.layer.${ctl.layer.name}');
-  final tex = tileDef(selectedTileOf(ctl))?.name(pt);
+  final tex = (ctl.layer == EditLayer.object ? objectTextureName(ctl, pt) : null) ?? tileDef(selectedTileOf(ctl))?.name(pt);
   final relief = ctl.layer == EditLayer.relief && ctl.shapeTool != 'ramp' && ctl.shapeTool != 'erase'
       ? ' (${reliefLabel(s, ctl.reliefLevel)}${ctl.reliefLevel == TableMap.bridgeBrush && ctl.bridgeHeight != null ? ' ${ctl.bridgeHeight}' : ''})'
       : '';
@@ -156,6 +234,49 @@ class _DrawHotbarState extends State<DrawHotbar> {
         builder: (context, _) => _build(context),
       );
 
+  /// Texturas do objeto escolhido: baús, ou copa e tronco das árvores (cada
+  /// parte com a sua textura).
+  Widget _objectTextures(AppStrings s, bool pt, String kind, Widget Function(String, String, bool, VoidCallback, Widget) tile40) {
+    if (kind == 'tree') {
+      Widget part(String label, String current, String Function(TreeStyle) asset, ValueChanged<String> on, String key) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(label, style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+              const SizedBox(height: 4),
+              Wrap(spacing: 4, runSpacing: 4, children: [
+                for (final t in treeStyles)
+                  tile40('dh-$key-${t.id}', t.name(pt), current == t.id, () {
+                    on(t.id);
+                    ctl.touch();
+                  }, objectSwatch(asset(t), 34)),
+              ]),
+            ],
+          );
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        part(s.t('editor.treeTop'), ctl.treeTop, (t) => t.canopyAsset, (v) => ctl.treeTop = v, 'tree-top'),
+        const SizedBox(height: 8),
+        part(s.t('editor.treeBottom'), ctl.treeBottom, (t) => t.trunkAsset, (v) => ctl.treeBottom = v, 'tree-bottom'),
+      ]);
+    }
+    if (kind == 'furniture') {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        furnitureGrid(ctl, pt, (f, on) => tile40('dh-furn-${f.id}', f.name(pt), on, () => ctl.pickFurniture(f.id), objectSwatch(f.asset, 34))),
+        const SizedBox(height: 8),
+        FurnitureOptions(ctl: ctl),
+      ]);
+    }
+    final items = objectCatalog.where((o) => o.id.startsWith('$kind/')).toList();
+    if (items.isEmpty) return Text(s.t('editor.noTextures'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted));
+    return Wrap(spacing: 4, runSpacing: 4, children: [
+      for (final o in items)
+        tile40('dh-obj-${o.id}', o.name(pt), ctl.chestTile == o.id, () {
+          ctl.chestTile = o.id;
+          ctl.setShapeTool(kind);
+        }, objectSwatch(o.asset, 34)),
+    ]);
+  }
+
   /// Mapa de imagem com uma textura normal escolhida: troca (depois do quadro).
   void _guardImageMode() {
     final bad = !(tileDef(ctl.floorTile)?.hidden ?? false) ||
@@ -199,6 +320,8 @@ class _DrawHotbarState extends State<DrawHotbar> {
 
     // Escuridão mágica aparece nos dois modos (é efeito, não textura).
     final textures = tilesOf(tileLayerOf(layer)).where((t) => t.id == magicDarkTile || (imageMode ? t.forImage : !t.forImage)).toList();
+    // Objetos: baús e árvores têm texturas próprias (portas usam as comuns).
+    final objKind = layer == EditLayer.object ? objectKindOf(ctl) : 'door';
     final size = MediaQuery.sizeOf(context);
     final panel = _panel != null && imageMode && (_panel == 'generate' || _panel == 'terrain') ? null : _panel;
     final view = ctl.tool == TableTool.move;
@@ -247,7 +370,9 @@ class _DrawHotbarState extends State<DrawHotbar> {
             ),
           'textures' => Padding(
               padding: const EdgeInsets.all(8),
-              child: textures.isEmpty
+              child: objKind != 'door'
+                  ? _objectTextures(s, pt, objKind, tile40)
+                  : textures.isEmpty
                   ? Text(s.t('editor.noTextures'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted))
                   : Wrap(spacing: 4, runSpacing: 4, children: [
                       for (final t in textures)
@@ -280,17 +405,33 @@ class _DrawHotbarState extends State<DrawHotbar> {
                         ctl.touch();
                       },
                     )
-                  : Slider(
-                      value: ctl.wallThickness,
-                      min: 0.5,
-                      max: 3,
-                      divisions: 10,
-                      label: ctl.wallThickness.toStringAsFixed(2),
-                      onChanged: (v) {
-                        ctl.wallThickness = v;
-                        ctl.touch();
-                      },
-                    ),
+                  : Column(mainAxisSize: MainAxisSize.min, children: [
+                      Slider(
+                        value: ctl.wallThickness,
+                        min: 0.5,
+                        max: 3,
+                        divisions: 10,
+                        label: ctl.wallThickness.toStringAsFixed(2),
+                        onChanged: (v) {
+                          ctl.wallThickness = v;
+                          ctl.touch();
+                        },
+                      ),
+                      if (ctl.layer == EditLayer.wall)
+                        Tooltip(
+                          message: s.t('editor.wallFlyHint'),
+                          child: FilterChip(
+                            key: const ValueKey('hb-wall-blocks-fly'),
+                            avatar: const Icon(Icons.flight, size: 16),
+                            label: Text(s.t('editor.wallFly')),
+                            selected: ctl.wallBlocksFly,
+                            onSelected: (v) {
+                              ctl.wallBlocksFly = v;
+                              ctl.touch();
+                            },
+                          ),
+                        ),
+                    ]),
             ),
           _ => MapEditorPanel(key: ValueKey('panel-$id'), controller: ctl, section: id),
         };
@@ -426,9 +567,13 @@ class _DrawHotbarState extends State<DrawHotbar> {
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: panelOn('textures') ? HubColors.gold : HubColors.panelLight, width: 2),
                       ),
-                      child: textures.isEmpty
-                          ? const SizedBox(width: 32, height: 32)
-                          : TileSwatch(tile, size: 32, tint: ctl.map.tints[tile]),
+                      child: objKind == 'chest' || objKind == 'furniture'
+                          ? objectSwatch((objKind == 'chest' ? objectDef(ctl.chestTile)?.asset : furnitureDef(ctl.furnitureTile)?.asset) ?? '', 32)
+                          : objKind == 'tree'
+                              ? objectSwatch(treeStyle(ctl.treeTop)?.canopyAsset ?? '', 32)
+                              : textures.isEmpty
+                                  ? const SizedBox(width: 32, height: 32)
+                                  : TileSwatch(tile, size: 32, tint: ctl.map.tints[tile]),
                     ),
                   ),
                 ),

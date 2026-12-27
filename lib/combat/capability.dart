@@ -28,6 +28,7 @@ import '../rules/character.dart';
 import '../rules/item_rules.dart';
 import '../rules/rules_engine.dart';
 import 'ability_actions.dart';
+import 'reaction_triggers.dart' show isReactionAbility;
 
 enum CapOrigin {
   system,
@@ -501,7 +502,13 @@ class ActionManager {
         natures: cls.natures,
         region: a['region'] == 'special' ? HotbarRegion.special : (cost == 'reaction' ? HotbarRegion.passives : HotbarRegion.common),
         activation: cls.activation,
-        presentation: needCond.isNotEmpty ? CapPresentation.contextual : cls.presentation,
+        // "hotbar": false = só na lista de ações da ficha (sem efeito na mesa,
+        // como Apontar ou Perceber Intenções).
+        presentation: a['hotbar'] == false
+            ? CapPresentation.hidden
+            : needCond.isNotEmpty
+                ? CapPresentation.contextual
+                : cls.presentation,
         recovery: cost == 'reaction' ? CapRecovery.roundStart : CapRecovery.unlimited,
         cost: cost,
         resources: _resourcesFor(cost),
@@ -689,9 +696,13 @@ class ActionManager {
       if (grantedActionsOf(f).isNotEmpty) continue;
       final aid = abilityId(f);
       // Golpe Reativo / Ataque de Oportunidade é sempre uma reação.
+      // Reação pelo custo ("cost": "reaction") também conta, como na mesa.
+      final base = classifyAbility(f);
       final cls = opportunityIds.contains(aid)
           ? const CapClass(CapActivation.reaction, CapPresentation.reactionConfig, {CapNature.attack})
-          : classifyAbility(f);
+          : base.activation != CapActivation.reaction && base.activation != CapActivation.toggle && isReactionAbility(f)
+              ? const CapClass(CapActivation.reaction, CapPresentation.reactionConfig, {CapNature.utility})
+              : base;
       if (cls.activation != CapActivation.reaction && cls.activation != CapActivation.toggle) continue;
       final reaction = cls.activation == CapActivation.reaction;
       final key = opportunityIds.contains(aid) ? opportunityKey : 'react:$aid';

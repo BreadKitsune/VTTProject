@@ -17,6 +17,7 @@ import '../combat/ability_actions.dart';
 import '../combat/ability_logic.dart';
 import '../combat/npc_spells.dart' show npcSlotsLeft;
 import '../combat/capability.dart' show reactionMode, opportunityKey;
+import '../combat/reaction_triggers.dart';
 import '../combat/action_template.dart' show ActionCheck, ActionShape;
 import '../combat/movement_modes.dart';
 import '../combat/combat.dart';
@@ -93,6 +94,7 @@ import '../net/client_cache.dart';
 import '../table/stealth.dart' show StealthConfig;
 
 part 'campaign_abilities.dart';
+part 'campaign_reactions.dart';
 part 'campaign_panels.dart';
 
 /// Tela da campanha: fichas automatizadas, modo da mesa, regras do sistema
@@ -162,10 +164,21 @@ class _CampaignScreenState extends State<CampaignScreen> {
     ..onPing = _sendPing
     ..onLeaveReach = _onLeaveReach
     ..onFall = ((t, n) => unawaited(_onCheatFall(t, n)))
-    ..onTurnStart = ((t) => _logicTurnStart(t))
-    ..onTurnEnd = ((t) => _logicTurnStart(t, end: true))
+    ..onTurnStart = ((t) {
+      _logicTurnStart(t);
+      _reactionEvents({'turnStart'}, t, only: [t]);
+    })
+    ..onTurnEnd = ((t) {
+      _logicTurnStart(t, end: true);
+      _reactionEvents({'turnEnd'}, t, only: [t]);
+    })
     ..onStep = _logicStepped
-    ..onCombatStart = _passivesOnCombatStart;
+    ..onCombatStart = ((fighters) {
+      _passivesOnCombatStart(fighters);
+      for (final f in fighters) {
+        _reactionEvents({'initiative'}, f, only: [f]);
+      }
+    });
 
   Map<String, dynamic> get _campaign => widget.save.campaign;
 
@@ -821,6 +834,35 @@ class _CampaignScreenState extends State<CampaignScreen> {
     _changed();
   }
 
+  /// Descanso curto individual (10 minutos): qualquer personagem, na
+  /// exploração, sem o mestre aprovar e sem suprimento. Jogador pede ao
+  /// mestre, que aplica (só nos personagens dele).
+  void _shortRest(Character c) {
+    if (_mode != TableMode.exploration) return;
+    if (!_isDm) {
+      _pendingCombat.add({'shortRest': c.id});
+      _sendToHost();
+      return;
+    }
+    final s = context.strings;
+    final out = performShortRest(_engine, c);
+    _table.touchByDm(c.id);
+    _log({
+      'label': s.t('rest.log.short'),
+      'expr': [
+        c.name,
+        if (out.focus > 0) s.t('rest.shortFocus'),
+        if (out.uses > 0) s.t('rest.shortUses', {'n': '${out.uses}'}),
+        for (final id in out.cleared) s.t('rest.shortCleared', {'cond': s.pick(_engine.conditionDef(id)?['name'] ?? id)}),
+        if (!out.anything) s.t('rest.shortNothing'),
+      ].join(' · '),
+      'total': '☕',
+      'detail': '',
+      'public': true,
+    });
+    _changed();
+  }
+
   void _rejectRest() {
     _campaign.remove('rest');
     _log({'label': context.strings.t('side.rest'), 'expr': context.strings.t('rest.rejected'), 'total': '💤', 'detail': '', 'public': true});
@@ -838,6 +880,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
         onRequest: _requestRest,
         onRest: _doRest,
         onSolo: _house.soloRest ? _soloRest : null,
+        shortRestFor: _isDm ? List.of(_characters) : _characters.where((c) => c.owner == widget.playerName).toList(),
+        onShortRest: _shortRest,
       );
 
   Widget? _restBanner() {
@@ -1502,12 +1546,26 @@ class _CampaignScreenState extends State<CampaignScreen> {
       if (map == null || token == null || owner != player) continue;
       final x = (raw['x'] as num).toInt(), y = (raw['y'] as num).toInt();
       final ghost = token.translucent || _characters.any((c) => c.id == token.characterId && c.tags.contains('translucent'));
-      if (token.x == x && token.y == y) continue;
+      // Mapa sem grid: posição livre dentro da casa (no máximo meia casa).
+      const half = TableMap.cell / 2;
+      final ox = map.gridless ? ((raw['ox'] as num?)?.toDouble() ?? 0).clamp(-half, half) : 0.0;
+      final oy = map.gridless ? ((raw['oy'] as num?)?.toDouble() ?? 0).clamp(-half, half) : 0.0;
+      if (token.x == x && token.y == y) {
+        if (token.ox != ox || token.oy != oy) {
+          token
+            ..ox = ox
+            ..oy = oy;
+          touched = true;
+        }
+        continue;
+      }
       if (map.canEnter(x, y, translucent: ghost, size: token.sizeCategory, fly: fliesNow(token, _characters.where((c) => c.id == token.characterId).firstOrNull))) {
         final e = (raw['elev'] as num?)?.toInt();
         token
           ..x = x
           ..y = y
+          ..ox = ox
+          ..oy = oy
           ..elev = e != null && map.levelsAt(x, y).contains(e) ? e : null;
         touched = true;
       }
@@ -1531,6 +1589,10 @@ class _CampaignScreenState extends State<CampaignScreen> {
       if (a['soloRest'] is String) {
         final c = _characters.where((x) => x.id == a['soloRest'] && x.owner == player).firstOrNull;
         if (c != null) _soloRest(c);
+      }
+      if (a['shortRest'] is String) {
+        final c = _characters.where((x) => x.id == a['shortRest'] && x.owner == player).firstOrNull;
+        if (c != null) _shortRest(c);
         continue;
       }
       if (a['drop'] is Map) {
@@ -1560,6 +1622,10 @@ class _CampaignScreenState extends State<CampaignScreen> {
         final mover = _table.map.tokens.where((t) => t.id == pv['mover']).firstOrNull;
         final reactor = _table.map.tokens.where((t) => t.id == pv['reactor']).firstOrNull;
         if (mover != null && reactor != null && _canReact(reactor)) unawaited(_askCreatureReaction(reactor, mover));
+        continue;
+      }
+      if (a['reactEvent'] is Map) {
+        _reactionEventReceived(a['reactEvent'] as Map, player);
         continue;
       }
       if (a['attacked'] is Map) {
@@ -1803,7 +1869,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
       'tokens': [
         for (final m in _table.maps)
           for (final t in m.tokens)
-            if (ids.contains(t.characterId)) {'mapId': m.id, 'id': t.id, 'x': t.x, 'y': t.y, 'elev': ?t.elev},
+            if (ids.contains(t.characterId))
+              {'mapId': m.id, 'id': t.id, 'x': t.x, 'y': t.y, 'elev': ?t.elev, if (t.ox != 0) 'ox': t.ox, if (t.oy != 0) 'oy': t.oy},
       ],
       'log': List.of(_pendingLog),
       if (_myNotesDirty) 'notebook': _myNotes,
@@ -2561,6 +2628,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
   /// Mestre: dano com as regras de casa (armadura, membros, cicatrizes).
   void _hurt(Combatant cb, int damage, {String? by, String? source, bool crit = false}) {
     final h = _house;
+    final hpBefore = cb.hp;
     if (cb is CharacterCombatant && (h.limbs || h.armorHp || h.scars)) {
       _houseLog(cb.character, houseDamage(_engine, cb.character, damage, by: by, source: source, critical: crit));
       _table.touchByDm(cb.character.id);
@@ -2569,6 +2637,13 @@ class _CampaignScreenState extends State<CampaignScreen> {
     }
     // Habilidades da criatura que reagem ao dano (reação, cargas, 0 PV).
     if (cb is CreatureCombatant) _logicDamaged(cb, damage, by);
+    // Reações "você cairia a 0 PV".
+    if (hpBefore > 0 && cb.hp <= 0) {
+      final tok = cb is CreatureCombatant
+          ? _table.map.tokens.where((t) => t.id == cb.tokenId).firstOrNull
+          : (cb is CharacterCombatant ? _tokenOf(cb.character) : null);
+      if (tok != null) _reactionEvents({'zeroHp'}, tok, only: [tok]);
+    }
   }
 
   void _mend(Combatant cb, int heal) {
@@ -2890,6 +2965,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
       }
     }
     if (send) Future.microtask(_sendToHost);
+    // Outras reações com gatilho "sai do seu alcance" (não o golpe).
+    _reactionEvents({'leaveReach'}, mover, only: reactors);
   }
 
   /// Jogador: pedidos de reação do mestre para as fichas deste aparelho.
@@ -2900,6 +2977,10 @@ class _CampaignScreenState extends State<CampaignScreen> {
       if (x['owner'] != widget.playerName || _seenReactions.contains(id)) continue;
       _seenReactions.add(id);
       if (now - ((x['at'] as num?) ?? 0) > 15000) continue;
+      if (x['event'] != null) {
+        _reactionOfferReceived(x);
+        continue;
+      }
       final r = _table.map.tokens.where((t) => t.id == x['reactor']).firstOrNull;
       final mover = _table.map.tokens.where((t) => t.id == x['mover']).firstOrNull;
       final c = r == null ? null : _charOfTok(r);
@@ -2961,7 +3042,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       actorTokenId: tok.id,
       label: label,
       // Ação criada pelo mestre traz o alcance em metros.
-      rangeSquares: ranged ? (st['range'] is num ? max(1, ((st['range'] as num) / 1.5).round()) : 12) : tok.footprint,
+      rangeSquares: ranged ? (st['range'] is num ? max(1, ((st['range'] as num) / 1.5).round()) : 12) : creatureMeleeReach(tok, st),
       rollModeFor: ranged ? (t) => _heightMode(tok, t, 0) : null,
       blockReason: ranged ? null : (t) => _meleeBlock(tok, t),
       chance: (t) {
@@ -3028,6 +3109,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         final total = res.damage + extra;
         if (total > 0) _applyToTarget(t, cb, damage: total, by: tok.name, source: '${st['name'] ?? ''}', crit: res.critical);
         _floatAttack(t, res.degree, total, type);
+        _reactAfterHit(tok, t, attack: res.degree, damage: total);
         final after = _logicAfterStrike(tok, t, cb, hit: res.hit, crit: res.critical, source: '${st['name'] ?? ''}', melee: !ranged);
         final nat = res.roll.groups.isNotEmpty && res.roll.groups.first.kept.isNotEmpty ? res.roll.groups.first.kept.first : 0;
         _log({
@@ -3120,6 +3202,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         c.tags.remove('taking_cover');
         if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage, by: c.name, source: label, crit: res.critical);
         _floatAttack(t, res.degree, res.damage, atk.damageType);
+        _reactAfterHit(tok, t, attack: res.degree, damage: res.damage);
         // Atacar revela quem estava escondido (entra no fim da iniciativa).
         final wasHiding = c.tags.remove('hiding');
         if (wasHiding) _changed();
@@ -3185,8 +3268,10 @@ class _CampaignScreenState extends State<CampaignScreen> {
     // Escuridão mágica / névoa: a área fica no mapa pelos turnos da magia.
     final fx = areaFxSpells[sid];
     final fxRounds = spellRounds(sp['duration']);
-    final dc = _engine.spellDc(c) ?? 10;
-    final atkBonus = _engine.spellAttack(c) ?? 0;
+    // Magia inata (ancestralidade/talento): Carisma, no mínimo treinado.
+    final innate = sp['innate'] == true;
+    final dc = innate ? _engine.innateSpellDc(c) : (_engine.spellDc(c) ?? 10);
+    final atkBonus = innate ? _engine.innateSpellAttack(c) : (_engine.spellAttack(c) ?? 0);
     final resolver = CombatResolver(roller: _roller);
     final squares = (info.rangeFeet / 5).floor();
     final area = info.areaSquares;
@@ -3217,6 +3302,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage, by: c.name, source: name, crit: res.critical);
         _floatAttack(t, res.degree, res.damage, info.damageType);
         if (res.hit) _logicSoon(t, 'spellHit', tok);
+        _reactAfterHit(tok, t, attack: res.degree, damage: res.damage);
         lines.add('${cb.name}: ${res.total} vs ${_acText(s, cb, cover)} · ${_degreeText(res.degree)}'
             '${res.hit ? ' · ${res.damage} ${_damageName(info.damageType)}' : ''}');
       } else if (info.saveId != null) {
@@ -3227,12 +3313,14 @@ class _CampaignScreenState extends State<CampaignScreen> {
         if (res.damage > 0) _float(t, '-${res.damage}', damageColor(info.damageType ?? ''));
         // Passou: "ao passar numa salvaguarda"; falhou: foi atingido pela magia.
         _logicSoon(t, res.degree.index >= Degree.success.index ? 'saveSuccess' : 'spellHit', tok);
+        _reactAfterHit(tok, t, save: res.degree, damage: res.damage);
         lines.add('${cb.name}: ${res.total} vs ${s.t('combat.dc')} $dc · ${_degreeText(res.degree, save: true)}'
             '${info.damageDice != null ? ' · ${res.damage} ${_damageName(info.damageType)}' : ''}');
       } else if (info.damageDice != null) {
         final dmg = cb.adjustDamage(_roller.roll(damageDice!).total, info.damageType);
         _applyToTarget(t, cb, damage: dmg, by: c.name, source: name);
         _logicSoon(t, 'spellHit', tok);
+        _reactAfterHit(tok, t, damage: dmg);
         if (dmg > 0) _float(t, '-$dmg', damageColor(info.damageType ?? ''));
         lines.add('${cb.name}: $dmg ${_damageName(info.damageType)}');
       }
@@ -3280,6 +3368,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
       chanceLabel: s.t(info.isAttack ? 'target.hit' : 'target.fail'),
       onConfirm: (targets) {
         if (!mounted) return;
+        // Quem está perto e reage a "conjura uma magia".
+        _reactionEvents({'spellCast'}, tok, source: tok);
         final lines = <String>[];
         for (final t in targets) {
           resolveOne(t, lines);
@@ -3619,6 +3709,63 @@ class _CampaignScreenState extends State<CampaignScreen> {
         _ => Icons.circle,
       };
 
+  /// Filtro de visão do mestre (só na tela dele): ver dentro das copas das
+  /// árvores e de que altitude olhar (manual, solo, mais alto, jogadores);
+  /// em turnos/combate, a altitude pode acompanhar o jogador da vez.
+  Future<void> _viewFilterDialog() async {
+    final s = context.strings;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          void set(VoidCallback f) {
+            f();
+            _table.touch();
+            setLocal(() {});
+            setState(() {});
+          }
+
+          return AlertDialog(
+            title: Text(s.t('vf.title')),
+            content: SizedBox(
+              width: 360,
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SwitchListTile(
+                  key: const ValueKey('vf-canopies'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(s.t('vf.canopies')),
+                  subtitle: Text(s.t('vf.canopiesHint'), style: const TextStyle(fontSize: 11)),
+                  value: _table.seeCanopies,
+                  onChanged: (v) => set(() => _table.seeCanopies = v),
+                ),
+                const Divider(),
+                Text(s.t('vf.altitude'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                for (final m in const ['manual', 'ground', 'top', 'players'])
+                  ListTile(
+                    key: ValueKey('vf-$m'),
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(_table.viewMode == m ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: HubColors.gold),
+                    title: Text(s.t('vf.mode.$m')),
+                    onTap: () => set(() => _table.viewMode = m),
+                  ),
+                SwitchListTile(
+                  key: const ValueKey('vf-follow'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(s.t('vf.follow')),
+                  subtitle: Text(s.t('vf.followHint'), style: const TextStyle(fontSize: 11)),
+                  value: _table.followTurn,
+                  onChanged: (v) => set(() => _table.followTurn = v),
+                ),
+              ]),
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close')))],
+          );
+        },
+      ),
+    );
+  }
+
   bool _panelAllowed(String id) =>
       (!_dmPanels.contains(id) || _isDm) && (id != 'house' || HouseRules.supports(widget.system.id));
 
@@ -3869,6 +4016,16 @@ class _CampaignScreenState extends State<CampaignScreen> {
         onOpenChest: (c) => showChestDialog(context, shared: _shared, table: _table, mapId: _table.activeId, chestId: c.id),
       );
 
+  /// Hotbar cobrindo a tela (celular).
+  bool _hotbarFull = false;
+  void _setHotbarFull(bool v) {
+    if (_hotbarFull == v) return;
+    // Pode vir do dispose da barra (durante a construção): no próximo quadro.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _hotbarFull != v) setState(() => _hotbarFull = v);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
@@ -3903,6 +4060,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         isDm: true,
         combat: _combatState,
         collapsible: !desktop,
+        onFullScreen: _setHotbarFull,
         myTurn: _creatureActive(tok),
         speedSquares: _creatureSpeed(tok),
         onChanged: () => _table.save(),
@@ -3932,6 +4090,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
         isDm: _isDm,
         combat: _combatState,
         collapsible: !desktop,
+        onFullScreen: _setHotbarFull,
+        onRest: _openRest,
         myTurn: _isMyTurn(ch),
         currentEntry: _isCurrentEntry(ch),
         onChanged: _changed,
@@ -3961,6 +4121,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     } else {
       bar = const SizedBox.shrink();
     }
+    final barFull = _hotbarFull && !desktop && bar is GameHotbar;
 
     final showWorld = _isDm ? _dmWorldView : _world.shown;
     final tableBase = showWorld
@@ -4072,6 +4233,19 @@ class _CampaignScreenState extends State<CampaignScreen> {
                         feedback: PawnIcon(size: 36, color: Color(0xFFE8A0FF)),
                         child: _PawnButton(),
                       ),
+              ),
+              const SizedBox(height: 4),
+              // Filtro de visão do mestre: dentro das copas e altitude.
+              Tooltip(
+                message: '${s.t('vf.title')} · ${s.t('side.dmOnly')}',
+                child: IconButton(
+                  key: const ValueKey('side-viewfilter'),
+                  style: IconButton.styleFrom(
+                    backgroundColor: _table.seeCanopies || _table.viewMode != 'manual' ? HubColors.gold.withValues(alpha: 0.22) : null,
+                  ),
+                  icon: const Icon(Icons.filter_alt_outlined, color: Color(0xFFE8A0FF)),
+                  onPressed: _viewFilterDialog,
+                ),
               ),
               const SizedBox(height: 4),
             ],
@@ -4350,9 +4524,14 @@ class _CampaignScreenState extends State<CampaignScreen> {
                   child: Text(s.t('world.playersHint'), style: const TextStyle(color: HubColors.textMuted, fontSize: 12)),
                 ),
               const SizedBox(height: 6),
-              Expanded(child: main),
+              // Hotbar em tela cheia (celular): a mesa fica guardada embaixo
+              // (mesmo lugar na árvore, para não perder o estado) e a barra
+              // ocupa o espaço.
+              Expanded(child: Offstage(offstage: barFull, child: TickerMode(enabled: !barFull, child: main))),
               // Desenhando, só a hotbar de desenho fica ativa.
-              if (!editMode) bar,
+              // Sempre o mesmo Flexible (flex 0 = tamanho natural) para a barra não
+              // perder o estado ao trocar.
+              if (!editMode) Flexible(flex: barFull ? 1000 : 0, fit: FlexFit.tight, child: bar),
             ]),
           ),
           if (desktop && _diceDocked) ...[
@@ -4428,6 +4607,15 @@ class _CampaignScreenState extends State<CampaignScreen> {
           child: Text(s.t(_isDm ? 'sheet.listHintDm' : 'sheet.listHint'),
               style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
         ),
+        if (_isDm && _characters.isNotEmpty) ...[
+          FilledButton.tonalIcon(
+            key: const ValueKey('reward-sheets'),
+            onPressed: _rewardDialog,
+            icon: const Icon(Icons.military_tech),
+            label: Text(s.t('reward.button')),
+          ),
+          const SizedBox(height: 6),
+        ],
         OutlinedButton.icon(
           onPressed: _newCharacter,
           icon: const Icon(Icons.person_add),
@@ -4441,6 +4629,130 @@ class _CampaignScreenState extends State<CampaignScreen> {
         ),
       ],
     );
+  }
+
+  /// Mestre: XP ou marco para várias fichas de uma vez. Só as marcadas
+  /// (quem está presente no jogo, escolhido pelo mestre) recebem; a seleção
+  /// fica salva na campanha para a próxima sessão.
+  Future<void> _rewardDialog() async {
+    final s = context.strings;
+    final all = [..._characters];
+    final saved = ((_campaign['rewardPresent'] as List?) ?? const []).map((e) => '$e').toSet();
+    final picked = saved.isEmpty ? {for (final c in all) if (c.owner != 'DM') c.id} : saved.where((id) => all.any((c) => c.id == id)).toSet();
+    final online = {...?_host?.players.value};
+    final milestones = _engine.progressionModes.contains('milestone');
+    final xpOk = _engine.progressionModes.contains('xp');
+    var kind = xpOk ? 'xp' : 'milestone';
+    final amount = TextEditingController(text: '80');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text(s.t('reward.title')),
+          content: SizedBox(
+            width: 460,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (xpOk && milestones)
+                SegmentedButton<String>(
+                  segments: [
+                    ButtonSegment(value: 'xp', label: Text(s.t('reward.xp'))),
+                    ButtonSegment(value: 'milestone', icon: const Icon(Icons.flag, size: 16), label: Text(s.t('sheet.milestone'))),
+                  ],
+                  selected: {kind},
+                  onSelectionChanged: (v) => setLocal(() => kind = v.first),
+                ),
+              if (kind == 'xp')
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: TextField(
+                    key: const ValueKey('reward-amount'),
+                    controller: amount,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(labelText: s.t('sheet.xpAmount'), isDense: true),
+                  ),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(s.t('sheet.milestoneHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+                ),
+              const SizedBox(height: 12),
+              Text(s.t('reward.who'), style: const TextStyle(fontWeight: FontWeight.w600)),
+              Wrap(spacing: 6, children: [
+                ActionChip(label: Text(s.t('reward.all')), onPressed: () => setLocal(() => picked.addAll(all.map((c) => c.id)))),
+                ActionChip(
+                  label: Text(s.t('reward.players')),
+                  onPressed: () => setLocal(() => picked
+                    ..clear()
+                    ..addAll([for (final c in all) if (c.owner != 'DM') c.id])),
+                ),
+                if (online.isNotEmpty)
+                  ActionChip(
+                    label: Text(s.t('reward.online')),
+                    onPressed: () => setLocal(() => picked
+                      ..clear()
+                      ..addAll([for (final c in all) if (online.contains(c.owner)) c.id])),
+                  ),
+                ActionChip(label: Text(s.t('reward.none')), onPressed: () => setLocal(picked.clear)),
+              ]),
+              const SizedBox(height: 4),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 320),
+                child: ListView(shrinkWrap: true, children: [
+                  for (final c in all)
+                    CheckboxListTile(
+                      key: ValueKey('reward-${c.id}'),
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: picked.contains(c.id),
+                      title: Text(c.name),
+                      subtitle: Text(
+                        '${s.t('sheet.level', {'n': '${c.level}'})} · ${c.owner == 'DM' ? s.t('reward.dmSheet') : _nameOf(c.owner)}'
+                        '${online.contains(c.owner) ? ' · ${s.t('reward.isOnline')}' : ''}',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                      onChanged: (v) => setLocal(() => v == true ? picked.add(c.id) : picked.remove(c.id)),
+                    ),
+                ]),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('common.cancel'))),
+            FilledButton(
+              key: const ValueKey('reward-confirm'),
+              onPressed: picked.isEmpty ? null : () => Navigator.pop(ctx, true),
+              child: Text(s.t('reward.give', {'n': '${picked.length}'})),
+            ),
+          ],
+        ),
+      ),
+    );
+    final xp = int.tryParse(amount.text.trim()) ?? 0;
+    amount.dispose();
+    if (ok != true || !mounted) return;
+    if (kind == 'xp' && xp == 0) return;
+    _campaign['rewardPresent'] = picked.toList();
+    final names = <String>[];
+    for (final c in all.where((c) => picked.contains(c.id))) {
+      if (kind == 'xp') {
+        c.xp = (c.xp + xp).clamp(0, 99999999);
+      } else {
+        if (c.level >= _engine.maxLevel) continue;
+        c.pendingMilestones++;
+      }
+      _table.touchByDm(c.id);
+      names.add(c.name);
+    }
+    if (names.isEmpty) return;
+    _log({
+      'label': s.t('reward.title'),
+      'expr': kind == 'xp' ? '+$xp XP' : s.t('sheet.milestone'),
+      'total': '★',
+      'detail': names.join(', '),
+      'public': true,
+    });
+    _changed();
   }
 
   /// Salva a ficha num arquivo (com as imagens), para levar a outra mesa.

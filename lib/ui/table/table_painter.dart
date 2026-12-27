@@ -161,8 +161,8 @@ class TablePainter extends CustomPainter {
     final grid = Paint()
       ..color = Colors.white.withValues(alpha: map.gridAlpha)
       ..strokeWidth = 1;
-    if (map.gridAlpha <= 0) {
-      // Sem grade.
+    if (map.gridAlpha <= 0 || map.gridless) {
+      // Sem grade (ou grid invisível).
     } else if (map.hex) {
       grid.style = PaintingStyle.stroke;
       for (var y = 0; y < map.height; y++) {
@@ -176,6 +176,24 @@ class TablePainter extends CustomPainter {
       }
       for (var y = 0; y <= map.height; y++) {
         canvas.drawLine(Offset(0, y * cellSize), Offset(map.width * cellSize, y * cellSize), grid);
+      }
+    }
+
+    // Casas cortadas pela borda da imagem calibrada: escurecidas e
+    // riscadas (ninguém entra nelas).
+    final cut = map.gridless ? const <int>{} : map.cutCells;
+    if (cut.isNotEmpty) {
+      final shade = Paint()..color = Colors.black.withValues(alpha: 0.45);
+      final hatch = Paint()
+        ..color = Colors.white.withValues(alpha: 0.18)
+        ..strokeWidth = 1.5;
+      for (final k in cut) {
+        final poly = map.polygon(k % map.width, k ~/ map.width);
+        canvas.drawPath(Path()..addPolygon(poly, true), shade);
+        final r = Rect.fromPoints(poly.reduce((a, b) => Offset(min(a.dx, b.dx), min(a.dy, b.dy))),
+            poly.reduce((a, b) => Offset(max(a.dx, b.dx), max(a.dy, b.dy))));
+        canvas.drawLine(r.topLeft, r.bottomRight, hatch);
+        canvas.drawLine(r.topRight, r.bottomLeft, hatch);
       }
     }
 

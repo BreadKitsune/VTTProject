@@ -11,6 +11,52 @@ import 'package:hub_augusto_vtt/ui/theme.dart';
 /// Hotbar de desenho: camadas e ferramentas por ícones, zonas invisíveis e
 /// sair do desenho, em tela de computador e de celular.
 void main() {
+  testWidgets('objetos: o painel de texturas segue a ferramenta (porta, baú, árvore)', (tester) async {
+    SharedPreferences.setMockInitialValues({'language': 'pt', 'dice3d': false});
+    final settings = await AppSettings.load();
+    final ctl = TableController({
+      'maps': [TableMap(id: 'm1', name: 'Mapa').toJson()],
+    }, onSaved: () {})
+      ..setLayer(EditLayer.object);
+    final draw = MapDrawSession(ctl);
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(AppSettingsScope(
+      settings: settings,
+      child: MaterialApp(
+        theme: buildHubTheme(),
+        home: Scaffold(body: Align(alignment: Alignment.bottomCenter, child: DrawHotbar(ctl: ctl, draw: draw))),
+      ),
+    ));
+    Future<void> tap(String key) async {
+      await tester.ensureVisible(find.byKey(ValueKey(key)));
+      await tester.tap(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+    }
+
+    ctl.setShapeTool('door');
+    await tester.pumpAndSettle();
+    await tap('dh-texture');
+    expect(find.byKey(const ValueKey('dh-tex-door/wooden')), findsOneWidget);
+    // Baú: só as texturas de baú.
+    ctl.setShapeTool('chest');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('dh-tex-door/wooden')), findsNothing);
+    await tap('dh-obj-chest/steel');
+    expect(ctl.chestTile, 'chest/steel');
+    expect(ctl.shapeTool, 'chest');
+    // Árvore: copa e tronco separados.
+    ctl.setShapeTool('treeBrush');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('dh-obj-chest/steel')), findsNothing);
+    await tap('dh-tree-top-pine_heavy_snow');
+    await tap('dh-tree-bottom-oak_ancient');
+    expect((ctl.treeTop, ctl.treeBottom), ('pine_heavy_snow', 'oak_ancient'));
+    expect(objectTextureName(ctl, true), contains(' / '));
+    expect(tester.takeException(), isNull);
+  });
+
   for (final size in const [Size(1600, 900), Size(390, 800)]) {
     testWidgets('hotbar de desenho troca camada, ferramenta e zona (${size.width.toInt()} px)', (tester) async {
       SharedPreferences.setMockInitialValues({'language': 'pt', 'dice3d': false});

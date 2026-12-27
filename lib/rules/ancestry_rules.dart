@@ -22,8 +22,12 @@ import '../combat/ability_actions.dart';
 import '../games/translations.dart';
 import 'character.dart';
 import 'formula.dart';
+import 'innate_from_text.dart';
 import 'rules_engine.dart';
 import 'sync_cache.dart';
+
+/// Prefixo dos usos que voltam no descanso curto (frequência por minuto).
+const shortRestUsePrefix = 'freq10:';
 
 /// De onde vem uma concessão: a ancestralidade, a herança, uma habilidade,
 /// um talento ou a opção escolhida num deles.
@@ -89,12 +93,24 @@ const _sizes = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'];
 /// Índices por ID (talentos com aliases e ataques naturais), montados uma
 /// vez por lista de ancestralidades do sistema. Somente leitura.
 class _AncestryIndex {
-  _AncestryIndex(List<Map<String, dynamic>> ancestries, List<Map<String, dynamic>> catalogFeats) {
+  _AncestryIndex(List<Map<String, dynamic>> ancestries, List<Map<String, dynamic>> catalogFeats, List<Map<String, dynamic>> spells) {
+    final spellIdx = spells.isEmpty ? null : SpellNameIndex(spells);
+    // Magias inatas que só o texto do talento descreve viram regra.
+    Map<String, dynamic> withInnate(Map<String, dynamic> def) {
+      final r = spellIdx == null ? null : innateFromText(def, spellIdx);
+      if (r == null) return def;
+      return {
+        ...def,
+        'grants': [...((def['grants'] as List?) ?? const []), ...r.grants],
+        'choices': [...((def['choices'] as List?) ?? const []), ...r.choices],
+      };
+    }
+
     // Talentos dos catálogos do compêndio (um registro por talento, mesmo
     // quando várias ancestralidades ou classes o compartilham).
     for (final f in catalogFeats) {
       final ids = (f['ancestryIds'] as List?) ?? const [];
-      final def = {...f, if (ids.isNotEmpty) 'ancestryId': ids.first};
+      final def = withInnate({...f, if (ids.isNotEmpty) 'ancestryId': ids.first});
       if (ids.isNotEmpty || f['heritageIds'] != null) feats.add(def);
       featById.putIfAbsent('${f['id']}', () => def);
       if (f['key'] != null) featById.putIfAbsent('${f['key']}', () => def);
@@ -104,7 +120,7 @@ class _AncestryIndex {
     }
     for (final a in ancestries) {
       for (final f in ((a['feats'] as List?) ?? const []).whereType<Map>()) {
-        final def = {...Map<String, dynamic>.from(f), 'ancestryId': a['id']};
+        final def = withInnate({...Map<String, dynamic>.from(f), 'ancestryId': a['id']});
         feats.add(def);
         for (final id in [f['id'], ...((f['aliases'] as List?) ?? const [])]) {
           featById.putIfAbsent('$id', () => def);
@@ -139,7 +155,7 @@ extension AncestryRules on RulesEngine {
 
   _AncestryIndex get _index {
     final key = (system.raw['ancestries'] as List?) ?? const [];
-    return _indexes[key] ??= _AncestryIndex(ancestries, system.listOf('catalogFeats'));
+    return _indexes[key] ??= _AncestryIndex(ancestries, system.listOf('catalogFeats'), allSpells);
   }
 
   /// O talento serve para a ancestralidade (ou herança versátil) da ficha?
@@ -365,12 +381,48 @@ extension AncestryRules on RulesEngine {
             {'id': n['id'], 'label': n['name'], 'detail': '${n['damage']} ${n['damageType']}'},
         ];
       case 'spells':
-        final f = (ch['filter'] as Map?) ?? const {};
+        var f = (ch['filter'] as Map?) ?? const {};
+        // Parâmetros por ancestralidade (Truque Ancestral do SF2e).
+        final per = (f['byAncestry'] as Map?)?[ancestryOf(c)?['id']];
+        if (per is Map) f = {...f, ...per};
+        var ids = (f['ids'] as List?)?.map((x) => '$x').toSet();
+        final trad = f['tradition'] as String?;
+        var maxRank = (f['maxRank'] as num?)?.toInt();
+        var innate = ch['innate'] as Map?;
+        // Magia Ancestral: o grau sobe com o nível em que o talento foi
+        // pego (1º; 9º → 3º; 13º → 5º; 17º → 7º) e a lista é a da ancestralidade.
+        if (f['tierByFeatLevel'] == true && f['ranks'] is Map) {
+          final lvl = ((s.feat?['level'] as num?) ?? c.level).toInt();
+          final tier = lvl >= 17 ? 7 : (lvl >= 13 ? 5 : (lvl >= 9 ? 3 : 1));
+          ids = {
+            for (final e in (f['ranks'] as Map).entries)
+              if ((int.tryParse('${e.key}') ?? 99) <= tier) ...((e.value as List?) ?? const []).map((x) => '$x'),
+          };
+          maxRank = tier;
+          innate = {...?innate, 'rank': tier};
+        }
+        bool hasTrad(Map sp) => ((sp['traditions'] as List?) ?? const []).any((t) => '$t'.toLowerCase() == trad);
         return [
           for (final sp in allSpells)
-            if ((f['cantrip'] != true || isCantrip(sp)) &&
-                (f['tradition'] == null || ((sp['traditions'] as List?) ?? const []).contains(f['tradition'])))
-              {'id': sp['id'], 'label': sp['name']},
+            if ((ids == null || ids.contains('${sp['id']}')) &&
+                (ids != null || f['cantrip'] != true || isCantrip(sp)) &&
+                (ids != null || f['cantrip'] == true || maxRank == null || (!isCantrip(sp) && ((sp['level'] as num?) ?? 1) <= maxRank)) &&
+                (ids != null || trad == null || hasTrad(sp)))
+              {
+                'id': sp['id'],
+                'label': sp['name'],
+                if (!isCantrip(sp)) 'detail': '${sp['level']}',
+                // Escolha de magia inata: a opção concede a magia.
+                if (innate != null)
+                  'grants': [
+                    {
+                      ...Map<String, dynamic>.from(innate),
+                      'type': 'innateSpell',
+                      'spell': sp['id'],
+                      'tradition': trad ?? ((sp['traditions'] as List?)?.map((t) => '$t'.toLowerCase()).firstOrNull),
+                    },
+                  ],
+              },
         ];
       case 'skills':
         return [
@@ -768,6 +820,17 @@ extension AncestryRules on RulesEngine {
     return out;
   }
 
+  /// Ataque de magia inata: Carisma e no mínimo treinado; quem já conjura
+  /// usa a proficiência de conjuração se ela for maior (PF2e/SF2e).
+  int innateSpellAttack(Character c) {
+    final ab = castingAbility(c);
+    final atk = spellAttack(c);
+    final casterProf = atk == null || ab == null ? 0 : atk - modifier(c, ab);
+    return max(profFor(c, 1), casterProf) + modifier(c, 'cha');
+  }
+
+  int innateSpellDc(Character c) => 10 + innateSpellAttack(c);
+
   /// Usos restantes de uma magia inata (por dia).
   int innateUsesLeft(Character c, Map<String, dynamic> sp) {
     final uses = (sp['uses'] as num?)?.toInt();
@@ -873,12 +936,14 @@ extension AncestryRules on RulesEngine {
   }
 
   /// Chave de uso de uma frequência: por rodada fica nas ações do turno
-  /// (zeradas no começo do turno); por minuto/dia, nos usos do descanso.
+  /// (zeradas no começo do turno); por minuto, nos usos do descanso curto;
+  /// o resto (dia, hora), nos usos do descanso.
   (Map<String, int>, String)? frequencyStore(Character c, Map action, String key) {
     final f = action['frequency'];
     if (f is! Map) return null;
     final per = f['per'];
-    return per == 'round' || per == 'turn' ? (c.actionsUsed, 'freq:$key') : (c.slotsUsed, 'freq:$key');
+    if (per == 'round' || per == 'turn') return (c.actionsUsed, 'freq:$key');
+    return (c.slotsUsed, per == 'minute' ? '$shortRestUsePrefix$key' : 'freq:$key');
   }
 
   int frequencyLeft(Character c, Map action, String key) {

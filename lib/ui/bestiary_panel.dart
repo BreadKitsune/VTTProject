@@ -6,6 +6,7 @@ import '../combat/ability_logic.dart' show logicOf, creatureTypeOf;
 import '../core/image_store.dart';
 import '../core/l10n.dart';
 import '../games/bestiary.dart';
+import '../rules/creature_art.dart';
 import '../rules/rules_engine.dart';
 import 'creature_creator.dart';
 import 'npc_abilities_ui.dart' show logicSummary;
@@ -460,6 +461,9 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
     final s = context.strings;
     final adj = c['adjust'] as String?;
     final compact = CompactPanel.of(context);
+    // Imagem do token do bestiário atrás do nível.
+    final art = switch (creatureArtFor(widget.systemId, c)) { final a? => AssetImage(a), _ => null };
+    const levelShadow = [Shadow(blurRadius: 3)];
     final tile = Card(
       margin: const EdgeInsets.only(bottom: 4),
       child: compact
@@ -469,7 +473,9 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
               leading: CircleAvatar(
                 radius: 14,
                 backgroundColor: adj == 'elite' ? HubColors.ember : (adj == 'weak' ? const Color(0xFF4A6FA5) : const Color(0xFF8B1E1E)),
-                child: Text(Bestiary.levelLabel(c), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
+                backgroundImage: art,
+                child: Text(Bestiary.levelLabel(c),
+                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white, shadows: levelShadow)),
               ),
               title: Text('${adj == null ? '' : '${s.t('bestiary.$adj')} '}${Bestiary.nameOf(c)}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
               onTap: () => showCreatureSheet(context, c, onRoll: widget.onRoll),
@@ -480,8 +486,9 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
           backgroundColor: adj == 'elite'
               ? HubColors.ember
               : (adj == 'weak' ? const Color(0xFF4A6FA5) : const Color(0xFF8B1E1E)),
+          backgroundImage: art,
           child: Text(Bestiary.levelLabel(c),
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white)),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white, shadows: levelShadow)),
         ),
         title: Text(
           '${adj == null ? '' : '${s.t('bestiary.$adj')} '}${Bestiary.nameOf(c)}',

@@ -187,14 +187,19 @@ void _river(Canvas canvas, FloorShape part, String tile, double t, double s, Rec
   final pts = part.pts;
   final r = part.r;
   final speed = 34.0;
-  var cum = 0.0; // comprimento já percorrido: a textura continua de um trecho ao outro
+  // A textura fica sempre reta (as ondas foram desenhadas apontando para o
+  // topo) e só desliza no sentido geral do rio, igual em todos os trechos:
+  // sem emendas nas curvas.
+  final whole = pts.last - pts.first;
+  final flowDir = whole.distance < 1 ? const Offset(0, 1) : whole / whole.distance;
+  final drift = flowDir * (t * speed);
+  final m = Matrix4.translationValues(drift.dx, drift.dy, 0)..scaleByDouble(s, s, 1, 1);
+  final p = TileTextures.instance.movingPaint(tile, matrix: m);
   for (var i = 0; i + 1 < pts.length; i++) {
     final a = pts[i], b = pts[i + 1];
     final d = b - a;
     final len = d.distance;
     if (len < 1) continue;
-    final at = cum;
-    cum += len;
     if (view != null && !Rect.fromPoints(a, b).inflate(r * 2).overlaps(view)) continue;
     final dir = d / len;
     final n = Offset(-dir.dy, dir.dx) * (r * 1.3);
@@ -205,13 +210,6 @@ void _river(Canvas canvas, FloorShape part, String tile, double t, double s, Rec
       ..addPolygon([a + n - dir * ext, b + n + dir * ext, b - n + dir * ext, a - n - dir * ext], true);
     canvas.save();
     canvas.clipPath(quad);
-    final ang = atan2(dir.dy, dir.dx);
-    final m = Matrix4.translationValues(a.dx, a.dy, 0)
-      ..rotateZ(ang)
-      // Correnteza do primeiro ponto para o último.
-      ..translateByDouble(t * speed - at, 0, 0, 1)
-      ..scaleByDouble(s, s, 1, 1);
-    final p = TileTextures.instance.movingPaint(tile, matrix: m);
     if (p != null) canvas.drawRect(quad.getBounds(), p);
     canvas.restore();
   }

@@ -59,4 +59,30 @@ void main() {
     generateMap(m, 'cidade', seed: 3);
     expect(m.doors.length, greaterThan(4));
   });
+
+  test('cidade: toda casa tem cama, mesa e cadeira, sem fechar a passagem', () {
+    for (var seed = 1; seed <= 8; seed++) {
+      final m = TableMap(id: 'm', name: 'M', width: 40, height: 30);
+      final r = generateMap(m, 'cidade', seed: seed);
+      final houses = r.rooms.length - 1;
+      int n(String s) => m.furniture.where((f) => f.tile.contains(s)).length;
+      expect(n('cama'), houses, reason: 'seed $seed');
+      expect(n('mesa'), houses, reason: 'seed $seed');
+      expect(n('cadeira'), greaterThanOrEqualTo(houses), reason: 'seed $seed');
+      // Cadeira encostada na mesa.
+      final tables = m.furniture.where((f) => f.tile.contains('mesa'));
+      for (final ch in m.furniture.where((f) => f.tile.contains('cadeira'))) {
+        expect(tables.any((t) => [(1, 0), (-1, 0), (0, 1), (0, -1)].any((d) => t.covers(ch.x + d.$1, ch.y + d.$2))), isTrue);
+      }
+      // Com as portas abertas, toda casa livre continua alcançável.
+      for (final d in m.doors) {
+        d.open = true;
+      }
+      m.layersChanged();
+      final walk = r.floorCells.where((k) => m.canEnter(k % m.width, k ~/ m.width)).toSet();
+      final start = r.rooms.first.y * m.width + r.rooms.first.x;
+      final missing = walk.difference(reach(m, start));
+      expect(missing.length, lessThan(3), reason: 'seed $seed: ${missing.length}/${walk.length}');
+    }
+  });
 }

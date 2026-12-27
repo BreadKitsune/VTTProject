@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hub_augusto_vtt/core/settings.dart';
 import 'package:hub_augusto_vtt/games/game_system.dart';
 import 'package:hub_augusto_vtt/rules/character.dart';
+import 'package:hub_augusto_vtt/rules/ancestry_rules.dart';
 import 'package:hub_augusto_vtt/rules/rest_rules.dart';
 import 'package:hub_augusto_vtt/rules/rules_engine.dart';
 import 'package:hub_augusto_vtt/core/l10n.dart';
@@ -163,4 +164,39 @@ void main() {
       expect(find.text('Descanso longo'), dm ? findsOneWidget : findsNothing);
     });
   }
+
+  test('descanso curto: +1 foco, usos por minuto voltam, amedrontado acaba; PV e espaços não', () {
+    final c = hero('Lia', 'Ana');
+    c.slotsUsed['focus'] = 2;
+    c.slotsUsed['freq10:arrancada'] = 1;
+    c.slotsUsed['freq:vez_por_dia'] = 1;
+    e.setConditionValue(c, 'frightened', 2);
+    final out = performShortRest(e, c);
+    expect(out.focus, 1);
+    expect(out.uses, 1);
+    expect(out.cleared, ['frightened']);
+    expect(c.slotsUsed['focus'], 1);
+    expect(c.slotsUsed['freq:vez_por_dia'], 1);
+    expect(c.slotsUsed['1'], 2);
+    expect(c.hp, 1);
+    expect(e.conditionValue(c, 'frightened'), 0);
+    expect(performShortRest(e, c).focus, 1);
+    expect(performShortRest(e, c).anything, isFalse);
+  });
+
+  test('frequência por minuto fica nos usos do descanso curto', () {
+    final c = hero('Rui', 'Ana');
+    const a = {'frequency': {'times': 1, 'per': 'minute'}};
+    e.useFrequency(c, a, 'x');
+    expect(e.frequencyLeft(c, a, 'x'), 0);
+    performShortRest(e, c);
+    expect(e.frequencyLeft(c, a, 'x'), 1);
+  });
+
+  test('descanso longo zera os usos por descanso dos itens', () {
+    final c = hero('Bia', 'Ana');
+    c.inventory.add({'id': 'anel', 'name': 'Anel', 'usesSpent': {'Luz': 1}});
+    e.rest(c, long: true);
+    expect(c.inventory.last.containsKey('usesSpent'), isFalse);
+  });
 }

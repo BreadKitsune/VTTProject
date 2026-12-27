@@ -11,7 +11,7 @@ import '../../table/table_map.dart';
 import '../theme.dart';
 import '../widgets/hub_widgets.dart';
 import 'draw_hotbar.dart';
-import 'grid_pick.dart' show initialGridPick;
+import 'grid_pick.dart' show FreeScaleFields, askFreeScale, askGridCenter, askGridMode, initialGridPick, setFreeScale;
 import 'table_controller.dart';
 import 'table_view.dart' show ambientIcon;
 import 'tile_textures.dart';
@@ -52,8 +52,138 @@ class MapEditorPanel extends StatefulWidget {
   State<MapEditorPanel> createState() => _MapEditorPanelState();
 }
 
+/// Ferramentas da camada de objetos que não são portas.
+const _noDoorTools = {'chest', 'furniture', 'tree', 'treeBrush'};
+
 class _MapEditorPanelState extends State<MapEditorPanel> {
   TableController get controller => widget.controller;
+
+  /// Árvores: textura da copa e do tronco (podem ser de estilos diferentes),
+  /// tamanho da copa, tronco sólido, variação e o pincel.
+  List<Widget> _treeSection(BuildContext context, AppStrings s, bool pt, bool drawing) {
+    final ctl = controller;
+    Widget pick(String label, String current, String Function(TreeStyle) asset, ValueChanged<String> on, String keyPrefix) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 4),
+            Wrap(spacing: 4, runSpacing: 4, children: [
+              for (final t in treeStyles)
+                Tooltip(
+                  message: t.name(pt),
+                  child: InkWell(
+                    key: ValueKey('$keyPrefix-${t.id}'),
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () {
+                      on(t.id);
+                      if (ctl.shapeTool != 'tree' && ctl.shapeTool != 'treeBrush') ctl.setShapeTool('tree');
+                      ctl.touch();
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: current == t.id ? HubColors.gold : Colors.transparent, width: 2),
+                      ),
+                      child: Image.asset(asset(t), width: 40, height: 40, filterQuality: FilterQuality.medium),
+                    ),
+                  ),
+                ),
+            ]),
+          ],
+        );
+    final treeTool = ctl.shapeTool == 'tree' || ctl.shapeTool == 'treeBrush';
+    return [
+      SectionTitle(s.t('editor.trees')),
+      Wrap(spacing: 6, children: [
+        for (final tl in const ['tree', 'treeBrush'])
+          ChoiceChip(
+            key: ValueKey('editor-$tl'),
+            avatar: Icon(tl == 'tree' ? Icons.park_outlined : Icons.forest_outlined, size: 16),
+            label: Text(s.t('editor.tool.$tl')),
+            selected: drawing && ctl.shapeTool == tl,
+            onSelected: (_) => ctl.setShapeTool(tl),
+          ),
+      ]),
+      const SizedBox(height: 6),
+      pick(s.t('editor.treeTop'), ctl.treeTop, (t) => t.canopyAsset, (v) => ctl.treeTop = v, 'tree-top'),
+      const SizedBox(height: 6),
+      pick(s.t('editor.treeBottom'), ctl.treeBottom, (t) => t.trunkAsset, (v) => ctl.treeBottom = v, 'tree-bottom'),
+      Row(children: [
+        Text(s.t('editor.treeCanopy')),
+        Expanded(
+          child: Slider(
+            value: ctl.treeCanopy,
+            min: treeCanopyMin,
+            max: treeCanopyMax,
+            divisions: 12,
+            label: ctl.treeCanopy.toStringAsFixed(1),
+            onChanged: (v) {
+              ctl.treeCanopy = v;
+              ctl.touch();
+            },
+          ),
+        ),
+      ]),
+      SwitchListTile(
+        key: const ValueKey('tree-solid'),
+        contentPadding: EdgeInsets.zero,
+        dense: true,
+        title: Text(s.t('editor.treeSolid')),
+        subtitle: Text(s.t('editor.treeSolidHint'), style: const TextStyle(fontSize: 11)),
+        value: ctl.treeSolid,
+        onChanged: (v) {
+          ctl.treeSolid = v;
+          ctl.touch();
+        },
+      ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        dense: true,
+        title: Text(s.t('editor.treeVary')),
+        value: ctl.treeVary,
+        onChanged: (v) {
+          ctl.treeVary = v;
+          ctl.touch();
+        },
+      ),
+      if (treeTool && ctl.shapeTool == 'treeBrush') ...[
+        Row(children: [
+          Text(s.t('editor.brush')),
+          Expanded(
+            child: Slider(
+              value: ctl.brush.clamp(32, 320),
+              min: 32,
+              max: 320,
+              divisions: 18,
+              label: (ctl.brush / TableMap.cell * 2).toStringAsFixed(1),
+              onChanged: (v) {
+                ctl.brush = v;
+                ctl.touch();
+              },
+            ),
+          ),
+        ]),
+        Row(children: [
+          Text(s.t('editor.treeDensity')),
+          Expanded(
+            child: Slider(
+              value: ctl.treeDensity,
+              min: 0.03,
+              max: 0.4,
+              divisions: 37,
+              label: '${(ctl.treeDensity * 100).round()}%',
+              onChanged: (v) {
+                ctl.treeDensity = v;
+                ctl.touch();
+              },
+            ),
+          ),
+        ]),
+      ],
+      Text(s.t('editor.treesHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+    ];
+  }
 
   /// Filtro de texturas pela tag de geração (null = todas).
   String? _genFilter;
@@ -249,7 +379,7 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
               ),
             ),
           ),
-        if (layer == EditLayer.wall || (layer == EditLayer.object && ctl.shapeTool != 'chest'))
+        if (layer == EditLayer.wall || (layer == EditLayer.object && !_noDoorTools.contains(ctl.shapeTool)))
           Row(children: [
             Text(s.t('editor.thickness')),
             Expanded(
@@ -266,6 +396,22 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
               ),
             ),
           ]),
+        if (layer == EditLayer.wall)
+          Tooltip(
+            message: s.t('editor.wallFlyHint'),
+            child: SwitchListTile(
+              key: const ValueKey('wall-blocks-fly'),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              secondary: const Icon(Icons.flight, size: 18),
+              title: Text(s.t('editor.wallFly')),
+              value: ctl.wallBlocksFly,
+              onChanged: (v) {
+                ctl.wallBlocksFly = v;
+                ctl.touch();
+              },
+            ),
+          ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           dense: true,
@@ -276,7 +422,7 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
             ctl.touch();
           },
         ),
-        if (layer == EditLayer.object && ctl.shapeTool != 'chest') ...[
+        if (layer == EditLayer.object && !_noDoorTools.contains(ctl.shapeTool)) ...[
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             dense: true,
@@ -395,6 +541,29 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
               ),
           ]),
           Text(s.t('editor.objectsHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+          SectionTitle(s.t('editor.furniture')),
+          furnitureGrid(
+              controller,
+              pt,
+              (f, on) => Tooltip(
+                    message: f.name(pt),
+                    child: InkWell(
+                      key: ValueKey('editor-furn-${f.id}'),
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: () => controller.pickFurniture(f.id),
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: drawing && on ? HubColors.gold : Colors.transparent, width: 2),
+                        ),
+                        child: Image.asset(f.asset, width: 44, height: 44, filterQuality: FilterQuality.medium),
+                      ),
+                    ),
+                  )),
+          const SizedBox(height: 6),
+          FurnitureOptions(ctl: controller),
+          ..._treeSection(context, s, pt, drawing),
         ],
         // Tonalidade da textura escolhida (vale para o mapa todo).
         if (selectedTile.isNotEmpty && selectedTile != spaceTile)
@@ -452,6 +621,7 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
             ctl.save();
           },
         ),
+        _gridlessSwitch(s, m),
         ],
         if (sec == 'terrain') ...[
         // ---------- Terreno especial em casas (água, lava, abismo...)
@@ -673,6 +843,8 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
       case EditLayer.object:
         m.doors.clear();
         m.chests.clear();
+        m.trees.clear();
+        m.furniture.clear();
     }
     m.layersChanged();
     ctl.save();
@@ -710,7 +882,12 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
     );
     if (ok != true) return;
     controller.pushUndo();
-    generateMap(controller.map, mode);
+    generateMap(controller.map, mode, layerNames: {
+      'terrain': s.t('gen.layer.terrain'),
+      'build': s.t('gen.layer.build'),
+      'veg': s.t('gen.layer.veg'),
+    });
+    if (!controller.map.drawLayers.any((l) => l.id == controller.drawLayer)) controller.drawLayer = '';
     controller.save();
   }
 
@@ -912,6 +1089,8 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
   // ---------------------------------------------------------------- Imagem do mapa
 
   final _pxX = TextEditingController(), _pxY = TextEditingController();
+  final _freePx = TextEditingController(), _freeDist = TextEditingController();
+  String _freeFor = '';
   bool _pxLinked = true;
   bool _bigStep = false;
   String _pxFor = '';
@@ -920,7 +1099,62 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
   void dispose() {
     _pxX.dispose();
     _pxY.dispose();
+    _freePx.dispose();
+    _freeDist.dispose();
     super.dispose();
+  }
+
+  /// Grid invisível (movimento sem grid): no desenho (tiles) só liga e
+  /// desliga; na imagem pede a escala em pixels por distância.
+  Widget _gridlessSwitch(AppStrings s, TableMap m) => SwitchListTile(
+        key: const ValueKey('map-gridless'),
+        contentPadding: EdgeInsets.zero,
+        dense: true,
+        title: Text(s.t('editor.gridless')),
+        subtitle: Text(s.t('editor.gridlessHint'), style: const TextStyle(fontSize: 11)),
+        value: m.gridless,
+        onChanged: (v) async {
+          if (v && m.background != null) {
+            if (!await askFreeScale(context, m)) return;
+          } else {
+            m.gridless = v;
+            m.layersChanged();
+          }
+          if (m.background != null) _syncPx(m.background!);
+          controller.save();
+          if (mounted) setState(() {});
+        },
+      );
+
+  /// Campos da escala sem grid no painel da imagem.
+  Widget _freeScaleRow(AppStrings s, TableMap m) {
+    final sig = '${m.freePx}|${m.freeDist}';
+    if (_freeFor != sig) {
+      _freeFor = sig;
+      String f(double v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
+      _freePx.text = f(m.freePx);
+      _freeDist.text = f(m.freeDist);
+    }
+    void go() {
+      controller.pushUndo();
+      if (!setFreeScale(m, _freePx.text, _freeDist.text, m.freeUnit)) return;
+      _syncPx(m.background!);
+      controller.save();
+      setState(() {});
+    }
+
+    return Row(children: [
+      Expanded(
+        child: FreeScaleFields(
+          px: _freePx,
+          dist: _freeDist,
+          unit: m.freeUnit,
+          onUnit: (u) => setState(() => m.freeUnit = u),
+          onSubmit: go,
+        ),
+      ),
+      IconButton(key: const ValueKey('free-scale-apply'), icon: const Icon(Icons.check, color: HubColors.gold), onPressed: go),
+    ]);
   }
 
   void _syncPx(MapBackground b) {
@@ -968,8 +1202,19 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
     m.background = MapBackground(path: path, imgW: w, imgH: h);
     m.setPxPerSquare(w / m.width);
     m.fitGridToBackground();
+    // Grid comum ou sem grid (dá para trocar depois no editor).
+    if (mounted) {
+      final free = await askGridMode(context);
+      if (free == true && mounted) {
+        await askFreeScale(context, m);
+      } else {
+        m.gridless = false;
+      }
+      m.layersChanged();
+    }
     _syncPx(m.background!);
     controller.save();
+    if (mounted) setState(() {});
   }
 
   Widget _backgroundSection(BuildContext context, AppStrings s, TableMap m) {
@@ -1047,6 +1292,12 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
                 onPressed: () => apply(() => m.background = null, undo: true),
               ),
           ]),
+          if (b != null) _gridlessSwitch(s, m),
+          if (b != null && m.gridless) ...[
+            Text(s.t('bg.freeScaleHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+            const SizedBox(height: 6),
+            _freeScaleRow(s, m),
+          ],
           if (b != null) ...[
             const SizedBox(height: 8),
             Text(s.t('bg.scaleHint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
@@ -1106,7 +1357,13 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
                   avatar: const Icon(Icons.crop_free, size: 18),
                   label: Text(s.t('bg.calibrate')),
                   selected: controller.tool == TableTool.draw && controller.shapeTool == 'calibrate',
-                  onSelected: (_) => controller.setShapeTool('calibrate'),
+                  onSelected: (_) async {
+                    if (controller.shapeTool == 'calibrate' && controller.tool == TableTool.draw) return;
+                    final c = await askGridCenter(context);
+                    if (c == null) return;
+                    controller.gridCenter = c;
+                    controller.setShapeTool('calibrate');
+                  },
                 ),
               ),
               Tooltip(
@@ -1116,7 +1373,12 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
                   avatar: const Icon(Icons.grid_goldenratio, size: 18),
                   label: Text(s.t('bg.gridPick')),
                   selected: controller.gridPick != null,
-                  onSelected: (_) {
+                  onSelected: (_) async {
+                    if (controller.gridPick == null) {
+                      final c = await askGridCenter(context);
+                      if (c == null) return;
+                      controller.gridCenter = c;
+                    }
                     controller.gridPick = controller.gridPick == null ? initialGridPick(m) : null;
                     controller.touch();
                   },

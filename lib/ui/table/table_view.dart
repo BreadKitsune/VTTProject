@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/gestures.dart' show PointerDeviceKind, kPrimaryMouseButton, kSecondaryMouseButton, kMiddleMouseButton;
+import 'package:flutter/gestures.dart' show DragStartBehavior, PointerDeviceKind, kPrimaryMouseButton, kSecondaryMouseButton, kMiddleMouseButton;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -15,6 +15,7 @@ import '../../combat/targeting.dart';
 import '../../core/dice.dart';
 import '../../core/l10n.dart';
 import '../../core/settings.dart';
+import '../../rules/creature_art.dart';
 import '../../rules/character.dart';
 import '../../rules/ancestry_rules.dart';
 import '../../rules/rules_engine.dart';
@@ -39,6 +40,7 @@ import 'turn_banner.dart';
 import 'view_cull.dart';
 import '../widgets/turn_clock.dart';
 import '../sheet/attribute_menu.dart';
+import 'token_animations.dart';
 import 'token_ring.dart';
 import 'sensed_marker.dart';
 import 'stealth_veil.dart';
@@ -135,6 +137,11 @@ class _TableViewState extends State<TableView> {
   // Arrasto de token.
   String? _dragToken;
   Point<int>? _dragStart;
+
+  /// Mapa sem grid: centro exato do token no começo do arrasto e destino
+  /// livre do movimento em andamento (o resto das regras usa a casa).
+  Offset? _dragFrom, _freeTo;
+  bool get _free => map.gridless && !map.hex;
   /// Posição do token arrastado: muda a cada movimento do ponteiro e só o
   /// token e a régua escutam (a mesa não é reconstruída a cada quadro).
   final ValueNotifier<Offset?> _dragPosN = ValueNotifier<Offset?>(null);
@@ -749,12 +756,37 @@ class _TableViewState extends State<TableView> {
   /// ou o mais alto dos seus.
   int? _viewLevel(TableMap m) {
     if (m.bridges.isEmpty) return null;
-    if (widget.isDm && !_playerView) return ctl.viewLevel;
+    // Turnos/combate: a altura acompanha o jogador da vez, para todos (o
+    // mestre também); na vez de outro token, o ponto mais alto dos jogadores.
+    if (widget.mode != TableMode.exploration && ctl.followTurn) {
+      final order = ((_combat['order'] as List?) ?? const []).whereType<Map>().toList();
+      if (order.isNotEmpty) {
+        final id = order[((_combat['current'] as int?) ?? 0).clamp(0, order.length - 1)]['tokenId'];
+        final cur = m.tokens.where((t) => t.id == id).firstOrNull;
+        if (cur != null && _isPlayerToken(cur)) return m.tokenLevel(cur);
+        final top = _playersTop(m);
+        if (top != null) return top;
+      }
+    }
+    if (widget.isDm && !_playerView) {
+      return switch (ctl.viewMode) {
+        'ground' => 0,
+        'top' => null,
+        'players' => _playersTop(m),
+        _ => ctl.viewLevel,
+      };
+    }
     final mine = m.tokens.where((t) => _characterOf(t)?.owner == widget.playerName || (widget.isDm && t.isPlayer)).toList();
     if (mine.isEmpty) return null;
     final sel = mine.where((t) => t.id == _selectedToken).firstOrNull;
     if (sel != null) return m.tokenLevel(sel);
     return mine.map(m.tokenLevel).reduce(max);
+  }
+
+  /// Ponto mais alto onde há um token de jogador (null sem jogadores).
+  int? _playersTop(TableMap m) {
+    final ps = m.tokens.where(_isPlayerToken).toList();
+    return ps.isEmpty ? null : ps.map(m.tokenLevel).reduce(max);
   }
 
   /// Tokens de personagem: a luz vem das fontes acesas equipadas na ficha
@@ -1016,6 +1048,110 @@ class _TableViewState extends State<TableView> {
 
   /// Baús desenhados acima do chão e abaixo dos tokens. Jogador: só os que
   /// estão à vista ou em casas já exploradas (estas, apagados).
+  /// Árvore vista pelo jogador (casa do tronco à vista ou já explorada).
+  bool _treeSeen(TableMap m, TreeObj t, Set<int>? visible) {
+    if (!_playerView || visible == null) return true;
+    final k = m.key(t.x, t.y);
+    return visible.contains(k) || m.explored.contains(k);
+  }
+
+  Offset _treeCenter(TableMap m, TreeObj t) => m.center(t.x, t.y) + Offset(t.dx, t.dy) * TableMap.cell;
+
+  /// Troncos (embaixo dos tokens).
+  List<Widget> _treeTrunks(TableMap m, Set<int>? visible) {
+    if (m.trees.isEmpty) return const [];
+    const box = TableMap.cell * treeTrunkCells;
+    return [
+      for (final t in m.shownTrees)
+        if (_treeSeen(m, t, visible) && treeStyle(t.bottom) != null)
+          Positioned(
+            key: ValueKey('trunk-${t.id}'),
+            left: _treeCenter(m, t).dx - box / 2,
+            top: _treeCenter(m, t).dy - box / 2,
+            width: box,
+            height: box,
+            child: IgnorePointer(
+              child: Transform.rotate(
+                angle: t.rot * 2 * pi,
+                child: Image.asset(treeStyle(t.bottom)!.trunkAsset, filterQuality: FilterQuality.medium, gaplessPlayback: true),
+              ),
+            ),
+          ),
+    ];
+  }
+
+  /// A copa fica semitransparente? Mestre: filtro "ver dentro das copas" ou
+  /// visão do solo (e no editor de objetos); jogador: algum token dele
+  /// embaixo dela.
+  bool _canopyThin(TableMap m, TreeObj t, List<MapToken> viewers) {
+    if (!_playerView) return ctl.seeCanopies || ctl.viewMode == 'ground' || (ctl.editMode && ctl.layer == EditLayer.object);
+    final c = _treeCenter(m, t), r = t.canopy * TableMap.cell / 2;
+    return viewers.any((v) => (_tokenCenter(v) - c).distance <= r);
+  }
+
+  /// Copas (por cima dos tokens: escondem quem está embaixo).
+  List<Widget> _canopies(TableMap m, Set<int>? visible) {
+    if (m.trees.isEmpty) return const [];
+    final viewers = _playerView ? _viewers.toList() : const <MapToken>[];
+    return [
+      for (final t in m.shownTrees)
+        if (_treeSeen(m, t, visible) && treeStyle(t.top) != null)
+          Positioned(
+            key: ValueKey('canopy-${t.id}'),
+            left: _treeCenter(m, t).dx - t.canopy * TableMap.cell / 2,
+            top: _treeCenter(m, t).dy - t.canopy * TableMap.cell / 2,
+            width: t.canopy * TableMap.cell,
+            height: t.canopy * TableMap.cell,
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 250),
+                opacity: _canopyThin(m, t, viewers) ? 0.32 : 1,
+                child: Transform.rotate(
+                  angle: t.rot * 2 * pi,
+                  child: Image.asset(treeStyle(t.top)!.canopyAsset, filterQuality: FilterQuality.medium, gaplessPlayback: true),
+                ),
+              ),
+            ),
+          ),
+    ];
+  }
+
+  /// Mobília (embaixo dos tokens). Jogador: peça com alguma casa à vista
+  /// ou já explorada (esta, apagada).
+  List<Widget> _furniture(TableMap m, Set<int>? visible) {
+    if (m.furniture.isEmpty) return const [];
+    final out = <Widget>[];
+    for (final f in m.shownFurniture) {
+      final def = f.def;
+      if (def == null) continue;
+      var seen = true;
+      if (_playerView && visible != null) {
+        final keys = [for (final (x, y) in f.cells) if (m.inside(x, y)) m.key(x, y)];
+        seen = keys.any(visible.contains);
+        if (!seen && !keys.any(m.explored.contains)) continue;
+      }
+      final box = max(def.w, def.h) * TableMap.cell;
+      final c = m.furnitureCenter(f);
+      out.add(Positioned(
+        key: ValueKey('furn-${f.id}'),
+        left: c.dx - box / 2,
+        top: c.dy - box / 2,
+        width: box,
+        height: box,
+        child: IgnorePointer(
+          child: Opacity(
+            opacity: seen ? 1 : 0.55,
+            child: Transform.rotate(
+              angle: f.rot * pi / 2,
+              child: Image.asset(def.asset, filterQuality: FilterQuality.medium, gaplessPlayback: true),
+            ),
+          ),
+        ),
+      ));
+    }
+    return out;
+  }
+
   List<Widget> _chests(TableMap m, Set<int>? visible) {
     if (m.chests.isEmpty) return const [];
     const size = TableMap.cell;
@@ -1236,6 +1372,29 @@ class _TableViewState extends State<TableView> {
 
   /// Modo de movimento atual (voar, nadar, escalar, cavar; null = andando).
   String? _moveMode(MapToken t) => moveModeOf(t, _characterOf(t));
+
+  /// Escavando no combate (ou em turnos): embaixo da terra até o fim do
+  /// turno ou até trocar de modo; fica ocultado (teste simples CD 5).
+  bool _underground(MapToken t) => widget.mode != TableMode.exploration && _moveMode(t) == 'burrow';
+
+  /// Tamanho (px) do token arrastado que vai escavar até o destino (fora do
+  /// combate); null se não for o caso.
+  double? _burrowDrag(TableMap m) {
+    final t = m.tokens.where((t) => t.id == _dragToken).firstOrNull;
+    if (t == null || _flies(t) || _moveMode(t) != 'burrow' || _underground(t)) return null;
+    return cellSize * max(t.footW, t.footH);
+  }
+
+  /// Sai do solo: volta a andar (fim do turno de quem escavava).
+  void _surface(MapToken t) {
+    if (_moveMode(t) != 'burrow') return;
+    final c = _characterOf(t);
+    if (c != null) {
+      setCharacterMoveMode(c, null);
+    } else {
+      t.creature?.remove('moveMode');
+    }
+  }
   bool _flies(MapToken t) => fliesNow(t, _characterOf(t));
   bool _climbs(MapToken t) => crossesRelief(t, _characterOf(t));
 
@@ -1243,7 +1402,7 @@ class _TableViewState extends State<TableView> {
   bool _fits(MapToken t, int x, int y) {
     for (var dy = 0; dy < t.footH; dy++) {
       for (var dx = 0; dx < t.footW; dx++) {
-        if (!map.canEnter(x + dx, y + dy, translucent: _translucent(t), size: t.sizeCategory, fly: _flies(t))) return false;
+        if (!map.canEnter(x + dx, y + dy, translucent: _translucent(t), size: t.sizeCategory, fly: _flies(t), burrow: _moveMode(t) == 'burrow')) return false;
       }
     }
     return true;
@@ -1329,7 +1488,8 @@ class _TableViewState extends State<TableView> {
   /// movimento do turno). Com as trapaças do mestre, vai para qualquer casa
   /// do mapa sem gastar nada. Devolve se o token andou.
   bool _tryMove(MapToken t, Point<int> cell, {bool quiet = false}) {
-    if (cell == Point(t.x, t.y)) return false;
+    final freeTo = _freeTo;
+    if (cell == Point(t.x, t.y) && freeTo == null) return false;
     final fw = t.footW, fh = t.footH;
     void say(String key, [Map<String, String>? args]) {
       if (quiet) return;
@@ -1339,12 +1499,22 @@ class _TableViewState extends State<TableView> {
     }
 
     // Dois tokens nunca ficam na mesma casa (nem com as trapaças do mestre).
-    if (_occupied(t, cell.x, cell.y, ignoreGroup: t.id == _dragToken && _multi.contains(t.id))) {
+    // Sem grid, quem confere é a distância entre os corpos (_freeMove).
+    if (freeTo == null && _occupied(t, cell.x, cell.y, ignoreGroup: t.id == _dragToken && _multi.contains(t.id))) {
       say('table.occupied');
       return false;
     }
     if (widget.isDm && ctl.cheats) {
       if (!map.inside(cell.x, cell.y) || !map.inside(cell.x + fw - 1, cell.y + fh - 1)) return false;
+      // Casas cortadas pela borda da imagem: nem com trapaças.
+      final cut = map.cutCells;
+      if (cut.isNotEmpty) {
+        for (var dy = 0; dy < fh; dy++) {
+          for (var dx = 0; dx < fw; dx++) {
+            if (cut.contains(map.key(cell.x + dx, cell.y + dy))) return false;
+          }
+        }
+      }
       final before = map.tokenLevel(t);
       t.x = cell.x;
       t.y = cell.y;
@@ -1358,7 +1528,7 @@ class _TableViewState extends State<TableView> {
     final ghost = _translucent(t);
     final level = _fits(t, cell.x, cell.y)
         ? map.walkLevel(t.x, t.y, cell.x, cell.y,
-            translucent: ghost, size: t.sizeCategory, level: map.tokenLevel(t), fly: _flies(t), climb: _climbs(t))
+            translucent: ghost, size: t.sizeCategory, level: map.tokenLevel(t), fly: _flies(t), climb: _climbs(t), burrow: _moveMode(t) == 'burrow')
         : null;
     var ok = level != null;
     // Jogador não pula no abismo sozinho.
@@ -1368,7 +1538,17 @@ class _TableViewState extends State<TableView> {
     final creatureMove = widget.mode != TableMode.exploration && _isCreature(t) && _inTurnOrder(t);
     final budgeted = widget.mode != TableMode.exploration &&
         ((mover != null && _isPlayerToken(t) && !_outsideCombat(t)) || creatureMove);
-    final walked = _moveCost(t, cell);
+    // Sem grid: a distância em linha reta (em casas, com fração); a sobra
+    // já paga de um passo anterior cobre os passos curtos.
+    var walked = _moveCost(t, cell);
+    int? credit;
+    if (freeTo != null) {
+      final extra = walked - _squares(Point(t.x, t.y), cell);
+      final d = (freeTo - _tokenCenter(t)).distance / cellSize + max(0, extra);
+      final have = _credit(t) / 1000;
+      walked = d - have <= 0.001 ? 0 : (d - have).ceil();
+      credit = ((walked + have - d) * 1000).round().clamp(0, 999);
+    }
     // Só quem tem orçamento de movimento lê o que sobrou (token em branco
     // ou token solto do mestre não tem ficha nem criatura).
     final left = !budgeted
@@ -1388,12 +1568,14 @@ class _TableViewState extends State<TableView> {
       } else {
         _creatureUsed(t)['moveLeft'] = left - walked;
       }
+      if (credit != null) _setCredit(t, credit);
     }
     if (ok) {
       // Quem ameaçava o token antes do passo (ataque de oportunidade).
       final threats = widget.mode == TableMode.exploration || _disengaged(t) ? const <MapToken>[] : _threatsTo(t);
       t.x = cell.x;
       t.y = cell.y;
+      t.ox = t.oy = 0;
       t.elev = level;
       final escaped = [for (final o in threats) if (!_inReach(o, t)) o];
       if (escaped.isNotEmpty) ctl.onLeaveReach?.call(t, escaped);
@@ -1524,8 +1706,14 @@ class _TableViewState extends State<TableView> {
     final docs = await getApplicationDocumentsDirectory();
     final dir = Directory(p.join(docs.path, 'HubAugusto', 'assets', widget.campaignId));
     await dir.create(recursive: true);
-    final dest = p.join(dir.path, '${TableMap.newId()}${p.extension(path)}');
-    await File(path).copy(dest);
+    // Versão leve (tamanho de token, JPEG/PNG compactado); senão, a original.
+    final light = await ImageStore.compact(await File(path).readAsBytes(), maxSide: ImageStore.maxSideFor('tokens'));
+    final dest = p.join(dir.path, '${TableMap.newId()}${light?.$2 ?? p.extension(path)}');
+    if (light != null) {
+      await File(dest).writeAsBytes(light.$1);
+    } else {
+      await File(path).copy(dest);
+    }
     if (!mounted) return;
     setState(() => t.image = dest);
     _imageExists.remove(dest);
@@ -1676,6 +1864,9 @@ class _TableViewState extends State<TableView> {
     // turno" (os do próprio turno de quem acabou e os de reação de todos).
     final endingToken = map.tokens.where((t) => t.id == (order[ending] as Map)['tokenId']).firstOrNull;
     if (endingToken != null && widget.isDm) ctl.onTurnEnd?.call(endingToken);
+    // Quem escavava sai do solo no fim do turno (no turno do Mundo, as criaturas).
+    if (endingToken != null) _surface(endingToken);
+    if ((order[ending] as Map)['world'] == true) map.tokens.where(_isCreature).forEach(_surface);
     final endingChar = endingToken == null ? null : _characterOf(endingToken);
     if (endingChar != null) {
       widget.engine.endTurn(endingChar);
@@ -1734,6 +1925,7 @@ class _TableViewState extends State<TableView> {
       // deslocamento ao ser usada. Regra de casa "Movimentação sem custo":
       // começa com parte do deslocamento grátis.
       c.actionsUsed['moveLeft'] = widget.engine.house.freeSquares(_speedSquares(t) ?? 0);
+      c.actionsUsed.remove('moveCredit');
       widget.onSelectCharacter(c.id);
     }
   }
@@ -2259,13 +2451,7 @@ class _TableViewState extends State<TableView> {
   Offset _cellCenter(MapToken t) => Offset(t.x + (t.footW - 1) / 2, t.y + (t.footH - 1) / 2);
 
   /// Casas entre os espaços de [a] e [t] (1 = vizinhos).
-  int _gap(MapToken a, MapToken t) {
-    final ax0 = a.x, ay0 = a.y, ax1 = a.x + a.footW - 1, ay1 = a.y + a.footH - 1;
-    final tx0 = t.x, ty0 = t.y, tx1 = t.x + t.footW - 1, ty1 = t.y + t.footH - 1;
-    final dx = ax0 > tx1 ? ax0 - tx1 : (tx0 > ax1 ? tx0 - ax1 : 0);
-    final dy = ay0 > ty1 ? ay0 - ty1 : (ty0 > ay1 ? ty0 - ay1 : 0);
-    return max(dx, dy);
-  }
+  int _gap(MapToken a, MapToken t) => map.tokenGap(a, t);
 
   /// [a] alcança [t] com ataque corpo a corpo? (casas vizinhas ao espaço)
   bool _adjacent(MapToken a, MapToken t) => _gap(a, t) == 1;
@@ -2284,8 +2470,7 @@ class _TableViewState extends State<TableView> {
     var best = 1;
     for (final st in ((o.creature?['strikes'] as List?) ?? const []).whereType<Map>()) {
       if (st['kind'] == 'ranged') continue;
-      final m = RegExp(r'reach (\d+)', caseSensitive: false).firstMatch('$st');
-      if (m != null) best = max(best, int.parse(m[1]!) ~/ 5);
+      best = max(best, creatureMeleeReach(o, st));
     }
     return best;
   }
@@ -2421,7 +2606,7 @@ class _TableViewState extends State<TableView> {
     final onActor = a.x <= cell.x && cell.x < a.x + a.footprint && a.y <= cell.y && cell.y < a.y + a.footprint;
     if (req.aimed) return !onActor;
     if (req.areaFromSelf) return true;
-    return map.distance(a.x, a.y, cell.x, cell.y) <= req.rangeSquares;
+    return map.gapToCell(a, cell.x, cell.y) <= req.rangeSquares;
   }
 
   MapToken? get _actorToken {
@@ -2439,7 +2624,7 @@ class _TableViewState extends State<TableView> {
     final a = _actorToken;
     final req = ctl.targeting;
     if (a == null || req == null) return false;
-    return map.distance(a.x, a.y, t.x, t.y) <= req.rangeSquares;
+    return map.tokenGap(a, t) <= req.rangeSquares;
   }
 
   /// Primeiro clique no alvo: destaca e mostra a chance; segundo: confirma.
@@ -2477,6 +2662,25 @@ class _TableViewState extends State<TableView> {
       }
       _targetPick = null;
       ctl.finishTargeting();
+      // Alvo embaixo das copas: meia-luz (ocultado, CD 5) ou oculto (CD 11).
+      // Falhar o teste simples perde a ação (como no PF2e/SF2e).
+      // Embaixo da terra (escavando): ocultado.
+      final cover = t.id == req.actorTokenId ? 0 : max(map.canopyCover(t), _underground(t) ? 1 : 0);
+      if (cover > 0) {
+        final dc = cover == 2 ? 11 : 5;
+        final r = _roller.roll('1d20');
+        final ok = r.total >= dc;
+        widget.onLog({
+          'label': req.label,
+          'expr': context.tr('canopy.flat', {'state': context.tr(cover == 2 ? 'canopy.hidden' : 'canopy.concealed'), 'name': t.name, 'dc': '$dc'}),
+          'total': '${r.total}',
+          'detail': context.tr(ok ? 'anc.success' : 'canopy.miss'),
+        });
+        if (!ok) {
+          _snack(context.tr('canopy.miss'));
+          return;
+        }
+      }
       req.onConfirm([t]);
       return;
     }
@@ -2775,7 +2979,7 @@ class _TableViewState extends State<TableView> {
     // Cone/linha: o clique aponta a direção (qualquer casa fora de quem age).
     if (req.aimed && a.x <= cell.x && cell.x < a.x + a.footprint && a.y <= cell.y && cell.y < a.y + a.footprint) return;
     final center = req.areaFromSelf && !req.aimed ? Point(a.x, a.y) : cell;
-    if (!req.areaFromSelf && !req.aimed && map.distance(a.x, a.y, cell.x, cell.y) > req.rangeSquares) {
+    if (!req.areaFromSelf && !req.aimed && map.gapToCell(a, cell.x, cell.y) > req.rangeSquares) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('target.outOfRange')), duration: const Duration(seconds: 2)));
       return;
     }
@@ -2798,7 +3002,63 @@ class _TableViewState extends State<TableView> {
   /// Centro (pixels) do espaço do token (tokens grandes ocupam várias casas).
   Offset _tokenCenter(MapToken t) {
     final a = map.center(t.x, t.y), b = map.center(t.x + t.footW - 1, t.y + t.footH - 1);
-    return Offset((a.dx + b.dx) / 2, (a.dy + b.dy) / 2);
+    final c = Offset((a.dx + b.dx) / 2, (a.dy + b.dy) / 2);
+    return _free ? c + Offset(t.ox, t.oy) : c;
+  }
+
+  /// Sem grid: casa (canto superior esquerdo) e deslocamento livre de um
+  /// token com centro em [p].
+  (Point<int>, Offset) _freeCell(MapToken t, Offset p) {
+    final r = map.pixelRect;
+    final hw = t.footW * cellSize / 2, hh = t.footH * cellSize / 2;
+    final c = Offset(p.dx.clamp(r.left + hw, r.right - hw), p.dy.clamp(r.top + hh, r.bottom - hh));
+    final cx = (c.dx / cellSize - t.footW / 2).round(), cy = (c.dy / cellSize - t.footH / 2).round();
+    return (Point(cx, cy), c - _centerAt(t, cx, cy));
+  }
+
+  /// Sem grid: outro token encostado demais no centro [p] (os corpos se
+  /// sobrepõem mais que um quarto).
+  bool _freeBlocked(MapToken t, Offset p) => map.tokens.any((o) {
+        if (o.id == t.id || _multi.contains(o.id) && _multi.contains(t.id)) return false;
+        final reach = (max(t.footW, t.footH) + max(o.footW, o.footH)) * cellSize / 2 * 0.75;
+        return (_tokenCenter(o) - p).distance < reach;
+      });
+
+  /// Sem grid: move [t] até o centro [p] (regras da casa de destino, custo
+  /// pela distância em linha reta, com sobra fracionária guardada).
+  bool _freeMove(MapToken t, Offset p) {
+    final (cell, off) = _freeCell(t, p);
+    final dest = _centerAt(t, cell.x, cell.y) + off;
+    if (_freeBlocked(t, dest)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr('table.occupied')), duration: const Duration(seconds: 2)),
+      );
+      return false;
+    }
+    _freeTo = dest;
+    final ok = _tryMove(t, cell);
+    _freeTo = null;
+    if (ok) {
+      t.ox = off.dx;
+      t.oy = off.dy;
+    }
+    return ok;
+  }
+
+  /// Sobra de movimento já paga (milésimos de casa) no mapa sem grid.
+  int _credit(MapToken t) {
+    final c = _characterOf(t);
+    if (c != null && !_isCreature(t)) return c.actionsUsed['moveCredit'] ?? 0;
+    return ((_creatureUsed(t)['moveCredit'] as num?)?.toInt() ?? 0);
+  }
+
+  void _setCredit(MapToken t, int v) {
+    final c = _characterOf(t);
+    if (c != null && !_isCreature(t)) {
+      c.actionsUsed['moveCredit'] = v;
+    } else if (t.creature != null) {
+      _creatureUsed(t)['moveCredit'] = v;
+    }
   }
 
   /// Comprimento do cone/linha em casas, medido a partir do centro de quem
@@ -3131,6 +3391,8 @@ class _TableViewState extends State<TableView> {
                                     ),
                                   ),
                                 ),
+                              ..._furniture(m, visible),
+                              ..._treeTrunks(m, visible),
                               ..._chests(m, visible),
                               for (final t in m.tokens)
                                 if (_tokenOnScreen(t, screen))
@@ -3138,6 +3400,7 @@ class _TableViewState extends State<TableView> {
                                     ?_tokenOrVeil(t)
                                   else if (!t.hidden && _sensed(t) == SenseUse.imprecise)
                                     _sensedMarker(t),
+                              ..._canopies(m, visible),
                               if (ctl.targeting != null && _targetPick != null)
                                 for (final t in m.tokens.where((t) => t.id == _targetPick)) _chanceLabel(t),
                               // Prévia da área: chance de cada alvo dentro dela.
@@ -3147,6 +3410,19 @@ class _TableViewState extends State<TableView> {
                               if (widget.isDm && ctl.gridPick != null) GridPickOverlay(ctl: ctl, transform: _transform),
                               if (_dragToken != null && _dragStart != null)
                                 ValueListenableBuilder<Offset?>(valueListenable: _dragPosN, builder: (_, p, _) => p == null ? const SizedBox.shrink() : _ruler(m)),
+                              if (_burrowDrag(m) case final size?)
+                                ValueListenableBuilder<Offset?>(
+                                  valueListenable: _dragPosN,
+                                  builder: (_, p, _) => p == null
+                                      ? const SizedBox.shrink()
+                                      : Positioned(
+                                          left: p.dx - size / 2,
+                                          top: p.dy - size / 2,
+                                          width: size,
+                                          height: size,
+                                          child: IgnorePointer(child: CustomPaint(painter: BurrowHolePainter(1, mound: true))),
+                                        ),
+                                ),
                               ..._pingMarkers(m),
                               if (_rulerFrom != null && _rulerTo != null && _rulerOn) _measure(m),
                               if (_boxA != null && _boxB != null)
@@ -3253,7 +3529,7 @@ class _TableViewState extends State<TableView> {
                 // Relógio de turnos sempre à vista: o mestre em todos os modos;
                 // o jogador em turnos/combate (na exploração ele está na hotbar).
                 // Mestre: de que altura olha o mapa (pontes acima viram sombra).
-                if (widget.isDm && !ctl.editMode && map.bridges.isNotEmpty)
+                if (widget.isDm && !ctl.editMode && map.bridges.isNotEmpty && ctl.viewMode == 'manual')
                   Positioned(right: 8, top: 88, child: _altitudeControl(s)),
                 // Desenhando: o tempo está parado, então o relógio dá lugar à
                 // ferramenta ativa.
@@ -3338,6 +3614,10 @@ class _TableViewState extends State<TableView> {
     // No escuro (luz 0) só aparecem aliados e tokens de jogadores.
     final ally = _isPlayerToken(t) || t.attitude == 'friendly';
     if (!ally && map.ambient != Ambient.bright && _lightAt(t.x, t.y) == 0) return _sensed(t) == SenseUse.precise;
+    // Embaixo das copas num mapa escuro: oculto (só quem está ao lado vê).
+    if (!ally && map.canopyCover(t) == 2 && !_viewers.any((v) => map.within(v.x, v.y, t.x, t.y, 1))) {
+      return _sensed(t) == SenseUse.precise;
+    }
     if (visible == null) return true;
     return visible.contains(map.key(t.x, t.y)) || _viewers.contains(t) || _sensed(t) == SenseUse.precise;
   }
@@ -3486,8 +3766,12 @@ class _TableViewState extends State<TableView> {
         order[((_combat['current'] as int?) ?? 0).clamp(0, order.length - 1)]['tokenId'] == t.id;
     final initials = t.name.trim().split(RegExp(r'\s+')).take(2).map((w) => w.isEmpty ? '' : w[0]).join().toUpperCase();
     final movable = _canMove(t) && !_editing;
-    // Imagem do token: a do token, ou a imagem de token da ficha ligada.
+    // Imagem do token: a do token, a imagem de token da ficha ligada ou,
+    // numa criatura, a do bestiário (asset do app).
     final tokenImg = t.image ?? c?.tokenImage;
+    final ImageProvider? face = tokenImg != null && _hasImage(tokenImg)
+        ? FileImage(File(tokenImg))
+        : (cr == null ? null : switch (creatureArtFor(widget.engine.system.id, cr)) { final a? => AssetImage(a), _ => null });
 
     final f = t.footprint;
     final box = t.sizeCategory == 'tiny' ? cellSize * 0.6 : cellSize * f;
@@ -3515,12 +3799,10 @@ class _TableViewState extends State<TableView> {
           if (selected && !isTurn) const BoxShadow(color: HubColors.gold, blurRadius: 10, spreadRadius: 2),
           BoxShadow(color: Colors.black.withValues(alpha: 0.6), blurRadius: 4),
         ],
-        image: tokenImg != null && _hasImage(tokenImg)
-            ? DecorationImage(image: FileImage(File(tokenImg)), fit: BoxFit.cover)
-            : null,
+        image: face == null ? null : DecorationImage(image: face, fit: BoxFit.cover),
       ),
       alignment: Alignment.center,
-      child: tokenImg == null
+      child: tokenImg == null && face == null
           ? Text(
               initials,
               style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white),
@@ -3530,11 +3812,17 @@ class _TableViewState extends State<TableView> {
 
     // Centro do token: no meio das casas que ele ocupa.
     final home = _tokenCenter(t);
+    // Modo de movimento animado (token_animations.dart): voo balança;
+    // escavação cava e some (no combate, embaixo da terra até o fim do turno;
+    // na exploração, a cada movimento).
+    final moveMode = _flies(t) ? 'fly' : _moveMode(t);
+    final underground = _underground(t);
+    final burrowTrip = moveMode == 'burrow' && !underground;
     Widget at(Offset center, Widget child) {
       final pos = center - Offset(boxW / 2, boxH / 2);
       return AnimatedPositioned(
-        duration: dragging ? Duration.zero : const Duration(milliseconds: 420),
-        curve: Curves.easeInOutCubic,
+        duration: dragging ? Duration.zero : (burrowTrip ? TokenAnimConfig.burrowTrip : const Duration(milliseconds: 420)),
+        curve: burrowTrip ? burrowTripCurve : Curves.easeInOutCubic,
         left: pos.dx,
         top: pos.dy,
         width: boxW,
@@ -3559,12 +3847,16 @@ class _TableViewState extends State<TableView> {
           child: GestureDetector(
             onTap: () => ctl.targeting != null ? _targetTap(t) : _selectToken(t),
             onDoubleTap: widget.isDm ? () => _tokenMenu(t) : null,
+            // O arrasto conta desde o toque (o token não fica para trás do
+            // ponteiro; sem grid, ele para exatamente onde foi solto).
+            dragStartBehavior: DragStartBehavior.down,
             onPanStart: movable
                 ? (d) {
                     _selectToken(t);
                     setState(() {
                       _dragToken = t.id;
                       _dragStart = Point(t.x, t.y);
+                      _dragFrom = home;
                       _dragPos = home;
                     });
                   }
@@ -3573,19 +3865,25 @@ class _TableViewState extends State<TableView> {
             onPanEnd: movable
                 ? (_) {
                     // Casa de referência (canto superior esquerdo) para tokens grandes.
-                    final cell = _dragCell(t);
                     final from = Point(t.x, t.y);
-                    final ok = _tryMove(t, cell);
+                    final ok = _free && _dragPos != null ? _freeMove(t, _dragPos!) : _tryMove(t, _dragCell(t));
                     if (ok && _multi.contains(t.id)) _moveGroup(t, t.x - from.x, t.y - from.y);
                     setState(() {
                       _dragToken = null;
                       _dragStart = null;
+                      _dragFrom = null;
                       _dragPos = null;
                     });
                     if (ok) ctl.save();
                   }
                 : null,
-            child: Stack(
+            child: TokenMotion(
+              size: box,
+              mode: moveMode,
+              underground: underground,
+              cell: Point(t.x, t.y),
+              seeThrough: !_playerView || _canMove(t),
+              child: Stack(
               alignment: Alignment.center,
               clipBehavior: Clip.none,
               children: [
@@ -3687,6 +3985,7 @@ class _TableViewState extends State<TableView> {
                   ),
               ],
             ),
+            ),
           ),
         ),
       ),
@@ -3697,7 +3996,10 @@ class _TableViewState extends State<TableView> {
     return ValueListenableBuilder<Offset?>(
       valueListenable: dragging ? _dragPosN : _noDrag,
       child: body,
-      builder: (_, p, child) => at(dragging ? (p ?? home) : home, child!),
+      // Escavando fora do combate, o token fica onde está enquanto é
+      // arrastado (um monte de terra segue o dedo) e, ao soltar, cava, anda
+      // por baixo e sai no destino.
+      builder: (_, p, child) => at(dragging && !burrowTrip ? (p ?? home) : home, child!),
     );
   }
 
@@ -3708,6 +4010,7 @@ class _TableViewState extends State<TableView> {
   Widget _ruler(TableMap m) {
     final t = m.tokens.where((t) => t.id == _dragToken).firstOrNull;
     if (t == null) return const SizedBox.shrink();
+    if (_free) return _freeRuler(t);
     final cell = _dragCell(t);
     final cached = _rulerCache;
     if (cached != null && cached.$1 == cell) return cached.$2;
@@ -3725,7 +4028,7 @@ class _TableViewState extends State<TableView> {
         !cheat &&
         (!_fits(t, cell.x, cell.y) ||
             m.walkLevel(start.x, start.y, cell.x, cell.y,
-                    translucent: ghost, size: t.sizeCategory, level: m.tokenLevel(t), fly: _flies(t), climb: _climbs(t)) ==
+                    translucent: ghost, size: t.sizeCategory, level: m.tokenLevel(t), fly: _flies(t), climb: _climbs(t), burrow: _moveMode(t) == 'burrow') ==
                 null);
     // Terreno difícil conta em dobro (rótulo mostra o custo real).
     final squares = cheat ? _squares(start, cell) : _moveCost(t, cell);
@@ -3751,6 +4054,46 @@ class _TableViewState extends State<TableView> {
         ),
       ),
     );
+  }
+
+  /// Régua sem grid: linha reta do centro de partida até o ponteiro, com a
+  /// distância exata (e o que sobra do turno).
+  Widget _freeRuler(MapToken t) {
+    final from = _dragFrom ?? _tokenCenter(t);
+    final (cell, off) = _freeCell(t, _dragPos!);
+    final to = _centerAt(t, cell.x, cell.y) + off;
+    final squares = (to - from).distance / cellSize;
+    final cheat = widget.isDm && ctl.cheats;
+    final limit = widget.mode == TableMode.exploration || cheat ? null : _speedSquares(t);
+    final blocked = _freeBlocked(t, to) || !cheat && !_fits(t, cell.x, cell.y);
+    final over = blocked || (limit != null && squares > _moveLeft(t) + _credit(t) / 1000 + 0.001);
+    final label = blocked
+        ? '✕ ${_freeLabel(squares)}'
+        : limit == null
+            ? _freeLabel(squares)
+            : '${_freeLabel(squares)} / ${_distanceLabel(limit)}';
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: CustomPaint(
+          painter: RulerPainter(
+            color: Color(AppSettingsScope.of(context).pingColor),
+            from: from,
+            to: to,
+            label: label,
+            overLimit: over,
+            below: to.dy - 60 < _transform.toScene(Offset.zero).dy,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Distância com fração (sem grid): "4,2 m" ou "14 ft".
+  String _freeLabel(double squares) {
+    final mv = widget.engine.system.mapOf('movement');
+    if (_unit == 'ft') return '${(squares * ((mv['gridSquareFeet'] as num?) ?? 5)).round()} ft';
+    final m = squares * ((mv['gridSquare'] as num?) ?? 1.5);
+    return '${m.toStringAsFixed(1).replaceAll('.', ',')} m';
   }
 
   Widget _initiativePanel(AppStrings s, List<Map> order) {
@@ -5042,9 +5385,10 @@ class _TargetPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final c = map.center(actor.x, actor.y);
+    // Alcance medido da borda do espaço de quem age (tokens grandes).
+    final c = origin;
     if (range > 0) {
-      final r = (range + 0.5) * cellSize;
+      final r = (range + max(actor.footW, actor.footH) / 2) * cellSize;
       canvas.drawCircle(c, r, Paint()..color = const Color(0x22FFD36B));
       canvas.drawCircle(c, r, Paint()
         ..style = PaintingStyle.stroke

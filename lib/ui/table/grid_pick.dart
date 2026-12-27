@@ -121,7 +121,7 @@ class GridPickOverlay extends StatelessWidget {
                           tooltip: s.t('bg.gridPickApply'),
                           icon: const Icon(Icons.check, color: HubColors.gold),
                           onPressed: () {
-                            m.calibrateBackground(ctl.gridPick!);
+                            m.calibrateBackground(ctl.gridPick!, centered: ctl.gridCenter);
                             ctl.gridPick = null;
                             m.layersChanged();
                             ctl.save();
@@ -192,4 +192,142 @@ class _GridPickPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _GridPickPainter old) => old.box != box || old.k != k || !identical(old.map, map);
+}
+
+/// Pergunta antes de desenhar a casa do grid (José, 27/12): true = o grid
+/// se centraliza na casa desenhada; false = parte do canto superior esquerdo
+/// da imagem; null = cancelou. Nos dois casos as casas que a imagem corta
+/// na borda ficam bloqueadas para os tokens.
+Future<bool?> askGridCenter(BuildContext context) {
+  final s = context.strings;
+  return showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(s.t('bg.centerAsk')),
+      content: Text(s.t('bg.centerAskHint')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.cancel'))),
+        TextButton(key: const ValueKey('grid-center-no'), onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('common.no'))),
+        FilledButton(key: const ValueKey('grid-center-yes'), onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('common.yes'))),
+      ],
+    ),
+  );
+}
+
+/// Ao importar um mapa: grid comum (quadrados) ou grid invisível (movimento
+/// sem grid, com escala em pixels por distância). true = sem grid.
+Future<bool?> askGridMode(BuildContext context) {
+  final s = context.strings;
+  return showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(s.t('bg.gridModeAsk')),
+      content: Text(s.t('bg.gridModeHint')),
+      actions: [
+        TextButton(
+          key: const ValueKey('grid-mode-grid'),
+          onPressed: () => Navigator.pop(ctx, false),
+          child: Text(s.t('bg.gridModeGrid')),
+        ),
+        FilledButton(
+          key: const ValueKey('grid-mode-free'),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(s.t('bg.gridModeFree')),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Escala do modo sem grid: "N pixels da imagem = D metros (ou pés)".
+/// Aplica no mapa e devolve se o mestre confirmou.
+Future<bool> askFreeScale(BuildContext context, TableMap m) async {
+  final s = context.strings;
+  final px = TextEditingController(text: _num(m.freePx));
+  final dist = TextEditingController(text: _num(m.freeDist));
+  var unit = m.freeUnit;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => AlertDialog(
+        title: Text(s.t('bg.freeScale')),
+        content: SizedBox(
+          width: 360,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(s.t('bg.freeScaleHint'), style: const TextStyle(fontSize: 12)),
+            const SizedBox(height: 10),
+            FreeScaleFields(px: px, dist: dist, unit: unit, onUnit: (u) => set(() => unit = u)),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('common.cancel'))),
+          FilledButton(key: const ValueKey('free-scale-ok'), onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('common.confirm'))),
+        ],
+      ),
+    ),
+  );
+  if (ok != true) return false;
+  return setFreeScale(m, px.text, dist.text, unit);
+}
+
+/// Lê os campos da escala sem grid e aplica (falso se algum número é inválido).
+bool setFreeScale(TableMap m, String px, String dist, String unit) {
+  final p = double.tryParse(px.replaceAll(',', '.')), d = double.tryParse(dist.replaceAll(',', '.'));
+  if (p == null || d == null || p <= 0 || d <= 0) return false;
+  m
+    ..gridless = true
+    ..freePx = p
+    ..freeDist = d
+    ..freeUnit = unit;
+  if (m.background != null) m.applyFreeScale();
+  m.layersChanged();
+  return true;
+}
+
+String _num(double v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
+
+/// "[px] pixels = [dist] [m|pés]": campos da escala sem grid.
+class FreeScaleFields extends StatelessWidget {
+  const FreeScaleFields({super.key, required this.px, required this.dist, required this.unit, required this.onUnit, this.onSubmit});
+  final TextEditingController px, dist;
+  final String unit;
+  final ValueChanged<String> onUnit;
+  final VoidCallback? onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    const kb = TextInputType.numberWithOptions(decimal: true);
+    return Row(children: [
+      Expanded(
+        child: TextField(
+          key: const ValueKey('free-px'),
+          controller: px,
+          keyboardType: kb,
+          decoration: InputDecoration(labelText: s.t('bg.freePx'), isDense: true),
+          onSubmitted: (_) => onSubmit?.call(),
+        ),
+      ),
+      const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Text('=')),
+      Expanded(
+        child: TextField(
+          key: const ValueKey('free-dist'),
+          controller: dist,
+          keyboardType: kb,
+          decoration: InputDecoration(labelText: s.t('bg.freeDist'), isDense: true),
+          onSubmitted: (_) => onSubmit?.call(),
+        ),
+      ),
+      const SizedBox(width: 6),
+      DropdownButton<String>(
+        key: const ValueKey('free-unit'),
+        value: unit,
+        items: [
+          DropdownMenuItem(value: 'm', child: Text(s.t('bg.unitM'))),
+          DropdownMenuItem(value: 'ft', child: Text(s.t('bg.unitFt'))),
+        ],
+        onChanged: (v) => onUnit(v ?? 'm'),
+      ),
+    ]);
+  }
 }

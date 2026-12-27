@@ -132,6 +132,8 @@ Future<void> showRestDialog(
   required ValueChanged<bool> onRequest,
   required ValueChanged<RestKind> onRest,
   ValueChanged<Character>? onSolo,
+  List<Character> shortRestFor = const [],
+  ValueChanged<Character>? onShortRest,
 }) {
   final s = context.strings;
   Widget who(Character c) {
@@ -185,6 +187,20 @@ Future<void> showRestDialog(
                     subtitle: s.t('rest.soloHint'),
                     onTap: exploration && suppliesOf(c) > 0 ? () => go(() => onSolo(c)) : null,
                   ),
+              // Descanso curto (10 minutos): individual, sem o mestre aprovar.
+              if (onShortRest != null && shortRestFor.isNotEmpty) ...[
+                const Divider(),
+                Text(s.t('rest.short'), style: const TextStyle(fontWeight: FontWeight.w700, color: HubColors.gold)),
+                Text(s.t('rest.shortHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted, height: 1.3)),
+                for (final c in shortRestFor)
+                  _option(
+                    key: 'rest-short-${c.id}',
+                    icon: Icons.coffee_outlined,
+                    title: s.t('rest.shortOne', {'name': c.name}),
+                    subtitle: s.t('rest.shortOneHint'),
+                    onTap: exploration ? () => go(() => onShortRest(c)) : null,
+                  ),
+              ],
               if (isDm && requests.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),

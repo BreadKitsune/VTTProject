@@ -163,6 +163,10 @@ class MapToken {
   int x;
   int y;
 
+  /// Mapa sem grid: deslocamento livre (px do mapa) a partir do centro das
+  /// casas [x],[y] (até meia casa para cada lado). As regras usam a casa.
+  double ox = 0, oy = 0;
+
   /// Ficha ligada ao token (null para monstros/NPCs genéricos).
   String? characterId;
   int color;
@@ -260,6 +264,8 @@ class MapToken {
         'name': name,
         'x': x,
         'y': y,
+        if (ox != 0) 'ox': (ox * 10).round() / 10,
+        if (oy != 0) 'oy': (oy * 10).round() / 10,
         'characterId': characterId,
         'color': color,
         'image': image,
@@ -316,7 +322,9 @@ class MapToken {
         cellsW: (j['cellsW'] as num?)?.toInt().clamp(1, maxBlankCells),
         cellsH: (j['cellsH'] as num?)?.toInt().clamp(1, maxBlankCells),
         stealth: j['stealth'] is Map ? Map<String, dynamic>.from(j['stealth'] as Map) : null,
-      );
+      )
+        ..ox = (j['ox'] as num?)?.toDouble() ?? 0
+        ..oy = (j['oy'] as num?)?.toDouble() ?? 0;
 }
 
 class LightSource {
@@ -358,6 +366,8 @@ class TableMap {
     List<WallLine>? walls,
     List<DoorObj>? doors,
     List<ChestObj>? chests,
+    List<TreeObj>? trees,
+    List<FurnitureObj>? furniture,
     List<LiquidBody>? liquids,
     this.elev,
     Map<int, String>? cliffTiles,
@@ -387,6 +397,8 @@ class TableMap {
         walls = walls ?? [],
         doors = doors ?? [],
         chests = chests ?? [],
+        trees = trees ?? [],
+        furniture = furniture ?? [],
         tiles = tiles ?? {},
         tokens = tokens ?? [],
         lights = lights ?? [],
@@ -407,6 +419,87 @@ class TableMap {
 
   /// Baús (objetos de uma casa, com inventário).
   final List<ChestObj> chests;
+
+  /// Árvores (tronco embaixo dos tokens, copa por cima).
+  final List<TreeObj> trees;
+
+  /// Mobília (embaixo dos tokens; a sólida ocupa as casas).
+  final List<FurnitureObj> furniture;
+
+  /// Mobília das camadas visíveis (camada sumida conta como Base).
+  Iterable<FurnitureObj> get shownFurniture {
+    if (drawLayers.isEmpty) return furniture;
+    final known = {for (final l in drawLayers) l.id};
+    return furniture.where((f) => layerVisible(known.contains(f.layer) ? f.layer : ''));
+  }
+
+  FurnitureObj? furnitureAt(int x, int y) => furniture.reversed.where((f) => f.covers(x, y)).firstOrNull;
+
+  /// Centro da peça (meio entre a primeira e a última casa; serve no hex).
+  Offset furnitureCenter(FurnitureObj f) => (center(f.x, f.y) + center(f.x + f.w - 1, f.y + f.h - 1)) / 2;
+
+  /// Casas ocupadas por mobília sólida.
+  Set<int> get furnitureCells {
+    if (_furnCells == null || _furnCount != furniture.length) {
+      _furnCount = furniture.length;
+      _furnCells = {
+        for (final f in shownFurniture)
+          if (f.solid)
+            for (final (cx, cy) in f.cells)
+              if (inside(cx, cy)) key(cx, cy)
+      };
+    }
+    return _furnCells!;
+  }
+
+  int _furnCount = -1;
+  Set<int>? _furnCells;
+
+  /// Árvores das camadas visíveis (camada sumida conta como Base).
+  Iterable<TreeObj> get shownTrees {
+    if (drawLayers.isEmpty) return trees;
+    final known = {for (final l in drawLayers) l.id};
+    return trees.where((t) => layerVisible(known.contains(t.layer) ? t.layer : ''));
+  }
+
+  /// Árvore cujo tronco está na casa (x, y).
+  TreeObj? treeAt(int x, int y) => trees.where((t) => t.x == x && t.y == y).firstOrNull;
+
+  /// Casas bloqueadas por troncos sólidos (cache pela assinatura das árvores).
+  /// Folhagem sobre o token: 0 = nada; 1 = meia-luz (ocultado, mapa claro);
+  /// 2 = oculto (mapa em penumbra ou escuro). Só vale com o token inteiro
+  /// embaixo das copas (as bordas da textura são irregulares, então o
+  /// contorno do token é medido um pouco para dentro e a copa um pouco
+  /// menor). Quem está acima do chão (voando) fica fora.
+  int canopyCover(MapToken t) {
+    if (trees.isEmpty || hex || t.fly) return 0;
+    if (hasRelief && tokenLevel(t) > topLevel(t.x, t.y)) return 0;
+    final copas = [
+      for (final tr in shownTrees)
+        (center(tr.x, tr.y) + Offset(tr.dx, tr.dy) * cell, tr.canopy * cell / 2 * 0.85),
+    ];
+    if (copas.isEmpty) return 0;
+    const inset = cell * 0.15;
+    final l = t.x * cell + inset, r = (t.x + t.footW) * cell - inset;
+    final top = t.y * cell + inset, bottom = (t.y + t.footH) * cell - inset;
+    for (final p in [Offset(l, top), Offset(r, top), Offset(l, bottom), Offset(r, bottom), Offset((l + r) / 2, (top + bottom) / 2)]) {
+      if (!copas.any((c) => (p - c.$1).distance <= c.$2)) return 0;
+    }
+    return ambient == Ambient.bright ? 1 : 2;
+  }
+
+  /// Refeito quando o mapa muda ([layersChanged]) ou o número de árvores
+  /// muda (canEnter chama isto a cada casa: precisa ser barato).
+  Set<int> get trunkCells {
+    if (_trunks == null || _trunkCount != trees.length) {
+      _trunkCount = trees.length;
+      _trunks = {for (final t in shownTrees) if (t.solid) key(t.x, t.y)};
+    }
+    return _trunks!;
+  }
+
+  int _trunkCount = -1;
+  Set<int>? _trunks;
 
   /// Líquidos (sempre acima do chão, animados).
   final List<LiquidBody> liquids;
@@ -500,6 +593,25 @@ class TableMap {
   /// Força das linhas da grade (0 = sem grade).
   double gridAlpha;
   static const defaultGridAlpha = 0.07;
+
+  /// Grid invisível (movimento sem grid): as linhas somem e a distância vale
+  /// em linha reta. As casas continuam por baixo (1,5 m ou 5 pés cada).
+  bool gridless = false;
+
+  /// Escala do modo sem grid numa imagem: [freePx] pixels da imagem =
+  /// [freeDist] metros ou pés ([freeUnit] 'm' ou 'ft').
+  double freePx = 30, freeDist = 1;
+  String freeUnit = 'm';
+
+  /// Uma casa do grid na unidade: 1,5 m ou 5 pés.
+  static double squareIn(String unit) => unit == 'ft' ? 5 : 1.5;
+
+  /// Aplica a escala do modo sem grid à imagem (pixels por casa).
+  void applyFreeScale() {
+    if (freePx <= 0 || freeDist <= 0) return;
+    setPxPerSquare(freePx / freeDist * squareIn(freeUnit));
+    fitGridToBackground();
+  }
 
   WallGeometry? _geo;
   String? _geoSig;
@@ -726,6 +838,7 @@ class TableMap {
       tints,
       background?.toJson(),
       gridAlpha,
+      gridless,
       [for (final l in drawLayers) l.toJson()],
     ]);
     return _sig = '${raw.length}:${raw.hashCode}';
@@ -757,7 +870,12 @@ class TableMap {
   }
 
   /// Chamar depois de mudar tiles, chão, muros ou portas.
-  void layersChanged() => _sig = null;
+  void layersChanged() {
+    _sig = null;
+    _cut = null;
+    _trunks = null;
+    _furnCells = null;
+  }
 
   Rect get pixelRect => Offset.zero & pixelSize;
 
@@ -917,11 +1035,42 @@ class TableMap {
 
   /// Distância em casas. Quadrados: diagonal simples (standard) ou 5-10.
   int distance(int x1, int y1, int x2, int y2, {String diagonal = 'standard'}) {
+    // Sem grid: em linha reta (2 diagonais = 2,83 → 3 casas, como no 5-10).
+    if (gridless && !hex) {
+      final dx = (x2 - x1).toDouble(), dy = (y2 - y1).toDouble();
+      return sqrt(dx * dx + dy * dy).round();
+    }
     if (!hex) return squaresBetween(x1, y1, x2, y2, diagonal: diagonal);
     final (q1, r1) = _toAxial(x1, y1);
     final (q2, r2) = _toAxial(x2, y2);
     final dq = q1 - q2, dr = r1 - r2;
     return max(dq.abs(), max(dr.abs(), (dq + dr).abs()));
+  }
+
+  /// Distância de [a] até a casa (x,y), pela casa de [a] mais próxima: um
+  /// token grande mede o alcance da borda do espaço dele, não do canto.
+  int gapToCell(MapToken a, int x, int y) {
+    var best = 1 << 30;
+    for (var yy = a.y; yy < a.y + a.footH; yy++) {
+      for (var xx = a.x; xx < a.x + a.footW; xx++) {
+        best = min(best, distance(xx, yy, x, y));
+      }
+    }
+    return best;
+  }
+
+  /// Distância entre os espaços de dois tokens (1 = vizinhos, 0 =
+  /// sobrepostos), pelas casas mais próximas: um token pequeno alcança uma
+  /// criatura grande por qualquer lado, e a grande alcança a partir de
+  /// qualquer casa dela.
+  int tokenGap(MapToken a, MapToken b) {
+    var best = 1 << 30;
+    for (var yy = b.y; yy < b.y + b.footH; yy++) {
+      for (var xx = b.x; xx < b.x + b.footW; xx++) {
+        best = min(best, gapToCell(a, xx, yy));
+      }
+    }
+    return best;
   }
 
   /// Casas no caminho em linha reta (inclui início e fim).
@@ -974,45 +1123,75 @@ class TableMap {
 
   /// Um token pode ficar neste quadrado? Nunca em intransitável; em sólido só
   /// se for translúcido. Quadrado sem tile conta como solo comum.
-  bool canEnter(int x, int y, {bool translucent = false, String size = 'medium', bool fly = false}) {
+  Set<int>? _cut;
+  (Rect, int, int)? _cutFor;
+
+  /// Casas cortadas pela borda da imagem calibrada (só parte da casa tem
+  /// mapa): ninguém entra nelas, nem voando ou atravessando paredes.
+  Set<int> get cutCells {
+    final b = background;
+    if (b == null || !b.cut) return const {};
+    // Imagem movida ou mapa redimensionado: recalcula.
+    final sig = (b.rect, width, height);
+    if (_cutFor != sig) _cut = null;
+    _cutFor = sig;
+    return _cut ??= () {
+      final r = b.rect.inflate(0.5);
+      return {
+        for (var y = 0; y < height; y++)
+          for (var x = 0; x < width; x++)
+            if (!polygon(x, y).every(r.contains)) key(x, y),
+      };
+    }();
+  }
+
+  /// [fly]: voando (passa por cima do intransitável, baús, troncos, mobília e
+  /// muros que não vão até o teto; [flyWalls] = false mantém os muros, como
+  /// no salto). [burrow]: escavando (passa por baixo dos troncos).
+  bool canEnter(int x, int y, {bool translucent = false, String size = 'medium', bool fly = false, bool burrow = false, bool? flyWalls}) {
     if (!inside(x, y)) return false;
+    if (background?.cut == true && cutCells.contains(key(x, y))) return false;
     final t = tileAt(x, y);
     // Intransitável em terra: só quem voa passa.
     if (t != null && t.impassable && !fly) return false;
     if (floors.isNotEmpty && spaceCells.contains(key(x, y))) return false;
     // Baú ocupa a casa (fica ao lado para abrir).
     if (chests.isNotEmpty && !fly && chests.any((c) => c.x == x && c.y == y && !c.isDrop)) return false;
+    // Tronco sólido ocupa a casa (a copa não).
+    if (trees.isNotEmpty && !fly && !burrow && trunkCells.contains(key(x, y))) return false;
+    if (furniture.isNotEmpty && !fly && furnitureCells.contains(key(x, y))) return false;
     if (translucent) return true;
     if (walls.isNotEmpty || doors.isNotEmpty) {
-      if (!geo.passable(key(x, y), size)) return false;
+      if (!geo.passable(key(x, y), size, fly: flyWalls ?? fly)) return false;
     }
     return t == null || !(t.solid || t.opaque);
   }
 
   /// Passar da casa (x0,y0) para (x1,y1) atravessa um muro ou porta fechada?
-  bool stepBlocked(int x0, int y0, int x1, int y1, {bool translucent = false, String size = 'medium'}) {
+  /// Voando ([fly]), só os muros que vão até o teto barram.
+  bool stepBlocked(int x0, int y0, int x1, int y1, {bool translucent = false, String size = 'medium', bool fly = false}) {
     if (translucent || (walls.isEmpty && doors.isEmpty)) return false;
     final g = geo;
     final a = center(x0, y0), b = center(x1, y1);
-    return g.crosses(a, b, sight: false) || g.doorTooSmall(a, b, size);
+    return g.crosses(a, b, sight: false, fly: fly) || (!fly && g.doorTooSmall(a, b, size));
   }
 
   /// O caminho em linha reta de (x0,y0) até (x1,y1) passa só por quadrados
   /// permitidos (não atravessa paredes, a não ser translúcido).
   bool pathClear(int x0, int y0, int x1, int y1,
-          {bool translucent = false, String size = 'medium', int? level, bool fly = false, bool climb = false}) =>
-      walkLevel(x0, y0, x1, y1, translucent: translucent, size: size, level: level, fly: fly, climb: climb) != null;
+          {bool translucent = false, String size = 'medium', int? level, bool fly = false, bool climb = false, bool burrow = false}) =>
+      walkLevel(x0, y0, x1, y1, translucent: translucent, size: size, level: level, fly: fly, climb: climb, burrow: burrow) != null;
 
   /// Anda em linha reta e devolve o nível de relevo no fim (null = bloqueado).
   int? walkLevel(int x0, int y0, int x1, int y1,
-      {bool translucent = false, String size = 'medium', int? level, bool fly = false, bool climb = false}) {
+      {bool translucent = false, String size = 'medium', int? level, bool fly = false, bool climb = false, bool burrow = false}) {
     final path = line(x0, y0, x1, y1);
     var lv = level ?? topLevel(x0, y0);
     final relief = hasRelief && !translucent;
     for (var i = 1; i < path.length; i++) {
       final p = path[i], q = path[i - 1];
-      if (!canEnter(p.x, p.y, translucent: translucent, size: size, fly: fly)) return null;
-      if (stepBlocked(q.x, q.y, p.x, p.y, translucent: translucent, size: size)) return null;
+      if (!canEnter(p.x, p.y, translucent: translucent, size: size, fly: fly, burrow: burrow)) return null;
+      if (stepBlocked(q.x, q.y, p.x, p.y, translucent: translucent, size: size, fly: fly)) return null;
       if (relief) {
         final next = reliefStep(q.x, q.y, p.x, p.y, lv, fly: fly, climb: climb);
         if (next == null) return null;
@@ -1108,12 +1287,16 @@ class TableMap {
         if (walls.isNotEmpty) 'walls': walls.map((w) => w.toJson()).toList(),
         if (doors.isNotEmpty) 'doors': doors.map((d) => d.toJson()).toList(),
         if (chests.isNotEmpty) 'chests': chests.map((c) => c.toJson()).toList(),
+        if (trees.isNotEmpty) 'trees': trees.map((t) => t.toJson()).toList(),
+        if (furniture.isNotEmpty) 'furniture': furniture.map((f) => f.toJson()).toList(),
         if (liquids.isNotEmpty) 'liquids': liquids.map((l) => l.toJson()).toList(),
         if (hasRelief || cliffTiles.isNotEmpty || bridges.isNotEmpty || reliefShapes.isNotEmpty) 'relief': _reliefJson(),
         if (tints.isNotEmpty) 'tints': tints,
         if (drawLayers.isNotEmpty) 'drawLayers': [for (final l in drawLayers) l.toJson()],
         if (background != null) 'bg': background!.toJson(),
         if (gridAlpha != defaultGridAlpha) 'gridAlpha': gridAlpha,
+        if (gridless) 'gridless': true,
+        if (gridless) ...{'freePx': freePx, 'freeDist': freeDist, 'freeUnit': freeUnit},
         if (darkCells.isNotEmpty) 'dark': [for (final e in darkCells.entries) ...[e.key, e.value]],
         if (fogCells.isNotEmpty) 'fogFx': [for (final e in fogCells.entries) ...[e.key, e.value]],
         if (fxClock > 0) 'fxClock': fxClock,
@@ -1193,6 +1376,14 @@ class TableMap {
             .whereType<Map>()
             .map((m) => ChestObj.fromJson(Map<String, dynamic>.from(m)))
             .toList(),
+        trees: ((j['trees'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((m) => TreeObj.fromJson(Map<String, dynamic>.from(m)))
+            .toList(),
+        furniture: ((j['furniture'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((m) => FurnitureObj.fromJson(Map<String, dynamic>.from(m)))
+            .toList(),
         liquids: ((j['liquids'] as List?) ?? const [])
             .whereType<Map>()
             .map((m) => LiquidBody.fromJson(Map<String, dynamic>.from(m)))
@@ -1217,7 +1408,11 @@ class TableMap {
         darkCells: _pairs(j['dark']),
         fogCells: _pairs(j['fogFx']),
         fxClock: (j['fxClock'] as num?)?.toInt() ?? 0,
-      );
+      )
+        ..gridless = j['gridless'] == true
+        ..freePx = (j['freePx'] as num?)?.toDouble() ?? 30
+        ..freeDist = (j['freeDist'] as num?)?.toDouble() ?? 1
+        ..freeUnit = j['freeUnit'] == 'ft' ? 'ft' : 'm';
 
   // ---------- Imagem de fundo
 
@@ -1293,22 +1488,38 @@ class TableMap {
   /// Calibra pela caixa [box] (px do mapa) desenhada sobre UM quadrado da
   /// imagem: a escala faz esse quadrado virar uma casa e o canto dele cai
   /// num canto da grade.
-  void calibrateBackground(Rect box) {
+  void calibrateBackground(Rect box, {bool centered = true}) {
     final b = background;
     if (b == null || box.width < 4 || box.height < 4) return;
+    // Casas que a imagem não cobre inteiras (cortadas) ficam fora do jogo.
+    b.cut = true;
+    _cut = null;
     // Tamanho de uma casa (quadrado ou hexágono): o grid não muda, a imagem estica.
     final p = polygon(0, 0);
     final cw = hex ? p.map((q) => q.dx).reduce(max) - p.map((q) => q.dx).reduce(min) : cell;
     final ch = hex ? p.map((q) => q.dy).reduce(max) - p.map((q) => q.dy).reduce(min) : cell;
-    final u = (box.center.dx - b.x) / b.sx, v = (box.center.dy - b.y) / b.sy;
+    // Ponto da imagem que fica preso a uma casa: o centro da caixa
+    // (centralizar) ou o canto superior esquerdo dela.
+    final anchor = centered ? box.center : box.topLeft;
+    final u = (anchor.dx - b.x) / b.sx, v = (anchor.dy - b.y) / b.sy;
     b.sx = b.sx * cw / box.width;
     b.sy = b.sy * ch / box.height;
-    // O centro da caixa cai no centro da casa mais perto.
     final now = Offset(b.x + u * b.sx, b.y + v * b.sy);
-    final c = cellAt(now);
-    final target = center(c.x, c.y);
+    final c = cellAt(centered ? now : now + Offset(cw / 2, ch / 2));
+    final p0 = polygon(c.x, c.y);
+    final target = centered
+        ? center(c.x, c.y)
+        : Offset(p0.map((q) => q.dx).reduce(min), p0.map((q) => q.dy).reduce(min));
     b.x += target.dx - now.dx;
     b.y += target.dy - now.dy;
+    // A imagem anda casas inteiras (o encaixe não muda) até o canto dela
+    // ficar na primeira casa, e a grade cresce ou encolhe para cobri-la toda.
+    final px = hex ? cw : cell, py = hex ? 3 * _r : cell;
+    b.x -= (b.x / px).floor() * px;
+    b.y -= (b.y / py).floor() * py;
+    if (b.x > 0.5) b.x -= px;
+    if (b.y > 0.5) b.y -= py;
+    fitGridToBackground();
   }
 }
 
@@ -1330,9 +1541,14 @@ class ReliefShape {
 /// Imagem do mapa por baixo da grade. [x],[y] em px do mapa; [sx],[sy] =
 /// px do mapa por px da imagem (esticar em cada eixo).
 class MapBackground {
-  MapBackground({required this.path, this.x = 0, this.y = 0, this.sx = 1, this.sy = 1, this.opacity = 1, this.imgW = 0, this.imgH = 0});
+  MapBackground(
+      {required this.path, this.x = 0, this.y = 0, this.sx = 1, this.sy = 1, this.opacity = 1, this.imgW = 0, this.imgH = 0, this.cut = false});
   String path;
   double x, y, sx, sy, opacity;
+
+  /// Calibrada desenhando a casa do grid: as casas cortadas pela borda da
+  /// imagem ficam bloqueadas.
+  bool cut;
 
   /// Tamanho original da imagem (px), lido ao importar.
   int imgW, imgH;
@@ -1354,6 +1570,7 @@ class MapBackground {
         if (opacity != 1) 'opacity': opacity,
         'w': imgW,
         'h': imgH,
+        if (cut) 'cut': true,
       };
 
   static MapBackground? fromJson(Object? j) {
@@ -1368,6 +1585,7 @@ class MapBackground {
       opacity: d('opacity', 1),
       imgW: (j['w'] as num?)?.toInt() ?? 0,
       imgH: (j['h'] as num?)?.toInt() ?? 0,
+      cut: j['cut'] == true,
     );
   }
 }
@@ -1851,4 +2069,13 @@ bool _cliffHides(TableMap map, int x0, int y0, int level, int x, int y) {
     return dist <= e - level && map.topLevel(x, y) >= e;
   }
   return false;
+}
+
+/// Alcance corpo a corpo de um golpe de criatura, em casas: o "reach 10
+/// feet" escrito no golpe ou, sem ele, o padrão do tamanho no PF2e e no
+/// SF2e (até médio 5 pés, grande 10, enorme 15, colossal 20).
+int creatureMeleeReach(MapToken t, Map strike) {
+  final m = RegExp(r'reach (\d+)', caseSensitive: false).firstMatch('$strike');
+  if (m != null) return max(1, int.parse(m[1]!) ~/ 5);
+  return switch (t.sizeCategory) { 'large' => 2, 'huge' => 3, 'gargantuan' => 4, _ => 1 };
 }

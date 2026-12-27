@@ -1013,6 +1013,10 @@ class RulesEngine {
   void rest(Character c, {required bool long}) {
     if (!long) return;
     c.slotsUsed.clear();
+    // Usos por descanso dos itens (magias e habilidades que o item dá).
+    for (final i in c.inventory) {
+      i.remove('usesSpent');
+    }
     // Preparação diária: os investimentos do dia recomeçam pelos que ficaram.
     c.build['investsToday'] = investedCount(c);
   }

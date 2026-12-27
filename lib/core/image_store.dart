@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -24,22 +25,32 @@ class ImageStore {
   /// grandes cabem; retratos e tokens não precisam de mais que isso.
   static int maxSideFor(String folder) => switch (folder) {
         'maps' || 'world' => 8192,
-        'characters' || 'tokens' => 2048,
+        'characters' => 1536,
+        'tokens' => 1024,
         _ => 4096,
       };
 
   /// Maior arquivo de imagem guardado (o multiplayer manda para todos).
   static const maxImageBytes = 24 * 1024 * 1024;
 
-  /// Importa uma imagem já no tamanho máximo do tipo: maior que isso (em
-  /// pixels ou em bytes), é reduzida antes de entrar na campanha.
+  /// Importa uma imagem no tamanho máximo do tipo e já leve: reencodada
+  /// (JPEG sem transparência, PNG compactado com ela). Se a original for
+  /// menor, ela é copiada como está.
   static Future<String> importImage(String source, String folder) async {
     try {
-      final bytes = await File(source).readAsBytes();
-      final shrunk = await fitImage(bytes, maxSide: maxSideFor(folder), maxBytes: maxImageBytes);
-      if (shrunk != null) return await saveBytes(shrunk, folder, '.png');
+      final out = await compact(await File(source).readAsBytes(), maxSide: maxSideFor(folder));
+      if (out != null) return await saveBytes(out.$1, folder, out.$2);
     } catch (_) {}
     return import(source, folder);
+  }
+
+  /// Versão leve (fora da tela); null = manter a original.
+  static Future<(Uint8List, String)?> compact(Uint8List bytes, {required int maxSide}) async {
+    try {
+      return await Isolate.run(() => compactImageSync(bytes, maxSide, maxBytes: maxImageBytes));
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Null: a imagem já cabe (ou não é imagem); senão, a versão reduzida em PNG.

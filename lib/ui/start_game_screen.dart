@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/l10n.dart';
 import '../core/menu_music.dart';
-import '../games/game_repository.dart';
 import '../saves/save_repository.dart';
 import 'game_select_screen.dart';
 import 'theme.dart';
@@ -166,15 +165,7 @@ class _LoadGameScreenState extends State<LoadGameScreen> {
       confirmKey: const ValueKey('save-load-ok'),
     );
     if (!ok || !mounted) return;
-    final catalog = await GameRepository().loadAll();
-    if (!mounted) return;
-    var system = catalog.byId(save.systemId);
-    if (system == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(str.t('saves.missingSystem', {'id': save.systemId}))));
-      system = save.snapshotSystem();
-    }
-    await openCampaign(context, widget.music, _saves, save, system);
+    await openCampaign(context, widget.music, _saves, save);
     if (mounted) _refresh();
   }
 

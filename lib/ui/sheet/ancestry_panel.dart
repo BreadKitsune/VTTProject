@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n.dart';
+import '../../games/translations.dart';
 import '../../rules/ancestry_rules.dart';
 import '../../rules/character.dart';
 import '../../rules/rules_engine.dart';
@@ -79,6 +80,54 @@ class AncestryChoicesEditor extends StatelessWidget {
     ]);
   }
 
+  /// Busca numa lista longa de opções; devolve o id escolhido.
+  Future<String?> _searchOption(BuildContext context, AppStrings s, String title, GrantChoice ch) {
+    var q = '';
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) {
+          final shown = [
+            for (final o in ch.options)
+              if (!ch.chosen.contains(o['id']) &&
+                  (q.isEmpty || '${s.pick(o['label'] ?? o['id'])} ${originalText(o['label'], '')}'.toLowerCase().contains(q)))
+                o,
+          ];
+          return AlertDialog(
+            title: Text(title),
+            content: SizedBox(
+              width: 420,
+              height: 460,
+              child: Column(children: [
+                TextField(
+                  autofocus: true,
+                  decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: s.t('common.search'), isDense: true),
+                  onChanged: (v) => setState(() => q = v.trim().toLowerCase()),
+                ),
+                const SizedBox(height: 6),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: shown.length,
+                    itemBuilder: (_, i) {
+                      final o = shown[i];
+                      return ListTile(
+                        dense: true,
+                        title: Text(s.pick(o['label'] ?? o['id'])),
+                        subtitle: o['detail'] == null ? null : Text(s.t('spell.rankN', {'n': '${o['detail']}'})),
+                        onTap: () => Navigator.pop(ctx, '${o['id']}'),
+                      );
+                    },
+                  ),
+                ),
+              ]),
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.cancel')))],
+          );
+        },
+      ),
+    );
+  }
+
   String _grantLabel(AppStrings s, Map g) => switch (g['type']) {
         'speed' => '${ancestryTerm(s, 'speed', '${g['mode']}')} ${meters(s, g['value'] as num)}',
         _ => '${g['type']}',
@@ -119,6 +168,31 @@ class AncestryChoicesEditor extends StatelessWidget {
         ]),
         if (ch.def['note'] != null) Text(s.pick(ch.def['note']), style: TextStyle(fontSize: 11, color: context.palette.inkMuted)),
         const SizedBox(height: 4),
+        // Lista longa (ex.: todos os truques de uma tradição): só o que foi
+        // escolhido e um botão que abre a busca.
+        if (ch.options.length > 24)
+          Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            for (final o in ch.options)
+              if (ch.chosen.contains(o['id']))
+                InputChip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text(s.pick(o['label'] ?? o['name'] ?? o['id']), style: const TextStyle(fontSize: 12)),
+                  onDeleted: enabled && !locked ? () => pick('${o['id']}', false) : null,
+                ),
+            if (!ch.done || ch.count > 1)
+              OutlinedButton.icon(
+                key: ValueKey('choice-search-${ch.storeKey}'),
+                icon: const Icon(Icons.search, size: 16),
+                label: Text(s.t('anc.chooseSearch')),
+                onPressed: !enabled
+                    ? null
+                    : () async {
+                        final id = await _searchOption(context, s, title, ch);
+                        if (id != null) pick(id, true);
+                      },
+              ),
+          ])
+        else
         Wrap(spacing: 6, runSpacing: 4, children: [
           for (final o in ch.options)
             FilterChip(

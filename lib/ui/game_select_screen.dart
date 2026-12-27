@@ -19,6 +19,10 @@ import 'theme.dart';
 import 'widgets/campaign_thumb.dart';
 import 'widgets/confirm.dart';
 import 'widgets/hub_widgets.dart';
+import 'widgets/loading_steps.dart';
+import '../games/bestiary.dart';
+import 'items/item_compendium.dart';
+import 'sheet/level_up_dialog.dart' show FeatCatalog;
 
 /// Lista os sistemas encontrados nas pastas "games" e os jogos salvos.
 class GameSelectScreen extends StatefulWidget {
@@ -258,12 +262,52 @@ class _SystemCard extends StatelessWidget {
   }
 }
 
-/// Abre a mesa do mestre (marca a última abertura no save).
-Future<void> openCampaign(BuildContext context, MenuMusic? music, SaveRepository saves, SaveGame save, GameSystem system) async {
-  if (!await prepareSave(context, saves, save, system) || !context.mounted) return;
+/// Abre a mesa do mestre (marca a última abertura no save). Uma janela
+/// mostra o que está carregando (sistema, versão do save, compêndios e a
+/// mesa) antes de a mesa abrir. Sem [system], ele é procurado pelo id do save.
+Future<void> openCampaign(BuildContext context, MenuMusic? music, SaveRepository saves, SaveGame save, [GameSystem? system]) async {
+  final s = context.strings;
+  final chars = ((save.campaign['characters'] as List?) ?? const []).length;
+  final maps = ((save.campaign['maps'] as List?) ?? const []).length;
+  final loader = await LoadingSteps.show(context,
+      title: s.t('load.loadingTitle', {'name': save.campaignName}),
+      subtitle: s.t('load.loadingInfo', {'chars': '$chars', 'maps': '$maps'}),
+      steps: [
+        s.t('load.step.system'),
+        s.t('load.step.save'),
+        s.t('load.step.bestiary'),
+        s.t('load.step.items'),
+        s.t('load.step.feats'),
+        s.t('load.step.table'),
+      ]);
+  var sys = system;
+  var ok = false;
+  try {
+    sys ??= await loader.step(0, () async {
+      final found = (await GameRepository().loadAll()).byId(save.systemId);
+      if (found == null && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('saves.missingSystem', {'id': save.systemId}))));
+      }
+      return found ?? save.snapshotSystem();
+    });
+    if (system != null) await loader.step(0, () async {});
+    sys ??= save.snapshotSystem();
+    if (!context.mounted) return;
+    final game = sys;
+    ok = await loader.step(1, () => prepareSave(context, saves, save, game)) ?? false;
+    if (!ok || !context.mounted) return;
+    // Compêndios em memória: a mesa abre sem esperar por eles.
+    await loader.step(2, () => Bestiary.load(game.id));
+    await loader.step(3, () => ItemCatalog.load(game.id));
+    await loader.step(4, () => FeatCatalog.load(game.id));
+    await loader.step(5, () async {});
+  } finally {
+    loader.close();
+  }
+  if (!ok || !context.mounted) return;
   save.lastOpenedAt = DateTime.now();
   music?.pause();
-  await Navigator.push(context, fadeRoute(CampaignScreen(save: save, system: system, saves: saves)));
+  await Navigator.push(context, fadeRoute(CampaignScreen(save: save, system: sys, saves: saves)));
 }
 
 /// Jogo salvo noutra versão (José, 23/12): avisa e atualiza antes de abrir.

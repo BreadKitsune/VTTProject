@@ -11,6 +11,8 @@ import '../theme.dart';
 import '../widgets/campaign_thumb.dart' show pickImagePng;
 import '../widgets/damage_icons.dart';
 import 'item_aura.dart' show customItemIcon;
+import 'item_icons.dart' show isAnnotationIcon;
+import '../../rules/ammo.dart' show ammoFamilies, ammoIcon;
 import 'item_editor.dart' show ItemEditorDialog, itemIcon, itemKinds;
 import 'pf2e_item_wizard.dart';
 import 'sf2e_item_wizard.dart';
@@ -386,6 +388,33 @@ class _ItemWizardDialogState extends State<ItemWizardDialog> {
           subtitle: Text(s.t('iw.returningHint'), style: const TextStyle(fontSize: 12)),
           onChanged: (v) => setState(() => custom['returning'] = v == true),
         ),
+      // Munição da arma à distância (família) e arma que gera a própria.
+      if (ranged && custom['thrown'] != true) ...[
+        DropdownButtonFormField<String?>(
+          key: const ValueKey('iw-ammo-family'),
+          initialValue: item['ammoFamily'] as String?,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: s.t('ammo.feed')),
+          items: [
+            DropdownMenuItem(value: null, child: Text(s.t('iw.ammoAuto'))),
+            DropdownMenuItem(value: 'none', child: Text(s.t('ammo.kind.none'))),
+            for (final f in ammoFamilies)
+              DropdownMenuItem(
+                value: f,
+                child: Row(children: [Image.asset(ammoIcon(f), width: 18, height: 18), const SizedBox(width: 6), Text(s.t('ammo.family.$f'))]),
+              ),
+          ],
+          onChanged: (v) => setState(() => v == null ? item.remove('ammoFamily') : item['ammoFamily'] = v),
+        ),
+        CheckboxListTile(
+          key: const ValueKey('iw-self-ammo'),
+          contentPadding: EdgeInsets.zero,
+          value: item['selfAmmo'] == true,
+          title: Text(s.t('item.selfAmmo')),
+          subtitle: Text(s.t('ammo.selfNote'), style: const TextStyle(fontSize: 12)),
+          onChanged: (v) => setState(() => v == true ? item['selfAmmo'] = true : item.remove('selfAmmo')),
+        ),
+      ],
       const SizedBox(height: 8),
       DropdownButtonFormField<String>(
         key: const ValueKey('iw-category'),
@@ -765,8 +794,17 @@ class _ItemWizardDialogState extends State<ItemWizardDialog> {
       );
 }
 
-/// Escolher um ícone que já vem no VTT (itens do PF2e, SF2e, luzes e suprimentos).
-Future<String?> pickVttItemIcon(BuildContext context, {String? system}) async {
+/// Filtros do seletor de ícones: textos/anotações/livros, mochilas e munição.
+bool _iconInFilter(String a, String? filter) => switch (filter) {
+      'texts' => isAnnotationIcon(a),
+      'bags' => a.contains('/general/mochila'),
+      'ammo' => a.contains('/general/municao') || a.contains('/general/aljava'),
+      _ => true,
+    };
+
+/// Escolher um ícone que já vem no VTT (itens do PF2e, SF2e, luzes,
+/// suprimentos e os gerais). [filter]: 'texts', 'bags' ou 'ammo' já marcado.
+Future<String?> pickVttItemIcon(BuildContext context, {String? system, String? filter}) async {
   final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
   final all = manifest.listAssets().where((a) => a.startsWith('assets/icons/items/') && a.endsWith('.png')).toList()
     ..sort((a, b) {
@@ -776,12 +814,13 @@ Future<String?> pickVttItemIcon(BuildContext context, {String? system}) async {
     });
   if (!context.mounted) return null;
   var query = '';
+  var group = filter;
   return showDialog<String>(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setLocal) {
         final s = ctx.strings;
-        final shown = all.where((a) => query.isEmpty || a.toLowerCase().contains(query)).toList();
+        final shown = all.where((a) => _iconInFilter(a, group) && (query.isEmpty || a.toLowerCase().contains(query))).toList();
         return AlertDialog(
           title: Text(s.t('iw.iconPick')),
           content: SizedBox(
@@ -792,6 +831,16 @@ Future<String?> pickVttItemIcon(BuildContext context, {String? system}) async {
                 decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: s.t('iw.iconSearch'), isDense: true),
                 onChanged: (v) => setLocal(() => query = v.trim().toLowerCase()),
               ),
+              const SizedBox(height: 6),
+              Wrap(spacing: 6, children: [
+                for (final g in const [null, 'texts', 'bags', 'ammo'])
+                  ChoiceChip(
+                    key: Key('iw-icon-filter-${g ?? 'all'}'),
+                    label: Text(s.t('iw.iconFilter.${g ?? 'all'}'), style: const TextStyle(fontSize: 12)),
+                    selected: group == g,
+                    onSelected: (_) => setLocal(() => group = g),
+                  ),
+              ]),
               const SizedBox(height: 8),
               Expanded(
                 child: GridView.extent(

@@ -6,6 +6,7 @@ import 'ancestry_rules.dart';
 import 'character.dart';
 import 'formula.dart';
 import 'house_rules.dart';
+import 'ammo.dart' show ammoFamilyOfItem;
 import 'item_rules.dart' show ammoKindOf;
 import 'sync_cache.dart';
 
@@ -1305,16 +1306,22 @@ class RulesEngine {
       for (final u in unarmedFx)
         {'dice': '${u['amount'] == 'weaponDice' ? weaponDice : (u['amount'] ?? 1)}', 'type': u['type']},
     ];
-    final expr = [
-      dmgMod == 0 ? dice : (dmgMod > 0 ? '$dice+$dmgMod' : '$dice$dmgMod'),
-      for (final x in extra) '${x['dice']}',
-    ].join('+');
+    // Munição do livro: sem dano (só o efeito) ou dano trocado pelo dela.
+    final expr = item['ammoNoDamage'] == true
+        ? '0'
+        : [
+            item['ammoReplace'] is String
+                ? '${item['ammoReplace']}'
+                : (dmgMod == 0 ? dice : (dmgMod > 0 ? '$dice+$dmgMod' : '$dice$dmgMod')),
+            for (final x in extra) '${x['dice']}',
+          ].join('+');
     return Attack(
       item: item,
       base: base,
       line: line,
       damage: expr,
-      damageType: '${base['damageType']}',
+      // Munição mágica troca o tipo de dano da arma pelo dela.
+      damageType: '${item['ammoDamageType'] ?? base['damageType']}',
       extraDamage: extra,
       onHit: ((item['onHit'] as List?) ?? const []).whereType<Map>().toList(),
       traits: traits,
@@ -1460,6 +1467,7 @@ class RulesEngine {
       !isAttackItem(item) &&
       !isThrownItem(item) &&
       ammoKindOf(item) == null && // bateria e munição vão na arma, não se "consomem"
+      ammoFamilyOfItem(item) == null && // munição especial: disparo, não consumo
       (item['use'] is Map || isConsumable(item));
 
   /// Gasta-se ao atacar (bomba, granada): traço consumable do catálogo.

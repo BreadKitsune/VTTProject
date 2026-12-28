@@ -95,10 +95,16 @@ String? moveModeOf(MapToken t, Character? c) {
 /// O token voa agora (chave manual do token ou ação de voo).
 bool fliesNow(MapToken t, Character? c) => t.fly || moveModeOf(t, c) == 'fly';
 
-/// Atravessa desníveis do relevo sem rampa (escalando ou cavando).
-bool crossesRelief(MapToken t, Character? c) {
-  final m = moveModeOf(t, c);
-  return m == 'climb' || m == 'burrow';
+/// Atravessa desníveis do relevo sem rampa cavando. A escalada não é um
+/// modo: quem tem deslocamento de escalada sobe andando ([climbsNaturally]).
+bool crossesRelief(MapToken t, Character? c) => moveModeOf(t, c) == 'burrow';
+
+/// Tem deslocamento de escalada (ficha ou bestiário)? Sobe desníveis andando,
+/// e cada nível subido custa 1 casa (1,5 m) a mais.
+bool climbsNaturally(RulesEngine e, MapToken t, Character? c) {
+  if (c != null) return characterMoveSquares(e, c, 0).containsKey('climb');
+  final cr = t.creature;
+  return cr != null && creatureMoveSquares(cr, 0).containsKey('climb');
 }
 
 /// Modo atual da ficha.
@@ -193,6 +199,14 @@ Map<String, int> creatureMoveSquares(Map<String, dynamic> cr, int walkSquares) {
 
 /// Chave do que resta de um modo que não é o atual ('moveLeft' é o atual).
 String movePoolKey(String mode) => 'moveLeft:$mode';
+
+/// Chave do movimento ganho no turno num modo (para mostrar o gasto).
+String moveGotKey(String mode) => 'moveGot:$mode';
+
+/// Casas para trocar de modo em turnos (José, 28/12): subir para o voo
+/// gasta 1 casa do voo; descer do voo gasta 1 casa antes de pousar.
+({int up, int down}) flightSwitchCost(String from, String to) =>
+    (up: to == 'fly' && from != 'fly' ? 1 : 0, down: from == 'fly' && to != 'fly' ? 1 : 0);
 
 /// Movimento que resta no modo [mode] neste turno. Modo nunca usado: 0 (o
 /// movimento vem do Caminhar).

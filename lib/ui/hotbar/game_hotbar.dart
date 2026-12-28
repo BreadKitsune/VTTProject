@@ -18,10 +18,12 @@ import '../../combat/movement_modes.dart';
 import '../../core/dice.dart';
 import '../../core/l10n.dart';
 import '../../core/settings.dart' show AppSettingsScope;
+import '../../games/creature_terms.dart';
 import '../../games/bestiary.dart';
 import '../../rules/ancestry_rules.dart';
 import '../../rules/character.dart';
-import '../../rules/item_rules.dart';
+import '../../games/translations.dart' show originalText, translatedText;
+import '../../rules/ammo.dart';
 import '../../rules/rules_engine.dart';
 import '../../table/jump.dart' show leapReach, leapHeight;
 import '../../table/table_map.dart';
@@ -36,7 +38,9 @@ import '../widgets/damage_icons.dart';
 import '../widgets/spell_details.dart';
 import '../widgets/turn_clock.dart';
 import 'action_tooltip.dart';
+import 'ammo_check.dart';
 import 'hotbar_skin.dart';
+import 'move_mode_bar.dart';
 import 'hotbar_systems.dart';
 
 /// Hotbar do jogo (revamp estilo BG3) para o token selecionado: personagem
@@ -75,6 +79,7 @@ class GameHotbar extends StatefulWidget {
     this.onCastSpell,
     this.onAbilityArea,
     this.onThrow,
+    this.onFloat,
     this.onEndTurn,
     this.onOpenSheet,
     this.onBeforeAction,
@@ -118,6 +123,9 @@ class GameHotbar extends StatefulWidget {
   final bool Function(Map<String, dynamic> spell, int? slotLevel, VoidCallback refund)? onCastSpell;
   final bool Function(GrantedAction action, VoidCallback refund)? onAbilityArea;
   final void Function(Attack attack, String label, VoidCallback consume)? onThrow;
+
+  /// Texto flutuando sobre o token (todos veem), ex.: "Recarregando".
+  final void Function(String text)? onFloat;
   final VoidCallback? onEndTurn;
   final VoidCallback? onOpenSheet;
   final VoidCallback? onBeforeAction;
@@ -329,9 +337,9 @@ class _GameHotbarState extends State<GameHotbar> {
       final walks = parseSpeeds(text).containsKey('walk') || (cr['speedFt'] is num && (cr['speedFt'] as num) > 0) || text.isEmpty;
       out = {if (walks) 'walk': walk, ...creatureMoveSquares(cr, walk)};
     }
-    // Escalada (José, 27/12): quem anda pode escalar com o deslocamento
-    // normal (ou o de escalada, se for maior); só ignora o desnível.
-    if (out['walk'] case final w?) out['climb'] = max(w, out['climb'] ?? 0);
+    // Escalada (José, 28/12): não é um modo para ativar. Quem tem
+    // deslocamento de escalada sobe os desníveis andando (mesa).
+    out.remove('climb');
     return out;
   }
 
@@ -514,6 +522,10 @@ class _GameHotbarState extends State<GameHotbar> {
         _attack(cap);
       case 'reload':
         _reload(cap);
+      case 'ammoCheck':
+        unawaited(_ammoCheck(cap));
+      case 'ammoShot':
+        _magicShot(cap);
       case 'strike':
         _strike(cap);
       case 'spell':
@@ -535,6 +547,8 @@ class _GameHotbarState extends State<GameHotbar> {
   String _capName(AppStrings s, Capability cap) => switch (cap.id) {
         'basic:reveal' => s.t('hide.reveal'),
         'toggle:nonlethal' => s.t('cap.toggle.nonlethal'),
+        _ when cap.kind == 'strike' && cap.name is String => CreatureTerms.strike(cap.name as String, pt: s.language == AppLanguage.pt),
+        _ when cap.kind == 'creatureAbility' && cap.name is String => CreatureTerms.ability(cap.name as String, pt: s.language == AppLanguage.pt),
         _ => cap.name == null ? cap.id : s.pick(cap.name),
       };
 
@@ -549,23 +563,74 @@ class _GameHotbarState extends State<GameHotbar> {
     setState(() {});
   }
 
-  void _addMove(int squares) {
+  void _addMove(int squares) => _addMoveIn(_moveMode, squares);
+
+  /// Soma movimento a um modo (o atual em 'moveLeft', os outros guardados)
+  /// e conta o ganho no turno (o relógio do botão do modo).
+  void _addMoveIn(String mode, int squares) {
     final used = _used;
-    used['moveLeft'] = ((used['moveLeft'] as num?) ?? 0).toInt() + squares;
+    final key = mode == _moveMode ? 'moveLeft' : movePoolKey(mode);
+    used[key] = ((used[key] as num?) ?? 0).toInt() + squares;
+    used[moveGotKey(mode)] = ((used[moveGotKey(mode)] as num?) ?? 0).toInt() + squares;
     used.remove('disengaged');
   }
 
-  /// Troca o modo de movimento (guarda o que restava do anterior).
+  /// Caminhar (José, 28/12): dá o deslocamento de cada modo da criatura de
+  /// uma vez; o modo atual continua o mesmo.
+  void _strideAll() {
+    final modes = _moveSquares;
+    if (modes.isEmpty) return _addMove(_walkSquares);
+    // Quem não anda (só voa, nada...) fica no primeiro modo que tem.
+    if (!modes.containsKey(_moveMode)) _setMoveMode(modes.keys.first);
+    for (final e in modes.entries) {
+      _addMoveIn(e.key, e.value);
+    }
+  }
+
+  /// Troca o modo de movimento (guarda o que restava do anterior). Em
+  /// turnos, subir para o voo gasta 1 casa do voo e descer gasta 1 casa
+  /// antes de pousar; do voo, só se vai para o chão (andar) antes de cavar,
+  /// nadar ou escalar.
   bool _switchMode(String target) {
     final now = _moveMode;
     if (target == now) return true;
+    final modes = _moveSquares;
+    if (now == 'fly' && target != 'walk' && modes.containsKey('walk')) {
+      _say('move.landFirst');
+      return false;
+    }
     if (!(widget.canChangeMove?.call(target == 'walk' ? null : target) ?? true)) {
       _say('move.cantLand');
       return false;
     }
-    if (widget.mode != TableMode.exploration) switchMovePool(_used, from: now, to: target);
+    final turn = widget.mode != TableMode.exploration;
+    final used = _used;
+    if (turn) {
+      final cost = flightSwitchCost(now, target);
+      if (cost.down > 0 && moveLeftIn(used, mode: now, current: now) < cost.down) {
+        _say('move.noLand');
+        return false;
+      }
+      if (cost.up > 0 && moveLeftIn(used, mode: target, current: now) < cost.up) {
+        _say('move.noLift');
+        return false;
+      }
+      if (cost.down > 0) used['moveLeft'] = ((used['moveLeft'] as num?) ?? 0).toInt() - cost.down;
+      switchMovePool(used, from: now, to: target);
+      if (cost.up > 0) used['moveLeft'] = ((used['moveLeft'] as num?) ?? 0).toInt() - cost.up;
+    }
     _setMoveMode(target);
     return true;
+  }
+
+  /// Botão do modo na hotbar: troca na hora (ação livre).
+  void _pickMode(String mode) {
+    if (!_switchMode(mode)) {
+      setState(() {});
+      return;
+    }
+    widget.onChanged();
+    setState(() {});
   }
 
   void _basic(Capability cap) {
@@ -590,15 +655,20 @@ class _GameHotbarState extends State<GameHotbar> {
     }
     // Andar num modo: Caminhar volta a andar; Voar/Escavar/Nadar/Escalar
     // passam para o modo (ação livre de troca) antes de gastar.
-    final mode = id == 'stride' ? 'walk' : a['moveMode'] as String?;
+    final mode = id == 'stride' ? null : a['moveMode'] as String?;
     final refund = _undoPoint();
     if (!_spend(a['cost'], undo: refund)) return;
-    if (mode != null && !_switchMode(mode)) {
-      refund();
-      return;
+    if (id == 'stride') _strideAll();
+    if (mode != null) {
+      // Voar/Escavar/Nadar/Escalar (da ficha): ganha o movimento do modo e
+      // passa para ele.
+      _addMoveIn(mode, _moveSquares[mode] ?? _walkSquares);
+      if (!_switchMode(mode)) {
+        refund();
+        return;
+      }
     }
     final used = _used;
-    if (mode != null) _addMove(_moveSquares[mode] ?? _walkSquares);
     if (id == 'step') {
       used['moveLeft'] = 1;
       used['disengaged'] = 1;
@@ -660,50 +730,142 @@ class _GameHotbarState extends State<GameHotbar> {
     }
   }
 
+  /// A arma de verdade (no inventário) para gastar e recarregar; a cópia
+  /// da capacidade serve só para o nome e o cálculo.
+  Map<String, dynamic> _realWeapon(Map w) => c?.item(w['id'] as String?) ?? Map<String, dynamic>.from(w);
+
   void _attack(Capability cap) {
     final s = context.strings;
-    final w = Map<String, dynamic>.from(cap.data['weapon'] as Map);
-    final name = s.pick(w['name']);
-    w['name'] = name;
-    // Munição: sem saldo, o ataque não começa (nada é gasto).
-    final shots = e.shotsLeft(c!, w);
-    if (shots != null && shots <= 0) {
-      _say(e.compatibleSources(c!, w).isEmpty ? 'ammo.emptyNoSpare' : 'ammo.emptyReload');
+    final real = _realWeapon(cap.data['weapon'] as Map);
+    final ch = c!;
+    // Munição: vazia com reserva, o clique recarrega (ou oferece a ação de
+    // recarregar e atacar); sem reserva, nada começa.
+    final ready = e.readyShots(ch, real);
+    if (ready != null && ready <= 0) {
+      unawaited(_emptyWeapon(real));
       return;
     }
+    final w = Map<String, dynamic>.from(real);
+    final name = s.pick(w['name']);
+    w['name'] = name;
     final refund = _undoPoint();
     final used = _used;
     final made = ((used['strikes'] as num?) ?? 0).toInt();
     if (!_spend(1, undo: refund)) return;
     used['strikes'] = made + 1;
-    c!.tags.remove('taking_cover');
+    ch.tags.remove('taking_cover');
     final label = _nonlethal ? '$name (${s.t('cap.nonlethalTag')})' : name;
-    final ch = c!;
     // A munição sai ao confirmar o ataque (uma vez, mesmo errando ou em área);
     // cancelar a mira não gasta nada.
-    widget.onAttack?.call(e.attack(ch, w, strike: made.clamp(0, 2)), label, refund, shots == null ? null : () {
-      e.spendAmmo(ch, w);
+    widget.onAttack?.call(e.attack(ch, w, strike: made.clamp(0, 2)), label, refund, ready == null ? null : () {
+      e.spendShot(ch, real);
       widget.onChanged();
     });
     widget.onChanged();
   }
 
-  /// Trocar a fonte da arma (bateria, carregador): a mais cheia das
-  /// reservas compatíveis; a anterior volta à mochila com o saldo dela.
-  void _reload(Capability cap) {
+  /// Munição mágica (consumível): um disparo da arma à distância equipada
+  /// com o efeito da munição. Não usa nem gasta a munição carregada; a
+  /// mágica sai ao confirmar o ataque.
+  void _magicShot(Capability cap) {
     final s = context.strings;
-    final w = cap.data['weapon'] as Map<String, dynamic>;
     final ch = c!;
-    final spare = e.compatibleSources(ch, w);
-    if (spare.isEmpty) {
+    final ammo = ch.item((cap.data['item'] as Map)['id'] as String?);
+    final weapon = cap.data['weapon'];
+    if (ammo == null || weapon is! Map<String, dynamic>) return;
+    final w = e.withAmmoEffect(Map<String, dynamic>.from(_realWeapon(weapon)), ammo);
+    final name = '${s.pick(w['name'])} · ${s.pick(ammo['name'])}';
+    w['name'] = name;
+    final refund = _undoPoint();
+    final used = _used;
+    final made = ((used['strikes'] as num?) ?? 0).toInt();
+    if (!_spend(1, undo: refund)) return;
+    used['strikes'] = made + 1;
+    ch.tags.remove('taking_cover');
+    widget.onAttack?.call(e.attack(ch, w, strike: made.clamp(0, 2)), name, refund, () {
+      e.spendMagicAmmo(ch, ammo);
+      widget.onChanged();
+    });
+    widget.onChanged();
+  }
+
+  /// Arma vazia: sem reserva avisa; com uma ação de recarregar e atacar
+  /// (ex.: Golpe Recarregado), pergunta se usa; senão recarrega gastando as
+  /// ações da recarga e mostra "Recarregando" para a mesa toda.
+  Future<void> _emptyWeapon(Map<String, dynamic> w) async {
+    final ch = c!;
+    if (!e.canReload(ch, w)) {
       _say('ammo.emptyNoSpare');
       return;
     }
-    if (!_spend(1)) return;
-    final src = e.installSource(ch, w, spare.first);
-    if (src == null) return;
-    _log(_capName(s, cap), 1, s.t('ammo.reloaded', {'item': '${src['name']}', 'c': '${e.sourceCharges(src)}', 'max': '${e.sourceMax(src)}'}));
+    final combo = _reloadStrikeAction();
+    if (combo != null) {
+      final s = context.strings;
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          key: const Key('ammo-combo'),
+          icon: const Icon(Icons.bolt, color: HubColors.gold),
+          title: Text(s.t('ammo.comboTitle', {'name': s.pick(combo.$1.name)})),
+          content: Text(s.t('ammo.comboBody')),
+          actions: [
+            TextButton(key: const Key('ammo-combo-no'), onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('ammo.comboNo'))),
+            FilledButton(key: const Key('ammo-combo-yes'), onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('ammo.comboYes'))),
+          ],
+        ),
+      );
+      if (!mounted || yes == null) return;
+      if (yes) return _strikeAction(combo.$1, combo.$2);
+    }
+    _reloadNow(w);
+  }
+
+  /// Ação de recarregar e golpear disponível (nome com "reload"/"recarreg"
+  /// e um Golpe a distância), com usos e ações sobrando.
+  (GrantedAction, StrikeAction)? _reloadStrikeAction() {
+    final ch = c;
+    if (ch == null || widget.onAttack == null) return null;
+    for (final ga in e.actionsOf(ch)) {
+      final n = '${originalText(ga.ability['name'])} ${originalText(ga.action['name'])} ${translatedText(ga.ability['name']) ?? ''}'.toLowerCase();
+      if (!RegExp(r'reload|recarreg').hasMatch(n)) continue;
+      final sa = strikeActionOf(ga.ability, ga.action, ch.level);
+      if (sa == null || sa.ranged == false) continue;
+      if (e.frequencyLeft(ch, ga.action, ga.key) <= 0) continue;
+      return (ga, sa);
+    }
+    return null;
+  }
+
+  /// Recarrega a arma gastando as ações da recarga (mínimo 1).
+  void _reloadNow(Map<String, dynamic> w, {String? label}) {
+    final s = context.strings;
+    final ch = c!;
+    final cost = max(1, e.reloadOf(w));
+    if (!_spend(cost)) return;
+    final got = e.reloadWeapon(ch, w);
+    final hud = e.ammoHud(ch, w);
+    _log(label ?? s.t('ammo.reloadOf', {'w': s.pick(w['name'])}), cost,
+        s.t('ammo.reloadedHud', {'n': '$got', 'c': '${hud?.loaded ?? 0}', 'max': '${hud?.max ?? 0}', 'r': '${hud?.reserve ?? 0}'}));
+    widget.onFloat?.call(s.t('ammo.reloading'));
     widget.onChanged();
+  }
+
+  /// Recarregar pela hotbar.
+  void _reload(Capability cap) {
+    final w = _realWeapon(cap.data['weapon'] as Map);
+    if (!e.canReload(c!, w)) {
+      _say('ammo.emptyNoSpare');
+      return;
+    }
+    _reloadNow(w, label: _capName(context.strings, cap));
+  }
+
+  /// Verificar munição: estado da arma e escolha da munição (comum ou mágica).
+  Future<void> _ammoCheck(Capability cap) async {
+    final ch = c!;
+    final w = _realWeapon(cap.data['weapon'] as Map);
+    await showAmmoCheck(context, engine: e, character: ch, weapon: w);
+    if (mounted) widget.onChanged();
   }
 
   void _strike(Capability cap) {
@@ -896,12 +1058,18 @@ class _GameHotbarState extends State<GameHotbar> {
       _say('strikeAct.noRanged');
       return;
     }
-    final weapon = w..['name'] = s.pick(w['name']);
-    final shots = e.shotsLeft(ch, weapon);
+    final real = _realWeapon(w);
+    // Ação que recarrega e golpeia: a recarga vem junto (sem ação extra).
+    final reloads = RegExp(r'reload|recarreg').hasMatch('${originalText(ga.ability['name'])} ${translatedText(ga.ability['name']) ?? ''}'.toLowerCase());
+    var reloadedNow = 0;
+    if (reloads && e.canReload(ch, real)) reloadedNow = e.reloadWeapon(ch, real);
+    final shots = e.readyShots(ch, real);
     if (shots != null && shots <= 0) {
-      _say(e.compatibleSources(ch, weapon).isEmpty ? 'ammo.emptyNoSpare' : 'ammo.emptyReload');
+      _say(e.canReload(ch, real) ? 'ammo.emptyReload' : 'ammo.emptyNoSpare');
       return;
     }
+    if (reloadedNow > 0) widget.onFloat?.call(s.t('ammo.reloading'));
+    final weapon = Map<String, dynamic>.from(real)..['name'] = s.pick(w['name']);
     final refund = _undoPoint();
     final used = _used;
     final made = ((used['strikes'] as num?) ?? 0).toInt();
@@ -926,7 +1094,7 @@ class _GameHotbarState extends State<GameHotbar> {
     final typeName = sa.extraType == null ? '' : ' ${damageLabel(s, e.system.raw['damageTypes'] as Map?, sa.extraType)}';
     final label = '${s.pick(ga.name)} · ${weapon['name']}${extra == null ? '' : ' (+$extra$typeName)'}';
     widget.onAttack?.call(boosted, label, refund, shots == null ? null : () {
-      e.spendAmmo(ch, weapon);
+      e.spendShot(ch, real);
       widget.onChanged();
     });
     widget.onChanged();
@@ -1187,7 +1355,7 @@ class _GameHotbarState extends State<GameHotbar> {
     if (cap.blocked && !cap.isActive) return ActionKind.unavailable;
     return switch (cap.kind) {
       'spell' => ActionKind.spell,
-      'attack' || 'strike' => ActionKind.attack,
+      'attack' || 'strike' || 'ammoShot' => ActionKind.attack,
       'ability' || 'creatureAbility' =>
         (cap.data['granted'] as GrantedAction).targeted ? ActionKind.attack : ActionKind.classAction,
       'item' || 'grant' => ActionKind.item,
@@ -1196,24 +1364,35 @@ class _GameHotbarState extends State<GameHotbar> {
     };
   }
 
+  /// Sistema de ficção científica (SF2e): ícones sci-fi de disparo e munição.
+  bool get _sciFi => e.gradeModel;
+
+  /// Ataque à distância com o ícone do sistema (medieval ou sci-fi).
+  ActionIconSpec _systemRanged(ActionIconSpec x) =>
+      _sciFi && x.main == 'actions/atacar_a_distancia' ? x.copyWith(main: 'actions/atacar_a_distancia_sci_fi') : x;
+
   ActionIconSpec _spec(Capability cap) {
     final kind = _kindOf(cap);
     switch (cap.kind) {
       case 'attack':
         final w = cap.data['weapon'] as Map<String, dynamic>;
-        return iconFor({...?e.weaponBase(w['baseId']), ...w}, kind: ActionKind.attack, ranged: cap.data['ranged'] == true);
+        return _systemRanged(iconFor({...?e.weaponBase(w['baseId']), ...w}, kind: ActionKind.attack, ranged: cap.data['ranged'] == true));
       case 'strike':
-        return iconFor(Map<String, dynamic>.from(cap.data['strike'] as Map), kind: ActionKind.attack, ranged: cap.data['ranged'] == true);
+        return _systemRanged(iconFor(Map<String, dynamic>.from(cap.data['strike'] as Map), kind: ActionKind.attack, ranged: cap.data['ranged'] == true));
       case 'spell':
         return iconFor(cap.data['spell'] as Map<String, dynamic>, kind: ActionKind.spell);
       case 'ability' || 'creatureAbility':
         return iconFor(Map<String, dynamic>.from((cap.data['granted'] as GrantedAction).ability), kind: kind);
       case 'item':
         return iconFor(cap.data['item'] as Map<String, dynamic>, kind: ActionKind.item);
+      case 'ammoShot':
+        return _systemRanged(const ActionIconSpec('actions/atacar_a_distancia'));
       case 'grant':
         return iconFor(Map<String, dynamic>.from(cap.data['grant'] as Map), kind: ActionKind.item);
       case 'reload':
         return const ActionIconSpec('actions/recuperar_recursos');
+      case 'ammoCheck':
+        return ActionIconSpec(_sciFi ? 'actions/verificar_municao_sci_fi' : 'actions/verificar_municao_medieval');
       case 'reaction':
         return const ActionIconSpec('actions/realizar_ataque_de_oportunidade_ou_reacao');
       case 'toggle':
@@ -1229,7 +1408,7 @@ class _GameHotbarState extends State<GameHotbar> {
     final weapon = cap.data['weapon'];
     final item = switch (cap.kind) {
       'attack' || 'reload' when weapon is Map<String, dynamic> && weapon['id'] != null => weapon,
-      'item' || 'grant' => cap.data['item'],
+      'item' || 'grant' || 'ammoShot' => cap.data['item'],
       _ => null,
     };
     if (item is Map<String, dynamic>) {
@@ -1271,9 +1450,9 @@ class _GameHotbarState extends State<GameHotbar> {
           final atk = e.attack(c!, Map<String, dynamic>.from(cap.data['weapon'] as Map));
           return '${signed(atk.line.total)} · ${atk.damage} ${damageLabel(s, e.system.raw['damageTypes'] as Map?, atk.damageType)}';
         }(),
-        // Munição: "5/10 · gasta 2 · 2 disparos".
-        if (cap.data['ammo'] case ({int charges, int max, int usage, int shots}) a)
-          s.t('ammo.state', {'c': '${a.charges}', 'max': '${a.max}', 'u': '${a.usage}', 'n': '${a.shots}'}),
+        // Munição: "3/5 · reserva 20".
+        if (cap.data['ammo'] case ({int loaded, int max, int reserve}) a)
+          s.t('ammo.hud', {'c': '${a.loaded}', 'max': '${a.max}', 'r': '${a.reserve}'}),
       ],
       if (cap.kind == 'strike') '${(cap.data['strike'] as Map)['damage'] ?? ''}',
       if (cap.reason != null && cap.blocked) '⛔ ${s.t(cap.reason!, cap.reasonArgs)}',
@@ -1891,6 +2070,24 @@ class _GameHotbarState extends State<GameHotbar> {
           ),
         ),
       ),
+      if (_moveSquares.length > 1)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: SizedBox(
+            width: 120,
+            child: MoveModeBar(
+              modes: [for (final m in const ['walk', ...moveModes]) if (_moveSquares.containsKey(m)) m],
+              current: _moveMode,
+              left: (m) => moveLeftIn(_used, mode: m, current: _moveMode),
+              got: (m) => ((_used[moveGotKey(m)] as num?) ?? 0).toInt(),
+              showSpent: turn,
+              tip: (m) => turn
+                  ? '${s.t('nw.move.$m')}: ${s.t('move.left', {'n': '${moveLeftIn(_used, mode: m, current: _moveMode)}', 'max': '${_moveSquares[m]}'})}'
+                  : '${s.t('nw.move.$m')}: ${s.t('move.speedSq', {'n': '${_moveSquares[m]}'})}',
+              onPick: _pickMode,
+            ),
+          ),
+        ),
       if (turn)
         Padding(
           padding: const EdgeInsets.only(top: 2),
@@ -1909,8 +2106,10 @@ class _GameHotbarState extends State<GameHotbar> {
           label: Text(s.t('bar.endTurn'), style: const TextStyle(fontSize: 12)),
         ),
     ]);
-    if (widget.onRest == null) return clock;
+    final ammo = _ammoCounter(s);
+    if (widget.onRest == null && ammo == null) return clock;
     return Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (widget.onRest != null)
       Padding(
         padding: const EdgeInsets.only(top: 4, right: 2),
         child: Tooltip(
@@ -1934,7 +2133,34 @@ class _GameHotbarState extends State<GameHotbar> {
         ),
       ),
       clock,
+      ?ammo,
     ]);
+  }
+
+  /// Contador de munição (estilo FPS) da arma à distância empunhada:
+  /// carregado/máximo e a reserva. Some sem arma à distância.
+  Widget? _ammoCounter(AppStrings s) {
+    final ch = c;
+    if (ch == null) return null;
+    for (final slot in const ['mainHand', 'offHand']) {
+      final w = ch.item(ch.equipped[slot]);
+      if (w == null || w['kind'] != 'weapon' || e.weaponBase(w['baseId'])?['ranged'] != true) continue;
+      final family = e.ammoFamilyOf(w);
+      if (family == null) continue;
+      return Padding(
+        padding: const EdgeInsets.only(left: 6, top: 8),
+        child: AmmoCounter(
+          family: family,
+          hud: e.ammoHud(ch, w),
+          tip: s.pick(w['name']),
+          onTap: () async {
+            await showAmmoCheck(context, engine: e, character: ch, weapon: w);
+            if (mounted) widget.onChanged();
+          },
+        ),
+      );
+    }
+    return null;
   }
 
   /// Efeitos em uso (ampulheta = esperando o mestre), escondido, cobertura.

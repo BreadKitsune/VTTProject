@@ -18,7 +18,9 @@ import 'package:material_ui/material_ui.dart';
 ///   Na exploração ele cava, anda por baixo e sai no fim de cada movimento;
 ///   no combate fica embaixo da terra até o fim do turno (ou até trocar de
 ///   modo), ocultado (teste simples CD 5 para ser atingido);
-/// - natação: nada muda no token.
+/// - natação: nada muda no token;
+/// - salto: o token pula seguindo o arco (sobe, cresce um pouco, a sombra
+///   fica no chão) e solta poeira ao chegar.
 class TokenAnimConfig {
   TokenAnimConfig._();
 
@@ -64,6 +66,17 @@ class TokenAnimConfig {
   static const undergroundGhost = 0.3;
 
   /// Grãos de poeira de cada nuvem e cores.
+  // ---------------------------------------------------------------- Salto
+  /// Duração do arco (o token anda até a casa nesse tempo).
+  static const jumpArc = Duration(milliseconds: 620);
+
+  /// Duração total: arco + poeira da chegada.
+  static const jumpTotal = Duration(milliseconds: 1000);
+
+  /// Altura do pulo e quanto o token cresce no topo, em fração do tamanho.
+  static const jumpLift = 0.55;
+  static const jumpGrow = 0.18;
+
   static const dustGrains = 18;
   static const dustColor = Color(0xFFB08A5A);
   static const dustDark = Color(0xFF6B4E2E);
@@ -89,6 +102,7 @@ class TokenMotion extends StatefulWidget {
     required this.size,
     this.mode,
     this.underground = false,
+    this.jumps = 0,
     this.cell,
     this.seeThrough = false,
   });
@@ -97,6 +111,9 @@ class TokenMotion extends StatefulWidget {
   final double size;
   final String? mode;
   final bool underground;
+
+  /// Contador de saltos do token: mudou = pula.
+  final int jumps;
   final Point<int>? cell;
   final bool seeThrough;
 
@@ -109,6 +126,7 @@ enum _Burrow { none, digging, under, emerging, trip }
 class _TokenMotionState extends State<TokenMotion> with TickerProviderStateMixin {
   AnimationController? _fly;
   late final AnimationController _burrow = AnimationController(vsync: this);
+  late final AnimationController _jump = AnimationController(vsync: this, duration: TokenAnimConfig.jumpTotal);
   _Burrow _phase = _Burrow.none;
   final _seed = Random().nextInt(1 << 20);
 
@@ -152,6 +170,7 @@ class _TokenMotionState extends State<TokenMotion> with TickerProviderStateMixin
   void didUpdateWidget(covariant TokenMotion old) {
     super.didUpdateWidget(old);
     _syncFly();
+    if (widget.jumps != old.jumps) _jump.forward(from: 0);
     if (widget.underground && !old.underground) {
       _play(_Burrow.digging, TokenAnimConfig.burrowDig);
     } else if (!widget.underground && old.underground) {
@@ -169,15 +188,20 @@ class _TokenMotionState extends State<TokenMotion> with TickerProviderStateMixin
   void dispose() {
     _fly?.dispose();
     _burrow.dispose();
+    _jump.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_phase == _Burrow.none && _fly == null && !_jump.isAnimating) return widget.child;
+    return _animated(widget.child);
+  }
+
+  Widget _animated(Widget child) {
     final s = widget.size;
-    if (_phase == _Burrow.none && _fly == null) return widget.child;
     return AnimatedBuilder(
-      animation: Listenable.merge([_burrow, ?_fly]),
+      animation: Listenable.merge([_burrow, _jump, ?_fly]),
       builder: (context, child) {
         final layers = <Widget>[];
         var token = child!;
@@ -228,13 +252,45 @@ class _TokenMotionState extends State<TokenMotion> with TickerProviderStateMixin
             ),
           );
         }
+        // ---------------------------------------------------------- Salto
+        var landDust = 0.0;
+        if (_jump.isAnimating) {
+          final arcEnd = TokenAnimConfig.jumpArc.inMilliseconds / TokenAnimConfig.jumpTotal.inMilliseconds;
+          final v = _jump.value;
+          if (v < arcEnd) {
+            final p = sin(pi * v / arcEnd);
+            layers.add(Positioned(
+              left: s * 0.15,
+              width: s * 0.7,
+              top: s * 0.82,
+              height: s * 0.2,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.all(Radius.elliptical(s, s * 0.2)),
+                    color: Colors.black.withValues(alpha: 0.4 * (1 - 0.5 * p)),
+                  ),
+                ),
+              ),
+            ));
+            token = Transform.translate(
+              offset: Offset(0, -s * TokenAnimConfig.jumpLift * p),
+              child: Transform.scale(scale: 1 + TokenAnimConfig.jumpGrow * p, child: token),
+            );
+          } else {
+            landDust = (v - arcEnd) / (1 - arcEnd);
+          }
+        }
         layers.add(token);
         if (dust > 0) {
           layers.add(Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: DustPainter(dust, seed: _seed)))));
         }
+        if (landDust > 0) {
+          layers.add(Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: DustPainter(landDust, seed: _seed + widget.jumps)))));
+        }
         return Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: layers);
       },
-      child: widget.child,
+      child: child,
     );
   }
 

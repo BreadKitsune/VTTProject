@@ -8,6 +8,7 @@ import '../core/image_store.dart';
 import '../core/l10n.dart';
 import '../core/platform.dart';
 import '../core/settings.dart';
+import 'widgets/color_picker.dart';
 import 'dice/dice3d.dart';
 import 'theme.dart';
 import 'widgets/hub_widgets.dart';
@@ -44,21 +45,8 @@ class GameSettingsPanel extends StatelessWidget {
     final st = AppSettingsScope.of(context);
     final style = DiceStyle(fill: Color(st.diceFill), edge: Color(st.diceEdge), edgeWidth: st.diceEdgeWidth);
 
-    Widget swatches(List<int> colors, int selected, ValueChanged<int> on) => Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final c in colors)
-            InkWell(
-              onTap: () => on(c),
-              child: Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: Color(c),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: selected == c ? HubColors.gold : Colors.white24, width: selected == c ? 3 : 1),
-                ),
-              ),
-            ),
-        ]);
+    Widget swatches(List<int> colors, int selected, ValueChanged<int> on) =>
+        ColorSwatchPicker(colors: colors, value: selected, onChanged: on, dot: 28, keyPrefix: 'dice-${colors.first}');
 
     return ListView(padding: const EdgeInsets.all(14), children: [
       if (isDm) ...[

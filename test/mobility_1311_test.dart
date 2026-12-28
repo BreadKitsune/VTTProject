@@ -126,8 +126,8 @@ void main() {
     expect(full, [true]);
     expect(find.byKey(const ValueKey('bar-full-scroll')), findsOneWidget);
     expect(tester.takeException(), isNull);
-    // Escalar existe para quem anda, mesmo sem deslocamento de escalada.
-    expect(find.byKey(const ValueKey('cap-basic:climb')), findsWidgets);
+    // Escalada não é botão (1.13.2.0): é automática para quem tem escalada.
+    expect(find.byKey(const ValueKey('hotbar-mode-climb')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('bar-full')));
     await tester.pump();
     expect(full, [true, false]);

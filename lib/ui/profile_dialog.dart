@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/identity.dart';
 import '../core/l10n.dart';
 import '../core/settings.dart';
+import 'widgets/color_picker.dart';
 import 'theme.dart';
 import 'widgets/campaign_thumb.dart';
 import 'widgets/player_name.dart';
@@ -110,22 +111,14 @@ class _ProfileDialogState extends State<_ProfileDialog> {
             ),
             Text(s.t('profile.color')),
             const SizedBox(height: 6),
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final c in profileColors)
-                InkWell(
-                  onTap: () => setState(() => _color = c),
-                  customBorder: const CircleBorder(),
-                  child: Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: Color(c),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: _color == c ? Colors.white : Colors.white24, width: _color == c ? 3 : 1),
-                    ),
-                  ),
-                ),
-            ]),
+            ColorSwatchPicker(
+              colors: profileColors,
+              value: _color,
+              dot: 28,
+              ring: Colors.white,
+              keyPrefix: 'profile-color',
+              onChanged: (c) => setState(() => _color = c),
+            ),
             const SizedBox(height: 6),
             Text(s.t('profile.colorHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
           ]),

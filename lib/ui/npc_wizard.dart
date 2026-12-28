@@ -12,6 +12,7 @@ import '../core/l10n.dart';
 import '../games/bestiary.dart';
 import '../games/translations.dart' show originalText;
 import '../rules/creature_art.dart';
+import '../rules/creature_traits.dart' show creatureTraits, creatureTraitsIn;
 import '../rules/rules_engine.dart';
 import 'bestiary_panel.dart' show creatureAbilityText;
 import 'creature_creator.dart';
@@ -172,6 +173,50 @@ class _NpcWizardDialogState extends State<NpcWizardDialog> {
   /// voar, nadar, escalar e cavar ao mesmo tempo).
   late final Map<String, int> speeds = widget.initial == null ? {'walk': 25} : creatureSpeeds(widget.initial);
   late int level = (c['level'] as num?)?.toInt() ?? widget.partyLevel;
+
+  /// Sentidos escolhidos (José, 28/12), pelo id do catálogo de traços.
+  late final Set<String> senses = {
+    for (final m in creatureTraitsIn('${widget.initial?['senses'] ?? ''}', kind: 'sense'))
+      if (m.trait != null) m.trait!.id,
+  };
+
+  /// Defesas por tipo de dano ou condição: -1 fraqueza, 1 resistência,
+  /// 2 imunidade (o "−" desce o grau, o "+" sobe). [defValue] = o número da
+  /// fraqueza/resistência.
+  late final Map<String, int> defGrade = {
+    for (final k in _keysOf(widget.initial?['weaknesses'])) k: -1,
+    for (final k in _keysOf(widget.initial?['resistances'])) k: 1,
+    for (final k in _keysOf(widget.initial?['immunities'])) k: 2,
+  };
+  late final Map<String, int> defValue = {
+    for (final key in const ['weaknesses', 'resistances'])
+      if (widget.initial?[key] case final Map m)
+        for (final e in m.entries)
+          if (e.value is num) '${e.key}'.toLowerCase(): (e.value as num).toInt(),
+  };
+
+  static Iterable<String> _keysOf(Object? v) =>
+      (v is Map ? v.keys : (v is List ? v : const [])).map((e) => '$e'.toLowerCase().replaceAll(' ', '_'));
+
+  /// Fraqueza/resistência sugerida pelo nível (perto da tabela do PF2e).
+  int get _defDefault => max(1, level ~/ 2 + 2);
+
+  /// Sentidos, fraquezas, resistências e imunidades no bloco da criatura.
+  void _applyDefenses(Map<String, dynamic> out) {
+    final picked = [for (final t in creatureTraits) if (t.kind == 'sense' && senses.contains(t.id)) t];
+    out['senses'] = [
+      for (final t in picked) t.defaultFeet == null ? t.name['en']!.toLowerCase() : '${t.name['en']!.toLowerCase()} ${t.defaultFeet} feet',
+    ].join(', ');
+    final weak = <String, int>{}, res = <String, int>{}, imm = <String>[];
+    defGrade.forEach((k, g) {
+      if (g == -1) weak[k] = defValue[k] ?? _defDefault;
+      if (g == 1) res[k] = defValue[k] ?? _defDefault;
+      if (g == 2) imm.add(k);
+    });
+    out['weaknesses'] = weak;
+    out['resistances'] = res;
+    out['immunities'] = imm;
+  }
   late String group = '${c['group'] ?? ''}';
 
   List<String> get steps => ['start', quick ? 'questions' : 'basics', 'actions', 'abilities', 'spells', 'items', 'identity', 'review'];
@@ -210,6 +255,7 @@ class _NpcWizardDialogState extends State<NpcWizardDialog> {
     // Magias acompanham o nível: CD, ataque e espaços pelo plano novo.
     final sc = c['spellcasting'];
     if (sc is Map) c['spellcasting'] = _planned(Map<String, dynamic>.from(sc));
+    _applyDefenses(c);
   }
 
   Map<String, dynamic> _planned(Map<String, dynamic> sc) {
@@ -236,6 +282,7 @@ class _NpcWizardDialogState extends State<NpcWizardDialog> {
   Map<String, dynamic> _result() {
     if (c['hp'] == null) _build();
     final out = Map<String, dynamic>.from(c);
+    _applyDefenses(out);
     out['name'] = {'en': name.trim(), 'pt': name.trim()};
     out['npc'] = npc;
     out['custom'] = true;
@@ -436,7 +483,105 @@ class _NpcWizardDialogState extends State<NpcWizardDialog> {
       _question<String>(context, s.t('nw.q.tough'), toughness,
           {for (final k in const ['frail', 'normal', 'tough']) k: s.t('nw.q.tough.$k')}, (v) => toughness = v),
       _sizeAndMovement(context),
+      _sensesAndDefenses(context),
     ]);
+  }
+
+  /// Tipos que aceitam fraqueza/resistência/imunidade além dos do sistema.
+  static const _extraDamage = ['physical', 'mental', 'electricity', 'sonic', 'spirit', 'vitality', 'void', 'holy', 'unholy', 'precision'];
+
+  /// Imunidades que não são dano (efeitos).
+  static const _extraEffects = ['critical_hits', 'death_effects', 'disease', 'sleep', 'magic'];
+
+  /// Sentidos e defesas (criação rápida e completa).
+  Widget _sensesAndDefenses(BuildContext context) {
+    final s = context.strings;
+    final pt = s.language == AppLanguage.pt;
+    final damage = [...types.keys, for (final x in _extraDamage) if (!types.containsKey(x)) x];
+    final conds = [
+      for (final d in widget.engine.system.listOf('conditions'))
+        if (!const {'dying', 'wounded', 'doomed', 'disguised', 'concealed', 'quickened'}.contains(d['id'])) d,
+    ];
+    String gradeLabel(String k) => switch (defGrade[k] ?? 0) {
+          -1 => s.t('nw.def.weak', {'n': '${defValue[k] ?? _defDefault}'}),
+          1 => s.t('nw.def.res', {'n': '${defValue[k] ?? _defDefault}'}),
+          2 => s.t('nw.def.imm'),
+          _ => '—',
+        };
+    Widget row(String k, String label, {bool onlyImmune = false}) {
+      final g = defGrade[k] ?? 0;
+      final lo = onlyImmune ? 0 : -1;
+      void set(int v) => setState(() => v == 0 ? defGrade.remove(k) : defGrade[k] = v);
+      final color = switch (g) { -1 => HubColors.ember, 1 => const Color(0xFF7FC8FF), 2 => HubColors.gold, _ => HubColors.textMuted };
+      return Row(children: [
+        Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
+        IconButton(
+          key: ValueKey('nw-def-$k-down'),
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.remove, size: 18),
+          onPressed: g <= lo ? null : () => set(onlyImmune ? 0 : (g == 2 ? 1 : g - 1)),
+        ),
+        SizedBox(
+          width: 118,
+          child: GestureDetector(
+            // Toque no número: muda o valor da fraqueza/resistência.
+            onTap: g == -1 || g == 1 ? () => setState(() => defValue[k] = ((defValue[k] ?? _defDefault) % 30) + 1) : null,
+            onLongPress: g == -1 || g == 1 ? () => setState(() => defValue[k] = max(1, (defValue[k] ?? _defDefault) - 1)) : null,
+            child: Text(gradeLabel(k),
+                key: ValueKey('nw-def-$k'), textAlign: TextAlign.center, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+          ),
+        ),
+        IconButton(
+          key: ValueKey('nw-def-$k-up'),
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.add, size: 18),
+          onPressed: g >= 2 ? null : () => set(onlyImmune ? 2 : g + 1),
+        ),
+      ]);
+    }
+
+    final senseTraits = [for (final t in creatureTraits) if (t.kind == 'sense' && t.id != 'special_sense') t];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 8),
+      Text(s.t('nw.senses'), style: const TextStyle(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 4),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final t in senseTraits)
+          FilterChip(
+            key: ValueKey('nw-sense-${t.id}'),
+            label: Text(t.name[pt ? 'pt' : 'en'] ?? t.name['en']!),
+            tooltip: t.description[pt ? 'pt' : 'en'],
+            selected: senses.contains(t.id),
+            onSelected: (on) => setState(() => on ? senses.add(t.id) : senses.remove(t.id)),
+          ),
+      ]),
+      const SizedBox(height: 8),
+      ExpansionTile(
+        key: const ValueKey('nw-defenses'),
+        tilePadding: EdgeInsets.zero,
+        title: Text(s.t('nw.defenses'), style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(
+          defGrade.isEmpty ? s.t('nw.defensesHint') : [for (final k in defGrade.keys) '${_defName(s, k)}: ${gradeLabel(k)}'].join(' · '),
+          style: const TextStyle(fontSize: 11, color: HubColors.textMuted),
+        ),
+        children: [
+          Text(s.t('nw.def.damage'), style: const TextStyle(fontWeight: FontWeight.w600, color: HubColors.gold)),
+          for (final k in damage) row(k, _defName(s, k)),
+          const SizedBox(height: 6),
+          Text(s.t('nw.def.effects'), style: const TextStyle(fontWeight: FontWeight.w600, color: HubColors.gold)),
+          for (final k in _extraEffects) row(k, _defName(s, k), onlyImmune: true),
+          for (final d in conds) row('${d['id']}', s.pick(d['name']), onlyImmune: true),
+        ],
+      ),
+    ]);
+  }
+
+  String _defName(AppStrings s, String k) {
+    final named = types[k];
+    if (named != null) return s.pick(named);
+    final cond = widget.engine.conditionDef(k);
+    if (cond != null) return s.pick(cond['name']);
+    return s.has('nw.def.x.$k') ? s.t('nw.def.x.$k') : k;
   }
 
   /// Tamanho e deslocamentos (criação rápida e completa).
@@ -522,6 +667,7 @@ class _NpcWizardDialogState extends State<NpcWizardDialog> {
       Text(s.t('nw.basicsHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
       const SizedBox(height: 12),
       _sizeAndMovement(context),
+      _sensesAndDefenses(context),
     ]);
   }
 

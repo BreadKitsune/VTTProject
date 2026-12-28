@@ -10,6 +10,8 @@ import '../../core/l10n.dart';
 import '../../games/item_data.dart';
 import '../../rules/character.dart';
 import '../../rules/class_kits.dart';
+import '../../rules/ammo.dart';
+import '../../rules/item_rules.dart' show ammoKindOf;
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
 import '../widgets/damage_icons.dart';
@@ -19,6 +21,15 @@ import 'item_aura.dart' show customItemIcon;
 import 'item_drag.dart';
 import 'item_editor.dart' show itemIcon, CampaignItems, CustomItemsView, itemGroups;
 import 'item_wizard.dart' show showItemWizard;
+
+Future<void>? _ammoBook;
+
+/// Lê os efeitos das munições do livro (uma vez; sem o arquivo, segue sem).
+Future<void> loadAmmoBook() => _ammoBook ??= () async {
+      try {
+        AmmoBook.use(jsonDecode(await rootBundle.loadString('games/_shared/ammo_effects.json')) as Map);
+      } catch (_) {}
+    }();
 
 /// Compêndio de itens de um sistema (`games/<id>/_items.json`).
 class ItemCatalog {
@@ -35,13 +46,16 @@ class ItemCatalog {
     final key = '$systemId|${GameTranslations.language}';
     final c = _cache[key];
     if (c != null) return c;
+    await loadAmmoBook(); // a família das munições do livro vem dele
     try {
       final j = await GameTranslations.localize(
           systemId, 'items', jsonDecode(await rootBundle.loadString('games/$systemId/_items.json')) as Map<String, dynamic>);
       List<Map<String, dynamic>> maps(Object? v) =>
           ((v as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
       release[systemId] = '${(j['meta'] as Map?)?['release'] ?? ''}';
-      return _cache[key] = ItemCatalog(maps(j['categories']), maps(j['items']));
+      final cats = maps(j['categories']), items = maps(j['items']);
+      adaptAmmoCatalog(systemId, items, cats, pt: GameTranslations.language != null);
+      return _cache[key] = ItemCatalog(cats, items);
     } catch (_) {
       return ItemCatalog(const [], const []);
     }
@@ -116,7 +130,21 @@ Map<String, dynamic> compendiumToInventory(RulesEngine e, AppStrings s, Map<Stri
     if (i['light'] is Map) 'light': Map<String, dynamic>.from(i['light'] as Map),
     'capacityBonus': ?i['capacityBonus'],
     if (i['capacityInfinite'] == true) 'capacityInfinite': true,
-  };
+    // Munição por família (pacote vira a pilha de unidades) e mágica.
+    'ammoFamily': ?i['ammoFamily'],
+    'ammoFx': ?i['ammoFx'],
+    if (i['magical'] == true) 'magical': true,
+    if (i['icon'] is String) 'icon': i['icon'],
+    // Item de leitura (anotação): as páginas e o ícone importado vão junto.
+    if (i['pages'] is List) 'pages': List.of(i['pages'] as List),
+    'iconData': ?i['iconData'],
+    'idModelo': ?i['idModelo'],
+    'modelVersion': ?i['modelVersion'],
+  }..addAll({
+      // Pacote de munição (família) vira a pilha de unidades.
+      if (i['ammoFamily'] != null && ammoKindOf(i) == null && i['per'] is num) 'qty': qty * (i['per'] as num).toInt(),
+      if (i['ammoFamily'] != null) 'tags': {...((i['tags'] as List?) ?? const []), 'ammo'}.toList(),
+    });
 }
 
 /// Armas do compêndio já nas fichas (de antes das bases novas): ganham a
@@ -280,6 +308,9 @@ class _ItemCompendiumPanelState extends State<ItemCompendiumPanel> {
   final _rarities = <String>{};
   bool _consumables = false;
 
+  /// Filtro de munição: família escolhida (com a categoria Munição).
+  String? _ammoFamily;
+
   /// Starfinder: seção separada para os itens de nave.
   bool _ship = false;
 
@@ -303,6 +334,7 @@ class _ItemCompendiumPanelState extends State<ItemCompendiumPanel> {
     if (_rarities.isNotEmpty && !_rarities.contains('${i['rarity'] ?? 'common'}')) return false;
     if (_damageType != null && i['damageType'] != _damageType) return false;
     if (_consumables && i['consumable'] != true) return false;
+    if (_ammoFamily != null && i['ammoFamily'] != _ammoFamily) return false;
     return true;
   }
 
@@ -384,7 +416,36 @@ class _ItemCompendiumPanelState extends State<ItemCompendiumPanel> {
           DropdownMenuItem(value: null, child: Text(s.t('itemc.all'))),
           for (final c in cats) DropdownMenuItem(value: '${c['id']}', child: Text(s.pick(c['name']))),
         ],
-        onChanged: (v) => setState(() => _category = v),
+        onChanged: (v) => setState(() {
+          _category = v;
+          if (v != 'Ammunition') _ammoFamily = null;
+        }),
+      ),
+      // Munição: atalho e filtro por família.
+      Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Wrap(spacing: 4, runSpacing: 4, children: [
+          FilterChip(
+            key: const Key('itemc-ammo'),
+            avatar: const Icon(Icons.arrow_upward, size: 14),
+            label: Text(s.t('ammo.filter'), style: const TextStyle(fontSize: 11)),
+            selected: _category == 'Ammunition',
+            onSelected: (v) => setState(() {
+              _category = v ? 'Ammunition' : null;
+              _ammoFamily = null;
+            }),
+          ),
+          if (_category == 'Ammunition')
+            for (final f in ammoFamilies)
+              if (pool.any((i) => i['ammoFamily'] == f))
+                ChoiceChip(
+                  key: Key('itemc-ammo-$f'),
+                  avatar: Image.asset(ammoIcon(f), width: 16, height: 16),
+                  label: Text(s.t('ammo.family.$f'), style: const TextStyle(fontSize: 11)),
+                  selected: _ammoFamily == f,
+                  onSelected: (v) => setState(() => _ammoFamily = v ? f : null),
+                ),
+        ]),
       ),
       if (cat.traitIds.isNotEmpty)
         DropdownButtonFormField<String?>(
@@ -705,7 +766,12 @@ class _CompendiumItemDialogState extends State<_CompendiumItemDialog> {
             if (item['ac'] != null) kv(s.t('itemc.ac'), '${item['ac']}'),
             if (pt && _detail?['resumoPt'] != null) kv(s.t('itemc.summaryPt'), '${_detail!['resumoPt']}'),
             if (pub != null) kv(s.t('itemc.source'), '$pub'),
-            if (item['effectsPending'] == true)
+            if (AmmoBook.of(item)?['auto'] == true)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(s.t('ammo.bookAuto'), style: const TextStyle(fontSize: 12, color: HubColors.gold)),
+              )
+            else if (item['effectsPending'] == true)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(s.t('itemc.effectsPending'), style: const TextStyle(fontSize: 12, color: HubColors.ember)),

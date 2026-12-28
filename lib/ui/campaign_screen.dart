@@ -41,7 +41,8 @@ import '../rules/catalog_build.dart';
 import '../rules/character.dart';
 import '../rules/rules_engine.dart';
 import '../saves/save_repository.dart';
-import '../table/jump.dart' show fallDamage;
+import '../table/jump.dart' show fallDamage, fallDamageLevels;
+import '../rules/ammo.dart';
 import '../table/table_map.dart';
 import 'items/item_editor.dart';
 import 'join_game_screen.dart' show ConnectionErrorScreen;
@@ -63,6 +64,7 @@ import 'items/item_compendium.dart';
 import 'items/chest_ui.dart';
 import 'items/stash_ui.dart';
 import 'items/item_aura.dart' show ItemView, itemIconWidget;
+import 'sidebar/system_sidebar.dart';
 import 'hotbar/game_hotbar.dart';
 import '../rules/shared_stash.dart';
 import 'music_panel.dart';
@@ -96,6 +98,7 @@ import '../table/stealth.dart' show StealthConfig;
 part 'campaign_abilities.dart';
 part 'campaign_reactions.dart';
 part 'campaign_panels.dart';
+part 'campaign_ammo.dart';
 
 /// Tela da campanha: fichas automatizadas, modo da mesa, regras do sistema
 /// e rolador de dados, com autosave a cada 5 minutos. A mesa virtual
@@ -170,6 +173,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     })
     ..onTurnEnd = ((t) {
       _logicTurnStart(t, end: true);
+      _lingeringTurnEnd(t);
       _reactionEvents({'turnEnd'}, t, only: [t]);
     })
     ..onStep = _logicStepped
@@ -1617,6 +1621,14 @@ class _CampaignScreenState extends State<CampaignScreen> {
         _pushPing(Map<String, dynamic>.from(a['ping'] as Map)..['by'] = player);
         continue;
       }
+      if (a['ammoFx'] is Map) {
+        _ammoFx(a['ammoFx'] as Map);
+        continue;
+      }
+      if (a['bookAmmo'] is Map) {
+        _bookAmmoFx(a['bookAmmo'] as Map);
+        continue;
+      }
       if (a['provoke'] is Map) {
         final pv = a['provoke'] as Map;
         final mover = _table.map.tokens.where((t) => t.id == pv['mover']).firstOrNull;
@@ -2677,18 +2689,22 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// Mestre soltou um valor de dado num token: dano ou cura direto, com
   /// texto flutuante e registro no histórico.
-  void _applyDroppedValue(MapToken t, int damage, int heal) {
+  void _applyDroppedValue(MapToken t, int damage, int heal, {String? type}) {
     final cb = _combatantOf(t);
     if (cb == null) return;
+    final rolled = damage;
+    // Tipo escolhido: fraqueza, resistência e imunidade do alvo contam.
+    if (damage > 0 && type != null) damage = cb.adjustDamage(damage, type);
     _applyToTarget(t, cb, damage: damage, heal: heal);
     final s = context.strings;
+    if (rolled > 0 && damage == 0) _float(t, s.t('dmgw.immune'), HubColors.gold);
     if (damage > 0) _float(t, '-$damage', HubColors.ember);
     if (heal > 0) _float(t, '+$heal', const Color(0xFF6FE38A));
     _log({
       'label': t.name,
-      'expr': s.t(damage > 0 ? 'dice.damage' : 'dice.heal'),
-      'total': damage > 0 ? damage : heal,
-      'detail': s.t('dice.dropped'),
+      'expr': rolled > 0 ? '${s.t('dice.damage')} · ${type == null ? s.t('dmgw.generic') : _damageName(type)}' : s.t('dice.heal'),
+      'total': rolled > 0 ? damage : heal,
+      'detail': rolled != damage ? '${s.t('dice.dropped')} ($rolled → $damage)' : s.t('dice.dropped'),
     });
   }
 
@@ -3202,6 +3218,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
         c.tags.remove('taking_cover');
         if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage, by: c.name, source: label, crit: res.critical);
         _floatAttack(t, res.degree, res.damage, atk.damageType);
+        // Munição elemental: efeito em volta do alvo (o mestre aplica).
+        if (res.hit && atk.item['ammoFx'] is String) _requestAmmoFx(atk.item['ammoFx'] as String, tok, t, c.name);
+        if (res.hit && atk.item['ammoBook'] is String) _requestBookAmmo(atk, tok, t, c.name, crit: res.critical);
         _reactAfterHit(tok, t, attack: res.degree, damage: res.damage);
         // Atacar revela quem estava escondido (entra no fim da iniciativa).
         final wasHiding = c.tags.remove('hiding');
@@ -3675,39 +3694,22 @@ class _CampaignScreenState extends State<CampaignScreen> {
   /// Painéis da barra lateral. No desktop abrem como janelas flutuantes
   /// sobre a mesa; no celular, como painel ao lado da mesa (sem nova página).
   // Itens customizados ficam no compêndio de itens (José, 24/12).
-  static const _panels = ['sheets', 'rules', 'house', 'docs', 'notes', 'quests', 'rest', 'dice', 'bestiary', 'itemc', 'stash', 'help', 'settings', 'maps', 'map', 'world', 'music'];
-  static const _dmPanels = {'maps', 'map', 'world', 'music'};
+  // A lista, os ícones e os tamanhos ficam no arquivo de cada sistema
+  // (lib/ui/sidebar/).
+  late final SystemSidebar _side = sidebarFor(widget.system.id);
+  List<String> get _panels => _side.panels;
+  Set<String> get _dmPanels => _side.dmPanels;
   final List<String> _openWindows = [];
   final Map<String, Rect> _windowRects = {};
   // Janelas reduzidas (semiabertas) e as que podem ser reduzidas.
   final Set<String> _minWindows = {};
-  static const _compactable = {'bestiary', 'itemc'};
+  Set<String> get _compactable => _side.compactable;
   String? _mobilePanel;
   bool _diceDocked = true;
 
   bool get _isDm => widget.isDm;
 
-  IconData _panelIcon(String id) => switch (id) {
-        'sheets' => Icons.badge_outlined,
-        'inventory' => Icons.backpack_outlined,
-        'rules' => Icons.menu_book_outlined,
-        'house' => Icons.gavel,
-        'docs' => Icons.picture_as_pdf_outlined,
-        'notes' => Icons.sticky_note_2_outlined,
-        'quests' => Icons.checklist,
-        'rest' => Icons.bedtime_outlined,
-        'dice' => Icons.casino_outlined,
-        'map' => Icons.palette_outlined,
-        'settings' => Icons.tune,
-        'maps' => Icons.collections_outlined,
-        'world' => _starMap ? Icons.public : Icons.travel_explore,
-        'music' => Icons.queue_music,
-        'bestiary' => Icons.pest_control_outlined,
-        'itemc' => Icons.inventory_2_outlined,
-        'stash' => Icons.inventory_outlined,
-        'help' => Icons.help_outline,
-        _ => Icons.circle,
-      };
+  IconData _panelIcon(String id) => id == 'world' ? (_starMap ? Icons.public : _side.worldIcon) : _side.icon(id);
 
   /// Filtro de visão do mestre (só na tela dele): ver dentro das copas das
   /// árvores e de que altitude olhar (manual, solo, mais alto, jogadores);
@@ -3771,7 +3773,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   /// No celular, fichas e listas abrem em retrato (tela cheia); a mesa, o
   /// editor de mapa e o mapa-mundi ficam em paisagem.
-  static const _portraitPanels = {'sheets', 'rules', 'house', 'docs', 'notes', 'quests', 'dice', 'bestiary', 'itemc', 'stash', 'help', 'maps', 'music', 'settings'};
+  Set<String> get _portraitPanels => _side.portraitPanels;
 
   bool get _phone => Platform.isAndroid || Platform.isIOS;
   bool get _portraitPanel => _phone && _mobilePanel != null && _portraitPanels.contains(_mobilePanel);
@@ -3813,9 +3815,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
   }
 
   Rect _defaultRect(String id, Size area) {
-    // Compêndios: janela larga com os filtros ao lado (José, 24/12).
-    final w = switch (id) { 'sheets' => 340.0, 'rules' => 820.0, 'bestiary' || 'itemc' => 860.0, 'world' => 400.0, 'music' => 420.0, _ => 380.0 };
-    final h = switch (id) { 'map' => area.height - 24, 'bestiary' || 'itemc' => 680.0, _ => 620.0 };
+    final (sw, sh) = _side.sizes[id] ?? (null, null);
+    final w = sw ?? 380.0;
+    final h = id == 'map' ? area.height - 24 : sh ?? 620.0;
     final x = id == 'map' ? area.width - w - 12 : 24.0 + _openWindows.indexOf(id) * 28;
     return Rect.fromLTWH(x.clamp(0, area.width - 200), 12.0 + (id == 'map' ? 0 : _openWindows.indexOf(id) * 28),
         w.clamp(320, area.width - 16), h.clamp(240, area.height - 16));
@@ -4106,6 +4108,12 @@ class _CampaignScreenState extends State<CampaignScreen> {
           return ga.action['logic'] == true ? _logicAbility(tok, ga, refund) : _abilityArea(tok, ch.name, ga, _engine.actionDc(ch, ga.action), refund);
         },
         onThrow: (atk, label, consume) => _throwItem(ch, atk, label, consume),
+        onFloat: (text) {
+          final tok = _tokenOf(ch);
+          if (tok == null) return;
+          _float(tok, text, HubColors.gold);
+          if (!_isDm) _sendToHost();
+        },
         onEndTurn: () => _endTurn(ch),
         onOpenSheet: () => _openSheet(ch),
         onBeforeAction: _isDm ? _snapshot : null,

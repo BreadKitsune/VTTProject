@@ -138,10 +138,21 @@ class CreatureCombatant extends Combatant {
     if (value <= 0) {
       c.remove(id);
     } else {
+      if (creatureImmune(creature, id)) return; // imune: a condição não pega
       c[id] = value;
     }
     creature['conditions'] = c;
   }
+}
+
+/// A criatura é imune a [id] (tipo de dano ou condição)? Aceita "off-guard",
+/// "off guard" e "off_guard" como a mesma coisa.
+bool creatureImmune(Map creature, String id) {
+  String norm(Object? s) => '$s'.toLowerCase().trim().replaceAll(RegExp(r'[\s-]+'), '_');
+  final v = creature['immunities'];
+  final list = v is Map ? v.keys : (v is List ? v : const []);
+  final want = norm(id);
+  return list.any((e) => norm(e) == want);
 }
 
 /// Grau de sucesso.

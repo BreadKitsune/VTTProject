@@ -77,6 +77,24 @@ class _FxPainter extends CustomPainter {
 
     layer(map.darkCells, Colors.black, const Color(0xFF5A5470));
     layer(map.fogCells, const Color(0xFF8A9098), const Color(0xFFE4E8EE));
+    // Gelo: chão azul claro com brilho, sem tapar a visão.
+    if (map.iceCells.isNotEmpty) {
+      final ice = Paint()..color = const Color(0xFFBFE6FF).withValues(alpha: 0.35);
+      final glint = Paint()..color = Colors.white.withValues(alpha: 0.5 + 0.4 * sin(phase));
+      final cs = cellSize;
+      for (final k in map.iceCells.keys) {
+        final x = k % map.width, y = k ~/ map.width;
+        if (!map.inside(x, y)) continue;
+        final r = Rect.fromLTWH(x * cs, y * cs, cs, cs);
+        if (map.hex) {
+          canvas.drawPath(Path()..addPolygon(map.polygon(x, y), true), ice);
+        } else {
+          canvas.drawRect(r, ice);
+        }
+        canvas.drawCircle(r.topLeft + Offset(cs * 0.3, cs * 0.3), cs * 0.05, glint);
+        canvas.drawCircle(r.topLeft + Offset(cs * 0.7, cs * 0.6), cs * 0.04, glint);
+      }
+    }
   }
 
   @override

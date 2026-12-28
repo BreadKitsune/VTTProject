@@ -20,12 +20,12 @@
 ///   condicional) → senão passiva permanente.
 library;
 
-import 'dart:math' show min;
+import 'dart:math' show max, min;
 
 import '../games/translations.dart' show originalText;
 import '../rules/ancestry_rules.dart';
 import '../rules/character.dart';
-import '../rules/item_rules.dart';
+import '../rules/ammo.dart';
 import '../rules/rules_engine.dart';
 import 'ability_actions.dart';
 import 'reaction_triggers.dart' show isReactionAbility;
@@ -601,9 +601,10 @@ class ActionManager {
     void attack(String id, Map<String, dynamic> w, String hand, {bool unarmed = false}) {
       final base = e.weaponBase(w['baseId']) ?? w['natural'] as Map?;
       final ranged = base?['ranged'] == true;
-      // Munição (SF2e): disparos que a fonte instalada ainda dá.
-      final ammo = unarmed ? null : e.ammoState(c, w);
-      final spare = ammo == null ? const <Map<String, dynamic>>[] : e.compatibleSources(c, w);
+      // Munição: disparos prontos (carregados, reserva ou a mágica escolhida).
+      final ammo = unarmed ? null : e.ammoHud(c, w);
+      final ready = ammo == null ? null : e.readyShots(c, w);
+      final reloadable = ammo != null && e.canReload(c, w);
       final cap = Capability(
         id: id,
         kind: 'attack',
@@ -613,34 +614,54 @@ class ActionManager {
         region: HotbarRegion.common,
         cost: 1,
         resources: {'action', if (ammo != null) 'ammo'},
-        quantity: ammo?.shots,
+        quantity: ready,
         recovery: ammo == null ? CapRecovery.unlimited : CapRecovery.reload,
         data: {'weapon': w, 'hand': hand, 'ranged': ranged, 'unarmed': unarmed, 'ammo': ?ammo},
       );
       _costStates(cap, used, ctx);
-      if (ammo != null && ammo.shots <= 0) {
+      // Vazia com reserva: o clique recarrega (gasta a ação); sem reserva, trava.
+      if (ready != null && ready <= 0 && !reloadable) {
         cap.states.add(CapState.insufficientResource);
-        out.add(_withReason(cap, spare.isEmpty ? 'ammo.emptyNoSpare' : 'ammo.emptyReload',
-            {'c': '${ammo.charges}', 'max': '${ammo.max}', 'u': '${ammo.usage}'}));
+        out.add(_withReason(cap, 'ammo.emptyNoSpare'));
       } else {
         out.add(cap);
       }
-      // Trocar a fonte (bateria, carregador): com reserva compatível.
-      if (ammo != null && spare.isNotEmpty && w['id'] != null) {
-        final rc = Capability(
-          id: 'reload:${w['id']}',
-          kind: 'reload',
-          name: {'en': 'Reload: ${originalText(w['name'], '')}', 'pt': 'Recarregar: ${w['name'] is Map ? (w['name'] as Map)['pt'] ?? originalText(w['name'], '') : w['name']}'},
+      if (!unarmed && ranged && w['id'] != null && e.ammoFamilyOf(w) != null) {
+        final wName = w['name'] is Map ? (w['name'] as Map)['pt'] ?? originalText(w['name'], '') : '${w['name']}';
+        // Recarregar: ações da recarga da arma (mínimo 1). Some quando a
+        // munição comum é de graça ou a mágica está em uso.
+        if (ammo != null && !e.normalAmmoFree(w)) {
+          final rc = Capability(
+            id: 'reload:${w['id']}',
+            kind: 'reload',
+            name: {'en': 'Reload: ${originalText(w['name'], '')}', 'pt': 'Recarregar: $wName'},
+            origin: CapOrigin.weapon,
+            natures: {CapNature.itemUse},
+            region: HotbarRegion.common,
+            cost: max(1, e.reloadOf(w)),
+            resources: {'action'},
+            quantity: ammo.reserve,
+            data: {'weapon': w},
+          );
+          _costStates(rc, used, ctx);
+          if (!reloadable) {
+            rc.states.add(CapState.insufficientResource);
+            out.add(_withReason(rc, ammo.reserve <= 0 ? 'ammo.emptyNoSpare' : 'ammo.full'));
+          } else {
+            out.add(_explained(rc));
+          }
+        }
+        // Verificar munição (livre): estado e troca para munição mágica.
+        out.add(Capability(
+          id: 'ammoCheck:${w['id']}',
+          kind: 'ammoCheck',
+          name: {'en': 'Check ammo: ${originalText(w['name'], '')}', 'pt': 'Verificar munição: $wName'},
           origin: CapOrigin.weapon,
           natures: {CapNature.itemUse},
           region: HotbarRegion.common,
-          cost: 1,
-          resources: {'action'},
-          quantity: spare.length,
-          data: {'weapon': w, 'sources': spare},
-        );
-        _costStates(rc, used, ctx);
-        out.add(_explained(rc));
+          cost: 0,
+          data: {'weapon': w},
+        ));
       }
     }
 
@@ -758,6 +779,34 @@ class ActionManager {
       if (!(item['use'] is Map || e.isConsumable(item))) continue;
       if ((item['use'] as Map?)?['treatWounds'] == true) continue; // fora do combate
       final qty = (item['qty'] as num?)?.toInt() ?? 1;
+      // Munição (José, 28/12): a comum só carrega as armas (fora da hotbar);
+      // a mágica é um disparo de uma arma à distância equipada da família.
+      if (ammoFamilyOfItem(item) != null) {
+        if (!isMagicAmmo(item)) continue;
+        final w = e.magicShotWeapon(c, item);
+        final cap = Capability(
+          id: 'ammoShot:${item['id']}',
+          kind: 'ammoShot',
+          name: item['name'],
+          origin: CapOrigin.consumable,
+          natures: {CapNature.attack},
+          region: HotbarRegion.items,
+          cost: 1,
+          resources: {'action'},
+          quantity: qty,
+          recovery: CapRecovery.none,
+          data: {'item': item, 'weapon': ?w, 'ranged': true},
+        );
+        if (qty <= 0) cap.states.add(CapState.exhausted);
+        _costStates(cap, used, ctx);
+        if (w == null) {
+          cap.states.add(CapState.insufficientResource);
+          out.add(_withReason(cap, 'ammo.needWeapon'));
+        } else {
+          out.add(_explained(cap));
+        }
+        continue;
+      }
       // Arma que se gasta (bomba, granada): ataque com o item, sem "consumir".
       final strike = e.isAttackItem(item);
       if (strike && !e.spentOnAttack(item)) continue;

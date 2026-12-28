@@ -31,9 +31,10 @@ void main() {
     expect(a['installedIn'], isNull);
     e.installSource(c, rifle, a);
     expect(e.sourceCharges(a), 1);
-    // Hotbar: sem disparos, o ataque fica bloqueado e aparece "Recarregar".
+    // Hotbar (1.13.2.0): sem disparos mas com reserva, o ataque continua
+    // disponível (o clique recarrega) e aparece "Recarregar".
     final caps = ActionManager(e).forCharacter(c..equipped['mainHand'] = 'w7', const HotbarContext(mode: TableMode.combat));
-    expect(caps.firstWhere((x) => x.id == 'attack:main').blocked, isTrue);
+    expect(caps.firstWhere((x) => x.id == 'attack:main').blocked, isFalse);
     expect(caps.any((x) => x.id == 'reload:w7'), isTrue);
   });
 

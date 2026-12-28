@@ -17,8 +17,12 @@ import '../widgets/hub_widgets.dart';
 import 'craft_dialog.dart';
 import 'item_drag.dart';
 import 'item_compendium.dart' show createCustomItem;
-import 'item_wizard.dart' show showItemWizard;
-import 'item_aura.dart' show itemIconWidget;
+import 'item_wizard.dart' show showItemWizard, pickVttItemIcon;
+import 'item_aura.dart' show itemIconWidget, itemIconBytes;
+import 'item_icons.dart' show annotationIcons;
+import 'ammo_creator.dart';
+import '../widgets/campaign_thumb.dart' show pickImagePng;
+import '../../rules/ammo.dart' show ammoIcon;
 import '../npc_abilities_ui.dart' show showAbilityLogicEditor, logicSummary;
 
 const itemKinds = ['weapon', 'armor', 'shield', 'wondrous', 'consumable', 'gear', 'reading'];
@@ -187,6 +191,8 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
   /// Item de leitura (nota, carta, livro): só nome e páginas de texto livre.
   late final List<TextEditingController> _pages = [
     for (final p in ((_item['pages'] as List?) ?? const [])) TextEditingController(text: '$p'),
+    // Anotação nova: já com a primeira página.
+    if (_item['kind'] == 'reading' && ((_item['pages'] as List?) ?? const []).isEmpty) TextEditingController(),
   ];
   bool get _reading => kind == 'reading';
 
@@ -222,6 +228,8 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
               _modeSwitch(s),
               const SizedBox(height: 8),
               Text(s.t('item.readingHint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+              const SizedBox(height: 8),
+              _noteIcons(s),
               TextField(
                 controller: _name,
                 autofocus: true,
@@ -271,11 +279,73 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
                       'name': _name.text.trim(),
                       'qty': (_item['qty'] as num?) ?? 1,
                       'pages': [for (final p in _pages) p.text],
+                      // Ícone da anotação e o modelo da mesa (edição mantém).
+                      for (final k in const ['icon', 'iconData', 'idModelo', 'modelVersion', 'group'])
+                        if (_item[k] != null) k: _item[k],
                     }),
             child: Text(s.t('common.save')),
           ),
         ],
       );
+
+  /// Ícone da anotação: os de texto/livro do VTT, importar um ou ver todos.
+  Widget _noteIcons(AppStrings s) {
+    final own = _item['icon'] as String?;
+    Widget tile(Widget child, bool on, VoidCallback tap, {Key? key}) => InkWell(
+          key: key,
+          onTap: tap,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            width: 52,
+            height: 52,
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: Colors.black26,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: on ? HubColors.gold : Colors.transparent, width: 2),
+            ),
+            child: child,
+          ),
+        );
+    final custom = itemIconBytes(_item);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(s.t('ci.noteIcon'), style: const TextStyle(fontWeight: FontWeight.w600)),
+      const SizedBox(height: 4),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final a in annotationIcons)
+          Tooltip(
+            message: a.split('/').last.replaceAll('.png', '').replaceAll('-', ' '),
+            child: tile(Image.asset(a, fit: BoxFit.contain), custom == null && (own ?? annotationIcons.first) == a, () => setState(() {
+                  _item['icon'] = a;
+                  _item.remove('iconData');
+                }), key: Key('note-icon-${a.split('/').last}')),
+          ),
+        if (custom != null) tile(Image.memory(custom, fit: BoxFit.contain), true, () {}),
+        Tooltip(
+          message: s.t('iw.iconImport'),
+          child: tile(const Icon(Icons.upload_file, color: HubColors.gold), false, () async {
+            final png = await pickImagePng(max: 128);
+            if (png == null || !mounted) return;
+            setState(() {
+              _item['iconData'] = base64Encode(png);
+              _item.remove('icon');
+            });
+          }, key: const Key('note-icon-import')),
+        ),
+        Tooltip(
+          message: s.t('iw.iconPick'),
+          child: tile(const Icon(Icons.grid_view, color: HubColors.gold), false, () async {
+            final path = await pickVttItemIcon(context, system: e.system.id, filter: 'texts');
+            if (path == null || !mounted) return;
+            setState(() {
+              _item['icon'] = path;
+              _item.remove('iconData');
+            });
+          }, key: const Key('note-icon-more')),
+        ),
+      ]),
+    ]);
+  }
 
   RulesEngine get e => widget.engine;
   String get kind => _item['kind'] as String;
@@ -1125,9 +1195,59 @@ class _CustomItemsViewState extends State<CustomItemsView> {
     if (mounted) setState(() {});
   }
 
-  /// Criar novo item: a partir de um item de origem ou do zero.
+  /// Guarda na biblioteca da mesa um item feito fora do assistente.
+  void _addToLibrary(Map<String, dynamic> item) {
+    final slug = '${item['nameEn'] ?? item['name']}'.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
+    widget.library.add({
+      ...item,
+      'id': Character.newId(),
+      'idModelo': 'homebrew:${widget.engine.system.id}:$slug',
+      'modelVersion': 1,
+    });
+    CampaignItems.onChanged();
+    widget.onChanged();
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.strings.t('create.saved', {'item': '${item['name']}'}))));
+    if (mounted) setState(() {});
+  }
+
+  /// Criar: primeiro o que é (item, munição ou anotação).
   Future<void> _create() async {
     final s = context.strings;
+    final what = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(s.t('item.new')),
+        children: [
+          SimpleDialogOption(
+            key: const ValueKey('ci-what-item'),
+            onPressed: () => Navigator.pop(ctx, 'item'),
+            child: ListTile(leading: const Icon(Icons.inventory_2_outlined), title: Text(s.t('ci.whatItem')), subtitle: Text(s.t('ci.whatItemHint'))),
+          ),
+          SimpleDialogOption(
+            key: const ValueKey('ci-what-ammo'),
+            onPressed: () => Navigator.pop(ctx, 'ammo'),
+            child: ListTile(leading: Image.asset(ammoIcon('arrow'), width: 28, height: 28), title: Text(s.t('ci.whatAmmo')), subtitle: Text(s.t('ci.whatAmmoHint'))),
+          ),
+          SimpleDialogOption(
+            key: const ValueKey('ci-what-note'),
+            onPressed: () => Navigator.pop(ctx, 'note'),
+            child: ListTile(leading: Image.asset(annotationIcons.first, width: 28, height: 28), title: Text(s.t('ci.whatNote')), subtitle: Text(s.t('ci.whatNoteHint'))),
+          ),
+        ],
+      ),
+    );
+    if (what == null || !mounted) return;
+    if (what == 'ammo') {
+      final it = await showAmmoCreator(context, widget.engine);
+      if (it != null && mounted) _addToLibrary(it);
+      return;
+    }
+    if (what == 'note') {
+      final it = await showDialog<Map<String, dynamic>>(
+          context: context, builder: (_) => ItemEditorDialog(engine: widget.engine, initial: const {'kind': 'reading'}));
+      if (it != null && mounted) _addToLibrary(it);
+      return;
+    }
     final how = await showDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(

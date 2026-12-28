@@ -138,8 +138,8 @@ class HouseRules {
   bool get infiniteAmmo => on('infiniteAmmo');
   bool get cheats => on('cheats');
 
-  /// Munição infinita: arma à distância não gasta munição nem recarrega.
-  /// (Gancho para o sistema de munição que ainda vai ser feito.)
+  /// Munição infinita: arma à distância não gasta munição comum nem recarrega
+  /// (a mágica continua sendo gasta; ammo.dart).
   bool consumesAmmo(Map<String, dynamic> weapon) => !(infiniteAmmo && weapon['ranged'] == true);
 
   /// Movimento grátis no começo do turno, em casas (múltiplo do grid).

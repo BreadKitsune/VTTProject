@@ -237,6 +237,9 @@ class TableController extends ChangeNotifier {
   /// jogador encerra o próprio turno).
   VoidCallback? requestNextTurn;
 
+  /// Token empurrado para abismo ou tile de morte: cai (a mesa decide).
+  void Function(MapToken t)? fallCheck;
+
   /// Em turnos/combate, [mover] saiu do alcance corpo a corpo de
   /// [reactors] sem se desengajar (gatilho do ataque de oportunidade).
   void Function(MapToken mover, List<MapToken> reactors)? onLeaveReach;

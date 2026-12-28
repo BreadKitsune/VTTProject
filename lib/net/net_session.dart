@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 
 import '../core/app_version.dart';
 import '../core/identity.dart';
+import '../core/integrity.dart';
 import '../games/game_repository.dart';
 import 'client_cache.dart';
 import 'dht.dart';
@@ -1335,6 +1336,10 @@ class ClientSession {
 
   /// Regras que o app já traz, se forem iguais às do mestre.
   static Future<Map<String, dynamic>?> _localSystem(String id, String hash) async {
+    // Resumo da verificação (core/integrity.dart): se a impressão guardada
+    // já é outra, nem monta; se é a mesma, monta sem recalcular.
+    final known = Integrity.composed(id);
+    if (known != null && known != hash) return null;
     try {
       final text = await rootBundle.loadString('games/$id/system.json');
       final raw = jsonDecode(text) as Map<String, dynamic>;
@@ -1350,7 +1355,10 @@ class ClientSession {
             for (final a in manifest.listAssets().where((a) => a.startsWith('games/$id/ancestries/') && a.endsWith('.json')).toList()..sort())
               await rootBundle.loadString(a),
           ]);
-      return fingerprint(jsonEncode(raw)) == hash ? raw : null;
+      if (known == hash) return raw;
+      final mine = fingerprint(jsonEncode(raw));
+      Integrity.rememberComposed(id, mine);
+      return mine == hash ? raw : null;
     } catch (_) {
       return null;
     }

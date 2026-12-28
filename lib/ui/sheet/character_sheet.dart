@@ -11,6 +11,7 @@ import '../../core/identity.dart';
 import '../../core/image_store.dart';
 import '../../core/l10n.dart';
 import '../../core/settings.dart';
+import '../../combat/movement_modes.dart' show characterMoveSquares, moveModeIcons;
 import '../../rules/character.dart';
 import '../../rules/level_history.dart';
 import '../../rules/rules_engine.dart';
@@ -809,10 +810,15 @@ class _Derived extends StatelessWidget {
                 ),
               );
               final explanation = [s.pick(d['description']), if (line.affectedByCondition) sheet.breakdown(s, line)].where((t) => t.isNotEmpty).join('\n');
+              final VoidCallback? tap = rollable
+                  ? () => sheet.onRoll(s.pick(d['name']), line)
+                  : d['id'] == 'speed'
+                  ? () => _showSpeeds(context, (values['speed'] ?? 0).toDouble())
+                  : null;
               return RuleTooltip(
                 title: s.pick(d['name']),
                 explanation: explanation,
-                child: rollable ? InkWell(borderRadius: BorderRadius.circular(12), onTap: () => sheet.onRoll(s.pick(d['name']), line), child: tile) : tile,
+                child: tap != null ? InkWell(key: ValueKey('sheet-derived-${d['id']}'), borderRadius: BorderRadius.circular(12), onTap: tap, child: tile) : tile,
               );
             },
           ),
@@ -821,6 +827,40 @@ class _Derived extends StatelessWidget {
   }
 
   static String _fmt(num v) => v == v.roundToDouble() ? '${v.toInt()}' : v.toStringAsFixed(1);
+
+  /// Todos os deslocamentos da ficha (andar, voo, natação, escalada,
+  /// escavação), com ícone e distância.
+  void _showSpeeds(BuildContext context, double walkMeters) {
+    final s = context.strings;
+    final e = sheet.engine;
+    final grid = (e.system.mapOf('movement')['gridSquare'] as num?) ?? 1.5;
+    final walkSq = (walkMeters / grid).floor();
+    final modes = {'walk': walkMeters, for (final m in characterMoveSquares(e, sheet.character, walkSq).entries) m.key: m.value * grid};
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('sheet-speeds'),
+        title: Text(s.t('move.modes')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final m in modes.entries)
+              ListTile(
+                key: ValueKey('sheet-speed-${m.key}'),
+                dense: true,
+                leading: Image.asset('assets/icons/${moveModeIcons[m.key]}.png', width: 28, height: 28,
+                    errorBuilder: (_, _, _) => const Icon(Icons.directions_run)),
+                title: Text(s.t('nw.move.${m.key}')),
+                trailing: Text('${_fmt(m.value)} m', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              ),
+            if (modes.length == 1)
+              Padding(padding: const EdgeInsets.only(top: 6), child: Text(s.t('move.onlyWalk'), style: TextStyle(fontSize: 12, color: context.palette.inkMuted))),
+          ],
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close')))],
+      ),
+    );
+  }
 }
 
 // ---------------------------------------------------------------- Perícias / salvaguardas

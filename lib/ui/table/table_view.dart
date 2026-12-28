@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../combat/ability_actions.dart' show rollRecharges;
+import '../../combat/combat.dart' show creatureImmune;
 import '../../combat/movement_modes.dart';
 import '../../combat/targeting.dart';
 import '../../core/dice.dart';
@@ -38,6 +39,7 @@ import 'tile_textures.dart';
 import 'ping_layer.dart';
 import 'turn_banner.dart';
 import 'view_cull.dart';
+import '../widgets/damage_wheel.dart';
 import '../widgets/turn_clock.dart';
 import '../sheet/attribute_menu.dart';
 import 'token_animations.dart';
@@ -46,6 +48,7 @@ import 'sensed_marker.dart';
 import 'stealth_veil.dart';
 import '../../table/stealth.dart';
 import '../../rules/creature_traits.dart';
+import '../widgets/color_picker.dart';
 
 export 'table_controller.dart' show TableController, TableTool;
 
@@ -85,7 +88,8 @@ class TableView extends StatefulWidget {
 
   /// Mestre: valor de dado arrastado da barra lateral para um token
   /// (dano ou cura de efeitos que a engine não cuida, como armadilhas).
-  final void Function(MapToken token, int damage, int heal)? onApplyValue;
+  /// [type] = tipo do dano escolhido no seletor (null = genérico).
+  final void Function(MapToken token, int damage, int heal, {String? type})? onApplyValue;
 
   /// Abre a interface de um baú do mapa (a tela da campanha monta). A mesa
   /// deixa o baú selecionado (contorno branco) até a janela fechar.
@@ -234,6 +238,7 @@ class _TableViewState extends State<TableView> {
     super.initState();
     ctl.addListener(_onController);
     ctl.requestNextTurn = _nextTurn;
+    ctl.fallCheck = _fallCheck;
     _transform.value = Matrix4.identity()..scaleByDouble(0.9, 0.9, 1, 1);
     _transform.addListener(_onViewMoved);
     HardwareKeyboard.instance.addHandler(_onKey);
@@ -429,7 +434,14 @@ class _TableViewState extends State<TableView> {
       ),
     );
     if (heal == null || !mounted) return;
-    widget.onApplyValue!(t, heal ? 0 : value, heal ? value : 0);
+    if (heal) {
+      widget.onApplyValue!(t, 0, value);
+      return;
+    }
+    // Dano: escolhe o tipo no seletor radial em volta do ponto solto.
+    final type = await showDamageTypeWheel(context, at: global, types: (widget.engine.system.raw['damageTypes'] as Map?) ?? const {});
+    if (type == null || !mounted) return;
+    widget.onApplyValue!(t, value, 0, type: type.isEmpty ? null : type);
   }
 
   /// Criatura solta do compêndio: vira token na casa sob o ponteiro.
@@ -529,21 +541,14 @@ class _TableViewState extends State<TableView> {
                 stepper('blank.height', h, (v) => setLocal(() => h = v)),
               ]),
               const SizedBox(height: 10),
-              Wrap(spacing: 6, children: [
-                for (final c in colors)
-                  GestureDetector(
-                    onTap: () => setLocal(() => color = c),
-                    child: Container(
-                      width: 26,
-                      height: 26,
-                      decoration: BoxDecoration(
-                        color: Color(c),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: color == c ? Colors.white : Colors.black45, width: color == c ? 3 : 1),
-                      ),
-                    ),
-                  ),
-              ]),
+              ColorSwatchPicker(
+                colors: colors,
+                value: color,
+                dot: 26,
+                ring: Colors.white,
+                keyPrefix: 'blank-color',
+                onChanged: (c) => setLocal(() => color = c),
+              ),
               const SizedBox(height: 10),
               Row(children: [
                 Container(
@@ -1396,7 +1401,30 @@ class _TableViewState extends State<TableView> {
     }
   }
   bool _flies(MapToken t) => fliesNow(t, _characterOf(t));
-  bool _climbs(MapToken t) => crossesRelief(t, _characterOf(t));
+  /// Último salto já visto de cada token (o próximo anima o pulo).
+  final Map<String, int> _jumpSeen = {};
+
+  bool _climbs(MapToken t) {
+    final c = _characterOf(t);
+    return crossesRelief(t, c) || (!_flies(t) && climbsNaturally(widget.engine, t, c));
+  }
+
+  /// Escalada automática: casas a mais pelos níveis subidos sem rampa
+  /// (cada nível = 1,5 m). Andando por rampa ou cavando não paga.
+  int _climbExtra(MapToken t, Point<int> cell) {
+    if (!map.hasRelief || _translucent(t) || _flies(t) || _moveMode(t) == 'burrow' || !_climbs(t)) return 0;
+    final from = map.tokenLevel(t);
+    if (map.walkLevel(t.x, t.y, cell.x, cell.y, size: t.sizeCategory, level: from) != null) return 0;
+    final path = map.line(t.x, t.y, cell.x, cell.y);
+    var lv = from, up = 0;
+    for (var i = 1; i < path.length; i++) {
+      final next = map.reliefStep(path[i - 1].x, path[i - 1].y, path[i].x, path[i].y, lv, climb: true);
+      if (next == null) break;
+      if (next > lv) up += next - lv;
+      lv = next;
+    }
+    return up;
+  }
 
   /// O token cabe em (x, y)? Considera o tamanho (2x2, 3x3...) e paredes.
   bool _fits(MapToken t, int x, int y) {
@@ -1480,6 +1508,7 @@ class _TableViewState extends State<TableView> {
     final traits = creatureMoveTraits(t.creature);
     if (_flies(t) || traits.contains('unfettered_movement')) return _squares(Point(t.x, t.y), cell);
     return _squares(Point(t.x, t.y), cell) +
+        _climbExtra(t, cell) +
         map.difficultExtra(t.x, t.y, cell.x, cell.y,
             footprint: t.footprint, swim: _moveMode(t) == 'swim' || traits.contains('water_walk'));
   }
@@ -2527,6 +2556,7 @@ class _TableViewState extends State<TableView> {
         if (c != null) {
           widget.engine.setConditionValue(c, 'off_guard', 1);
         } else if (cr != null) {
+          if (creatureImmune(cr, 'off_guard')) continue;
           cr['conditions'] = {...((cr['conditions'] as Map?) ?? const {}), 'off_guard': 1};
         } else {
           continue;
@@ -2729,6 +2759,7 @@ class _TableViewState extends State<TableView> {
     a.x = cell.x;
     a.y = cell.y;
     a.elev = land.level;
+    a.jumps++;
     _characterOf(a)?.tags.remove('taking_cover');
     a.creature?.remove('takingCover');
     _areaCenter = _areaHover = null;
@@ -2898,8 +2929,14 @@ class _TableViewState extends State<TableView> {
     }
     if ((e.buttons & (kSecondaryMouseButton | kMiddleMouseButton)) != 0) return;
     if (!widget.isDm || _editing || _rulerOn || ctl.targeting != null || e.buttons != kPrimaryMouseButton) return;
+    // Caixa só sem token selecionado (José, 28/12): com um token na mão, o
+    // arrasto é dele (régua/movimento, também sem grid).
+    if (_selectedToken != null || _dragToken != null) return;
     final c = _cellAt(e.localPosition);
-    final onToken = map.tokens.any((t) => t.covers(c.x, c.y) && _tokenShown(t, _visCache));
+    // Sem grid, a casa não diz se o clique pegou o token: mede pelo corpo.
+    final onToken = map.tokens.any((t) =>
+        _tokenShown(t, _visCache) &&
+        (t.covers(c.x, c.y) || (e.localPosition - _tokenCenter(t)).distance <= cellSize * max(t.footW, t.footH) / 2));
     // A pilha de itens no chão se arrasta como token, sem abrir a seleção.
     if (onToken || map.dropAt(c.x, c.y) != null) return;
     setState(() {
@@ -3818,11 +3855,18 @@ class _TableViewState extends State<TableView> {
     final moveMode = _flies(t) ? 'fly' : _moveMode(t);
     final underground = _underground(t);
     final burrowTrip = moveMode == 'burrow' && !underground;
+    // Salto novo: o token anda no tempo do arco (TokenMotion faz o pulo).
+    final leaping = (_jumpSeen[t.id] ??= t.jumps) != t.jumps;
+    if (leaping) _jumpSeen[t.id] = t.jumps;
     Widget at(Offset center, Widget child) {
       final pos = center - Offset(boxW / 2, boxH / 2);
       return AnimatedPositioned(
-        duration: dragging ? Duration.zero : (burrowTrip ? TokenAnimConfig.burrowTrip : const Duration(milliseconds: 420)),
-        curve: burrowTrip ? burrowTripCurve : Curves.easeInOutCubic,
+        duration: dragging
+            ? Duration.zero
+            : leaping
+            ? TokenAnimConfig.jumpArc
+            : (burrowTrip ? TokenAnimConfig.burrowTrip : const Duration(milliseconds: 420)),
+        curve: leaping ? Curves.linear : (burrowTrip ? burrowTripCurve : Curves.easeInOutCubic),
         left: pos.dx,
         top: pos.dy,
         width: boxW,
@@ -3881,6 +3925,7 @@ class _TableViewState extends State<TableView> {
               size: box,
               mode: moveMode,
               underground: underground,
+              jumps: t.jumps,
               cell: Point(t.x, t.y),
               seeThrough: !_playerView || _canMove(t),
               child: Stack(
@@ -4453,6 +4498,12 @@ class _TableViewState extends State<TableView> {
       ctl.touchByDm(ch.id);
     } else if (t.creature != null) {
       final c = Map<String, dynamic>.from((t.creature!['conditions'] as Map?) ?? const {});
+      if (value > 0 && creatureImmune(t.creature!, id)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.tr('cond.immune', {'name': t.name})), duration: const Duration(seconds: 2)),
+        );
+        return;
+      }
       if (value <= 0) {
         c.remove(id);
       } else {
@@ -4703,7 +4754,9 @@ class _TableViewState extends State<TableView> {
       }
       if (m is! Map) return false;
       final r = (m['round'] as num?)?.toInt() ?? 0, i = (m['index'] as num?)?.toInt() ?? 0;
-      return round > r + 1 || (round > r && cur >= i);
+      // Duração em rodadas (padrão 1): acaba na vez de quem a pôs.
+      final n = max(1, (m['rounds'] as num?)?.toInt() ?? 1);
+      return round > r + n || (round >= r + n && cur >= i);
     }
 
     for (final t in map.tokens) {

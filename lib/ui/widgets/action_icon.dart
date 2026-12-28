@@ -37,8 +37,8 @@ class ActionIconSpec {
   /// Moldura divina.
   final bool divine;
 
-  ActionIconSpec copyWith({bool? divine, Color? iconColor}) =>
-      ActionIconSpec(main, aux: aux, tint: tint, divine: divine ?? this.divine, iconColor: iconColor ?? this.iconColor);
+  ActionIconSpec copyWith({String? main, bool? divine, Color? iconColor}) =>
+      ActionIconSpec(main ?? this.main, aux: aux, tint: tint, divine: divine ?? this.divine, iconColor: iconColor ?? this.iconColor);
 }
 
 /// Normaliza um nome de ícone vindo dos dados: 'actions/x', 'spells/x' ou só

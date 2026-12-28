@@ -7,6 +7,7 @@ import '../../core/image_store.dart';
 import '../../core/l10n.dart';
 import '../theme.dart';
 import '../widgets/hub_widgets.dart';
+import '../widgets/color_picker.dart';
 import 'star_extras.dart';
 import 'world_map.dart';
 import 'zones.dart';
@@ -101,24 +102,16 @@ class WorldPanel extends StatelessWidget {
     final poi = pois.where((r) => r['id'] == selectedId).firstOrNull;
     final image = root ? world.image : node['image'] as String?;
 
-    Widget colorDots(Map<String, dynamic> z) => Wrap(spacing: 5, runSpacing: 5, children: [
-          for (final c in zoneColors)
-            InkWell(
-              onTap: () {
-                z['color'] = c;
-                onChanged();
-              },
-              child: Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  color: Color(c),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: z['color'] == c ? HubColors.gold : Colors.white24, width: z['color'] == c ? 3 : 1),
-                ),
-              ),
-            ),
-        ]);
+    Widget colorDots(Map<String, dynamic> z) => ColorSwatchPicker(
+          colors: zoneColors,
+          value: (z['color'] as num?)?.toInt(),
+          dot: 22,
+          keyPrefix: 'zone-color',
+          onChanged: (c) {
+            z['color'] = c;
+            onChanged();
+          },
+        );
 
     Widget iconPicker(Map<String, dynamic> z, String keyPrefix) => Wrap(spacing: 4, runSpacing: 4, children: [
           for (final id in [null, ...zoneIconIds])
@@ -427,28 +420,16 @@ class WorldPanel extends StatelessWidget {
     final sector = world.sectors.where((x) => x['id'] == selectedId).firstOrNull;
     final names = {for (final p in world.planets) p['id']: '${p['name']}'};
 
-    Widget swatches(String key, Map<String, dynamic> p, {List<int> palette = colors, double dot = 24}) => Wrap(
-      spacing: 5,
-      runSpacing: 5,
-      children: [
-        for (final c in palette)
-          InkWell(
-            onTap: () {
-              p[key] = c;
-              onChanged();
-            },
-            child: Container(
-              width: dot,
-              height: dot,
-              decoration: BoxDecoration(
-                color: Color(c),
-                shape: BoxShape.circle,
-                border: Border.all(color: p[key] == c ? HubColors.gold : Colors.white24, width: p[key] == c ? 3 : 1),
-              ),
-            ),
-          ),
-      ],
-    );
+    Widget swatches(String key, Map<String, dynamic> p, {List<int> palette = colors, double dot = 24}) => ColorSwatchPicker(
+          colors: palette,
+          value: (p[key] as num?)?.toInt(),
+          dot: dot,
+          keyPrefix: 'world-$key',
+          onChanged: (c) {
+            p[key] = c;
+            onChanged();
+          },
+        );
 
     Widget field(Map<String, dynamic> p, String key, String label, {int lines = 1}) => Padding(
       padding: const EdgeInsets.only(bottom: 8),

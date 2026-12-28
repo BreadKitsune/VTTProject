@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
@@ -15,6 +16,7 @@ import 'core/platform.dart';
 import 'core/screen_diag.dart';
 import 'core/settings.dart';
 import 'ui/home_screen.dart';
+import 'ui/startup_screen.dart';
 import 'ui/theme.dart';
 import 'ui/widgets/confirm.dart';
 import 'ui/widgets/error_indicator.dart';
@@ -27,6 +29,7 @@ Future<void> main() async {
   // Parte da tela que falhar ao montar vira um aviso (não um quadro cinza).
   installBrokenPartWidget();
   final settings = await AppSettings.load();
+
   // Perfil do aparelho (ID secreto gerado na primeira abertura).
   final profile = await UserProfile.load();
   if (profile.configured) settings.pingColor = profile.color;
@@ -96,7 +99,8 @@ class HubApp extends StatelessWidget {
           locale: Locale(settings.language.name),
           supportedLocales: const [Locale('pt'), Locale('en')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: HomeScreen(music: music),
+          // Aviso, verificação dos sistemas e carga antes do menu.
+          home: StartupGate(child: HomeScreen(music: music)),
           // Escala da interface: aumenta/diminui tudo sem perder o toque certo.
           builder: (context, child) => Stack(children: [
             Positioned.fill(child: _scaled(context, child)),

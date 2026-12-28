@@ -150,13 +150,16 @@ extension ItemRules on RulesEngine {
     return true;
   }
 
-  /// Instala [source] na arma: a fonte anterior volta à mochila com o saldo
-  /// que tinha. Pilha de fontes (qty > 1) separa uma unidade com id novo.
-  /// Devolve a fonte instalada, ou null se não serve.
+  /// Instala [source] na arma: a fonte entra na arma (some da mochila) e a
+  /// anterior volta com o saldo que tinha; carregador ou tanque vazio é
+  /// jogado fora (bateria vazia volta, para recarregar). Pilha de fontes
+  /// (qty > 1) separa uma unidade com id novo. Devolve a fonte instalada,
+  /// ou null se não serve.
   Map<String, dynamic>? installSource(Character c, Map<String, dynamic> weapon, Map<String, dynamic> source) {
     if (!sourceFits(weapon, source) || weapon['id'] == null) return null;
-    for (final old in c.inventory.where((i) => i['installedIn'] == weapon['id'])) {
+    for (final old in c.inventory.where((i) => i['installedIn'] == weapon['id']).toList()) {
       old.remove('installedIn');
+      if (sourceCharges(old) <= 0 && ammoKindOf(old) != 'battery') c.inventory.remove(old);
     }
     var unit = source;
     final qty = ((source['qty'] as num?) ?? 1).toInt();

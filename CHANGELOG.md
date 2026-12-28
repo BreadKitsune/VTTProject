@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.13.2.0
+
+### Principais adições
+- **Munição em todas as armas à distância:** arcos, bestas, fundas, armas de fogo e armas de energia do catálogo usam munição sempre. Sem munição na mochila, a arma fica vazia (antes atirava sem contar).
+- **Deslocamento na ficha:** clicar mostra todos os tipos de movimento do personagem (andar, voo, natação, escalada, escavação).
+- **Escalada automática:** não é mais um botão. Quem tem deslocamento de escalada sobe os desníveis andando, e cada nível subido custa 1,5 m a mais; quem não tem precisa de rampa.
+- **Ler anotações:** o menu do item de leitura tem "Ler", e a anotação dada pela biblioteca da mesa chega com as páginas (as que já tinham perdido recuperam do modelo).
+- **Ícones novos de combate:** Verificar munição tem ícone próprio (medieval no Pathfinder, sci-fi no Starfinder), e o ataque à distância do Starfinder usa o ícone sci-fi.
+- **Caixa de seleção:** só aparece sem nenhum token selecionado; com grid ou sem grid, arrastar com um token na mão não abre mais a caixa.
+- **Animação de salto:** o token pula seguindo o arco e solta poeira ao chegar, visível para todos.
+- **Barras laterais por sistema:** Pathfinder e Starfinder têm cada um a sua (painéis, ícones e tamanhos), para serem editadas à parte.
+- **NPCs com sentidos e defesas:** no criador de NPC, escolha os sentidos e ajuste, para cada tipo de dano e para efeitos e condições, uma escala de − (fraqueza) a + (resistência e depois imunidade). Imunidade bloqueia o dano e a condição (aparece "Imune").
+- **Dano arrastado escolhe o tipo:** ao soltar um resultado de dados num token, o mestre escolhe o tipo de dano num seletor em círculo (como o anel do token). No meio fica o "Dano Genérico". Resistências, fraquezas e imunidades valem na hora.
+- **Movimento na hotbar:** criaturas com mais de um jeito de se mover ganham botões redondos ao lado do relógio. O botão escolhido pisca, e cada um escurece em sentido horário conforme o movimento daquele modo é gasto (passe o mouse para ver quanto resta). Caminhar dá movimento a todos os modos da criatura. Do voo, é preciso pousar (andar) antes de escavar, nadar ou escalar. Subir para o voo custa 1 casa e descer também; sem isso, a troca não é permitida. Na exploração, a troca é livre.
+- **Fichas de criaturas traduzidas:** tamanho, traços, idiomas, perícias, imunidades, resistências, fraquezas, nomes dos ataques (com as runas) e as habilidades mais comuns, além dos nomes de todas as criaturas do PF2e. As variações de cada criatura ficam (as garras de um gato e as de um dragão têm o mesmo nome traduzido, mas cada uma mantém o próprio dano).
+- **Compêndio de regras maior:** seções novas (ícones de ação, movimento, visibilidade, dano, cobertura, aflições, distância e munição, encontros), cada regra com um exemplo prático e as ações básicas traduzidas com ícone e custo. As ações de perícia, de exploração e de tempo livre agora estão em português, e cada perícia diz para que serve, com um exemplo de quando usar.
+- **Munição refeita:**
+  - Cinco tipos: Cinética Primitiva (fundas), Flechas (arcos e bestas), Cinética de Pólvora (armas de fogo), Cinética Magnética (railguns) e Energética (baterias). A munição de uma arma só (balas de cada pistola do PF2e) saiu do compêndio, e um filtro "Munição" separa por tipo.
+  - Arcos e fundas tiram da reserva a cada disparo. Armas com recarga guardam o que está carregado (capacidade 1, 3 ou 5).
+  - Atirar com a arma vazia gasta a ação para recarregar e mostra "Recarregando" sobre o token para todos; é preciso usar a ação de novo para atirar. Quem tem uma ação de recarregar e golpear (ex.: Golpe Recarregado) recebe um pop-up perguntando se quer usá-la.
+  - Recarregar e Verificar munição ficam na hotbar (e Verificar munição também no menu da arma no inventário).
+  - Contador de munição ao lado do relógio, como em jogo de tiro: carregado/máximo e a reserva. Some sem arma à distância na mão.
+  - A munição comum é a que carrega as armas e não aparece em Itens na hotbar. A mágica funciona como consumível: aparece em Itens, e cada clique é um disparo da arma à distância equipada da mesma família, com o dano trocado pelo dela e o efeito, sem mexer na munição carregada; ela só sai ao confirmar o ataque. No inventário, a munição não tem mais "Consumir", e a especial tem "Disparar com a arma equipada". Armas mágicas que geram a própria munição não gastam a comum, mas usam a mágica.
+  - Cinco munições elementais para cada tipo, com aura, raridade e preço: Fogo (+1d6 no alvo e 1d4 nas casas em volta), Gelo (frio e terreno difícil de gelo por 2 turnos), Ácido (+2d6 e −2 na CA por 2 turnos), Sônica (+2d6 e empurra 1 casa, com queda e dano de queda) e Elétrica (+2d6 e 1d6 em todos a até 2 casas, aliados também).
+  - Seletores de cor (mapa estelar, zonas, dados, perfil e token em branco) com 30 cores a mais (tons escuro, médio e claro) e um botão de roda de cores, com brilho e código hexadecimal, para escolher qualquer cor.
+  - Abertura nova: aviso "WARNING" (passa em 8 s ou com qualquer clique/tecla) e tela de carga. A carga verifica os sistemas, os jogos e os mods. Cada sistema ganha um resumo de verificação (tamanho, data e hash de cada arquivo), e nas aberturas seguintes só o que mudou é relido. Se um arquivo do app não confere com o manifesto da versão, o app avisa e pergunta se repara baixando os originais do GitHub (no celular, pede para reinstalar). No multiplayer, o resumo guarda a impressão do sistema montado, e o jogador não remonta tudo a cada conexão.
+  - Munições mágicas e tecnológicas dos livros (PF2e e SF2e): 71 das 175 têm o efeito aplicado pela mesa ao acertar. Isso inclui dano extra, troca ou substituição do tipo de dano, respingo, explosão em área com salvaguarda, salvaguarda com condições por grau (com prazo), dano persistente (com teste simples CD 15 no fim do turno do alvo), condições no crítico, munição não letal e o bônus por distância da munição aceleradora. As demais mostram só a descrição, para o mestre aplicar. Toda munição dos livros agora vale como munição especial da família certa ("qualquer" serve em arco, funda e armas de fogo).
+  - Munições mágicas e tecnológicas dos livros (PF2e e SF2e): 71 das 175 têm o efeito aplicado pela mesa ao acertar: dano extra, troca ou substituição do dano, respingo, explosão em área com salvaguarda, salvaguarda com condições por grau (com prazo), dano persistente (teste simples CD 15 no fim do turno do alvo), condições no crítico, munição não letal e o bônus por distância da munição aceleradora. As demais mostram a descrição para o mestre aplicar. Toda munição dos livros vale como munição especial da família certa (games/_shared/ammo_effects.json).
+  - Recarregar põe o carregador ou a bateria dentro da arma: não aparece mais um item novo na mochila. Carregador vazio trocado é jogado fora; bateria vazia volta para ser recarregada.
+  - Arrastar munição comum para a arma (na mochila ou no espaço de equipamento) carrega a arma; em combate gasta 1 ação.
+  - A regra da casa "Munição infinita" agora poupa só a munição comum.
+- **Ícones novos:** mochilas (comum, de aventureiro, militar e mágica), munições e textos (notas, papiros, manuscritos e livros).
+- **Criar item pergunta o que é:** item, munição (tipo e efeito) ou anotação. A anotação abre um editor de páginas com o ícone escolhido entre os de texto/livro ou importado. O seletor de ícones ganhou filtros (textos e livros, mochilas, munição).
+
 ## 1.13.1.1
 
 Esta publicação inclui também a 1.13.1.0 e a 1.13.0.0 (abaixo), que não chegaram a ser publicadas.

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../combat/ability_logic.dart' show logicOf, creatureTypeOf;
 import '../core/image_store.dart';
 import '../core/l10n.dart';
+import '../games/creature_terms.dart';
 import '../games/bestiary.dart';
 import '../rules/creature_art.dart';
 import '../rules/rules_engine.dart';
@@ -547,9 +548,12 @@ Future<void> showCreatureSheet(BuildContext context, Map<String, dynamic> c,
   final s = context.strings;
   final name = Bestiary.nameOf(c);
   final adj = c['adjust'] as String?;
+  // Ficha traduzida pela tabela de termos (José, 28/12).
+  final pt = s.language == AppLanguage.pt;
   Map<String, dynamic> m(Object? v) => v is Map ? Map<String, dynamic>.from(v) : const {};
-  String join(Map<String, dynamic> map) =>
-      map.entries.map((e) => e.value == true ? e.key : '${e.key} ${e.value}').join(', ');
+  String join(Map<String, dynamic> map) => map.entries
+      .map((e) => e.value == true ? CreatureTerms.damage(e.key, pt: pt) : '${CreatureTerms.damage(e.key, pt: pt)} ${e.value}')
+      .join(', ');
 
   Widget kv(String k, String v) => v.isEmpty
       ? const SizedBox.shrink()
@@ -590,15 +594,18 @@ Future<void> showCreatureSheet(BuildContext context, Map<String, dynamic> c,
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Wrap(spacing: 4, runSpacing: 4, children: [
-              for (final t in [c['size'], ...((c['traits'] as List?) ?? const [])])
+              for (final (i, t) in [c['size'], ...((c['traits'] as List?) ?? const [])].indexed)
                 if (t != null && '$t'.isNotEmpty)
-                  Chip(label: Text('$t', style: const TextStyle(fontSize: 11)), visualDensity: VisualDensity.compact),
+                  Chip(
+                      label: Text(i == 0 ? CreatureTerms.size('$t', pt: pt) : CreatureTerms.trait('$t', pt: pt), style: const TextStyle(fontSize: 11)),
+                      visualDensity: VisualDensity.compact),
             ]),
             const SizedBox(height: 8),
             kv(s.t('bestiary.perception'), _signed((c['perception'] as num?) ?? 0)),
             traits(s.t('bestiary.senses'), '${c['senses'] ?? ''}', 'sense'),
-            kv(s.t('bestiary.languages'), '${c['languages'] ?? ''}'),
-            kv(s.t('bestiary.skills'), m(c['skills']).entries.map((e) => '${e.key} ${_signed(e.value as num)}').join(', ')),
+            kv(s.t('bestiary.languages'), CreatureTerms.languages('${c['languages'] ?? ''}', pt: pt)),
+            kv(s.t('bestiary.skills'),
+                m(c['skills']).entries.map((e) => '${CreatureTerms.skill(e.key, pt: pt)} ${_signed(e.value as num)}').join(', ')),
             Wrap(spacing: 12, children: [
               for (final e in attrs.entries)
                 Text('${e.key.toUpperCase()} ${_signed(e.value as num)}', style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -611,7 +618,7 @@ Future<void> showCreatureSheet(BuildContext context, Map<String, dynamic> c,
               for (final e in saves.entries) Text('${s.t('bestiary.save.${e.key}')} ${_signed(e.value as num)}'),
             ]),
             const SizedBox(height: 6),
-            kv(s.t('bestiary.immunities'), ((c['immunities'] as List?) ?? const []).join(', ')),
+            kv(s.t('bestiary.immunities'), ((c['immunities'] as List?) ?? const []).map((x) => CreatureTerms.immunity('$x', pt: pt)).join(', ')),
             kv(s.t('bestiary.resistances'), join(m(c['resistances']))),
             kv(s.t('bestiary.weaknesses'), join(m(c['weaknesses']))),
             traits(s.t('bestiary.speed'), '${c['speed'] ?? ''}', 'move'),
@@ -622,7 +629,7 @@ Future<void> showCreatureSheet(BuildContext context, Map<String, dynamic> c,
                 const SizedBox(width: 6),
                 Expanded(
                   child: DamageText(
-                      '${st['name']} ${_signed((st['bonus'] as num?) ?? 0)}${'${st['traits'] ?? ''}'.isEmpty ? '' : ' (${st['traits']})'} · ${st['damage']}',
+                      '${CreatureTerms.strike('${st['name']}', pt: pt)} ${_signed((st['bonus'] as num?) ?? 0)}${'${st['traits'] ?? ''}'.isEmpty ? '' : ' (${st['traits']})'} · ${CreatureTerms.damageText('${st['damage']}', pt: pt)}',
                       style: const TextStyle(fontSize: 13)),
                 ),
                 IconButton(
@@ -643,7 +650,7 @@ Future<void> showCreatureSheet(BuildContext context, Map<String, dynamic> c,
               SectionTitle(s.t('bestiary.abilities')),
               // Habilidades especiais e de roleplay (🎭, sem mecânica) na mesma seção.
               for (final a in ((c['abilities'] as List?) ?? const []).whereType<Map>())
-                kv('${a['rp'] == true ? '🎭 ' : ''}${a['name']}', [
+                kv('${a['rp'] == true ? '🎭 ' : ''}${CreatureTerms.ability('${a['name']}', pt: pt)}', [
                   if (logicOf(a, (c['level'] as num?) ?? 1) case final Map l) logicSummary(s, l),
                   creatureAbilityText(a, s),
                 ].where((t) => t.isNotEmpty).join('\n').replaceFirst(RegExp(r'^$'), '—')),

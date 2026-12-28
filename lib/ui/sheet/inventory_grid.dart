@@ -8,6 +8,8 @@ import '../../rules/character.dart';
 import '../../rules/item_rules.dart';
 import '../../rules/item_tier.dart';
 import '../../rules/rules_engine.dart';
+import '../../rules/ammo.dart' show AmmoRules, isMagicAmmo;
+import '../hotbar/ammo_check.dart' show showAmmoCheck;
 import '../items/item_compendium.dart';
 import '../items/item_editor.dart';
 import '../items/item_slot.dart';
@@ -79,6 +81,8 @@ class _InventoryGridState extends State<InventoryGrid> {
     final loose = <Map<String, dynamic>>[];
     for (final i in c.inventory) {
       if (_isEquipped(i['id'] as String)) continue;
+      // Carregador/bateria dentro da arma: está na arma, não na mochila.
+      if (i['installedIn'] != null && c.item(i['installedIn'] as String?) != null) continue;
       final pos = (i['cell'] as num?)?.toInt();
       if (pos != null && pos >= 0 && pos < cells && !out.containsKey(pos)) {
         out[pos] = i;
@@ -114,7 +118,22 @@ class _InventoryGridState extends State<InventoryGrid> {
     setState(() {});
   }
 
+  /// Munição arrastada para a arma: carrega (em combate gasta 1 ação, como
+  /// trocar o equipamento) e mostra quantos disparos entraram.
+  bool _loadByDrag(Map<String, dynamic> ammo, Map<String, dynamic>? weapon) {
+    if (weapon == null || !e.canLoadWith(c, weapon, ammo)) return false;
+    if (!(InventoryGrid.spendEquip?.call(c) ?? true)) return true;
+    final n = e.loadWith(c, weapon, ammo);
+    final s = context.strings;
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(s.t('ammo.loadedDrag', {'w': s.pick(weapon['name']), 'n': '$n'})), duration: const Duration(seconds: 2)));
+    widget.onChanged();
+    setState(() {});
+    return true;
+  }
+
   void _toCell(Map<String, dynamic> item, int cellIndex, Map<int, Map<String, dynamic>> grid) {
+    if (_loadByDrag(item, grid[cellIndex])) return;
     final id = item['id'] as String;
     if (_isEquipped(id) && !(InventoryGrid.spendEquip?.call(c) ?? true)) return;
     c.equipped.removeWhere((_, v) => v == id);
@@ -269,8 +288,10 @@ class _InventoryGridState extends State<InventoryGrid> {
     final glow = _dragging != null && e.canEquip(slot, _dragging!, c);
 
     return DragTarget<Map<String, dynamic>>(
-      onWillAcceptWithDetails: (d) => e.canEquip(slot, d.data, c),
-      onAcceptWithDetails: (d) => _equip(slot, d.data),
+      onWillAcceptWithDetails: (d) => e.canEquip(slot, d.data, c) || (item != null && e.canLoadWith(c, item, d.data)),
+      onAcceptWithDetails: (d) {
+        if (!_loadByDrag(d.data, item)) _equip(slot, d.data);
+      },
       builder: (context, candidates, rejected) {
         final hovering = candidates.isNotEmpty;
         final tile = AnimatedContainer(
@@ -602,6 +623,11 @@ class _InventoryGridState extends State<InventoryGrid> {
           child: Text(shownItemName(s, item), style: TextStyle(fontWeight: FontWeight.w800, color: context.palette.accent)),
         ),
         ..._lightEntries(s, item),
+        // Munição especial: um disparo da arma equipada (some ao confirmar).
+        if (isMagicAmmo(item))
+          entry('shoot', Icons.gps_fixed, s.t('inv.shoot'), trailing: const TurnResourceIcon(kind: 'action', available: true, size: 18)),
+        // Item de leitura (anotação, carta, livro): "Ler" primeiro.
+        if (item['kind'] == 'reading') entry('read', Icons.menu_book, s.t('inv.read')),
         if (consumable)
           entry('consume', tool ? Icons.healing : Icons.restaurant_menu, s.t(tool ? 'inv.treatWounds' : 'inv.consume')),
         if (key)
@@ -619,6 +645,9 @@ class _InventoryGridState extends State<InventoryGrid> {
               trailing: const TurnResourceIcon(kind: 'action', available: true, size: 18)),
         if (slot != null)
           entry('equip', Icons.back_hand_outlined, s.t('inv.equipIn', {'slot': s.pick(slot['name']).split(' (').first})),
+        // Arma à distância: verificar munição (estado e munição mágica).
+        if (item['kind'] == 'weapon' && e.weaponBase(item['baseId'])?['ranged'] == true && e.ammoFamilyOf(item) != null)
+          entry('ammo', Icons.my_location, s.t('ammo.check')),
         if (!key) ...[
           entry('throw', Icons.sports_handball, s.t('inv.throw'),
               trailing: const TurnResourceIcon(kind: 'action', available: true, size: 18)),
@@ -650,10 +679,27 @@ class _InventoryGridState extends State<InventoryGrid> {
     if (!mounted) return;
     if (chosen != null && _lightAction(s, chosen, item)) return;
     switch (chosen) {
+      case 'shoot':
+        _shootMagic(s, item);
+      case 'read':
+        // Anotações dadas antes da 1.13.2.0 perderam as páginas: recupera
+        // do modelo da biblioteca da mesa.
+        if (((item['pages'] as List?) ?? const []).isEmpty) {
+          final model = CampaignItems.library.where((m) => m['id'] == item['compendiumId'] && m['pages'] is List).firstOrNull;
+          if (model != null) {
+            item['pages'] = List.of(model['pages'] as List);
+            widget.onChanged();
+          }
+        }
+        await showReadingItem(this.context, item);
       case 'consume':
         _useItem(s, item);
       case 'equip':
         _equip(slot!, item);
+      case 'ammo':
+        await showAmmoCheck(this.context, engine: e, character: c, weapon: item);
+        widget.onChanged();
+        if (mounted) setState(() {});
       case 'throw':
         _throw(s, item);
       case 'strike':
@@ -715,6 +761,26 @@ class _InventoryGridState extends State<InventoryGrid> {
     });
   }
 
+  /// Munição especial: ataque da arma à distância equipada com o efeito
+  /// dela; a unidade sai ao confirmar a mira (acertando ou não).
+  void _shootMagic(AppStrings s, Map<String, dynamic> item) {
+    final hook = InventoryGrid.throwItem;
+    final w = e.magicShotWeapon(c, item);
+    if (hook == null) return;
+    if (w == null) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(s.t('ammo.needWeapon'))));
+      return;
+    }
+    final atk = e.attack(c, e.withAmmoEffect(Map<String, dynamic>.from(w), item));
+    final label = '${s.pick(w['name'])} · ${s.pick(item['name'])}';
+    if (ModalRoute.of(context) is RawDialogRoute) Navigator.of(context).pop();
+    hook(c, atk, label, () {
+      e.spendMagicAmmo(c, item);
+      widget.onChanged();
+      if (mounted) setState(() {});
+    });
+  }
+
   Future<void> _discard(AppStrings s, Map<String, dynamic> item) async {
     final qty = (item['qty'] as num?)?.toInt() ?? 1;
     final ok = await showDialog<bool>(
@@ -769,7 +835,6 @@ class _InventoryGridState extends State<InventoryGrid> {
 
   /// "Descrição": detalhes do item e, se for consumível, "Consumir".
   Future<void> _itemMenu(Map<String, dynamic> item) async {
-    if (item['kind'] == 'reading') return showReadingItem(context, item);
     final s = context.strings;
     final consumable = e.canConsume(item);
     final tool = item['use'] is Map && (item['use'] as Map)['treatWounds'] == true;

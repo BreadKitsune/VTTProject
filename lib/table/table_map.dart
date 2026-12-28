@@ -124,6 +124,8 @@ class MapToken {
     this.forceCombat = false,
     this.elev,
     this.fly = false,
+    this.jumps = 0,
+    List<Map<String, dynamic>>? lingering,
     this.torch = false,
     this.itemLight = 0,
     this.devilSight = 0,
@@ -132,7 +134,8 @@ class MapToken {
     this.cellsW,
     this.cellsH,
     this.stealth,
-  }) : path = path ?? [];
+  })  : path = path ?? [],
+        lingering = lingering ?? [];
 
   /// Ocultação de combate configurada pelo mestre (perfil, alcance, CD,
   /// método; ver `stealth.dart`). Null = sem ocultação própria (a condição
@@ -157,6 +160,16 @@ class MapToken {
 
   /// Voa: passa por cima do relevo, de abismos e do que é intransitável em terra.
   bool fly;
+
+  /// Quantos saltos o token já deu: muda a cada salto e faz todos verem a
+  /// animação do pulo (token_animations.dart).
+  int jumps;
+
+  /// O que continua no token depois do acerto (munição do livro): dano
+  /// persistente (`{kind: persistent, dice, type, source}`) e condições com
+  /// prazo (`{kind: cond, id, value, rounds, source}`). O mestre resolve no
+  /// fim do turno do token; vai no JSON, todos veem.
+  final List<Map<String, dynamic>> lingering;
 
   final String id;
   String name;
@@ -257,6 +270,7 @@ class MapToken {
         'id': newId,
         'x': nx,
         'y': ny,
+        'lingering': const [],
       });
 
   Map<String, dynamic> toJson() => {
@@ -281,6 +295,8 @@ class MapToken {
         if (forceCombat) 'forceCombat': true,
         'elev': ?elev,
         if (fly) 'fly': true,
+        if (jumps > 0) 'jumps': jumps,
+        if (lingering.isNotEmpty) 'lingering': lingering,
         if (torch) 'torch': true,
         if (itemLight > 0) 'itemLight': itemLight,
         if (devilSight > 0) 'devilSight': devilSight,
@@ -314,6 +330,8 @@ class MapToken {
         forceCombat: j['forceCombat'] == true,
         elev: (j['elev'] as num?)?.toInt(),
         fly: j['fly'] == true,
+        jumps: (j['jumps'] as num?)?.toInt() ?? 0,
+        lingering: [for (final e in ((j['lingering'] as List?) ?? const []).whereType<Map>()) Map<String, dynamic>.from(e)],
         torch: j['torch'] == true,
         itemLight: (j['itemLight'] as num?)?.toInt() ?? 0,
         devilSight: (j['devilSight'] as num?)?.toInt() ?? 0,
@@ -375,6 +393,7 @@ class TableMap {
     Map<int, int>? bridgeLevels,
     Map<int, int>? darkCells,
     Map<int, int>? fogCells,
+    Map<int, int>? iceCells,
     this.fxClock = 0,
     List<Ramp>? ramps,
     List<ReliefShape>? reliefShapes,
@@ -389,6 +408,7 @@ class TableMap {
         bridgeLevels = bridgeLevels ?? {},
         darkCells = darkCells ?? {},
         fogCells = fogCells ?? {},
+        iceCells = iceCells ?? {},
         ramps = ramps ?? [],
         reliefShapes = reliefShapes ?? [],
         drawLayers = drawLayers ?? [],
@@ -530,11 +550,14 @@ class TableMap {
   final Map<int, int> darkCells;
   final Map<int, int> fogCells;
 
+  /// Gelo (munição de gelo): terreno difícil por alguns turnos.
+  final Map<int, int> iceCells;
+
   /// Relógio dos efeitos de magia: +1 a cada turno (6 s na exploração, uma
   /// rodada nos turnos/combate).
   int fxClock;
 
-  bool get hasFx => darkCells.isNotEmpty || fogCells.isNotEmpty;
+  bool get hasFx => darkCells.isNotEmpty || fogCells.isNotEmpty || iceCells.isNotEmpty;
 
   /// Assinatura dos efeitos (cache da visão).
   String get fxSig => hasFx ? '${darkCells.length}:${fogCells.length}:${darkCells.keys.fold(0, (a, b) => a ^ b * 31)}:${fogCells.keys.fold(0, (a, b) => a ^ b * 17)}' : '';
@@ -543,7 +566,7 @@ class TableMap {
   /// turnos (null = até apagar).
   void addFx(String kind, Iterable<int> cells, {int? rounds}) {
     final int until = rounds == null ? 0 : fxClock + max(1, rounds);
-    final m = kind == 'fog' ? fogCells : darkCells;
+    final m = switch (kind) { 'fog' => fogCells, 'ice' => iceCells, _ => darkCells };
     for (final k in cells) {
       m[k] = until;
     }
@@ -554,10 +577,11 @@ class TableMap {
   bool tickFx() {
     fxClock++;
     if (!hasFx) return false;
-    final before = darkCells.length + fogCells.length;
-    darkCells.removeWhere((_, v) => v > 0 && v <= fxClock);
-    fogCells.removeWhere((_, v) => v > 0 && v <= fxClock);
-    return darkCells.length + fogCells.length != before;
+    final before = darkCells.length + fogCells.length + iceCells.length;
+    for (final m in [darkCells, fogCells, iceCells]) {
+      m.removeWhere((_, v) => v > 0 && v <= fxClock);
+    }
+    return darkCells.length + fogCells.length + iceCells.length != before;
   }
   final List<Ramp> ramps;
 
@@ -718,7 +742,7 @@ class TableMap {
       for (var xx = x; xx < x + footprint; xx++) {
         if (!inside(xx, yy)) continue;
         final k = key(xx, yy);
-        if ((tileAt(xx, yy)?.difficult ?? false) || info.difficultFloor.contains(k)) return true;
+        if ((tileAt(xx, yy)?.difficult ?? false) || info.difficultFloor.contains(k) || iceCells.containsKey(k)) return true;
         cover += info.liquidCover[k];
         n++;
       }
@@ -1228,6 +1252,7 @@ class TableMap {
     bridgeLevels.clear();
     darkCells.clear();
     fogCells.clear();
+    iceCells.clear();
     width = w;
     height = h;
     old.forEach((k, v) {
@@ -1299,6 +1324,7 @@ class TableMap {
         if (gridless) ...{'freePx': freePx, 'freeDist': freeDist, 'freeUnit': freeUnit},
         if (darkCells.isNotEmpty) 'dark': [for (final e in darkCells.entries) ...[e.key, e.value]],
         if (fogCells.isNotEmpty) 'fogFx': [for (final e in fogCells.entries) ...[e.key, e.value]],
+        if (iceCells.isNotEmpty) 'iceFx': [for (final e in iceCells.entries) ...[e.key, e.value]],
         if (fxClock > 0) 'fxClock': fxClock,
       };
 
@@ -1407,6 +1433,7 @@ class TableMap {
         gridAlpha: (j['gridAlpha'] as num?)?.toDouble() ?? defaultGridAlpha,
         darkCells: _pairs(j['dark']),
         fogCells: _pairs(j['fogFx']),
+        iceCells: _pairs(j['iceFx']),
         fxClock: (j['fxClock'] as num?)?.toInt() ?? 0,
       )
         ..gridless = j['gridless'] == true
@@ -1442,6 +1469,7 @@ class TableMap {
     bridgeLevels.clear();
     darkCells.clear();
     fogCells.clear();
+    iceCells.clear();
     ramps.clear();
     tiles.clear();
     walls.removeWhere((w) => !(tileDef(w.tile)?.hidden ?? false));

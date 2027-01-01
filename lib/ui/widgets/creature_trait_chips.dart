@@ -54,7 +54,7 @@ Future<void> showCreatureTraitInfo(BuildContext context, CreatureTrait t, {Strin
   final name = s.pick(t.name);
   return showDialog<void>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => AlertDialog(scrollable: true,
       title: Row(children: [
         Icon(creatureTraitIcon(t), color: HubColors.gold),
         const SizedBox(width: 8),

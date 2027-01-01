@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/settings.dart';
+
 /// Dados 3D desenhados em código: poliedros projetados com sombreamento
 /// simples, sem modelos nem texturas (leve e sem lag).
 
@@ -189,7 +191,26 @@ class DiceStyle {
     this.edge = const Color(0xFFE8C26A),
     this.edgeWidth = 2,
     this.number = Colors.white,
+    this.rgb = false,
   });
+
+  /// Estilo das configurações (cores, espessura e o modo RGB).
+  factory DiceStyle.of(AppSettings st) =>
+      DiceStyle(fill: Color(st.diceFill), edge: Color(st.diceEdge), edgeWidth: st.diceEdgeWidth, rgb: st.diceRgb);
+
+  /// RGB (José, 31/12): o interior e a aresta giram pelo arco-íris; o
+  /// número fica na cor oposta à do interior, para sempre dar para ler.
+  final bool rgb;
+
+  /// Cores do modo RGB no instante [t] (0..1 = uma volta no arco-íris).
+  static (Color fill, Color edge, Color number) rgbAt(double t) {
+    final h = (t * 360) % 360;
+    return (
+      HSVColor.fromAHSV(1, h, 0.9, 0.55).toColor(),
+      HSVColor.fromAHSV(1, (h + 120) % 360, 1, 1).toColor(),
+      HSVColor.fromAHSV(1, (h + 180) % 360, 0.85, 1).toColor(),
+    );
+  }
 
   final Color fill;
   final Color edge;
@@ -205,7 +226,11 @@ class _DicePainter extends CustomPainter {
     required this.faceValues,
     required this.resultFace,
     required this.landed,
+    this.hue = 0,
   });
+
+  /// Posição no arco-íris (modo RGB).
+  final double hue;
 
   final int sides;
   final _M rotation;
@@ -229,6 +254,7 @@ class _DicePainter extends CustomPainter {
     }
 
     final light = _light.unit;
+    final (fillC, edgeC, numberC) = style.rgb ? DiceStyle.rgbAt(hue) : (style.fill, style.edge, style.number);
     final order = [for (var i = 0; i < solid.faces.length; i++) i]
       ..sort((a, b) => _depth(pts, solid.faces[a]).compareTo(_depth(pts, solid.faces[b])));
 
@@ -238,14 +264,14 @@ class _DicePainter extends CustomPainter {
       if (n.z <= 0.02) continue; // face de trás
       final shade = (0.45 + 0.55 * max(0.0, n.dot(light))).clamp(0.0, 1.0);
       final path = Path()..addPolygon([for (final i in f) project(pts[i])], true);
-      canvas.drawPath(path, Paint()..color = Color.lerp(Colors.black, style.fill, shade)!);
+      canvas.drawPath(path, Paint()..color = Color.lerp(Colors.black, fillC, shade)!);
       canvas.drawPath(
         path,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeJoin = StrokeJoin.round
           ..strokeWidth = style.edgeWidth
-          ..color = style.edge,
+          ..color = edgeC,
       );
       // Número da face (maior e mais nítido quanto mais de frente).
       final c = project(rotation.apply(solid.centroid(fi)));
@@ -254,7 +280,7 @@ class _DicePainter extends CustomPainter {
         text: TextSpan(
           text: sides == 100 ? '${value % 10}0' : '$value',
           style: TextStyle(
-            color: style.number.withValues(alpha: (n.z * 1.2).clamp(0.0, 1.0)),
+            color: numberC.withValues(alpha: (n.z * 1.2).clamp(0.0, 1.0)),
             fontSize: scale * (sides <= 6 ? 0.9 : sides >= 12 ? 0.42 : 0.6) * (0.55 + 0.45 * n.z),
             fontWeight: FontWeight.w900,
             shadows: const [Shadow(color: Colors.black54, blurRadius: 3)],
@@ -271,7 +297,7 @@ class _DicePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _DicePainter old) =>
-      old.rotation != rotation || old.landed != landed || old.style != style;
+      old.rotation != rotation || old.landed != landed || old.style != style || old.hue != hue;
 }
 
 /// Um dado 3D que rola e para mostrando [result] de frente.
@@ -301,8 +327,11 @@ class Dice3D extends StatefulWidget {
   State<Dice3D> createState() => _Dice3DState();
 }
 
-class _Dice3DState extends State<Dice3D> with SingleTickerProviderStateMixin {
+class _Dice3DState extends State<Dice3D> with TickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: widget.duration);
+
+  /// Volta no arco-íris do modo RGB (só roda com ele ligado).
+  late final AnimationController _hue = AnimationController(vsync: this, duration: const Duration(seconds: 4));
   final _rng = Random();
   late _M _final;
   late _V _axis;
@@ -314,6 +343,7 @@ class _Dice3DState extends State<Dice3D> with SingleTickerProviderStateMixin {
   void initState() {
     super.initState();
     _setup();
+    if (widget.style.rgb) _hue.repeat();
     if (widget.idleSpin) {
       _c.duration = const Duration(seconds: 8);
       _c.repeat();
@@ -344,7 +374,15 @@ class _Dice3DState extends State<Dice3D> with SingleTickerProviderStateMixin {
   }
 
   @override
+  void didUpdateWidget(covariant Dice3D old) {
+    super.didUpdateWidget(old);
+    if (widget.style.rgb && !_hue.isAnimating) _hue.repeat();
+    if (!widget.style.rgb && _hue.isAnimating) _hue.stop();
+  }
+
+  @override
   void dispose() {
+    _hue.dispose();
     _c.dispose();
     super.dispose();
   }
@@ -353,7 +391,7 @@ class _Dice3DState extends State<Dice3D> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     return RepaintBoundary(
       child: AnimatedBuilder(
-        animation: _c,
+        animation: Listenable.merge([_c, _hue]),
         builder: (context, _) {
           final t = widget.idleSpin ? _c.value : Curves.easeOutCubic.transform(_c.value);
           final rot = widget.idleSpin
@@ -372,6 +410,7 @@ class _Dice3DState extends State<Dice3D> with SingleTickerProviderStateMixin {
                 faceValues: _values,
                 resultFace: _resultFace,
                 landed: _c.isCompleted,
+                hue: _hue.value,
               ),
             ),
           );

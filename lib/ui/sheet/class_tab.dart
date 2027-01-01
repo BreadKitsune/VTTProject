@@ -4,10 +4,13 @@ import '../../combat/ability_actions.dart';
 import '../../combat/feature_effects.dart';
 import '../../games/translations.dart';
 import '../../rules/ancestry_rules.dart';
+import '../../rules/character.dart';
+import '../../rules/rules_engine.dart';
 import '../../core/l10n.dart';
 import '../theme.dart';
 import '../widgets/cost_icons.dart';
 import 'ancestry_panel.dart';
+import 'companions_card.dart';
 import 'character_sheet.dart';
 import 'proficiency_view.dart';
 import '../widgets/safe_build.dart';
@@ -27,8 +30,8 @@ class ClassFeaturesTab extends StatelessWidget {
     final c = sheet.character;
     final entries = e.classEntries(c);
     final classFeats = [
-      for (final x in c.feats)
-        if (x['type'] == 'class') x,
+      for (final x in ownedFeatEntries(e, c))
+        if (x.category == 'class') x,
     ];
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -40,7 +43,11 @@ class ClassFeaturesTab extends StatelessWidget {
             padding: const EdgeInsets.only(top: 4),
             child: Text(s.t('class.multiclassHint'), style: TextStyle(fontSize: 12, color: context.palette.inkMuted)),
           ),
-        if (classFeats.isNotEmpty) ...[SheetTitle(s.t('class.classFeats')), for (final raw in classFeats) _FeatCard(sheet: sheet, raw: raw)],
+        if (classFeats.isNotEmpty) ...[
+          SheetTitle(s.t('class.classFeats')),
+          for (final x in classFeats) _FeatCard(sheet: sheet, raw: x.raw, grantedBy: x.grantedBy),
+        ],
+        CompanionsCard(sheet: sheet),
       ],
     );
   }
@@ -59,7 +66,7 @@ class AbilitiesTab extends StatelessWidget {
     final c = sheet.character;
     final entries = e.classEntries(c);
     final structured = e.isStructuredAncestry(e.ancestryOf(c));
-    final traits = structured ? e.ancestryAbilities(c) : ((e.ancestryOf(c)?['traits'] as List?) ?? const []).whereType<Map>().toList();
+    final traits = structured ? e.ancestryAbilities(c) : [for (final t in ((e.ancestryOf(c)?['traits'] as List?) ?? const []).whereType<Map>()) e.localizedAbility(Map<String, dynamic>.from(t))];
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -133,9 +140,9 @@ class AbilitiesTab extends StatelessWidget {
             ),
           ),
         ],
-        if (c.feats.isNotEmpty) ...[
+        if (ownedFeatEntries(e, c).isNotEmpty) ...[
           SheetTitle(s.t('lvl.chosenFeats')),
-          for (final raw in c.feats) safeBuild('feat ${raw['id']}', () => _FeatCard(sheet: sheet, raw: raw)),
+          _ChosenFeats(sheet: sheet),
         ],
         SheetTitle(e.allowsMulticlass ? s.t('class.extraFeats') : s.t('class.extraFeatsPaizo')),
         for (final f in c.features)
@@ -178,7 +185,7 @@ class AbilitiesTab extends StatelessWidget {
     final desc = TextEditingController(text: f?['description'] as String? ?? '');
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => AlertDialog(scrollable: true,
         title: Text(s.t('class.addFeat')),
         content: SizedBox(
           width: 420,
@@ -222,11 +229,95 @@ class AbilitiesTab extends StatelessWidget {
   }
 }
 
-/// Talento escolhido (nome, custo, tipo, texto); o mestre pode remover.
+/// Talento da ficha: escolhido (em `c.feats`) ou concedido por outra origem
+/// (ex.: Empatia Animal pela Voz da Natureza do druida), com o tipo.
+typedef OwnedFeat = ({Map<String, dynamic> raw, String category, Object? grantedBy});
+
+/// Tipos de talento para os filtros, na ordem dos botões.
+const featCategories = ['ancestry', 'class', 'skill', 'general'];
+
+/// Todos os talentos da ficha (José, 31/12): os escolhidos e os concedidos
+/// por classe, ancestralidade ou outro talento, sem repetir.
+List<OwnedFeat> ownedFeatEntries(RulesEngine e, Character c) {
+  String cat(Object? type, Map? def) {
+    final t = '${type ?? def?['type'] ?? def?['category'] ?? ''}';
+    return featCategories.contains(t) ? t : 'any';
+  }
+
+  final out = <OwnedFeat>[
+    for (final raw in c.feats) (raw: raw, category: cat(raw['type'], e.featDef(raw['id'])), grantedBy: null),
+  ];
+  final seen = {for (final x in out) '${e.featDef(x.raw['id'])?['id'] ?? x.raw['id']}'};
+  for (final (id, _, from) in e.grantedFeats(c)) {
+    final def = e.featDef(id);
+    if (def == null || !seen.add('${def['id']}')) continue;
+    out.add((raw: {'id': def['id'], 'type': cat(null, def)}, category: cat(null, def), grantedBy: from));
+  }
+  return out;
+}
+
+/// Lista dos talentos com busca pelo nome e filtro por tipo (ancestralidade,
+/// classe, perícia, geral) e pelos concedidos.
+class _ChosenFeats extends StatefulWidget {
+  const _ChosenFeats({required this.sheet});
+  final CharacterSheet sheet;
+
+  @override
+  State<_ChosenFeats> createState() => _ChosenFeatsState();
+}
+
+class _ChosenFeatsState extends State<_ChosenFeats> {
+  String _filter = 'all';
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    final e = widget.sheet.engine;
+    final all = ownedFeatEntries(e, widget.sheet.character);
+    bool inFilter(OwnedFeat x, String f) => switch (f) {
+          'all' => true,
+          'granted' => x.grantedBy != null,
+          _ => x.category == f,
+        };
+    final q = _query.trim().toLowerCase();
+    final shown = [
+      for (final x in all)
+        if (inFilter(x, _filter) && (q.isEmpty || s.featName(e.featWithDef(x.raw)).toLowerCase().contains(q))) x,
+    ];
+    final filters = ['all', ...featCategories, 'any', 'granted'].where((f) => f == 'all' || all.any((x) => inFilter(x, f)));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TextField(
+        key: const ValueKey('feats-search'),
+        decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search, size: 18), hintText: s.t('feats.search')),
+        onChanged: (v) => setState(() => _query = v),
+      ),
+      const SizedBox(height: 6),
+      Wrap(spacing: 6, runSpacing: 4, children: [
+        for (final f in filters)
+          ChoiceChip(
+            key: ValueKey('feats-filter-$f'),
+            visualDensity: VisualDensity.compact,
+            label: Text('${s.t('feats.filter.$f')} (${all.where((x) => inFilter(x, f)).length})', style: const TextStyle(fontSize: 12)),
+            selected: _filter == f,
+            onSelected: (_) => setState(() => _filter = f),
+          ),
+      ]),
+      const SizedBox(height: 4),
+      for (final x in shown) safeBuild('feat ${x.raw['id']}', () => _FeatCard(sheet: widget.sheet, raw: x.raw, grantedBy: x.grantedBy)),
+    ]);
+  }
+}
+
+/// Talento escolhido (nome, custo, tipo, texto); o mestre pode remover os
+/// escolhidos (os concedidos saem junto com a origem).
 class _FeatCard extends StatelessWidget {
-  const _FeatCard({required this.sheet, required this.raw});
+  const _FeatCard({required this.sheet, required this.raw, this.grantedBy});
   final CharacterSheet sheet;
   final Map<String, dynamic> raw;
+
+  /// Origem que concedeu o talento (null = escolhido na ficha).
+  final Object? grantedBy;
 
   @override
   Widget build(BuildContext context) {
@@ -250,7 +341,13 @@ class _FeatCard extends StatelessWidget {
             CostIcons(f['actions'], fallback: false),
           ],
         ),
-        subtitle: Text('${s.t('lvl.feat.${f['type'] ?? 'any'}')} · ${s.t('sheet.level', {'n': '${f['level'] ?? '?'}'})}', style: const TextStyle(fontSize: 11)),
+        subtitle: Text(
+            [
+              s.t('lvl.feat.${f['type'] ?? 'any'}'),
+              s.t('sheet.level', {'n': '${f['level'] ?? '?'}'}),
+              if (grantedBy != null) s.t('feats.grantedBy', {'src': s.pick(grantedBy)}),
+            ].join(' · '),
+            style: const TextStyle(fontSize: 11)),
         children: [
           if ('${f['text'] ?? f['summary'] ?? ''}'.isNotEmpty)
             Padding(
@@ -267,7 +364,8 @@ class _FeatCard extends StatelessWidget {
             ),
           AncestryRecordInfo(record: f),
           if (f['kind'] != null) AbilityExtras(ability: f),
-          if (sheet.isDm)
+          // Concedido: sai junto com a origem (não se apaga sozinho).
+          if (sheet.isDm && grantedBy == null)
             TextButton.icon(
               onPressed: () {
                 c.feats.remove(raw);

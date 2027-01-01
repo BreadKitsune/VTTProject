@@ -1,4 +1,3 @@
-import '../games/translations.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -43,7 +42,7 @@ class GameSettingsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.strings;
     final st = AppSettingsScope.of(context);
-    final style = DiceStyle(fill: Color(st.diceFill), edge: Color(st.diceEdge), edgeWidth: st.diceEdgeWidth);
+    final style = DiceStyle.of(st);
 
     Widget swatches(List<int> colors, int selected, ValueChanged<int> on) =>
         ColorSwatchPicker(colors: colors, value: selected, onChanged: on, dot: 28, keyPrefix: 'dice-${colors.first}');
@@ -95,6 +94,14 @@ class GameSettingsPanel extends StatelessWidget {
         value: st.darkSheets,
         onChanged: (v) => st.darkSheets = v,
       ),
+      SwitchListTile(
+        key: const ValueKey('gs-askSpellRank'),
+        contentPadding: EdgeInsets.zero,
+        title: Text(s.t('gs.askSpellRank')),
+        subtitle: Text(s.t('gs.askSpellRankHint'), style: const TextStyle(fontSize: 12)),
+        value: st.askSpellRank,
+        onChanged: (v) => st.askSpellRank = v,
+      ),
       SectionTitle(s.t('gs.dice')),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
@@ -103,27 +110,52 @@ class GameSettingsPanel extends StatelessWidget {
         value: st.dice3d,
         onChanged: (v) => st.dice3d = v,
       ),
-      Center(child: Dice3D(key: ValueKey(style.hashCode ^ st.diceFill ^ st.diceEdge), sides: 20, result: 20, style: style, size: 130, idleSpin: true)),
+      Center(child: Dice3D(key: ValueKey(st.diceFill ^ st.diceEdge ^ st.diceEdgeWidth.hashCode ^ st.diceRgb.hashCode), sides: 20, result: 20, style: style, size: 130, idleSpin: true)),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final (key, fill, edge, w) in presets)
           ActionChip(
             avatar: CircleAvatar(backgroundColor: Color(edge), radius: 8),
             label: Text(s.t('gs.$key')),
             onPressed: () {
+              st.diceRgb = false;
               st.diceFill = fill;
               st.diceEdge = edge;
               st.diceEdgeWidth = w;
             },
           ),
+        // RGB (José, 31/12): interior e aresta piscando pelo arco-íris.
+        FilterChip(
+          key: const ValueKey('dice-rgb'),
+          avatar: Container(
+            width: 16,
+            height: 16,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: SweepGradient(colors: [Colors.red, Colors.yellow, Colors.green, Colors.cyan, Colors.blue, Colors.purple, Colors.red]),
+            ),
+          ),
+          label: Text(s.t('gs.preset.rgb')),
+          selected: st.diceRgb,
+          onSelected: (v) {
+            st.diceRgb = v;
+            if (v && st.diceEdgeWidth < 4) st.diceEdgeWidth = 4;
+          },
+        ),
       ]),
       const SizedBox(height: 10),
       Text(s.t('gs.fill'), style: const TextStyle(color: HubColors.textMuted)),
       const SizedBox(height: 4),
-      swatches(fills, st.diceFill, (c) => st.diceFill = c),
+      swatches(fills, st.diceFill, (c) {
+        st.diceRgb = false;
+        st.diceFill = c;
+      }),
       const SizedBox(height: 10),
       Text(s.t('gs.edge'), style: const TextStyle(color: HubColors.textMuted)),
       const SizedBox(height: 4),
-      swatches(edges, st.diceEdge, (c) => st.diceEdge = c),
+      swatches(edges, st.diceEdge, (c) {
+        st.diceRgb = false;
+        st.diceEdge = c;
+      }),
       Row(children: [
         Text(s.t('gs.edgeWidth')),
         Expanded(
@@ -149,12 +181,29 @@ class GameSettingsPanel extends StatelessWidget {
         selected: {st.distanceUnit},
         onSelectionChanged: (v) => st.distanceUnit = v.first,
       ),
+      if (isDesktop) ...[
+        const SizedBox(height: 10),
+        Text(s.t('ruler.mode'), style: const TextStyle(color: HubColors.textMuted)),
+        const SizedBox(height: 6),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: SegmentedButton<String>(
+            key: const ValueKey('gs-ruler-mode'),
+            showSelectedIcon: false,
+            segments: [
+              for (final m in const ['hotkey', 'off', 'on']) ButtonSegment(value: m, label: Text(s.t('ruler.mode.$m'))),
+            ],
+            selected: {st.rulerMode},
+            onSelectionChanged: (v) => st.rulerMode = v.first,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(s.t('ruler.mode.${st.rulerMode}.hint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+      ],
       SectionTitle(s.t('gs.interface')),
       LanguagePicker(settings: st),
-      if (systemId != null) ...[
-        SectionTitle(s.t('tr.title')),
-        TranslationPicker(settings: st, systemId: systemId!),
-      ],
+      Text(s.t('lang.hint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
       if (isDesktop) ...[
         const SizedBox(height: 10),
         FittedBox(
@@ -251,34 +300,3 @@ class LanguagePicker extends StatelessWidget {
   }
 }
 
-/// Traduções disponíveis do sistema; a escolha vale para todos os sistemas.
-class TranslationPicker extends StatelessWidget {
-  const TranslationPicker({super.key, required this.settings, required this.systemId});
-  final AppSettings settings;
-  final String systemId;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.strings;
-    return FutureBuilder<List<({String code, String name})>>(
-      future: GameTranslations.available(systemId),
-      builder: (context, snap) {
-        final list = snap.data ?? const [];
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          RadioGroup<String>(
-            groupValue: settings.translation,
-            onChanged: (v) {
-              if (v != null) settings.translation = v;
-            },
-            child: Column(children: [
-              RadioListTile<String>(dense: true, value: 'auto', title: Text(s.t('tr.auto'))),
-              RadioListTile<String>(dense: true, value: 'original', title: Text(s.t('tr.original'))),
-              for (final t in list) RadioListTile<String>(dense: true, value: t.code, title: Text(t.name)),
-            ]),
-          ),
-          Text(s.t('tr.hint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
-        ]);
-      },
-    );
-  }
-}

@@ -19,11 +19,13 @@ import 'package:flutter/services.dart';
 class CatalogTranslation {
   CatalogTranslation._();
 
-  static const sections = ['ancestries', 'backgrounds', 'classes', 'catalogFeats', 'deities'];
+  // 'spells' (José, 31/12): descrição curta, alvos e intensificação das
+  // magias pela memória, quando não houver tradução por caminho.
+  static const sections = ['ancestries', 'backgrounds', 'classes', 'catalogFeats', 'deities', 'spells'];
 
   static const displayKeys = {
     'name', 'summary', 'text', 'description', 'label', 'prompt', 'title', 'heritageLabel', 'subclassLabel', 'progression', 'note', 'trigger',
-    'requirements', 'frequency', 'rows', 'manual', //
+    'requirements', 'frequency', 'rows', 'manual', 'target', 'higher', //
   };
 
   static const skipKeys = {
@@ -48,7 +50,10 @@ class CatalogTranslation {
 
   static final Map<String, Map<String, String>?> _cache = {};
 
-  static void clearCache() => _cache.clear();
+  static void clearCache() {
+    _cache.clear();
+    _textCache.clear();
+  }
 
   /// Memória de tradução do sistema no idioma [lang] (null se não houver).
   static Future<Map<String, String>?> memory(String systemId, String lang, {AssetBundle? bundle, String? userFolder}) async {
@@ -79,35 +84,54 @@ class CatalogTranslation {
     }
   }
 
+  /// Linha a linha pela memória: {en, tr} se alguma linha foi traduzida.
+  static Object? _translate(String s, Map<String, String> memory, Map<String, String> hashes, {void Function()? hit, void Function()? miss}) {
+    final lines = s.split('\n');
+    var changed = false;
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      if (!eligible(line)) continue;
+      final t = line.trim();
+      final pt = memory[hashes[t] ??= hashOf(t)];
+      if (pt == null) {
+        miss?.call();
+        continue;
+      }
+      hit?.call();
+      changed = true;
+      final lead = line.substring(0, line.indexOf(t));
+      lines[i] = '$lead$pt';
+    }
+    return changed ? {'en': s, 'tr': lines.join('\n')} : null;
+  }
+
+  static final Map<String, String> _hashes = {};
+  static final Map<String, Object?> _textCache = {};
+
+  /// Traduz na hora um texto montado depois da carga do sistema (ex.:
+  /// habilidades e ações concedidas da ancestralidade; José, 30/12, as Asas
+  /// do strix). Usa a memória já carregada do sistema; sem ela, fica igual.
+  static Object? localizeText(String systemId, String? lang, Object? s) {
+    if (s is! String || lang == null || lang == 'en') return s;
+    final prefix = '$systemId|$lang|';
+    final memory = _cache.entries.where((e) => e.key.startsWith(prefix) && e.value != null).firstOrNull?.value;
+    if (memory == null) return s;
+    final key = '$prefix$s';
+    return _textCache.containsKey(key) ? _textCache[key] ?? s : (_textCache[key] = _translate(s, memory, _hashes)) ?? s;
+  }
+
   /// Guarda uma memória já montada (ex.: no isolate da lista de jogos).
-  static void seed(String systemId, String lang, String? userFolder, Map<String, String>? memory) =>
-      _cache['$systemId|$lang|${userFolder ?? ''}'] = memory;
+  static void seed(String systemId, String lang, String? userFolder, Map<String, String>? memory) {
+    _cache['$systemId|$lang|${userFolder ?? ''}'] = memory;
+    _textCache.clear();
+  }
 
   /// Traduz as seções de catálogo de [data] (no lugar). Retorna as contagens
   /// de linhas: traduzidas e sem tradução.
   static ({int translated, int missing}) apply(Map<String, dynamic> data, Map<String, String> memory) {
     final hashes = <String, String>{};
     var translated = 0, missing = 0;
-
-    Object? tr(String s) {
-      final lines = s.split('\n');
-      var changed = false;
-      for (var i = 0; i < lines.length; i++) {
-        final line = lines[i];
-        if (!eligible(line)) continue;
-        final t = line.trim();
-        final pt = memory[hashes[t] ??= hashOf(t)];
-        if (pt == null) {
-          missing++;
-          continue;
-        }
-        translated++;
-        changed = true;
-        final lead = line.substring(0, line.indexOf(t));
-        lines[i] = '$lead$pt';
-      }
-      return changed ? {'en': s, 'tr': lines.join('\n')} : null;
-    }
+    Object? tr(String s) => _translate(s, memory, hashes, hit: () => translated++, miss: () => missing++);
 
     // Devolve o nó (ou uma cópia não tipada, se ele não aceitar {en, tr}:
     // ex. Map<String, String> vindo dos arquivos antigos).

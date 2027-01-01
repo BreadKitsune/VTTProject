@@ -23,10 +23,13 @@ library;
 import 'dart:math' show max, min;
 
 import '../games/translations.dart' show originalText;
+import '../games/bestiary.dart' show creatureStrikes;
 import '../rules/ancestry_rules.dart';
 import '../rules/character.dart';
 import '../rules/ammo.dart';
 import '../rules/rules_engine.dart';
+import '../rules/spell_heightening.dart';
+import '../rules/vitality_network.dart';
 import 'ability_actions.dart';
 import 'reaction_triggers.dart' show isReactionAbility;
 
@@ -468,7 +471,22 @@ class ActionManager {
   List<Capability> basicActions(Map used, HotbarContext ctx) {
     final out = <Capability>[];
     final walks = ctx.moveSquares.containsKey('walk');
-    for (final a in engine.basicActions) {
+    // Ações que trocam de lugar com o estado (José, 31/12), como Esconder-se
+    // vira Revelar-se: caído, Caminhar vira Rastejar e Deitar vira
+    // Levantar-se (sem Passo nem Saltar); escondido, Caminhar vira
+    // Esgueirar-se (Esgueirar-se só aparece escondido).
+    final byId = {for (final a in engine.basicActions) '${a['id']}': a};
+    final prone = ctx.conditions.contains('prone');
+    final swap = <String, String>{
+      if (prone) ...{'stride': 'crawl', 'drop_prone': 'stand'} else if (ctx.hiding) 'stride': 'sneak',
+    };
+    final placed = swap.values.where(byId.containsKey).toSet();
+    for (final orig in engine.basicActions) {
+      final origId = '${orig['id']}';
+      if (placed.contains(origId)) continue;
+      if (prone && const {'step', 'leap'}.contains(origId)) continue;
+      if (origId == 'sneak' && !ctx.hiding) continue;
+      final a = byId[swap[origId]] ?? orig;
       final id = '${a['id']}';
       if (a['needsShield'] == true && !ctx.hasShield) continue;
       final needMode = a['requiresMode'] as String?;
@@ -853,7 +871,106 @@ class ActionManager {
     }
 
     out.add(_nonlethal(c.hotbarState));
-    return out;
+    _companionCaps(c, out, used, ctx);
+    // Transferir Vitalidade do Místico (SF2e; José, 30/12): ação especial
+    // que gasta a Rede de Vitalidade.
+    if (hasVitalityNetwork(e, c)) {
+      final left = vitalityLeft(c);
+      final vit = Capability(
+        id: 'vitality:transfer',
+        kind: 'vitality',
+        name: {'pt': 'Transferir Vitalidade', 'en': 'Transfer Vitality'},
+        description: {
+          'pt': 'Até ${min(transferCap(c), vitalityMax(c))} PV da Rede de Vitalidade ($left/${vitalityMax(c)}) para você ou um aliado do vínculo a até 18 m.',
+          'en': 'Up to ${min(transferCap(c), vitalityMax(c))} HP from your vitality network ($left/${vitalityMax(c)}) to you or a bonded ally within 60 feet.',
+        },
+        origin: CapOrigin.classFeature,
+        natures: {CapNature.utility},
+        region: HotbarRegion.special,
+        cost: 1,
+        resources: _resourcesFor(1, const []),
+        quantity: left,
+        recovery: CapRecovery.refocus,
+      );
+      if (left <= 0) vit.states.add(CapState.insufficientResource);
+      _costStates(vit, used, ctx);
+      out.add(_explained(vit));
+    }
+    // Mudar de Forma da ancestralidade (kitsune, tanuki...; José, 30/12).
+    if (e.changeShapeForms(c).isNotEmpty) {
+      final shape = Capability(
+        id: 'shape:change',
+        kind: 'shape',
+        name: {'pt': 'Mudar de Forma', 'en': 'Change Shape'},
+        description: c.form?['kind'] == 'shape' ? c.form!['name'] : null,
+        origin: CapOrigin.ancestry,
+        natures: {CapNature.transformation},
+        region: HotbarRegion.special,
+        cost: 1,
+        resources: _resourcesFor(1, const []),
+        states: {if (c.form?['kind'] == 'shape') CapState.active},
+      );
+      _costStates(shape, used, ctx);
+      out.add(_explained(shape));
+    }
+    return _formCaps(c, out, used, ctx);
+  }
+
+  /// Ações especiais de invocar familiar, companheiro e drone (uma por
+  /// fonte; José, 30/12). Grátis: o companheiro já está com você.
+  void _companionCaps(Character c, List<Capability> out, Map used, HotbarContext ctx) {
+    for (final comp in c.companions) {
+      final kind = '${comp['kind']}';
+      out.add(_explained(Capability(
+        id: 'companion:${comp['id']}',
+        kind: 'companion',
+        name: {'pt': 'Invocar ${_companionPt(kind)}', 'en': 'Summon ${_companionEn(kind)}'},
+        description: comp['name'],
+        origin: CapOrigin.classFeature,
+        natures: {CapNature.summon},
+        region: HotbarRegion.special,
+        cost: 'free',
+        data: {'companion': comp},
+      )));
+    }
+  }
+
+  static String _companionPt(String kind) => switch (kind) { 'familiar' => 'familiar', 'drone' => 'drone', _ => 'companhia animal' };
+  static String _companionEn(String kind) => switch (kind) { 'familiar' => 'familiar', 'drone' => 'drone', _ => 'animal companion' };
+
+  /// Forma temporária: disfarce ganha "Desfazer disfarce" (livre); forma de
+  /// batalha troca armas e magias pelos golpes e habilidades da criatura e
+  /// ganha "Dispensar forma" (1 ação).
+  List<Capability> _formCaps(Character c, List<Capability> out, Map used, HotbarContext ctx) {
+    final f = c.form;
+    // Mudar de Forma: volta pela própria ação (1 ação), sem "Desfazer".
+    if (f == null || f['kind'] == 'shape') return out;
+    final transform = f['kind'] == 'transform' && f['creature'] is Map;
+    var list = out;
+    if (transform) {
+      const drop = {'attack', 'reload', 'ammoCheck', 'ammoShot', 'spell', 'grant'};
+      final cr = {...Map<String, dynamic>.from(f['creature'] as Map), 'actionsUsed': used};
+      final caps = forCreature(cr, ctx,
+          strikes: creatureStrikes(cr, unarmedName: 'Strike'),
+          abilities: [for (final a in ((cr['abilities'] as List?) ?? const []).whereType<Map>()) Map<String, dynamic>.from(a)]);
+      list = [
+        ...out.where((x) => !drop.contains(x.kind)),
+        ...caps.where((x) => x.kind == 'strike' || x.kind == 'creatureAbility'),
+      ];
+    }
+    final end = Capability(
+      id: 'form:end',
+      kind: 'formEnd',
+      name: transform ? {'pt': 'Dispensar forma', 'en': 'Dismiss form'} : {'pt': 'Desfazer disfarce', 'en': 'Drop disguise'},
+      description: f['name'],
+      origin: CapOrigin.effect,
+      natures: {CapNature.transformation},
+      region: HotbarRegion.special,
+      cost: transform ? 1 : 'free',
+      data: {'form': f},
+    );
+    _costStates(end, used, ctx);
+    return [...list, _explained(end)];
   }
 
   /// Alternável de todos: ataques não letais.
@@ -905,9 +1022,10 @@ class ActionManager {
                     ? 'cantrip'
                     : 'rank:$level';
     final steps = <CapStep>[];
-    // Conjurador espontâneo pode subir o círculo (se houver espaço maior).
+    // Magia que melhora por grau (José, 30/12): com "perguntar o grau" nas
+    // opções do jogo, escolhe entre os graus com espaço; senão, o menor.
     final usesSlot = fromItem == null && !innate && !focus && !cantrip && level > 0;
-    if (usesSlot && !prepares) {
+    if (usesSlot && askSpellRank && (!prepares || SpellHeightening.heightens(e.system.id, sp))) {
       final ranks = [for (var l = level; l <= left.length; l++) if (left[l - 1] > 0) l];
       if (ranks.length > 1) {
         steps.add(CapStep(SubTabKind.rank, [
@@ -1011,6 +1129,18 @@ class ActionManager {
       );
       _costStates(cap, used, ctx);
       out.add(_explained(cap));
+    }
+    // Invocação/companheiro: dispensar (some do mapa).
+    if (cr['summoner'] != null) {
+      out.add(_explained(Capability(
+        id: 'summon:dismiss',
+        kind: 'formEnd',
+        name: const {'pt': 'Dispensar invocação', 'en': 'Dismiss summon'},
+        origin: CapOrigin.effect,
+        natures: {CapNature.summon},
+        region: HotbarRegion.special,
+        cost: 'free',
+      )));
     }
     final spent = (cr['spent'] as Map?) ?? const {};
     final granted = withoutReplaced([

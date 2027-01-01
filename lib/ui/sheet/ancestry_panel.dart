@@ -47,7 +47,8 @@ class AncestryChoicesEditor extends StatelessWidget {
     final c = character;
     bool want(GrantSource src) =>
         kinds == null || kinds!.contains(src.stageKind);
-    final choices = [for (final ch in e.grantChoices(c)) if (want(ch.source)) ch];
+    // As formas do Mudar de Forma não são escolha: a ação as oferece.
+    final choices = [for (final ch in e.grantChoices(c)) if (want(ch.source) && ch.group != changeShapeGroup) ch];
     final confirms = [for (final x in e.confirmableGrants(c)) if (want(x.$1)) x];
     if (choices.isEmpty && confirms.isEmpty) return const SizedBox.shrink();
 
@@ -130,6 +131,7 @@ class AncestryChoicesEditor extends StatelessWidget {
 
   String _grantLabel(AppStrings s, Map g) => switch (g['type']) {
         'speed' => '${ancestryTerm(s, 'speed', '${g['mode']}')} ${meters(s, g['value'] as num)}',
+        'action' => s.t('grant.action', {'name': s.pick(g['name'])}),
         _ => '${g['type']}',
       };
 

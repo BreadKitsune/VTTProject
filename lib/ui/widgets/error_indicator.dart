@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/error_log.dart';
 import '../../core/l10n.dart';
+import '../../core/platform.dart';
 import '../theme.dart';
 
 /// Triângulo vermelho com "!" no canto inferior esquerdo de qualquer tela,
@@ -26,9 +27,11 @@ class ErrorIndicator extends StatelessWidget {
       valueListenable: log.pending,
       builder: (context, count, _) {
         if (count == 0) return const SizedBox.shrink();
+        // Celular: no alto, ao lado da engrenagem (embaixo cobria a hotbar).
         return Positioned(
-          left: 8,
-          bottom: 8,
+          left: phoneLayout ? 52 : 8,
+          top: phoneLayout ? 52 : null,
+          bottom: phoneLayout ? null : 8,
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(

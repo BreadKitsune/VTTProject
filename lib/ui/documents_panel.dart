@@ -162,7 +162,7 @@ Future<String?> showDocumentTitleDialog(BuildContext context, String path, Strin
   final ctl = TextEditingController(text: initial);
   return showDialog<String>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => AlertDialog(scrollable: true,
       title: Text(s.t('docs.titleDialog')),
       content: SizedBox(
         width: 320,

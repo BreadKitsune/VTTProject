@@ -100,6 +100,10 @@ class Character {
   String? tokenImage;
   String? portraitImage;
 
+  /// Imagem do token em cada forma alternativa (Mudar de Forma da
+  /// ancestralidade; José, 31/12): id da forma → caminho local.
+  final Map<String, String> formImages = {};
+
   /// Atributo-chave escolhido (Paizo), destacado na ficha.
   String? keyAttribute;
 
@@ -163,6 +167,16 @@ class Character {
   /// Regras de casa (membros, PV da armadura, cicatrizes). Só o mestre muda.
   final Map<String, dynamic> house = {};
 
+  /// Forma temporária (José, 30/12): disfarce (`{kind: disguise, ancestry,
+  /// name, image}`) ou transformação (`{kind: transform, creature, name,
+  /// image, rounds, spell}`). Null = a própria forma.
+  Map<String, dynamic>? form;
+
+  /// Familiares, companheiros animais e drones (`{id, kind, name,
+  /// creature, image}`): ficam na aba de classe e viram token pela ação
+  /// especial de invocar.
+  final List<Map<String, dynamic>> companions = [];
+
   static String newId() =>
       '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${Random().nextInt(1 << 16).toRadixString(36)}';
 
@@ -207,6 +221,7 @@ class Character {
         'tags': tags.toList(),
         'tokenImage': tokenImage,
         'portraitImage': portraitImage,
+        if (formImages.isNotEmpty) 'formImages': formImages,
         'keyAttribute': keyAttribute,
         'classLevels': classLevels,
         'features': features,
@@ -226,6 +241,8 @@ class Character {
         'notes': notes,
         'roleplay': roleplay,
         if (house.isNotEmpty) 'house': house,
+        'form': ?form,
+        if (companions.isNotEmpty) 'companions': companions,
       };
 
   factory Character.fromJson(Map<String, dynamic> j) {
@@ -262,6 +279,8 @@ class Character {
     c.backgroundId = j['backgroundId'] as String?;
     if (j['build'] is Map) c.build.addAll(Map<String, dynamic>.from(j['build'] as Map));
     if (j['house'] is Map) c.house.addAll(Map<String, dynamic>.from(jsonDecode(jsonEncode(j['house'])) as Map));
+    if (j['form'] is Map) c.form = Map<String, dynamic>.from(j['form'] as Map);
+    c.companions.addAll([for (final m in ((j['companions'] as List?) ?? const []).whereType<Map>()) Map<String, dynamic>.from(m)]);
     c.roleplay.addAll({for (final e in ((j['roleplay'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'});
     c.actionsUsed.addAll(ints(j['actionsUsed']));
     c.inventory.addAll(((j['inventory'] as List?) ?? const [])
@@ -271,6 +290,7 @@ class Character {
     c.tags.addAll(((j['tags'] as List?) ?? const []).map((e) => '$e'));
     c.tokenImage = j['tokenImage'] as String?;
     c.portraitImage = j['portraitImage'] as String?;
+    if (j['formImages'] case final Map m) c.formImages.addAll({for (final e in m.entries) if (e.value is String) '${e.key}': e.value as String});
     c.keyAttribute = j['keyAttribute'] as String?;
     List<Map<String, dynamic>> maps(Object? l) =>
         ((l as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();

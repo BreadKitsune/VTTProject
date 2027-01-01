@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../games/game_system.dart';
+import '../games/translations.dart' show originalText;
 import '../combat/ability_actions.dart';
 import 'ancestry_rules.dart';
 import 'character.dart';
@@ -826,14 +827,27 @@ class RulesEngine {
 
   List<(Map<String, dynamic>, String)> _abilitiesOf(Character c) {
     final seen = <String>{};
+    final names = <String>{};
     final out = <(Map<String, dynamic>, String)>[];
     void add(Map<String, dynamic> f, String source) {
-      if (seen.add('$source:${abilityId(f)}')) out.add((f, source));
+      final name = originalText(f['name']).toLowerCase();
+      // Ação concedida com o mesmo nome de uma habilidade/talento já na
+      // ficha (o talento que é a própria ação): não repete.
+      if (f['granted'] == true && names.contains(name)) return;
+      if (seen.add('$source:${abilityId(f)}')) {
+        out.add((f, source));
+        names.add(name);
+      }
     }
 
     for (final entry in classEntries(c)) {
       for (final f in featuresFor(c, entry)) {
         add(f, 'class');
+        // Ação concedida por habilidade de classe/subclasse (catálogo).
+        for (final g in ((f['grants'] as List?) ?? const []).whereType<Map>()) {
+          // Montada fora da tradução do sistema: traduz pela memória (José, 31/12: Drenar Item Vinculado).
+          if (g['type'] == 'action') add(localizedAbility(actionGrantAbility(g)), 'class');
+        }
       }
     }
     for (final f in c.feats) {

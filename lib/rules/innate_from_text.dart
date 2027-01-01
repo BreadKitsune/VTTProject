@@ -27,6 +27,13 @@ class SpellNameIndex {
       byName.putIfAbsent(name, () => sp);
       lower.putIfAbsent(name.toLowerCase(), () => sp);
     }
+    // Nomes antigos (pré-remaster) que os talentos ainda citam.
+    _legacy.forEach((old, now) {
+      final sp = byName[now];
+      if (sp == null || byName.containsKey(old)) return;
+      byName[old] = sp;
+      lower[old.toLowerCase()] = sp;
+    });
     // Nomes mais longos primeiro ("Mage Hand" antes de "Hand").
     names = byName.keys.toList()..sort((a, b) => b.length.compareTo(a.length));
   }
@@ -49,6 +56,24 @@ class SpellNameIndex {
     return out;
   }
 }
+
+/// Magias renomeadas no remaster: nome antigo → nome atual.
+const _legacy = {
+  'Ghost Sound': 'Figment',
+  'Mage Hand': 'Telekinetic Hand',
+  'Produce Flame': 'Ignition',
+  'Ray of Frost': 'Frostbite',
+  'Acid Splash': 'Caustic Blast',
+  'Disrupt Undead': 'Vitality Lash',
+  'Chill Touch': 'Void Warp',
+  'Tanglefoot': 'Tangle Vine',
+  'Magic Missile': 'Force Barrage',
+  'Burning Hands': 'Breathe Fire',
+  'Magic Weapon': 'Runic Weapon',
+  'Magic Fang': 'Runic Body',
+  'Color Spray': 'Dizzying Colors',
+  'True Strike': 'Sure Strike',
+};
 
 int? _count(String w) => switch (w.toLowerCase()) {
       'a' || 'an' || 'one' => 1,
@@ -149,6 +174,26 @@ String? _tradition(String s) {
     final cantripWord = RegExp(r'cantrip', caseSensitive: false).hasMatch(s);
     final chooseRe = RegExp(r'\b(?:choose|select|pick)\s+(a|an|one|two|three|four|\d+)\b[^.]*?\b(cantrips?|spells?)\b', caseSensitive: false);
     final chooseIn = [s, ...before].where(chooseRe.hasMatch).firstOrNull;
+    // "choose Daze, Forbidding Ward, or Ghost Sound. ... cast this cantrip":
+    // escolha de uma das magias citadas (José, 30/12: Familiaridade com
+    // Magias Kitsune dava todas, sem escolher).
+    final chooseList = chooseIn != null
+        ? null
+        : [s, ...before].where((x) => RegExp(r'\b(?:choose|select|pick)\b', caseSensitive: false).hasMatch(x) && idx.find(x).length >= 2).firstOrNull;
+    if (chooseList != null) {
+      final options = idx.find(chooseList);
+      final cantrip = cantripWord || options.every((sp) => (sp['level'] as num?) == 0);
+      final (atWill, uses, per) = _frequency(s, cantrip: cantrip && rank == null);
+      choices.add({
+        'group': 'innateSpell${choices.isEmpty ? '' : choices.length + 1}',
+        'count': 1,
+        'from': 'spells',
+        'label': cantrip ? {'en': 'Innate cantrip', 'pt': 'Truque inato'} : {'en': 'Innate spell', 'pt': 'Magia inata'},
+        'filter': {'cantrip': ?(cantrip ? true : null), 'tradition': ?trad, 'ids': [for (final o in options) '${o['id']}']},
+        'innate': {'atWill': ?(atWill ? true : null), 'uses': ?uses, 'per': ?per, 'rank': ?rank},
+      });
+      continue;
+    }
     var names = idx.find(s);
     final refers = RegExp(r'\b(this|that|these|those|the chosen|each of these|the same)\s+(cantrips?|spells?)\b', caseSensitive: false).hasMatch(s);
     if (names.isEmpty && refers && chooseIn == null) {

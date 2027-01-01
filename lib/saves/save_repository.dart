@@ -112,7 +112,11 @@ class SaveGame {
         if (thumbnail != null) 'thumbnail': thumbnail,
         if (lastOpenedAt != null) 'lastOpenedAt': lastOpenedAt!.toIso8601String(),
         'systemSnapshot': systemSnapshot,
-        'campaign': campaign,
+        // Chat e rolagens são da sessão (arquivo temporário), não do save.
+        'campaign': {
+          for (final e in campaign.entries)
+            if (e.key != 'chat') e.key: e.key == 'rollLog' ? const <dynamic>[] : e.value,
+        },
       };
 
   GameSystem snapshotSystem() => GameSystem.fromJson(systemSnapshot,

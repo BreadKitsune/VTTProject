@@ -9,6 +9,7 @@ import 'package:crypto/crypto.dart' as hash;
 import 'package:cryptography/cryptography.dart';
 
 import 'link.dart';
+import 'stun.dart' show isStunPacket;
 
 /// Túnel direto entre o mestre e um jogador por UDP (P2P), sem servidor:
 /// - um único socket UDP por app ([UdpMux]) atende a DHT e todos os túneis;
@@ -20,13 +21,18 @@ import 'link.dart';
 /// Formato de cada pacote: [0xA7][tipo][id da conexão: 8 bytes][...].
 class UdpMux {
   UdpMux._(this.socket) {
-    socket.listen(_onEvent);
+    // Erro de envio (ex.: rede IPv6 inexistente) chega pelo fluxo: só ignora,
+    // a tentativa falha pelo tempo e a sessão segue pelo outro caminho.
+    socket.listen(_onEvent, onError: (_) {});
   }
 
   final RawDatagramSocket socket;
 
   /// Pacotes que não são do túnel (a DHT usa bencode, começa com 'd').
   void Function(Datagram dg)? onOther;
+
+  /// Respostas STUN (descoberta do endereço público; ver stun.dart).
+  void Function(Datagram dg)? onStun;
 
   /// Lado do mestre: chave da partida e quem aceitar.
   Uint8List? hostKey;
@@ -124,7 +130,11 @@ class UdpMux {
     if (dg == null) return;
     final d = dg.data;
     if (d.length < 10 || d[0] != 0xA7) {
-      onOther?.call(dg);
+      if (onStun != null && isStunPacket(d)) {
+        onStun!(dg);
+      } else {
+        onOther?.call(dg);
+      }
       return;
     }
     final type = d[1];

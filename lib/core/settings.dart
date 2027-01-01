@@ -1,10 +1,12 @@
 import '../games/translations.dart';
 import 'dart:ui' show PlatformDispatcher, Size;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../rules/spell_heightening.dart' as heightening show askSpellRank;
 import 'frame_stats.dart';
 import 'l10n.dart';
 import 'platform.dart';
@@ -35,12 +37,15 @@ class AppSettings extends ChangeNotifier {
   // Configurações dentro do jogo (por jogador, neste aparelho).
   late bool _dice3d;
   late bool _darkSheets;
+  late bool _askSpellRank;
   late bool _clearOnPaste;
   late bool _askFall;
   late int _diceFill;
   late int _diceEdge;
   late double _diceEdgeWidth;
+  late bool _diceRgb;
   late String _distanceUnit;
+  late String _rulerMode;
   late int _pingColor;
   late double _musicVolume;
   late double _sfxVolume;
@@ -48,6 +53,7 @@ class AppSettings extends ChangeNotifier {
   String? _sfxCrit;
   late bool _showFps;
   late int _fpsCap;
+  late ScreenRotation _rotation;
 
   static Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -58,11 +64,12 @@ class AppSettings extends ChangeNotifier {
       (l) => l.name == (prefs.getString('language') ?? systemLang),
       orElse: () => AppLanguage.en,
     );
-    s._translation = prefs.getString('translation') ?? 'auto';
     GameTranslations.language = s.effectiveTranslation;
     s._masterVolume = prefs.getDouble('masterVolume') ?? 0.8;
     s._menuVolume = prefs.getDouble('menuVolume') ?? 0.7;
-    s._uiScale = prefs.getDouble('uiScale') ?? 1.0;
+    // Celular: começa um pouco menor (cabe mais na tela; ajustável).
+    s._uiScale = prefs.getDouble('uiScale') ?? (isMobile ? 0.85 : 1.0);
+    s._rotation = ScreenRotation.values.firstWhere((r) => r.name == prefs.getString('screenRotation'), orElse: () => ScreenRotation.landscape);
     s._windowMode = WindowMode.values.firstWhere(
       (m) => m.name == prefs.getString('windowMode'),
       orElse: () => WindowMode.windowed,
@@ -71,12 +78,15 @@ class AppSettings extends ChangeNotifier {
         (prefs.getInt('windowSize') ?? 0).clamp(0, windowSizes.length - 1);
     s._dice3d = prefs.getBool('dice3d') ?? true;
     s._darkSheets = prefs.getBool('darkSheets') ?? false;
+    s._askSpellRank = heightening.askSpellRank = prefs.getBool('askSpellRank') ?? false;
     s._clearOnPaste = prefs.getBool('clearOnPaste') ?? false;
     s._askFall = prefs.getBool('askFall') ?? true;
     s._diceFill = prefs.getInt('diceFill') ?? 0xFF6A3FD0;
     s._diceEdge = prefs.getInt('diceEdge') ?? 0xFFE8C26A;
     s._diceEdgeWidth = prefs.getDouble('diceEdgeWidth') ?? 2;
+    s._diceRgb = prefs.getBool('diceRgb') ?? false;
     s._distanceUnit = prefs.getString('distanceUnit') ?? 'm';
+    s._rulerMode = prefs.getString('rulerMode') ?? 'hotkey';
     s._pingColor = prefs.getInt('pingColor') ?? 0xFFFFD54F;
     s._musicVolume = prefs.getDouble('musicVolume') ?? 0.8;
     s._sfxVolume = prefs.getDouble('sfxVolume') ?? 0.8;
@@ -87,6 +97,26 @@ class AppSettings extends ChangeNotifier {
     s._fpsCap = prefs.getInt('fpsCap') ?? (isMobile ? 30 : 0);
     FrameCap.fps = s._fpsCap;
     return s;
+  }
+
+  /// Giro da tela no celular (José, 30/12).
+  ScreenRotation get rotation => _rotation;
+  set rotation(ScreenRotation v) {
+    _rotation = v;
+    _prefs.setString('screenRotation', v.name);
+    applyRotation();
+    notifyListeners();
+  }
+
+  /// Orientação do app fora dos painéis: deitado (paisagem e automático) ou
+  /// solto (manual, acompanha o celular).
+  void applyRotation({bool portrait = false}) {
+    if (!isMobile) return;
+    SystemChrome.setPreferredOrientations(switch (_rotation) {
+      ScreenRotation.free => DeviceOrientation.values,
+      ScreenRotation.auto when portrait => [DeviceOrientation.portraitUp],
+      _ => [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight],
+    });
   }
 
   /// Contador de FPS no canto da tela.
@@ -126,6 +156,15 @@ class AppSettings extends ChangeNotifier {
 
   /// Fichas do Pathfinder/Starfinder no modo escuro (só neste aparelho; não
   /// vai para a mesa nem para os outros jogadores).
+  /// Magia que melhora por grau (José, 30/12): perguntar o grau ao conjurar
+  /// (true) ou usar o menor possível (false, padrão).
+  bool get askSpellRank => _askSpellRank;
+  set askSpellRank(bool v) {
+    _askSpellRank = heightening.askSpellRank = v;
+    _prefs.setBool('askSpellRank', v);
+    notifyListeners();
+  }
+
   bool get darkSheets => _darkSheets;
   set darkSheets(bool v) {
     _darkSheets = v;
@@ -153,6 +192,9 @@ class AppSettings extends ChangeNotifier {
   int get diceFill => _diceFill;
   int get diceEdge => _diceEdge;
   double get diceEdgeWidth => _diceEdgeWidth;
+
+  /// Dado RGB (José, 31/12): interior e aresta trocam de cor sem parar.
+  bool get diceRgb => _diceRgb;
 
   /// Volume das músicas da mesa (playlists), só neste aparelho.
   double get musicVolume => _musicVolume;
@@ -193,6 +235,16 @@ class AppSettings extends ChangeNotifier {
   /// Unidade da régua da mesa: "m" ou "ft".
   String get distanceUnit => _distanceUnit;
 
+  /// Régua no computador (José, 31/12): 'hotkey' (só segurando Alt, sem
+  /// botão na barra; padrão), 'off' (desligada) ou 'on' (botão + Alt). No
+  /// celular não há Alt: vale sempre 'on'.
+  String get rulerMode => isDesktop ? _rulerMode : 'on';
+  set rulerMode(String v) {
+    _rulerMode = v;
+    _prefs.setString('rulerMode', v);
+    notifyListeners();
+  }
+
   /// Cor do alerta (ping) da régua deste usuário.
   int get pingColor => _pingColor;
 
@@ -217,6 +269,12 @@ class AppSettings extends ChangeNotifier {
   set diceEdgeWidth(double v) {
     _diceEdgeWidth = v;
     _prefs.setDouble('diceEdgeWidth', v);
+    notifyListeners();
+  }
+
+  set diceRgb(bool v) {
+    _diceRgb = v;
+    _prefs.setBool('diceRgb', v);
     notifyListeners();
   }
 
@@ -255,28 +313,15 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Tradução dos sistemas de jogo: 'auto' (a do idioma da interface, quando
-  /// o sistema tiver), 'original' (inglês) ou um código (ex.: 'pt'). Fica
-  /// salva para sempre e vale para todo sistema que tiver essa tradução.
-  late String _translation;
-  String get translation => _translation;
-  String? get effectiveTranslation => switch (_translation) {
-        'original' => null,
-        'auto' => _language == AppLanguage.en ? null : _language.name,
-        final code => code,
-      };
-  set translation(String v) {
-    _translation = v;
-    _prefs.setString('translation', v);
-    _syncTranslation();
-    notifyListeners();
-  }
-
+  /// Tradução dos sistemas de jogo: segue o idioma do app (inglês = original).
+  String? get effectiveTranslation => _language == AppLanguage.en ? null : _language.name;
   void _syncTranslation() {
     final next = effectiveTranslation;
     if (next != GameTranslations.language) {
+      final data = GameTranslations.dataLanguage;
       GameTranslations.language = next;
-      GameTranslations.clearCache();
+      // Só recarrega quando a tradução carregada nos dados muda.
+      if (GameTranslations.dataLanguage != data) GameTranslations.clearCache();
     }
   }
 
@@ -345,3 +390,7 @@ class AppSettingsScope extends InheritedNotifier<AppSettings> {
   static AppSettings? maybeOf(BuildContext context) =>
       context.getInheritedWidgetOfExactType<AppSettingsScope>()?.notifier;
 }
+
+/// Giro da tela no celular: sempre deitado; automático (mesa deitada,
+/// fichas e listas em pé); manual (todo o VTT acompanha o celular).
+enum ScreenRotation { landscape, auto, free }

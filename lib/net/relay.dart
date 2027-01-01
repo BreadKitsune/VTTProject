@@ -52,6 +52,7 @@ const publicBrokers = [
   MqttBroker('broker.emqx.io', 8883, 8084),
   MqttBroker('broker.hivemq.com', 8883, 8884),
   MqttBroker('test.mosquitto.org', 8886, 8081),
+  MqttBroker('broker-cn.emqx.io', 8883, 8084),
 ];
 
 typedef RelayEndpoint = Future<PubSub?> Function();
@@ -102,11 +103,15 @@ class MqttPubSub implements PubSub {
     try {
       final s = await SecureSocket.connect(b.host, b.tlsPort, timeout: timeout);
       s.setOption(SocketOption.tcpNoDelay, true);
+      // Erro de escrita (conexão anulada pelo servidor) chega pelo done:
+      // sem isto vira erro solto; a queda já é tratada pelo fim do fluxo.
+      unawaited(s.done.catchError((_) {}));
       c = MqttPubSub._('${b.host}:${b.tlsPort}', s.add, s, () async => s.destroy());
     } catch (_) {
       try {
         final ws = await WebSocket.connect('wss://${b.host}:${b.wssPort}${b.path}', protocols: const ['mqtt']).timeout(timeout);
         ws.pingInterval = const Duration(seconds: 20);
+        unawaited(ws.done.catchError((_) {}));
         c = MqttPubSub._('${b.host}:${b.wssPort}', ws.add,
             ws.where((m) => m is List<int>).map((m) => m as List<int>), () => ws.close());
       } catch (_) {
@@ -281,7 +286,21 @@ class MemoryBroker {
   int dropEvery = 0;
   int _count = 0;
 
-  RelayEndpoint get endpoint => () async => online ? MemoryPubSub._(this) : null;
+  RelayEndpoint get endpoint => () async {
+        if (!online) return null;
+        final ps = MemoryPubSub._(this);
+        _all.add(ps);
+        return ps;
+      };
+  final List<MemoryPubSub> _all = [];
+
+  /// Derruba todas as conexões deste servidor (para testar a queda).
+  Future<void> dropAll() async {
+    for (final ps in List.of(_all)) {
+      await ps.close();
+    }
+    _all.clear();
+  }
 }
 
 class MemoryPubSub implements PubSub {
@@ -343,16 +362,34 @@ class RelayRoom {
   String playerInbox(String sid) => '$topic/p/$sid';
 }
 
-/// Uma conexão mestre↔jogador por um servidor público: mensagens cifradas,
-/// em ordem, divididas em pedaços de 16 KB.
+/// Uma conexão mestre↔jogador por servidores públicos: mensagens cifradas,
+/// em ordem, divididas em pedaços de 16 KB. Vai por até [maxPaths]
+/// servidores ao mesmo tempo (José, 31/12): cada pedaço sai por todos, o
+/// repetido é descartado na chegada e a queda de um servidor não derruba a
+/// conexão enquanto outro estiver de pé.
 class RelayLink implements Link {
-  RelayLink._(this._ps, this._room, this.sid, {required bool initiator, this.ownsPubSub = false})
+  RelayLink._(PubSub ps, this._room, this.sid, {required bool initiator, this.ownsPubSub = false})
       : _dir = initiator ? 1 : 2 {
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
-    unawaited(_ps.done.then((_) => _finish()));
+    addPath(ps);
   }
 
-  final PubSub _ps;
+  static const maxPaths = 2;
+  final List<PubSub> _paths = [];
+  int get pathCount => _paths.length;
+  bool hasPath(PubSub ps) => _paths.contains(ps);
+
+  /// Mais um servidor para esta conexão (false: já tem, cheia ou fechada).
+  bool addPath(PubSub ps) {
+    if (_closed || ps.isClosed || _paths.contains(ps) || _paths.length >= maxPaths) return false;
+    _paths.add(ps);
+    unawaited(ps.done.then((_) {
+      _paths.remove(ps);
+      if (_paths.isEmpty) _finish();
+    }));
+    return true;
+  }
+
   final RelayRoom _room;
   final String sid;
   final int _dir;
@@ -392,12 +429,12 @@ class RelayLink implements Link {
   final _ack = Completer<Map<String, dynamic>>();
 
   @override
-  String get remote => 'relay ${_ps.name}';
+  String get remote => 'relay ${_paths.map((p) => p.name).join(' + ')}';
   @override
   bool get isClosed => _closed;
 
   @override
-  int get backlog => _ps.backlog + _outBytes + _unacked.length * _chunk;
+  int get backlog => (_paths.isEmpty ? 0 : _paths.map((p) => p.backlog).reduce(min)) + _outBytes + _unacked.length * _chunk;
 
   @override
   Stream<dynamic> get stream {
@@ -427,7 +464,10 @@ class RelayLink implements Link {
         nonce[i] = _rng.nextInt(256);
       }
       final box = await _aead.encrypt(plain, secretKey: _room.key, nonce: nonce, aad: _sidBytes);
-      _ps.publish(_outTopic, [0xB7, 1, ..._sidBytes, ...nonce, ...box.cipherText, ...box.mac.bytes]);
+      final packet = [0xB7, 1, ..._sidBytes, ...nonce, ...box.cipherText, ...box.mac.bytes];
+      for (final ps in List.of(_paths)) {
+        ps.publish(_outTopic, packet);
+      }
       _lastSent = DateTime.now();
     }).catchError((_) {});
   }
@@ -539,6 +579,9 @@ class RelayLink implements Link {
     final seq = plain.buffer.asByteData(plain.offsetInBytes).getUint32(1);
     final body = Uint8List.sublistView(plain, 5);
     switch (kind) {
+      case _K.open:
+        // O jogador repetiu o pedido: a resposta anterior se perdeu.
+        if (_dir == 2) onOpenAgain?.call();
       case _K.openAck:
         if (!_ack.isCompleted) {
           try {
@@ -610,10 +653,17 @@ class RelayLink implements Link {
     _timer.cancel();
     _messages.close();
     onFinish?.call();
-    if (ownsPubSub) unawaited(_ps.close());
+    if (ownsPubSub) {
+      for (final ps in List.of(_paths)) {
+        unawaited(ps.close());
+      }
+    }
   }
 
   VoidCallback? onFinish;
+
+  /// Lado do mestre: o jogador mandou o pedido de novo.
+  VoidCallback? onOpenAgain;
 
   @override
   Future<void> close() async {
@@ -689,9 +739,8 @@ class RelayHost {
   void _onMessage(PubSub ps, Uint8List raw) {
     if (raw.length < 18 || raw[0] != 0xB7) return;
     final sid = latin1.decode(raw.sublist(2, 18));
-    final key = '${ps.name}|$sid';
-    final link = _links[key];
-    if (link != null) {
+    final link = _links[sid];
+    if (link != null && link.hasPath(ps)) {
       link._onRaw(raw);
       return;
     }
@@ -699,20 +748,30 @@ class RelayHost {
       final open = await RelayLink.unseal(room, raw);
       if (open == null || _closed) return;
       final (s, dir, kind, plain) = open;
-      if (s != sid || dir != 1 || kind != _K.open) return;
-      if (_links.length > 64) return; // proteção contra enxurrada
-      var l = _links[key];
-      if (l == null) {
-        try {
-          onPlayerCandidates?.call(Map<String, dynamic>.from(jsonDecode(utf8.decode(Uint8List.sublistView(plain, 5))) as Map));
-        } catch (_) {}
-        l = RelayLink._(ps, room, sid, initiator: false);
-        _links[key] = l;
-        l.onFinish = () => _links.remove(key);
-        onAccept(l);
+      if (s != sid || dir != 1) return;
+      // O mesmo jogador por outro servidor: vira mais um caminho da conexão.
+      final known = _links[sid];
+      if (known != null) {
+        known.addPath(ps);
+        known._onRaw(raw);
+        return;
       }
-      final info = candidates == null ? const <String, dynamic>{} : await candidates!();
-      l._sendKind(_K.openAck, utf8.encode(jsonEncode(info)));
+      if (kind != _K.open || _links.length > 64) return; // proteção contra enxurrada
+      try {
+        onPlayerCandidates?.call(Map<String, dynamic>.from(jsonDecode(utf8.decode(Uint8List.sublistView(plain, 5))) as Map));
+      } catch (_) {}
+      final l = RelayLink._(ps, room, sid, initiator: false);
+      _links[sid] = l;
+      Future<void> answer() async {
+        final info = candidates == null ? const <String, dynamic>{} : await candidates!();
+        l._sendKind(_K.openAck, utf8.encode(jsonEncode(info)));
+      }
+
+      l
+        ..onFinish = (() => _links.remove(sid))
+        ..onOpenAgain = (() => unawaited(answer()));
+      onAccept(l);
+      await answer();
     }());
   }
 
@@ -728,7 +787,8 @@ class RelayHost {
   }
 }
 
-/// Lado do jogador: entra pelo servidor público que responder primeiro.
+/// Lado do jogador: entra pelo servidor público que responder primeiro e
+/// mantém um segundo servidor de reserva na mesma conexão (refaz o que cair).
 class RelayClient {
   /// Abre a conexão reserva. Devolve o canal e os endereços diretos que o
   /// mestre informou; null se nenhum servidor respondeu ou o mestre não está lá.
@@ -746,48 +806,94 @@ class RelayClient {
     final r = Random.secure();
     final sid = List.generate(16, (_) => r.nextInt(16).toRadixString(16)).join();
     final winner = Completer<(RelayLink, Map<String, dynamic>)?>();
-    final all = <RelayLink>[];
+    RelayLink? link;
     var stop = false;
     void done((RelayLink, Map<String, dynamic>)? v) {
       if (!winner.isCompleted) winner.complete(v);
     }
 
-    Future<void> attempt(RelayEndpoint e) async {
-      final ps = await e();
-      if (ps == null) {
-        NetLog.add('brokerFail');
-        return;
-      }
-      NetLog.add('brokerOk', {'broker': ps.name});
+    final body = utf8.encode(jsonEncode(candidates));
+
+    /// Usa o servidor [ps] na conexão; volta quando ele cair (ou não servir).
+    Future<void> use(PubSub ps) async {
       if (stop || !await ps.subscribe(room.playerInbox(sid))) {
         await ps.close();
         return;
       }
       reachedBroker?.call();
-      final link = RelayLink._(ps, room, sid, initiator: true, ownsPubSub: true);
-      all.add(link);
-      ps.messages.listen((m) => link._onRaw(m.$2));
-      final body = utf8.encode(jsonEncode(candidates));
-      // Repete o pedido até o mestre responder (o primeiro pode se perder).
-      while (!stop && !link._ack.isCompleted && !link.isClosed) {
-        link._sendKind(_K.open, body);
-        await Future.any([link._ack.future, Future<void>.delayed(const Duration(milliseconds: 1500))]);
+      final l = link ??= RelayLink._(ps, room, sid, initiator: true, ownsPubSub: true);
+      if (!l.hasPath(ps) && !l.addPath(ps)) {
+        await ps.close();
+        return;
       }
-      if (link._ack.isCompleted && !stop) {
-        NetLog.add('relayAck', {'broker': ps.name});
-        done((link, await link._ack.future));
+      ps.messages.listen((m) => l._onRaw(m.$2));
+      if (l._ack.isCompleted) {
+        l._sendKind(_K.keep, const []); // o mestre passa a usar este caminho também
+      } else {
+        // Repete o pedido até o mestre responder (o primeiro pode se perder).
+        while (!stop && !l._ack.isCompleted && !l.isClosed && !ps.isClosed) {
+          l._sendKind(_K.open, body);
+          await Future.any([l._ack.future, Future<void>.delayed(const Duration(milliseconds: 1500))]);
+        }
+        if (l._ack.isCompleted && !stop) {
+          NetLog.add('relayAck', {'broker': ps.name});
+          done((l, await l._ack.future));
+        }
+      }
+      await ps.done;
+    }
+
+    /// Depois de entrar: refaz o caminho deste servidor sempre que a conexão
+    /// ficar com menos de [RelayLink.maxPaths].
+    Future<void> maintain(RelayEndpoint e) async {
+      var wait = 3;
+      while (true) {
+        await Future<void>.delayed(Duration(seconds: wait));
+        final l = link;
+        if (l == null || l.isClosed || stop) return;
+        if (l.pathCount >= RelayLink.maxPaths) {
+          wait = 5;
+          continue;
+        }
+        final ps = await e();
+        if (ps == null) {
+          wait = min(wait * 2, 60);
+          continue;
+        }
+        NetLog.add('brokerOk', {'broker': ps.name});
+        wait = 3;
+        await use(ps);
       }
     }
 
-    final tries = [for (final e in endpoints ?? defaultRelayEndpoints) attempt(e).catchError((_) {})];
-    unawaited(Future.wait(tries).then((_) => done(null)));
+    final eps = endpoints ?? defaultRelayEndpoints;
+    var firstPhase = 0;
+    Future<void> attempt(RelayEndpoint e) async {
+      final ps = await e();
+      Future<void>? f;
+      if (ps == null) {
+        NetLog.add('brokerFail');
+      } else {
+        NetLog.add('brokerOk', {'broker': ps.name});
+        f = use(ps);
+        // Primeira fase: até a resposta do mestre ou o fim deste servidor.
+        await Future.any([f, winner.future]);
+      }
+      if (++firstPhase == eps.length) done(null);
+      if (f != null) await f;
+      if (await winner.future != null) await maintain(e);
+    }
+
+    for (final e in eps) {
+      unawaited(attempt(e).catchError((_) {}));
+    }
     final timer = Timer(timeout, () => done(null));
     unawaited(cancel?.then((_) => done(null)));
     final result = await winner.future;
-    stop = true;
     timer.cancel();
-    for (final l in all) {
-      if (result == null || l != result.$1) unawaited(l.close());
+    if (result == null) {
+      stop = true;
+      await link?.close();
     }
     return result;
   }

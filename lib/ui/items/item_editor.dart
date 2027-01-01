@@ -516,7 +516,7 @@ class _ItemEditorDialogState extends State<ItemEditorDialog> {
       else
         for (final i in comps)
           Text(
-            '• ${translatedText(i['name']) ?? originalText(i['name'])} · ${s.t('item.levelN', {'n': '${i['level'] ?? 0}'})} · '
+            '• ${shownText(i['name'])} · ${s.t('item.levelN', {'n': '${i['level'] ?? 0}'})} · '
             '${e.formatMoney((i['price'] as num).toInt(), s.pick)}${(i['per'] as num? ?? 1) > 1 ? (pt ? ' por ${i['per']}' : ' per ${i['per']}') : ''}'
             ' · ${i['rarity'] ?? 'common'}',
             style: const TextStyle(fontSize: 12),

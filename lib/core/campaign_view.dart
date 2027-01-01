@@ -25,9 +25,11 @@ Map<String, dynamic> playerCampaignView(Map<String, dynamic> campaign, String pl
     }
   }
 
-  final log = campaign['rollLog'];
-  if (log is List && log.any(_hiddenRoll)) {
-    copy()['rollLog'] = [for (final e in log) if (!_hiddenRoll(e)) e];
+  for (final key in const ['rollLog', 'chat']) {
+    final log = campaign[key];
+    if (log is List && log.any(_hiddenRoll)) {
+      copy()[key] = [for (final e in log) if (!_hiddenRoll(e)) e];
+    }
   }
 
   final quests = campaign['quests'];

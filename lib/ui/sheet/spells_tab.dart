@@ -1,3 +1,5 @@
+import '../widgets/radial_picker.dart';
+import '../../rules/spell_heightening.dart';
 import '../widgets/spell_details.dart';
 import '../widgets/cost_icons.dart';
 import '../../combat/spell_info.dart';
@@ -10,8 +12,10 @@ import '../../rules/rules_engine.dart';
 import '../widgets/rule_term.dart';
 import '../widgets/safe_build.dart';
 import 'character_sheet.dart';
+import 'known_spells_dialog.dart';
 import 'sheet_icons.dart';
 import 'sheet_style.dart';
+import '../widgets/trait_icons.dart';
 
 /// Aba "Magias": CD e ataque de magia, espaços por nível/círculo (clique para
 /// gastar/recuperar), descansos, magias conhecidas/preparadas e conjuração.
@@ -100,7 +104,9 @@ class SpellsTab extends StatelessWidget {
           ListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.auto_awesome, size: 18, color: context.palette.accent),
+            leading: traditionIconAsset('${sp['tradition']}') != null
+                ? TraitIcon('${sp['tradition']}', size: 22, tooltip: s.t('npcSpell.trad.${sp['tradition']}'))
+                : Icon(Icons.auto_awesome, size: 18, color: context.palette.accent),
             title: Text(s.pick(sp['name'])),
             subtitle: Text([
               if (sp['tradition'] != null) s.t('npcSpell.trad.${sp['tradition']}'),
@@ -140,6 +146,14 @@ class SpellsTab extends StatelessWidget {
       ],
       Row(children: [
         Expanded(child: SheetTitle(s.t('spell.known'))),
+        // Trocar magias conhecidas (José, 31/12): não é regra do livro, então só o mestre.
+        if (sheet.isDm)
+          TextButton.icon(
+            key: const ValueKey('spell-reknow'),
+            onPressed: () => _reknow(context),
+            icon: const Icon(Icons.swap_horiz),
+            label: Text(s.t('spell.reknow')),
+          ),
         TextButton.icon(
           // Magias novas vêm da subida de nível (ou o mestre adiciona).
           onPressed: sheet.buildLocked ? null : () => _addSpell(context),
@@ -280,7 +294,7 @@ class SpellsTab extends StatelessWidget {
           IconButton(
             tooltip: s.t('spell.cast'),
             icon: const Icon(Icons.auto_fix_high, color: Color(0xFF9B7BFF)),
-            onPressed: () {
+            onPressed: () async {
               final messenger = ScaffoldMessenger.of(context);
               if (level == 0) {
                 sheet.onLog?.call({'label': '${c.name} · ${s.pick(sp['name'])}', 'expr': s.t('spell.cantrips'), 'total': '✦', 'detail': ''});
@@ -290,17 +304,31 @@ class SpellsTab extends StatelessWidget {
                 messenger.showSnackBar(SnackBar(content: Text(s.t('spell.notPrepared'))));
                 return;
               }
-              final used = e.useSlot(c, level);
+              // Grau maior (José, 30/12): com "perguntar o grau" nas opções
+              // do jogo, escolhe entre os graus com espaço; senão, o menor.
+              var want = level;
+              if (askSpellRank && (!prepares || SpellHeightening.heightens(e.system.id, sp))) {
+                final slots = e.spellSlots(c);
+                final ranks = [for (var l = level; l <= slots.length; l++) if ((c.slotsUsed['$l'] ?? 0) < slots[l - 1]) l];
+                if (ranks.length > 1) {
+                  final pick = await showSpellRankPicker(context, s.pick(sp['name']), ranks, ranksModel: e.spellCfg['model'] == 'ranks');
+                  if (pick == null) return;
+                  want = pick;
+                }
+              }
+              final used = e.useSlot(c, want);
               if (used == null) {
                 messenger.showSnackBar(SnackBar(content: Text(s.t('spell.noSlots'))));
                 return;
               }
+              final Map? heightened = used > level ? SpellHeightening.apply(e.system.id, sp, used)['damage'] as Map? : null;
+              final dice = heightened?['dice'];
               sheet.onChanged();
               sheet.onLog?.call({
                 'label': '${c.name} · ${s.pick(sp['name'])}',
                 'expr': s.t('spell.castRank', {'n': '$used'}),
                 'total': '✦',
-                'detail': '',
+                'detail': dice == null ? '' : '($dice)',
               });
             },
           ),
@@ -316,6 +344,15 @@ class SpellsTab extends StatelessWidget {
         ]),
       ),
     );
+  }
+
+  Future<void> _reknow(BuildContext context) async {
+    final e = sheet.engine;
+    final c = sheet.character;
+    final chosen = await showDialog<Set<Object?>>(context: context, builder: (_) => KnownSpellsDialog(engine: e, character: c));
+    if (chosen == null) return;
+    KnownSpellsDialog.apply(e, c, chosen);
+    sheet.onChanged();
   }
 
   Future<void> _addSpell(BuildContext context) async {
@@ -428,7 +465,7 @@ class _SpellPickerState extends State<_SpellPicker> {
             final desc = TextEditingController();
             final ok = await showDialog<bool>(
               context: context,
-              builder: (ctx) => AlertDialog(
+              builder: (ctx) => AlertDialog(scrollable: true,
                 title: Text(s.t('spell.custom')),
                 content: Column(mainAxisSize: MainAxisSize.min, children: [
                   TextField(controller: name, decoration: InputDecoration(labelText: s.t('inv.name'))),

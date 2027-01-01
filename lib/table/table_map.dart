@@ -239,9 +239,13 @@ class MapToken {
   /// Tamanho: tiny, small, medium, large, huge, gargantuan (null = da ficha ou médio).
   String? size;
 
+  /// Tamanho da forma de batalha do personagem (o mestre põe e tira; José,
+  /// 30/12). Vale por cima de [size] enquanto a forma durar.
+  String? formSize;
+
   /// Categoria de tamanho efetiva (do token, da ficha da criatura ou médio).
   String get sizeCategory {
-    final raw = (size ?? creature?['size'] ?? 'medium').toString().toLowerCase();
+    final raw = (formSize ?? size ?? creature?['size'] ?? 'medium').toString().toLowerCase();
     if (raw.startsWith('tiny') || raw.startsWith('minú')) return 'tiny';
     if (raw.startsWith('large') || raw.startsWith('grande')) return 'large';
     if (raw.startsWith('huge') || raw.startsWith('enorme')) return 'huge';
@@ -292,6 +296,7 @@ class MapToken {
         if (path.isNotEmpty) 'path': [for (final p in path) [p.x, p.y]],
         if (path.isNotEmpty) 'pathIndex': pathIndex,
         'size': ?size,
+        'formSize': ?formSize,
         if (forceCombat) 'forceCombat': true,
         'elev': ?elev,
         if (fly) 'fly': true,
@@ -342,7 +347,8 @@ class MapToken {
         stealth: j['stealth'] is Map ? Map<String, dynamic>.from(j['stealth'] as Map) : null,
       )
         ..ox = (j['ox'] as num?)?.toDouble() ?? 0
-        ..oy = (j['oy'] as num?)?.toDouble() ?? 0;
+        ..oy = (j['oy'] as num?)?.toDouble() ?? 0
+        ..formSize = j['formSize'] as String?;
 }
 
 class LightSource {

@@ -380,7 +380,7 @@ class FoundryCatalog {
         continue;
       }
       report.rules['manual'] = report.rules['manual']! + 1;
-      manual.add({'key': k, 'text': _manualText(r), if (r['predicate'] != null) 'condition': _predicateText(r['predicate'])});
+      manual.add({'key': k, 'text': _manualText(r), if (r['predicate'] != null && k != 'ItemAlteration') 'condition': _predicateText(r['predicate'])});
     }
     return (grants: grants, choices: choices, manual: manual);
   }
@@ -432,10 +432,21 @@ class FoundryCatalog {
     return '$p';
   }
 
-  String _manualText(Map<String, dynamic> r) {
+  Object _manualText(Map<String, dynamic> r) {
     final k = r['key'];
     final sel = r['selector'] is List ? (r['selector'] as List).join(', ') : r['selector'];
     switch (k) {
+      case 'ActiveEffectLike':
+        return _effectLikeText(r);
+      case 'ItemAlteration':
+        // "item:slug:transfer-vitality" → "Transfer Vitality".
+        final pred = '${(r['predicate'] is List ? (r['predicate'] as List).join(' ') : r['predicate']) ?? r['itemType'] ?? ''}';
+        final slug = RegExp(r'item:slug:([a-z0-9-]+)').firstMatch(pred)?.group(1);
+        final what = slug == null ? '${r['itemType'] ?? 'item'}' : slug.split('-').map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}').join(' ');
+        final prop = '${r['property'] ?? ''}';
+        final val = r['value'] is String || r['value'] is num ? ': ${r['value']}' : '';
+        final ptProp = const {'description': 'descrição', 'traits': 'traços', 'damage-type': 'tipo de dano'}[prop] ?? prop;
+        return {'en': 'Changes $what ($prop$val)', 'tr': 'Altera $what ($ptProp$val)'};
       case 'FlatModifier':
         return '${_signed(r['value'])} ${r['type'] ?? ''} → ${sel ?? ''}'.replaceAll(RegExp(r'\s+'), ' ').trim();
       case 'Immunity':
@@ -454,6 +465,32 @@ class FoundryCatalog {
         return 'Proficiency: ${_labelText('${r['label'] ?? r['slug']}')}';
     }
     return '$k${sel != null ? ' → $sel' : ''}';
+  }
+
+  /// Ajuste direto de um valor da ficha do Foundry, em texto legível
+  /// (José, 30/12: aparecia só "ActiveEffectLike").
+  Map<String, String> _effectLikeText(Map<String, dynamic> r) {
+    final path = '${r['path'] ?? ''}';
+    final v = r['value'] is String && '${r['value']}'.startsWith('@') ? '${r['value']}'.replaceAll('@actor.', '') : '${r['value']}';
+    if (path.contains('familiarAbilities')) {
+      return {'en': 'Familiar abilities per day: $v', 'tr': 'Habilidades de familiar por dia: $v'};
+    }
+    final what = path
+        .replaceAll(RegExp(r'^(system|flags\.pf2e|flags)\.'), '')
+        .replaceAll(RegExp(r'\.(value|total|base)$'), '')
+        .split('.')
+        .where((x) => x != 'attributes' && x != 'skills' && x != 'saves')
+        .join(' ')
+        .replaceAllMapped(RegExp(r'([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]!.toLowerCase()}');
+    final (en, pt) = switch (r['mode']) {
+      'add' => ('+$v', '+$v'),
+      'upgrade' => ('at least $v', 'no mínimo $v'),
+      'downgrade' => ('at most $v', 'no máximo $v'),
+      'subtract' => ('−$v', '−$v'),
+      'multiply' => ('×$v', '×$v'),
+      _ => ('= $v', '= $v'),
+    };
+    return {'en': 'Sheet value "$what": $en', 'tr': 'Valor da ficha "$what": $pt'};
   }
 
   String _signed(Object? v) => v is num && v >= 0 ? '+$v' : '$v';
@@ -554,7 +591,28 @@ class FoundryCatalog {
         }
         final type = docs[target]!['type'];
         if (type == 'feat') return [{'type': 'feat', 'feat': idOf(target), 'key': target}];
-        if (type == 'action') return [{'type': 'action', 'action': idOf(target), 'key': target, 'name': docs[target]!['name']}];
+        if (type == 'action') {
+          // Ação concedida (José, 30/12: antes aparecia só "action"): leva
+          // custo, texto e frequência para virar habilidade na ficha e na hotbar.
+          final sys = _sys(target);
+          final actionType = '${(sys['actionType'] as Map?)?['value'] ?? 'action'}';
+          final count = (sys['actions'] as Map?)?['value'];
+          final text = textOf(target);
+          final freq = sys['frequency'];
+          return [
+            {
+              'type': 'action',
+              'action': idOf(target),
+              'key': target,
+              'name': docs[target]!['name'],
+              'actions': switch (actionType) { 'reaction' => 'Reaction', 'free' => 'Free', 'passive' => '', _ => '${count ?? 1}' },
+              'summary': firstSentence(text),
+              'text': text,
+              if (freq is Map && freq['per'] != null) 'frequency': {'per': '${freq['per']}', 'times': (freq['max'] as num?) ?? 1},
+              'traits': [for (final t in (((sys['traits'] as Map?)?['value'] as List?) ?? const [])) _title('$t')],
+            }
+          ];
+        }
         return [{'type': 'note', 'text': '${docs[target]!['name']}', 'key': target}];
       case 'Sense':
         if (r['mode'] == 'remove') return null;
@@ -1220,13 +1278,14 @@ class FoundryCatalog {
   Map<String, dynamic> _feature(String key, String classId) {
     final r = rulesOf(key, visiting: {key});
     final text = textOf(key);
+    final grants = [...r.grants, ...subfeatureRanks(_sys(key), classId, r.grants)];
     return {
       'id': idOf(key),
       'key': key,
       'name': docs[key]!['name'],
       'summary': firstSentence(text),
       'description': text,
-      if (r.grants.isNotEmpty) 'grants': r.grants,
+      if (grants.isNotEmpty) 'grants': grants,
       if (r.choices.isNotEmpty) 'choices': r.choices,
       if (r.manual.isNotEmpty) 'manual': r.manual,
     };
@@ -1367,4 +1426,24 @@ List<Map<String, dynamic>>? flatModifierGrant(Map<String, dynamic> r) {
     out.add({'type': 'modifier', ...target, 'amount': value, 'bonusType': ?type});
   }
   return out.isEmpty ? null : out;
+}
+
+/// Graus de proficiência que a habilidade de classe dá pelos dados do Foundry
+/// (`system.subfeatures.proficiencies`, ex.: Truques com Armas do Ladino:
+/// especialista em armas simples, marciais e desarmado). O nome da classe
+/// como chave é a CD de classe; `spellcasting` é a magia. Os alvos que as
+/// regras já concedem ficam de fora.
+List<Map<String, dynamic>> subfeatureRanks(Map<String, dynamic> sys, String classId, List<Map<String, dynamic>> already) {
+  final profs = ((sys['subfeatures'] as Map?)?['proficiencies'] as Map?) ?? const {};
+  const direct = {'perception', 'fortitude', 'reflex', 'will', 'unarmored', 'light', 'medium', 'heavy', 'unarmed', 'simple', 'martial', 'advanced'};
+  final out = <Map<String, dynamic>>[];
+  profs.forEach((k, v) {
+    final rank = ((v is Map ? v['rank'] : null) as num?)?.toInt();
+    if (rank == null || rank < 1) return;
+    final target = direct.contains(k) ? '$k' : k == 'spellcasting' ? 'spell' : k == classId ? 'classDC' : null;
+    if (target == null) return;
+    if (already.any((g) => g['type'] == 'rank' && g['target'] == target && ((g['rank'] as num?) ?? 0) >= rank)) return;
+    out.add({'type': 'rank', 'target': target, 'rank': rank, 'basis': 'subfeatures'});
+  });
+  return out;
 }

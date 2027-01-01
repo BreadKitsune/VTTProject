@@ -22,6 +22,7 @@ class HotbarSkin {
     required this.tabOn,
     this.tabInk,
     this.tabInkOn,
+    this.scrollThumb,
     this.creatureAccent = HubColors.ember,
     this.font,
     this.policy = const HotbarModePolicy(),
@@ -56,6 +57,9 @@ class HotbarSkin {
   /// Texto das abas (padrão: [ink] e [accent]).
   final Color? tabInk;
   final Color? tabInkOn;
+
+  /// Cor da barra de rolagem da hotbar (null: a do tema).
+  final Color? scrollThumb;
   final String? font;
 
   /// O que cada modo de jogo mostra.

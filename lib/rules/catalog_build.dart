@@ -17,6 +17,7 @@
 ///   `languages`, `manual` {chave: decisão do mestre}, `levels` {nível: {...}}.
 library;
 
+import '../games/translations.dart';
 import 'ancestry_rules.dart';
 import 'house_rules.dart' show ancestryBanned, rarityAllowed;
 import 'character.dart';
@@ -480,7 +481,9 @@ extension CatalogBuild on RulesEngine {
     }
     speedsOf(c).forEach((m, sp) => out.add({'kind': 'speed', 'what': m, 'value': '$sp', 'source': 'grant'}));
     for (final m in manualEffects(c)) {
-      out.add({'kind': 'manual', 'what': '${m['text']}', 'value': '${m['condition'] ?? ''}', 'source': '${m['source']}'});
+      final t = m['text'];
+      final what = shownText(t);
+      out.add({'kind': 'manual', 'what': what, 'value': '${m['condition'] ?? ''}', 'source': '${m['source']}'});
     }
     return out;
   }

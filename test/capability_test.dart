@@ -77,6 +77,20 @@ void main() {
       final prone = m.basicActions({}, const HotbarContext(mode: TableMode.combat, conditions: {'prone'}));
       expect(ids(prone), containsAll(['basic:stand', 'basic:crawl']));
       expect(ids(prone), isNot(contains('basic:drop_prone')));
+      // Troca no lugar (José, 31/12): Rastejar onde estava Caminhar e
+      // Levantar-se onde estava Deitar; sem Passo nem Saltar.
+      final w = [for (final c in walker) c.id], p = [for (final c in prone) c.id];
+      expect(p, isNot(contains('basic:stride')));
+      expect(p, isNot(contains('basic:step')));
+      expect(p, isNot(contains('basic:leap')));
+      expect(p.indexOf('basic:crawl'), w.indexOf('basic:stride'));
+      expect(p.where((x) => x == 'basic:crawl').length, 1);
+      // Escondido: Esgueirar-se no lugar de Caminhar; sem esconder, não há Esgueirar-se.
+      expect(ids(walker), isNot(contains('basic:sneak')));
+      final hid = [for (final c in m.basicActions({}, const HotbarContext(mode: TableMode.combat, hiding: true))) c.id];
+      expect(hid, isNot(contains('basic:stride')));
+      expect(hid.indexOf('basic:sneak'), w.indexOf('basic:stride'));
+      expect(hid, contains('basic:reveal'));
     });
 
     test('sem ações no turno: indisponível; fora da vez só reação/livre', () {

@@ -67,6 +67,10 @@ void main() {
     testWidgets('$sys: sem treino em Medicina o talento aparece bloqueado', (tester) async {
       final untrained = Character(id: 'u', name: 'U', level: 1);
       await openPicker(tester, sys: sys, lang: 'pt', c: untrained, type: 'skill', query: 'Battle Medicine');
+      // Filtro "Só os que posso escolher" desligado: bloqueados aparecem (José, 31/12).
+      expect(find.textContaining(RegExp('Medicina de [Bb]atalha')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('lvl-only-available')));
+      await tester.pumpAndSettle();
       final tile = tester.widget<ListTile>(find.ancestor(of: find.textContaining(RegExp('Medicina de [Bb]atalha')), matching: find.byType(ListTile)));
       expect(tile.enabled, isFalse);
     });

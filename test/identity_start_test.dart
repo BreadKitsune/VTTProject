@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hub_augusto_vtt/core/identity.dart';
 import 'package:hub_augusto_vtt/core/l10n.dart';
+import 'package:hub_augusto_vtt/core/platform.dart' show debugPhoneLayout;
 import 'package:hub_augusto_vtt/core/settings.dart';
 import 'package:hub_augusto_vtt/games/game_system.dart';
 import 'package:hub_augusto_vtt/net/net_session.dart';
@@ -166,13 +167,30 @@ void main() {
   });
 
   group('telas de início', () {
-    testWidgets('Iniciar jogo: três opções e Jogo Rápido avisa que não há jogos', (tester) async {
+    testWidgets('Iniciar jogo: três opções e Jogo Rápido abre o Editor de fichas', (tester) async {
       await tester.pumpWidget(await app(const StartGameScreen()));
       expect(find.byKey(const ValueKey('start-new')), findsOneWidget);
       expect(find.byKey(const ValueKey('start-load')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('start-quick')));
       await settle(tester);
-      expect(find.text('Ainda não há jogos de início rápido. Eles vão servir para jogos que não são RPG, como wargames.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('quick-sheets')), findsOneWidget);
+    });
+
+    testWidgets('celular deitado: Jogo rápido no vão entre os dois cartões, sem estourar', (tester) async {
+      debugPhoneLayout = true;
+      addTearDown(() => debugPhoneLayout = false);
+      tester.view.physicalSize = const Size(1640, 720);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(await app(const StartGameScreen()));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      final n = tester.getRect(find.byKey(const ValueKey('start-new')));
+      final l = tester.getRect(find.byKey(const ValueKey('start-load')));
+      final q = tester.getRect(find.byKey(const ValueKey('start-quick')));
+      expect(n.top, closeTo(l.top, 0.5));
+      expect(q.center.dx, closeTo((n.left + l.right) / 2, 1));
+      expect(q.bottom, closeTo(n.bottom, 2));
     });
 
     testWidgets('Carregar mesa: sem saves só o voltar; com save, apagar pede confirmação', (tester) async {

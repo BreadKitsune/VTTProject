@@ -11,6 +11,8 @@ import '../../games/item_data.dart';
 import '../../rules/character.dart';
 import '../../rules/class_kits.dart';
 import '../../rules/ammo.dart';
+import '../../rules/spell_heightening.dart';
+import '../../rules/companions.dart' show CompanionCatalog;
 import '../../rules/item_rules.dart' show ammoKindOf;
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
@@ -29,6 +31,17 @@ Future<void> loadAmmoBook() => _ammoBook ??= () async {
       try {
         AmmoBook.use(jsonDecode(await rootBundle.loadString('games/_shared/ammo_effects.json')) as Map);
       } catch (_) {}
+      // Magia em grau maior (José, 30/12): carregada junto, na abertura.
+      try {
+        SpellHeightening.use(jsonDecode(await rootBundle.loadString('games/_shared/spell_heightening.json')) as Map);
+      } catch (_) {}
+      // Companheiros animais e chassis de drone (José, 30/12).
+      try {
+        CompanionCatalog.use(jsonDecode(await rootBundle.loadString('games/_shared/companions.json')) as Map);
+      } catch (_) {}
+      try {
+        CompanionCatalog.usePt(jsonDecode(await rootBundle.loadString('games/_shared/companions_pt.json')) as Map);
+      } catch (_) {}
     }();
 
 /// Compêndio de itens de um sistema (`games/<id>/_items.json`).
@@ -43,7 +56,7 @@ class ItemCatalog {
   static final Map<String, String> release = {};
 
   static Future<ItemCatalog> load(String systemId) async {
-    final key = '$systemId|${GameTranslations.language}';
+    final key = '$systemId|${GameTranslations.dataLanguage}';
     final c = _cache[key];
     if (c != null) return c;
     await loadAmmoBook(); // a família das munições do livro vem dele
@@ -54,7 +67,7 @@ class ItemCatalog {
           ((v as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
       release[systemId] = '${(j['meta'] as Map?)?['release'] ?? ''}';
       final cats = maps(j['categories']), items = maps(j['items']);
-      adaptAmmoCatalog(systemId, items, cats, pt: GameTranslations.language != null);
+      adaptAmmoCatalog(systemId, items, cats, pt: true);
       return _cache[key] = ItemCatalog(cats, items);
     } catch (_) {
       return ItemCatalog(const [], const []);
@@ -80,7 +93,7 @@ class ItemCatalog {
 
 /// Nome do item no idioma (com o original em inglês quando traduzido).
 String itemName(AppStrings s, Map<String, dynamic> i) {
-  final tr = translatedText(i['name']);
+  final tr = GameTranslations.language == null ? null : translatedText(i['name']);
   final en = originalText(i['name'], '?');
   if (tr != null && tr != en) return '$tr ($en)';
   return en;
@@ -98,7 +111,7 @@ Map<String, dynamic> compendiumToInventory(RulesEngine e, AppStrings s, Map<Stri
   final summary = s.pick(i['summary']);
   return {
     'id': Character.newId(),
-    'name': translatedText(i['name']) ?? originalText(i['name'], '?'),
+    'name': shownText(i['name'], '?'),
     'kind': kind == 'consumable' ? 'consumable' : kind,
     if (hasBase) 'baseId': baseId,
     if ((i['level'] as num? ?? 0) > 0) 'level': i['level'],
@@ -696,7 +709,7 @@ class _CompendiumItemDialogState extends State<_CompendiumItemDialog> {
     Future.wait([
       ItemData.detail(sys, widget.item['uuid'] as String?),
       ItemData.rules(),
-      if (GameTranslations.language != null) ItemData.memory(sys, GameTranslations.language!) else Future.value(null),
+      ItemData.memory(sys, GameTranslations.dataLanguage),
     ]).then((r) {
       if (!mounted) return;
       setState(() {

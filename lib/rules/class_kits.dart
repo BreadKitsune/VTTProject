@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'ammo.dart';
 import 'item_rules.dart';
 import 'rules_engine.dart';
 
@@ -26,6 +27,10 @@ int _price(Map i) => ((i['price'] as num?) ?? 0).toInt();
 
 /// Pacote de aventureiro do catálogo do VTT: mochila, tochas e pederneira.
 const _pack = [('vtt_backpack_adventurer', 1), ('vtt_torch', 5), ('vtt_flint_steel', 1)];
+
+/// Munições de uma arma só do Player Core, trocadas no catálogo do VTT pela
+/// munição comum da família (veja adaptAmmoCatalog).
+const _legacyAmmo = {'arrows', 'bolts', 'sling_bullets', 'blowgun_darts'};
 
 /// (id, compras). Linhas depois de [_opt] são a opção de arma: entram se
 /// couberem no dinheiro.
@@ -56,12 +61,21 @@ List<Map<String, dynamic>> _fromLines(
   var left = budget;
   var optional = false;
   final opt = <Map<String, dynamic>>[];
+  Map<String, dynamic>? lastWeapon;
   for (final (id, n) in lines) {
     if (id.isEmpty) {
       optional = true;
       continue;
     }
-    final it = byId[id];
+    // Flechas, virotes e balas de funda saíram do catálogo (viraram as
+    // munições por família): entra a munição comum da arma anterior, para o
+    // kit não ficar sem munição (José, 31/12: patrulheiro sem flechas).
+    var it = byId[id];
+    if (it == null && _legacyAmmo.contains(id) && lastWeapon != null) {
+      final family = e.ammoFamilyOf(lastWeapon);
+      it = family == null ? null : byId['ammo_$family'];
+    }
+    if (it?['kind'] == 'weapon') lastWeapon = it;
     if (it == null || !e.classCanUse(cls, it)) continue;
     for (var k = 0; k < n; k++) {
       (optional ? opt : cart).add(it);
@@ -137,7 +151,12 @@ List<Map<String, dynamic>> _autoKit(
   // Munição das armas que gastam fonte (bateria, projétil, químico).
   for (final w in [first, second].whereType<Map<String, dynamic>>()) {
     final feed = e.feedOf(w);
-    if (feed == null) continue;
+    if (feed == null) {
+      // PF2e: arco, besta e funda usam a munição comum da família.
+      final family = e.ammoFamilyOf(w);
+      if (family != null) buy(byId['ammo_$family'], 2);
+      continue;
+    }
     final src = catalog.where((i) => buyable(i) && ammoKindOf(i) == feed && e.sourceFits(w, i)).toList()
       ..sort((a, b) => _price(a).compareTo(_price(b)));
     buy(src.firstOrNull, 2);

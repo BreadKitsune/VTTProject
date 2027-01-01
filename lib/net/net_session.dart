@@ -18,6 +18,7 @@ import 'link.dart';
 import 'json_patch.dart';
 import 'net_log.dart';
 import 'relay.dart';
+import 'stun.dart';
 import 'udp_link.dart';
 import 'upnp.dart';
 
@@ -54,6 +55,22 @@ class _Player {
 
   /// O mesmo, decodificado: base para mandar só o item que mudou.
   final Map<String, dynamic> sentVal = {};
+
+  /// Impressão de cada parte de [sent] (guardada até a parte mudar).
+  final Map<String, (String, String)> _sentFp = {};
+  String sentFingerprint(String key) {
+    final enc = sent[key]!;
+    final c = _sentFp[key];
+    if (c != null && identical(c.$1, enc)) return c.$2;
+    final fp = fingerprint(enc);
+    _sentFp[key] = (enc, fp);
+    return fp;
+  }
+
+  /// Comandos numerados já recebidos (o reenvio não aplica duas vezes) e o
+  /// maior número visto: um comando atrasado não desfaz um mais novo.
+  final Set<int> seenSeq = {};
+  int maxSeq = -1;
 
   /// Arquivos pedidos e ainda não enviados, em ordem (um de cada vez).
   final List<String> assetQueue = [];
@@ -105,10 +122,14 @@ String fingerprint(String text) {
   return '${h.toRadixString(16)}-${text.length}';
 }
 
-/// De quanto em quanto tempo o mestre manda as mudanças da mesa aos
-/// jogadores (José, 23/12: 2 a 3 s, metade de um turno de 6 s). Mudanças
-/// nesse intervalo vão juntas.
-const netSyncInterval = Duration(milliseconds: 2500);
+/// Verificação secundária (José, 30/12: 1 s): a cada segundo o mestre manda
+/// a impressão de cada parte da mesa (o jogador pede de novo o que não
+/// bate) e o jogador reenvia os comandos que o mestre ainda não confirmou.
+const netSyncInterval = Duration(seconds: 1);
+
+/// Envio primário (José, 30/12): fez um comando, o pacote sai na hora. Só
+/// junta o que acontece no mesmo instante (um arrasto, vários avisos).
+const netSendDelay = Duration(milliseconds: 60);
 
 /// Partes da campanha que mudaram em relação a [sent] (e atualiza [sent]).
 ({Map<String, dynamic> set, List<String> remove}) campaignPatch(
@@ -162,6 +183,9 @@ class HostSession {
   int? get udpPort => _mux?.port;
   final Set<String> _punched = {};
 
+  /// Endereço público IPv4 do túnel UDP ([_mux]), descoberto pelo STUN.
+  (String, int)? _public4;
+
   /// Tenta abrir a porta no roteador (UPnP). Desligado nos testes.
   final bool openRouter;
 
@@ -195,6 +219,7 @@ class HostSession {
   /// Ping de cada jogador (ms), atualizado a cada 3 s.
   final ValueNotifier<Map<String, int>> pings = ValueNotifier(const {});
   Timer? _pingTimer;
+  Timer? _checkTimer;
 
   /// Sala fechada: quem já está continua, ninguém novo entra.
   bool locked = false;
@@ -232,6 +257,7 @@ class HostSession {
       // Sem UDP: ainda dá para entrar digitando IP:porta.
     }
     _pingTimer = Timer.periodic(const Duration(seconds: 3), (_) => _pingAll());
+    _checkTimer = Timer.periodic(netSyncInterval, (_) => _sendChecks());
     if (openRouter) {
       unawaited(_openRouter());
     } else {
@@ -252,16 +278,29 @@ class HostSession {
     } catch (_) {}
     if (_server == null) return;
     final relay = RelayHost(code: code, password: password, endpoints: relayEndpoints, onAccept: _handleLink)
-      ..candidates = (() async => {'v6': await globalIPv6(), 'ws': port, if (_mux6 != null) 'u6': _mux6!.port})
+      ..candidates = (() async => {
+            'v6': await globalIPv6(),
+            'ws': port,
+            if (_mux6 != null) 'u6': _mux6!.port,
+            if (_public4 != null) 'u4': ['${_public4!.$1}:${_public4!.$2}'],
+          })
       ..onPlayerCandidates = (pc) {
         // Abre o caminho do IPv6 até o jogador (ele faz o mesmo).
         final p = (pc['u6'] as num?)?.toInt();
-        if (p == null || _mux6 == null) return;
-        for (final a in ((pc['v6'] as List?) ?? const []).take(4)) {
-          final addr = InternetAddress.tryParse('$a');
-          if (addr == null) continue;
-          for (var i = 0; i < 16; i++) {
-            Future<void>.delayed(Duration(milliseconds: 300 * i), () => _mux6?.punch(addr, p));
+        if (p != null && _mux6 != null) {
+          for (final a in ((pc['v6'] as List?) ?? const []).take(4)) {
+            final addr = InternetAddress.tryParse('$a');
+            if (addr == null) continue;
+            for (var i = 0; i < 16; i++) {
+              Future<void>.delayed(Duration(milliseconds: 300 * i), () => _mux6?.punch(addr, p));
+            }
+          }
+        }
+        // E o do IPv4 público que o STUN do jogador achou.
+        for (final (addr, p4) in parseUdpCandidates(pc['u4'])) {
+          NetLog.add('stunPunch', {'address': '${addr.address}:$p4'});
+          for (var i = 0; i < 20; i++) {
+            Future<void>.delayed(Duration(milliseconds: 300 * i), () => _mux?.punch(addr, p4));
           }
         }
       };
@@ -281,6 +320,11 @@ class HostSession {
         p2pStatus.value = 'failed';
         return;
       }
+      // Endereço público pelo STUN: vai ao jogador pelo servidor reserva.
+      unawaited(stunMapped(mux).then((m) {
+        _public4 = m;
+        NetLog.add(m == null ? 'stunFail' : 'stunOk', {'address': m == null ? null : '${m.$1}:${m.$2}'});
+      }));
       final dht = DhtNode(mux);
       final room = DhtNode.roomHash(code);
       await dht.lookup(room);
@@ -417,7 +461,7 @@ class HostSession {
   void _handleLink(Link socket) {
     _Player? me;
     socket.stream.listen((raw) {
-      final Map<String, dynamic> msg;
+      Map<String, dynamic> msg;
       try {
         msg = jsonDecode(raw as String) as Map<String, dynamic>;
       } catch (_) {
@@ -489,7 +533,9 @@ class HostSession {
         // Boas-vindas leves (sem arquivos): pela internet, mandar imagens e
         // músicas junto estourava o tempo de espera do jogador. Os arquivos
         // vão numa oferta (caminho + SHA-256): o jogador só pede o que não tem.
-        socket.add(jsonEncode({'type': 'welcome', 'you': id, 'youName': name, ...w}));
+        // acks: este mestre confirma cada comando (o jogador só numera e
+        // reenvia quando o mestre sabe confirmar).
+        socket.add(jsonEncode({'type': 'welcome', 'you': id, 'youName': name, 'acks': true, ...w}));
         _offerAssets(me!, camp);
         return;
       }
@@ -524,6 +570,29 @@ class HostSession {
         socket.add(jsonEncode({'type': 'system', 'system': welcome()['system']}));
         return;
       }
+      final seq = (msg['seq'] as num?)?.toInt();
+      if (seq != null) {
+        final p = me!;
+        // Repetido (reenvio de algo que já chegou): só confirma de novo.
+        if (!p.seenSeq.add(seq)) {
+          _ack(socket, seq);
+          return;
+        }
+        if (p.seenSeq.length > 400) p.seenSeq.removeWhere((s) => s < seq - 300);
+        if (seq < p.maxSeq) {
+          // Chegou depois de um mais novo: fichas, tokens e anotações dele já
+          // estão velhos; o resto (rolagens, combate, portas...) vale.
+          msg = Map.of(msg)
+            ..remove('characters')
+            ..remove('tokens')
+            ..remove('notebook');
+        } else {
+          p.maxSeq = seq;
+        }
+        onAction(p.id, msg);
+        _ack(socket, seq);
+        return;
+      }
       onAction(me!.id, msg);
     }, onDone: () {
       if (me != null) {
@@ -550,6 +619,7 @@ class HostSession {
       for (final c in ((campaign['characters'] as List?) ?? const []).whereType<Map>()) ...[
         c['tokenImage'] as String?,
         c['portraitImage'] as String?,
+        ...((c['formImages'] as Map?) ?? const {}).values.map((v) => v as String?),
       ],
       for (final m in maps.skip(1)) ...mapFiles(m),
       ...((campaign['assetPaths'] as List?) ?? const []).map((e) => e as String?),
@@ -704,6 +774,24 @@ class HostSession {
     }
   }
 
+  /// O mestre recebeu e aplicou o comando [seq] do jogador.
+  static void _ack(Link socket, int seq) {
+    try {
+      socket.add(jsonEncode({'type': 'ack', 'seq': seq}));
+    } catch (_) {}
+  }
+
+  /// Verificação secundária: a impressão de cada parte que cada jogador
+  /// deveria ter. O que não bater, o jogador pede de novo (needParts).
+  void _sendChecks() {
+    for (final c in List.of(_clients)) {
+      if (c.sent.isEmpty) continue;
+      try {
+        c.socket.add(jsonEncode({'type': 'check', 'sums': {for (final k in c.sent.keys) k: c.sentFingerprint(k)}}));
+      } catch (_) {}
+    }
+  }
+
   /// Mede o ping de todos e conta a todos quem está na sala (com o ping).
   void _pingAll() {
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -734,6 +822,7 @@ class HostSession {
   Future<void> stop() async {
     _beacon?.cancel();
     _pingTimer?.cancel();
+    _checkTimer?.cancel();
     _udp?.close();
     _dhtTimer?.cancel();
     await _relay?.close();
@@ -820,7 +909,8 @@ class ClientSession {
     final cancel = Completer<void>();
     UdpMux? mux6;
     try {
-      mux6 = await UdpMux.bind(v6: true);
+      // Sem IPv6 global no aparelho (comum no 4G), nem tenta: só daria erro.
+      if ((await HostSession.globalIPv6()).isNotEmpty) mux6 = await UdpMux.bind(v6: true);
     } catch (_) {}
     UdpMux? keepMux;
     Link? link;
@@ -991,12 +1081,23 @@ class ClientSession {
     final started = DateTime.now();
     final cancel = Completer<void>();
     UdpMux? mux6;
+    UdpMux? mux4;
+    final v6 = ipv6 ? await HostSession.globalIPv6() : const <String>[];
     try {
-      if (ipv6) mux6 = await UdpMux.bind(v6: true);
+      if (v6.isNotEmpty) mux6 = await UdpMux.bind(v6: true);
     } catch (_) {}
-    final v6 = mux6 == null ? const <String>[] : await HostSession.globalIPv6();
     NetLog.add('internet', {'v6': v6.length});
     onStep?.call('search');
+    // IPv4 público pelo STUN (vários servidores): o mestre abre o caminho
+    // até ele assim que o pedido chega pelo servidor reserva.
+    final stunF = dht
+        ? UdpMux.bind().then((m) async {
+            mux4 = m;
+            final r = await stunMapped(m, timeout: const Duration(milliseconds: 2500));
+            NetLog.add(r == null ? 'stunFail' : 'stunOk', {'address': r == null ? null : '${r.$1}:${r.$2}'});
+            return r;
+          }, onError: (_) => null)
+        : Future<(String, int)?>.value(null);
     var rejected = false;
     String? directError;
     (UdpLink, UdpMux)? d;
@@ -1008,11 +1109,16 @@ class ClientSession {
       if (e is ConnectFailed) directError = e.kind;
       NetLog.add('dhtFail', {'reason': e is ConnectFailed ? e.kind : e});
     }).whenComplete(() => dDone = true);
+    final mine4 = await stunF;
     final rF = RelayClient.open(
       code: code,
       password: password,
       endpoints: relayEndpoints,
-      candidates: {'v6': v6, if (mux6 != null) 'u6': mux6.port},
+      candidates: {
+        'v6': v6,
+        if (mux6 != null) 'u6': mux6.port,
+        if (mine4 != null) 'u4': ['${mine4.$1}:${mine4.$2}'],
+      },
       cancel: cancel.future,
       reachedBroker: () => reached = true,
     ).then<void>((v) => r = v, onError: (_) {}).whenComplete(() => rDone = true);
@@ -1026,12 +1132,21 @@ class ClientSession {
       // Caminho reserva aberto: antes de usar, tenta o IPv6 direto que o mestre contou.
       onStep?.call('punch');
       NetLog.add('relayOpen', {'n': ((r!.$2['v6'] as List?) ?? const []).length});
+      // IPv6 e IPv4 (STUN) ao mesmo tempo; o primeiro que abrir fica.
+      final v4F = mine4 == null || mux4 == null ? Future<Link?>.value(null) : _tryIPv4(r!.$2, key, mux4!);
       final viaV6 = ipv6 ? await _tryIPv6(r!.$2, key, mux6) : null;
       NetLog.add(viaV6 == null ? 'ipv6Fail' : 'ipv6Ok', {'address': viaV6?.remote});
+      final viaV4 = viaV6 == null ? await v4F : null;
+      if (viaV6 == null) NetLog.add(viaV4 == null ? 'stunDirectFail' : 'stunDirectOk', {'address': viaV4?.remote});
       if (viaV6 != null) {
         link = viaV6;
         route = 'ipv6';
         if (viaV6 is UdpLink) keepMux = mux6;
+        unawaited(v4F.then((l) => l?.close()));
+      } else if (viaV4 != null) {
+        link = viaV4;
+        route = 'direct';
+        keepMux = mux4;
       } else if (!dDone) {
         final left = directGrace - DateTime.now().difference(started);
         if (left > Duration.zero) await dF.timeout(left, onTimeout: () {});
@@ -1053,6 +1168,8 @@ class ClientSession {
       if (got != null && got.$2 != keepMux) unawaited(got.$2.close());
     }));
     if (mux6 != null && mux6 != keepMux) unawaited(mux6.close());
+    final m4 = mux4;
+    if (m4 != null && m4 != keepMux) unawaited(m4.close());
     NetLog.add(link == null ? 'routeNone' : 'route', {'route': route, 'address': link?.remote});
     if (link == null) {
       if (rejected) throw JoinRejected('password');
@@ -1069,6 +1186,28 @@ class ClientSession {
       await keepMux?.close();
       rethrow;
     }
+  }
+
+  /// IPv4 direto pelo endereço público do mestre (STUN), em até 7 s: o mestre
+  /// abre o caminho do lado dele ao receber o pedido pelo servidor reserva.
+  static Future<Link?> _tryIPv4(Map<String, dynamic> host, Uint8List key, UdpMux mux4) async {
+    final cands = parseUdpCandidates(host['u4']);
+    if (cands.isEmpty) return null;
+    final winner = Completer<Link?>();
+    final tries = <Future<void>>[
+      for (final (a, port) in cands)
+        mux4.connect(a, port, key, timeout: const Duration(seconds: 7)).then((l) {
+          if (!winner.isCompleted) {
+            winner.complete(l);
+          } else {
+            unawaited(l.close());
+          }
+        }, onError: (_) {}),
+    ];
+    unawaited(Future.wait(tries).then((_) {
+      if (!winner.isCompleted) winner.complete(null);
+    }));
+    return winner.future;
   }
 
   /// IPv6 direto até o mestre (UDP com os dois lados abrindo o caminho, ou
@@ -1470,6 +1609,25 @@ class ClientSession {
       } catch (_) {}
       return;
     }
+    if (msg['type'] == 'ack') {
+      _unacked.remove((msg['seq'] as num?)?.toInt());
+      return;
+    }
+    if (msg['type'] == 'check') {
+      // Verificação secundária: pede de novo as partes que não batem.
+      final need = <String>[];
+      ((msg['sums'] as Map?) ?? const {}).forEach((k, v) {
+        final key = '$k';
+        if (!_parts.containsKey(key) || _partFingerprint(key) != v) need.add(key);
+      });
+      if (need.isNotEmpty) {
+        NetLog.add('resync', {'parts': need.length});
+        try {
+          _socket.add(jsonEncode({'type': 'needParts', 'keys': need}));
+        } catch (_) {}
+      }
+      return;
+    }
     if (msg['type'] == 'roster') {
       roster.value = ((msg['players'] as List?) ?? const []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
       return;
@@ -1603,6 +1761,13 @@ class ClientSession {
         _lastRemote['${c['id']}|$k'] = '$img';
         c[k] = _assetPaths[img] ?? (File('$img').existsSync() ? img : null);
       }
+      // Formas alternativas: arquivo que ainda não chegou fica com o caminho
+      // do mestre (o token mostra a arte padrão até ele chegar).
+      if (c['formImages'] case final Map forms) {
+        for (final e in forms.entries.toList()) {
+          forms[e.key] = _assetPaths[e.value] ?? e.value;
+        }
+      }
     }
     rewriteExtra?.call(campaign, (path) => _assetPaths[path]);
   }
@@ -1614,13 +1779,59 @@ class ClientSession {
   String? localAsset(String remote) => _assetPaths[remote];
 
   /// Envia uma ação do jogador (fichas próprias, tokens próprios, rolagens).
+  /// Sai na hora; com mestre que confirma, vai numerada e fica guardada até
+  /// a confirmação (reenviada a cada [netSyncInterval] se não vier).
   void send(Map<String, dynamic> action) {
+    if (welcome['acks'] != true) {
+      try {
+        _socket.add(jsonEncode({'type': 'action', ...action}));
+      } catch (_) {}
+      return;
+    }
+    final seq = _seq++;
+    final enc = jsonEncode({'type': 'action', 'seq': seq, ...action});
+    _unacked[seq] = (enc, DateTime.now());
+    // Failsafe: mestre que não responde não acumula comandos sem fim.
+    while (_unacked.length > 200) {
+      _unacked.remove(_unacked.keys.first);
+    }
+    _resendTimer ??= Timer.periodic(netSyncInterval, (_) => _resend());
     try {
-      _socket.add(jsonEncode({'type': 'action', ...action}));
+      _socket.add(enc);
     } catch (_) {}
   }
 
+  int _seq = 0;
+  final _unacked = <int, (String, DateTime)>{};
+  Timer? _resendTimer;
+
+  /// Comandos sem confirmação do mestre: quantos (para a interface).
+  int get unconfirmed => _unacked.length;
+
+  void _resend() {
+    final old = DateTime.now().subtract(netSyncInterval);
+    for (final e in _unacked.entries.toList()) {
+      if (e.value.$2.isAfter(old)) continue;
+      _unacked[e.key] = (e.value.$1, DateTime.now());
+      try {
+        _socket.add(e.value.$1);
+      } catch (_) {}
+    }
+  }
+
+  /// Impressão de cada parte local (guardada até a parte mudar).
+  final Map<String, (String, String)> _partFp = {};
+  String _partFingerprint(String key) {
+    final enc = _parts[key]!;
+    final c = _partFp[key];
+    if (c != null && identical(c.$1, enc)) return c.$2;
+    final fp = fingerprint(enc);
+    _partFp[key] = (enc, fp);
+    return fp;
+  }
+
   void _finish() {
+    _resendTimer?.cancel();
     _assetTimer?.cancel();
     if (_partsTimer?.isActive ?? false) {
       _partsTimer!.cancel();

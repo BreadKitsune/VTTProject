@@ -256,6 +256,9 @@ class TableController extends ChangeNotifier {
   /// O token andou uma casa (gatilho "ao andar").
   void Function(MapToken token)? onStep;
 
+  /// Exploração: passou uma rodada (6 s) no relógio do mestre.
+  VoidCallback? onClockTick;
+
   /// O combate começou com estes tokens (dispara as passivas de início).
   void Function(List<MapToken> fighters)? onCombatStart;
 
@@ -269,6 +272,14 @@ class TableController extends ChangeNotifier {
   void startTargeting(TargetRequest r) {
     targeting?.onCancel?.call(); // trocar de ação devolve a anterior
     targeting = r;
+    notifyListeners();
+  }
+
+  /// Celular (José, 30/12): token escolhido para pôr no mapa com o próximo
+  /// toque (BlankTokenDrag, CharacterDrag ou CreatureDrag).
+  Object? placing;
+  void setPlacing(Object? p) {
+    placing = p;
     notifyListeners();
   }
 

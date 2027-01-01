@@ -230,7 +230,7 @@ Future<Map<String, dynamic>?> editNote(BuildContext context, Map<String, dynamic
   final text = TextEditingController(text: '${note?['text'] ?? ''}');
   final ok = await showDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => AlertDialog(scrollable: true,
       title: Text(s.t(note == null ? 'notes.new' : 'notes.edit')),
       content: SizedBox(
         width: 460,

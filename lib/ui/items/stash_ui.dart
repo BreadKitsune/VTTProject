@@ -558,7 +558,7 @@ Future<void> runMoneyTransfer(BuildContext context,
   final amount = await showDialog<int>(
     context: context,
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, set) => AlertDialog(
+      builder: (ctx, set) => AlertDialog(scrollable: true,
         title: Text(s.t(deposit ? 'stash.depositMoney' : 'stash.withdrawMoney')),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(boxLabel, style: const TextStyle(color: HubColors.textMuted, fontSize: 12)),

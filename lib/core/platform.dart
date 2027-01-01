@@ -14,3 +14,10 @@ bool get safeWindow => !kIsWeb && Platform.isLinux && Platform.environment['HUB_
 
 /// Pode usar o controle de janela (tamanho, tela cheia...).
 bool get canManageWindow => isDesktop && !safeWindow;
+
+/// Testes: força a interface de celular (mesa em tela cheia, toque).
+bool debugPhoneLayout = false;
+
+/// Interface de celular (José, 30/12): mesa em tela cheia, barra lateral
+/// na engrenagem, token só arrasta depois de selecionado, tela com 2 dedos.
+bool get phoneLayout => isMobile || debugPhoneLayout;

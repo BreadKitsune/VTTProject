@@ -56,7 +56,8 @@ class MoveModeButton extends StatefulWidget {
   /// Pisca o modo escolhido (desligado nos testes, que esperam a tela parar).
   static bool animate = !Platform.environment.containsKey('FLUTTER_TEST');
 
-  const MoveModeButton({super.key, required this.mode, required this.selected, required this.spent, required this.tip, required this.onTap, this.size = 30});
+  const MoveModeButton(
+      {super.key, required this.mode, required this.selected, required this.spent, required this.tip, required this.onTap, this.onLongPress, this.size = 30});
   final String mode;
   final bool selected;
 
@@ -64,6 +65,7 @@ class MoveModeButton extends StatefulWidget {
   final double spent;
   final String tip;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final double size;
 
   @override
@@ -110,6 +112,7 @@ class _MoveModeButtonState extends State<MoveModeButton> with SingleTickerProvid
       waitDuration: const Duration(milliseconds: 250),
       child: GestureDetector(
         onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           child: AnimatedBuilder(
@@ -142,6 +145,43 @@ class _MoveModeButtonState extends State<MoveModeButton> with SingleTickerProvid
       ),
     );
   }
+}
+
+/// Celular (José, 30/12): segurar o botão de movimento abre os modos em
+/// botões redondos no meio da tela. Devolve o modo tocado (ou null).
+Future<String?> showMoveModeWheel(BuildContext context,
+    {required List<String> modes, required String current, required double Function(String mode) spent, required String Function(String mode) tip}) {
+  return showDialog<String>(
+    context: context,
+    barrierColor: Colors.black54,
+    builder: (ctx) {
+      const d = 64.0;
+      final r = modes.length <= 1 ? 0.0 : max(70.0, modes.length * 22.0);
+      final box = 2 * r + d + 8;
+      return Center(
+        child: SizedBox(
+          width: box,
+          height: box,
+          child: Stack(children: [
+            for (var i = 0; i < modes.length; i++)
+              Positioned(
+                left: box / 2 - d / 2 + r * cos(-pi / 2 + 2 * pi * i / modes.length),
+                top: box / 2 - d / 2 + r * sin(-pi / 2 + 2 * pi * i / modes.length),
+                child: MoveModeButton(
+                  key: ValueKey('wheel-mode-${modes[i]}'),
+                  mode: modes[i],
+                  selected: modes[i] == current,
+                  spent: spent(modes[i]),
+                  tip: tip(modes[i]),
+                  size: d,
+                  onTap: () => Navigator.pop(ctx, modes[i]),
+                ),
+              ),
+          ]),
+        ),
+      );
+    },
+  );
 }
 
 /// Fatia escura do que foi gasto, do topo em sentido horário.

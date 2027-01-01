@@ -65,6 +65,8 @@ class _ProfileDialogState extends State<_ProfileDialog> {
   Widget build(BuildContext context) {
     final s = context.strings;
     return AlertDialog(
+      // Celular deitado com teclado: o conteúdo rola em vez de passar por baixo dos botões.
+      scrollable: true,
       title: Text(s.t(widget.firstTime ? 'profile.firstTitle' : 'profile.title')),
       content: SizedBox(
         width: 420,

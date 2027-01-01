@@ -1,3 +1,6 @@
+import 'dart:math';
+import 'dart:ui' show ImageFilter;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/l10n.dart';
@@ -357,27 +360,8 @@ class HouseSheetCard extends StatelessWidget {
       ));
     }
     if (h.limbs) {
-      for (final l in limbIds) {
-        final st = limbStatus(c, l);
-        rows.add(_bar(
-          context,
-          icon: mortalLimbs.contains(l) ? Icons.favorite_outline : Icons.accessibility_new,
-          label: '${s.t('house.limb.$l')}${st == null ? '' : ' · ${s.t('house.status.$st')}'}',
-          value: limbHp(e, c, l),
-          max: limbMax(e, c, l),
-          color: st == null ? const Color(0xFF6FE38A) : HubColors.ember,
-          action: isDm && st != null
-              ? TextButton(
-                  key: ValueKey('hr-restore-$l'),
-                  onPressed: () {
-                    restoreLimb(e, c, l);
-                    onChanged();
-                  },
-                  child: Text(s.t('house.restore')),
-                )
-              : null,
-        ));
-      }
+      rows.add(Center(child: BodyView(engine: e, character: c, isDm: isDm, onChanged: onChanged)));
+      rows.add(Center(child: Text(s.t('house.body.hint'), style: TextStyle(fontSize: 11, color: ink ?? HubColors.textMuted))));
     }
     return Container(
       margin: const EdgeInsets.only(top: 12),
@@ -456,5 +440,118 @@ class ScarList extends StatelessWidget {
             ),
         ]),
     ]);
+  }
+}
+
+/// Os membros como um corpo (José, 31/12): cada ícone vai do verde ao
+/// vermelho com os PV do membro e fica preto quando quebrado ou decepado.
+/// Tocar abre os detalhes: PV, chance de ser acertado e dano mínimo.
+class BodyView extends StatelessWidget {
+  const BodyView({super.key, required this.engine, required this.character, required this.isDm, required this.onChanged});
+  final RulesEngine engine;
+  final Character character;
+  final bool isDm;
+  final VoidCallback onChanged;
+  /// Posição de cada membro (x, y, largura, altura) num quadro de 160x240,
+  /// visto de frente: o braço e a perna direitos ficam à esquerda de quem
+  /// olha. Braços e pernas são esticados na altura para ficarem esguios.
+  /// A ordem é a de desenho: o que vem depois fica por cima.
+  static const _layout = <String, (double, double, double, double)>{
+    'legR': (38, 120, 56, 116),
+    'legL': (66, 120, 56, 116),
+    'armR': (17, 50, 48, 86),
+    'armL': (95, 50, 48, 86),
+    'torso': (46, 46, 68, 70),
+    'head': (60, 6, 40, 42),
+  };
+
+  /// Cor dos PV: matiz de 120° (verde) a 0° (vermelho).
+  static Color hpColor(double ratio) => HSVColor.fromAHSV(1, 120 * ratio.clamp(0.0, 1.0), 0.8, 0.85).toColor();
+
+  @override
+  Widget build(BuildContext context) {
+    final e = engine, c = character;
+    return SizedBox(
+      width: 160,
+      height: 240,
+      child: Stack(children: [
+        for (final MapEntry(key: l, value: (x, y, w, hgt)) in _layout.entries)
+          if (limbIds.contains(l))
+            Positioned(
+              left: x,
+              top: y,
+              width: w,
+              height: hgt,
+              child: Tooltip(
+                message: context.strings.t('house.limb.$l'),
+                child: GestureDetector(
+                  key: ValueKey('hr-limb-$l'),
+                  onTap: () => _details(context, l),
+                  child: _icon(l, limbDisabled(c, l) ? null : hpColor(limbHp(e, c, l) / limbMax(e, c, l))),
+                ),
+              ),
+            ),
+      ]),
+    );
+  }
+
+  /// [color] nulo: membro fora de uso, preto com um contorno claro para
+  /// aparecer em fundo escuro.
+  Widget _icon(String l, Color? color) {
+    Widget img(Color c) => Image.asset('assets/icons/limbs/$l.png', color: c, colorBlendMode: BlendMode.srcIn, fit: BoxFit.fill, filterQuality: FilterQuality.medium);
+    if (color != null) return img(color);
+    return Stack(fit: StackFit.expand, children: [
+      ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 1.6, sigmaY: 1.6), child: img(Colors.white70)),
+      img(Colors.black),
+    ]);
+  }
+
+  void _details(BuildContext context, String l) {
+    final s = context.strings;
+    final e = engine, c = character, h = e.house;
+    final st = limbStatus(c, l);
+    final hp = limbHp(e, c, l), top = limbMax(e, c, l);
+    // Chance: o peso do membro entre os que ainda podem ser atingidos.
+    final alive = [for (final x in limbIds) if (limbStatus(c, x) != 'severed') x];
+    final total = alive.fold<num>(0, (a, x) => a + max(1, h.n('limbs', x)));
+    final chance = st == 'severed' || total <= 0 ? 0 : (max(1, h.n('limbs', l)) / total * 100).round();
+    final threshold = limbThreshold(e, c);
+    final dodge = h.n('limbs', 'dodge').toInt();
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(children: [
+          SizedBox(width: 36, height: 36, child: _icon(l, st == null ? hpColor(hp / top) : null)),
+          const SizedBox(width: 10),
+          Expanded(child: Text('${s.t('house.limb.$l')}${st == null ? '' : ' · ${s.t('house.status.$st')}'}')),
+        ]),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(s.t('house.body.hp', {'n': '$hp', 'max': '$top'}), style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(value: top <= 0 ? 0 : (hp / top).clamp(0, 1), minHeight: 8, color: st == null ? hpColor(hp / top) : Colors.black, backgroundColor: HubColors.textMuted.withValues(alpha: 0.2)),
+          ),
+          const SizedBox(height: 10),
+          Text(s.t('house.body.chance', {'n': '$chance'})),
+          Text(threshold > 0 ? s.t('house.body.minDmg', {'n': '${threshold + 1}'}) : s.t('house.body.minDmgAny')),
+          const SizedBox(height: 6),
+          Text(s.t('house.body.notes', {'n': '$dodge'}), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+        ]),
+        actions: [
+          if (isDm && st != null)
+            TextButton(
+              key: ValueKey('hr-restore-$l'),
+              onPressed: () {
+                restoreLimb(e, c, l);
+                onChanged();
+                Navigator.pop(ctx);
+              },
+              child: Text(s.t('house.restore')),
+            ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.close'))),
+        ],
+      ),
+    );
   }
 }

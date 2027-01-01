@@ -19,6 +19,7 @@ library;
 import 'dart:math';
 
 import '../combat/ability_actions.dart';
+import '../games/catalog_translation.dart' show CatalogTranslation;
 import '../games/translations.dart';
 import 'character.dart';
 import 'formula.dart';
@@ -60,6 +61,12 @@ class GrantSource {
 }
 
 /// Uma escolha a fazer (ou já feita) numa origem.
+/// Grupo de escolha das formas do Mudar de Forma (das regras do Foundry).
+const changeShapeGroup = 'change_shape';
+
+/// A ação Mudar de Forma (concedida pela ancestralidade).
+bool isChangeShape(Object? name) => originalText(name) == 'Change Shape';
+
 class GrantChoice {
   GrantChoice(this.source, this.def, this.options, this.chosen);
   final GrantSource source;
@@ -226,7 +233,7 @@ extension AncestryRules on RulesEngine {
             ...((opt['grants'] as List?) ?? const []).whereType<Map>(),
             for (final g in ((ch['grants'] as List?) ?? const []).whereType<Map>()) _withOption(g, '${opt['id']}'),
           ];
-          out.add(GrantSource('${s.key}/${ch['group'] ?? ch['id']}:${opt['id']}', 'option', {...opt, 'grants': grants},
+          out.add(GrantSource('${s.key}/${ch['group'] ?? ch['id']}:${opt['id']}', 'option', {...opt, 'grants': grants, 'sourceName': s.record['name']},
               feat: s.feat));
         }
       }
@@ -727,7 +734,7 @@ extension AncestryRules on RulesEngine {
 
   /// Talentos concedidos por outra origem: (id, nota, nome da origem).
   List<(String, Object?, Object?)> grantedFeats(Character c) => [
-        for (final (s, g) in grants(c, 'feat')) ('${g['feat']}', g['note'], s.record['name']),
+        for (final (s, g) in grants(c, 'feat')) ('${g['feat']}', g['note'], s.record['name'] ?? s.record['sourceName']),
         for (final l in c.grantLedger.values)
           if (l['fallbackFeat'] != null) ('${l['fallbackFeat']}', l['fallbackNote'], l['sourceName']),
       ];
@@ -747,7 +754,8 @@ extension AncestryRules on RulesEngine {
       for (final (_, g) in grants(c, 'strike'))
         {
           'id': g['attack'],
-          'name': g['name'],
+          // Nome do Foundry ("Claw") pela memória dos catálogos (Garra).
+          'name': CatalogTranslation.localizeText(system.id, GameTranslations.dataLanguage, g['name']),
           'category': g['category'] == 'unarmed' || ((g['traits'] as List?) ?? const []).contains('unarmed') ? 'unarmed' : g['category'],
           'group': g['group'],
           'ranged': g['range'] != null,
@@ -854,6 +862,33 @@ extension AncestryRules on RulesEngine {
 
   bool ignoresFallDamage(Character c) => grants(c, 'noFallDamage').isNotEmpty;
 
+  /// Formas do Mudar de Forma (kitsune, tanuki, yaoguai...): as alternâncias
+  /// "change-shape" das regras do Foundry viram escolhas desse grupo; aqui
+  /// elas são as formas que a ação oferece (José, 30/12). Vazio = não muda.
+  List<Map<String, dynamic>> changeShapeForms(Character c) {
+    final seen = <String>{};
+    return [
+      for (final ch in grantChoices(c))
+        if (ch.group == changeShapeGroup)
+          for (final o in ch.options)
+            if (seen.add('${o['id']}')) o,
+    ];
+  }
+
+  /// Quanto do dano de queda a ficha sofre: 0 (asas do strix e do dragonete,
+  /// concessão noFallDamage), 0,5 (Cair de Pé) ou 1. Lido do texto original
+  /// das habilidades de ancestralidade (José, 30/12).
+  double fallDamageFactor(Character c) {
+    if (ignoresFallDamage(c)) return 0;
+    var f = 1.0;
+    for (final a in ancestryAbilities(c)) {
+      final t = originalText(a['text']).toLowerCase();
+      if (t.contains('no damage from falling')) return 0;
+      if (t.contains('when you fall, you take only half')) f = 0.5;
+    }
+    return f;
+  }
+
   /// Notas informativas das concessões (o que a ficha mostra mas o VTT não
   /// automatiza): respiração, notas condicionais etc.
   List<(GrantSource, Map<String, dynamic>)> grantNotes(Character c) => [
@@ -926,8 +961,23 @@ extension AncestryRules on RulesEngine {
   /// traços da ancestralidade, habilidades da herança/variante e dos talentos.
   List<Map<String, dynamic>> ancestryAbilities(Character c) => [
         for (final s in grantSources(c))
-          if (s.kind == 'ability') s.record,
+          if (s.kind == 'ability') localizedAbility(s.record),
+        // Ações concedidas pela ancestralidade, herança e talentos.
+        for (final (_, g) in grants(c, 'action')) localizedAbility(actionGrantAbility(g)),
       ];
+
+  /// Nome e textos montados depois da tradução do sistema saem traduzidos
+  /// pela memória dos catálogos (José, 30/12: Asas do strix em inglês).
+  Map<String, dynamic> localizedAbility(Map<String, dynamic> a) {
+    Object? tr(Object? v) => CatalogTranslation.localizeText(system.id, GameTranslations.dataLanguage, v);
+    if (a['name'] is! String && a['text'] is! String && a['summary'] is! String) return a;
+    return {
+      ...a,
+      'name': tr(a['name']),
+      if (a.containsKey('text')) 'text': tr(a['text']),
+      if (a.containsKey('summary')) 'summary': tr(a['summary']),
+    };
+  }
 
   /// Talento da ficha com os dados completos (definição + o que a ficha guarda).
   Map<String, dynamic> featWithDef(Map<String, dynamic> entry) {
@@ -970,6 +1020,53 @@ extension AncestryRules on RulesEngine {
 
   // ------------------------------------------------------------ pré-requisitos
 
+  /// Pré-requisito em texto que cita heranças da ancestralidade da ficha
+  /// (José, 31/12). Cada alternativa ("A, B or C") é uma herança ou um
+  /// talento: com uma atendida, libera; com todas conhecidas e nenhuma
+  /// atendida, bloqueia; com alguma que o app não entende, o mestre confirma.
+  /// "any heritage except X" bloqueia só a herança X. Null quando o texto não
+  /// cita herança nenhuma.
+  PrereqResult? heritageTextCheck(Character c, String text) {
+    final heritages = [
+      for (final h in ((ancestryOf(c)?['heritages'] as List?) ?? const []).whereType<Map>()) (h, originalText(h['name']).toLowerCase()),
+    ];
+    if (heritages.isEmpty) return null;
+    final low = text.toLowerCase().trim();
+    final mine = heritageOf(c);
+    String strip(String s) => s.replaceAll(RegExp(r'\s+heritage$'), '').replaceAll(RegExp(r'^(?:the|a|an)\s+'), '').trim();
+    Map? heritageNamed(String alt) {
+      final a = strip(alt);
+      if (a.length < 3) return null;
+      return heritages.where((h) => h.$2 == a || h.$2.startsWith('$a ') || a.startsWith('${h.$2} ')).firstOrNull?.$1 ??
+          heritages.where((h) => h.$2.contains(a) || a.contains(h.$2)).firstOrNull?.$1;
+    }
+
+    final except = RegExp(r'^any heritage except (.+)$').firstMatch(low);
+    if (except != null) {
+      final h = heritageNamed(except.group(1)!);
+      if (h == null) return null;
+      return PrereqResult(mine != null && !_matches(h, mine['id']));
+    }
+    final alts = [for (final a in low.split(RegExp(r',\s*(?:or\s+)?|\s+or\s+'))) if (a.trim().isNotEmpty) a.trim()];
+    var cited = false, unknown = false;
+    for (final alt in alts) {
+      final h = heritageNamed(alt);
+      if (h != null) {
+        cited = true;
+        if (mine != null && _matches(h, mine['id'])) return const PrereqResult(true);
+        continue;
+      }
+      final feat = _index.feats.where((x) => originalText(x['name']).toLowerCase() == strip(alt)).firstOrNull;
+      if (feat != null) {
+        if (ownedFeatIds(c).contains(feat['id'])) return const PrereqResult(true);
+        continue;
+      }
+      unknown = true;
+    }
+    if (!cited) return null;
+    return unknown ? const PrereqResult(true, needsGm: true) : const PrereqResult(false);
+  }
+
   PrereqResult prereqCheck(Character c, Object? p) {
     if (p == null) return const PrereqResult(true);
     if (p is! Map) return const PrereqResult(true);
@@ -1004,8 +1101,9 @@ extension AncestryRules on RulesEngine {
     if (p['trait'] != null) return PrereqResult(creatureTraitsOf(c).contains('${p['trait']}'.toLowerCase()));
     if (p['speed'] != null) return PrereqResult((speedsOf(c)['${p['speed']}'] ?? 0) > 0);
     if (p['deity'] != null) return const PrereqResult(true, needsGm: true);
-    // Texto que o app não confere (ex.: "limited telepathy"): mestre confirma.
-    if (p['text'] != null) return const PrereqResult(true, needsGm: true);
+    // Texto citando heranças (José, 31/12): "irongut goblin or razortooth
+    // goblin heritage" confere a herança da ficha (e talentos citados).
+    if (p['text'] != null) return heritageTextCheck(c, '${p['text']}') ?? const PrereqResult(true, needsGm: true);
     if (p['versatileHeritage'] == true) {
       return PrereqResult(heritageOf(c)?['versatile'] == true, outOfScope: true);
     }
@@ -1210,3 +1308,21 @@ List<GrantedAction> modifiedActions(RulesEngine e, Character c, List<GrantedActi
             ? GrantedAction(g.ability, e.modifiedAction(c, g.action), source: g.source)
             : g,
     ];
+
+/// Concessão `{type: action}` do catálogo como habilidade da ficha: nome,
+/// texto e custo (o custo vira botão na hotbar; reação e passiva ficam só
+/// na ficha para ler). Dados antigos sem texto mostram um aviso no lugar.
+Map<String, dynamic> actionGrantAbility(Map g) {
+  final text = g['text'];
+  final hasText = text != null && '$text'.trim().isNotEmpty;
+  return {
+    'id': '${g['action'] ?? slugId('${g['name']}')}',
+    'name': g['name'],
+    'actions': g['actions'] ?? '',
+    'summary': g['summary'] ?? (hasText ? null : {'pt': 'Ação concedida (veja o livro para os detalhes).', 'en': 'Granted action (see the book for details).'}),
+    'text': hasText ? text : {'pt': 'Ação concedida pela origem. Os dados não trazem a descrição.', 'en': 'Action granted by the origin. The data has no description.'},
+    if (g['frequency'] != null) 'frequency': g['frequency'],
+    if (g['traits'] != null) 'traits': g['traits'],
+    'granted': true,
+  };
+}

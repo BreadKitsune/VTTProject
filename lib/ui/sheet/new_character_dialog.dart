@@ -8,6 +8,8 @@ import '../../core/error_log.dart';
 import '../../core/image_store.dart';
 import '../../core/json_util.dart';
 import '../../core/l10n.dart';
+import '../../core/platform.dart' show phoneLayout;
+import '../../games/catalog_translation.dart';
 import '../../games/translations.dart';
 import '../../core/name_generator.dart';
 import '../../rules/ancestry_rules.dart';
@@ -22,8 +24,11 @@ import 'ancestry_panel.dart';
 import 'level_up_dialog.dart' show showFeatPicker;
 import 'proficiency_view.dart';
 import '../../rules/catalog_build.dart';
+import '../widgets/language_picker.dart';
 import 'sheet_style.dart';
 import 'ancestry_images.dart';
+import 'companions_card.dart' show CompanionsCard, companionLines, pickCompanionBase;
+import '../../rules/companions.dart';
 
 part 'new_character_catalog.dart';
 part 'new_character_pf2e.dart';
@@ -62,6 +67,10 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
   void _set(VoidCallback f) => setState(f);
   String get _ownerName => _owner.text.trim().isEmpty ? 'DM' : _owner.text.trim();
   String? _classId;
+
+  /// Classe escolhida na grade e confirmada com "Continuar" (José, 31/12):
+  /// só então aparece a tela completa (subclasse, atributo, tabelas).
+  bool _classConfirmed = false;
   String? _ancestryId;
   late String _method;
 
@@ -244,6 +253,11 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       'notes': s.t('wiz.suppliesNotes'),
     });
     if (_usesShop) e.setMoneyTotal(c, _change);
+    for (final kind in _cat ? _pickableCompanions(c) : {?_companionKind}) {
+      if (_companionBases[kind] case final base?) {
+        c.companions.add(newCompanion(kind, base, level: c.level, name: CompanionCatalog.text(base, 'name', pt: s.language == AppLanguage.pt)));
+      }
+    }
     _autoEquip(c);
     c.hp = e.maxHp(c);
     Navigator.pop<Character>(context, c);
@@ -251,12 +265,30 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
 
   // ---------------------------------------------------------------- Etapas
 
+  /// Texto de catálogo que a carga não traduz (traços da ancestralidade).
+  Object? _ctr(Object? v) => CatalogTranslation.localizeText(e.system.id, GameTranslations.dataLanguage, v);
+
   int _step = 0;
 
   /// Etapa mais adiantada já aberta: só dá para voltar ou seguir em ordem.
   int _reached = 0;
   String? _heritageId;
   String? _subclassId;
+
+  /// Drone e companhia animal escolhidos na criação, por tipo (José, 30/12 e
+  /// 31/12): pela subclasse (exocórtex Drone, ordem Animal) ou por talento.
+  final Map<String, Map<String, dynamic>> _companionBases = {};
+  String? get _companionKind => subclassCompanionKind(_classId, _subclassId);
+
+  /// Tipos de companheiro com chassis/animais no catálogo que a ficha [c]
+  /// permite (o familiar sai do bestiário e fica para a aba de classe).
+  Set<String> _pickableCompanions(Character c) => {
+        for (final k in companionKindsOf(e, c))
+          if (k != 'familiar' && CompanionCatalog.forKind(e.system.id, k).isNotEmpty) k,
+      };
+
+  /// Todo companheiro que dá para escolher já foi escolhido.
+  bool get _companionsPicked => _pickableCompanions(_built).every(_companionBases.containsKey);
   final Set<String> _skills = {};
 
   /// Magias escolhidas na criação: truques, de 1º círculo e de foco.
@@ -374,7 +406,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
   }
 
   bool _stepValid(String step) => _cat && _buildStages.contains(step)
-      ? e.buildIssues(_b, step, draft: _built, allowRestricted: widget.allowRestricted).isEmpty
+      ? e.buildIssues(_b, step, draft: _built, allowRestricted: widget.allowRestricted).isEmpty && (step != 'feats' || _companionsPicked)
       : switch (step) {
         'name' => _name.text.trim().isNotEmpty,
         'ancestry' => _ancestryChoicesDone,
@@ -385,7 +417,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
                     (e.keyAttributes(_classId).isNotEmpty && _classKey == null))),
         // Todas as escolhas são obrigatórias (o que dá para escolher).
         'skills' => _skills.length == _skillsNeeded,
-        'subclass' => _subclassId != null,
+        'subclass' => _subclassId != null && (_companionKind == null || _companionBases.containsKey(_companionKind) || CompanionCatalog.forKind(e.system.id, _companionKind!).isEmpty),
         'spells' => _cantrips.length == _spellsNeeded('cantrips') &&
             _firstSpells.length == _spellsNeeded('first') &&
             _focus.length == _spellsNeeded('focus'),
@@ -421,20 +453,79 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
     // Failsafe: etapa já passada que ficou incompleta (ex.: escolha nova
     // vinda de uma etapa seguinte) fica marcada, e o resumo diz qual reabrir.
     final broken = [for (var k = 0; k < _step && k < steps.length; k++) if (!_stepValid(steps[k])) k];
+    Widget chip(int k) => ChoiceChip(
+          visualDensity: VisualDensity.compact,
+          avatar: broken.contains(k) ? const Icon(Icons.error_outline, size: 16, color: HubColors.ember) : null,
+          label: Text('${k + 1}. ${s.t('wiz.${steps[k]}')}', style: const TextStyle(fontSize: 12)),
+          selected: k == _step,
+          onSelected: k <= _reached ? (_) => setState(() => _step = k) : null,
+        );
+    final actions = [
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(s.t('common.cancel'))),
+      if (_step > 0) TextButton(onPressed: () => setState(() => _step--), child: Text(s.t('wiz.back'))),
+      if (!last)
+        FilledButton(
+          onPressed: _stepValid(step) ? () => setState(() => _reached = math.max(_reached, ++_step)) : null,
+          child: Text(s.t('wiz.next')),
+        )
+      else
+        FilledButton(onPressed: _valid ? _create : null, child: Text(s.t('wiz.create'))),
+    ];
+    // Celular (José, 30/12): tela cheia; as etapas numa linha que rola de
+    // lado e o conteúdo com todo o resto (o teclado não esconde o campo).
+    if (phoneLayout) {
+      return Dialog.fullscreen(
+        backgroundColor: HubColors.panel,
+        child: SafeArea(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+              child: Row(children: [
+                Text(s.t('sheet.new'), style: const TextStyle(fontFamily: headingFont, color: HubColors.gold, fontSize: 15)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SingleChildScrollView(
+                    key: const ValueKey('wiz-steps'),
+                    scrollDirection: Axis.horizontal,
+                    child: Row(children: [
+                      for (var k = 0; k < steps.length; k++) Padding(padding: const EdgeInsets.only(right: 4), child: chip(k)),
+                    ]),
+                  ),
+                ),
+              ]),
+            ),
+            if (broken.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  s.t('wiz.reopen', {'steps': broken.map((k) => '${k + 1}. ${s.t('wiz.${steps[k]}')}').join(', ')}),
+                  style: const TextStyle(fontSize: 12, color: HubColors.ember),
+                ),
+              ),
+            const Divider(height: 8),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: body),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+              child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                for (final a in actions) Padding(padding: const EdgeInsets.only(left: 6), child: a),
+              ]),
+            ),
+          ]),
+        ),
+      );
+    }
     return AlertDialog(
       title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(s.t('sheet.new')),
         const SizedBox(height: 8),
         // Etapas: as já vistas podem ser reabertas; nenhuma é pulada.
         Wrap(spacing: 4, runSpacing: 4, children: [
-          for (var k = 0; k < steps.length; k++)
-            ChoiceChip(
-              visualDensity: VisualDensity.compact,
-              avatar: broken.contains(k) ? const Icon(Icons.error_outline, size: 16, color: HubColors.ember) : null,
-              label: Text('${k + 1}. ${s.t('wiz.${steps[k]}')}', style: const TextStyle(fontSize: 12)),
-              selected: k == _step,
-              onSelected: k <= _reached ? (_) => setState(() => _step = k) : null,
-            ),
+          for (var k = 0; k < steps.length; k++) chip(k),
         ]),
         if (broken.isNotEmpty)
           Padding(
@@ -452,17 +543,7 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: body),
         ),
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(s.t('common.cancel'))),
-        if (_step > 0) TextButton(onPressed: () => setState(() => _step--), child: Text(s.t('wiz.back'))),
-        if (!last)
-          FilledButton(
-            onPressed: _stepValid(step) ? () => setState(() => _reached = math.max(_reached, ++_step)) : null,
-            child: Text(s.t('wiz.next')),
-          )
-        else
-          FilledButton(onPressed: _valid ? _create : null, child: Text(s.t('wiz.create'))),
-      ],
+      actions: actions,
     );
   }
 
@@ -513,7 +594,117 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
           ),
       ]);
 
-  static const double _contentHeight = 560;
+  /// Ícone da classe (José, 31/12): `assets/icons/classes/(sistema)/(id).png`.
+  String _classIcon(Object? id) => 'assets/icons/classes/${e.system.id}/$id.png';
+
+  /// Etapa de classe em duas partes (José, 31/12). Primeiro a grade de
+  /// ícones com o nome embaixo; ao tocar numa classe, um resumo (o que ela
+  /// faz, atributo favorecido e PV) e o botão Continuar. Depois, a tela
+  /// completa [detail], com o botão para voltar à grade.
+  List<Widget> _classGridStep(AppStrings s, bool wide, ValueChanged<String> onSelect, List<Widget> detail) {
+    final c = e.classById(_b['classId']);
+    if (_classConfirmed && c != null) {
+      return [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const ValueKey('wiz-class-back'),
+            onPressed: () => _setB(() => _classConfirmed = false),
+            icon: const Icon(Icons.grid_view),
+            label: Text(s.t('wiz.class.change')),
+          ),
+        ),
+        Row(children: [
+          Image.asset(_classIcon(c['id']), width: 56, height: 56, errorBuilder: (_, _, _) => const SizedBox(width: 56)),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: detail.take(2).toList())),
+        ]),
+        ...detail.skip(2),
+      ];
+    }
+    final keys = e.keyAttributes(c?['id'] as String?);
+    final tile = phoneLayout ? 92.0 : 112.0;
+    final grid = Wrap(spacing: 10, runSpacing: 10, children: [
+      for (final x in e.classes)
+        InkWell(
+          key: ValueKey('wiz-class-${x['id']}'),
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => onSelect('${x['id']}'),
+          child: Container(
+            width: tile,
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              color: x['id'] == c?['id'] ? context.palette.accent.withValues(alpha: 0.18) : null,
+              border: Border.all(color: x['id'] == c?['id'] ? context.palette.accent : context.palette.inkMuted.withValues(alpha: 0.3), width: x['id'] == c?['id'] ? 2 : 1),
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Image.asset(_classIcon(x['id']), width: tile - 24, height: tile - 24,
+                  errorBuilder: (_, _, _) => Icon(Icons.shield_outlined, size: tile - 40, color: context.palette.inkMuted)),
+              const SizedBox(height: 4),
+              Text(s.pick(x['name']), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+        ),
+    ]);
+    final summary = c == null
+        ? <Widget>[_para(s.t('wiz.pickClass'), muted: true)]
+        : <Widget>[
+            Row(children: [
+              Image.asset(_classIcon(c['id']), width: 64, height: 64, errorBuilder: (_, _, _) => const SizedBox(width: 64)),
+              const SizedBox(width: 10),
+              Expanded(child: Text(s.pick(c['name']), style: TextStyle(fontFamily: headingFont, fontSize: 22, color: context.palette.accent))),
+            ]),
+            const SizedBox(height: 8),
+            _para('${c['description'] ?? ''}'.isEmpty ? '—' : s.pick(c['description'])),
+            if (keys.isNotEmpty)
+              _para(s.t('wiz.class.keyAttr', {'attrs': [for (final k in keys) _attrName(s, k)].join(s.t('wiz.class.or'))})),
+            if ((c['fields'] as Map?)?['hp'] != null) _para(s.t('wiz.hp', {'hp': '${(c['fields'] as Map)['hp']}'})),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              key: const ValueKey('wiz-class-continue'),
+              onPressed: () => _setB(() => _classConfirmed = true),
+              icon: const Icon(Icons.arrow_forward),
+              label: Text(s.t('wiz.class.continue')),
+            ),
+          ];
+    return [_sideBySideGrid(wide, grid, summary)];
+  }
+
+  /// Grade à esquerda (larga) e resumo à direita; no celular, um embaixo do outro.
+  Widget _sideBySideGrid(bool wide, Widget grid, List<Widget> summary) => wide
+      ? SizedBox(
+          height: _contentHeight,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(flex: 3, child: SingleChildScrollView(child: grid)),
+            const SizedBox(width: 16),
+            Expanded(flex: 2, child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: summary))),
+          ]),
+        )
+      : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...summary, const Divider(), grid]);
+
+  /// Troca de classe no assistente: limpa o que dependia da anterior.
+  void _selectClass(String v) => _setB(() {
+        if (_b['classId'] != v) _classConfirmed = false;
+        _b['classId'] = v;
+        _classId = v;
+        final ks = e.keyAttributes(v);
+        _b['keyAttr'] = ks.length == 1 ? ks.first : null;
+        _b.remove('classFeat');
+        _b.remove('skills');
+        _choicesB.removeWhere((k, _) => k.startsWith('classAxis:') || k.startsWith('classFeature:') || k.startsWith('classOption:'));
+        _cantrips.clear();
+        _firstSpells.clear();
+        _focus.clear();
+      });
+
+  /// Altura do conteúdo; no celular, o que sobra da tela (sem o teclado).
+  double get _contentHeight {
+    if (!phoneLayout) return 560;
+    final mq = MediaQuery.of(context);
+    return (mq.size.height - mq.viewInsets.bottom - mq.padding.vertical - 110).clamp(160.0, 560.0);
+  }
 
   /// Lista e detalhe lado a lado. Na tela larga, cada um rola sozinho: a
   /// lista fica à vista enquanto se lê o detalhe.
@@ -568,8 +759,8 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
             ExpansionTile(
               dense: true,
               tilePadding: EdgeInsets.zero,
-              title: Text(s.pick(t['name']), style: TextStyle(fontSize: 13, color: context.palette.accent)),
-              children: [_para(s.pick(t['text']), muted: true)],
+              title: Text(s.pick(_ctr(t['name'])), style: TextStyle(fontSize: 13, color: context.palette.accent)),
+              children: [_para(s.pick(_ctr(t['text'])), muted: true)],
             ),
         ],
         if ('${a['progression'] ?? ''}'.isNotEmpty) ...[
@@ -734,7 +925,10 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
       Text(s.t('wiz.subclassHint', {'label': s.pick(_class?['subclassLabel'] ?? s.t('class.subclass'))}),
           style: const TextStyle(fontSize: 13)),
       const SizedBox(height: 8),
-      _sideBySide(wide, _pickList(subs, _subclassId, (v) => setState(() => _subclassId = v), s), [
+      _sideBySide(wide, _pickList(subs, _subclassId, (v) => setState(() {
+            if (subclassCompanionKind(_classId, v) != _companionKind) _companionBases.clear();
+            _subclassId = v;
+          }), s), [
         if (sc == null)
           _para(s.t('wiz.pickSubclass'), muted: true)
         else ...[
@@ -748,8 +942,43 @@ class _NewCharacterDialogState extends State<NewCharacterDialog> {
               title: Text(s.pick(f['name']), style: TextStyle(fontSize: 13, color: context.palette.accent)),
               children: [_para(s.pick(f['description'] ?? ''), muted: true)],
             ),
+          if (_companionKind case final kind? when CompanionCatalog.forKind(e.system.id, kind).isNotEmpty) ..._companionPick(s, kind),
         ],
       ]),
+    ];
+  }
+
+  /// Escolha dos companheiros do catálogo na etapa de talentos (PF2e/SF2e).
+  List<Widget> _companionPicks(AppStrings s) => [for (final kind in _pickableCompanions(_built).toList()..sort()) ..._companionPick(s, kind)];
+
+  List<Widget> _companionPick(AppStrings s, String kind) {
+    final label = CompanionsCard.kindLabel(s, kind);
+    final base = _companionBases[kind];
+    final st = base == null ? null : companionStats(base, level: 1);
+    return [
+      const SizedBox(height: 12),
+      Text(s.t('companion.startPick', {'kind': label}), style: const TextStyle(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 6),
+      if (base != null && st != null)
+        Card(
+          child: ListTile(
+            leading: Icon(kind == 'drone' ? Icons.smart_toy : Icons.pets, color: context.palette.accent),
+            title: Text(CompanionCatalog.text(base, 'name', pt: s.language == AppLanguage.pt)),
+            subtitle: Text(companionLines(s, base, st).join('\n'), style: const TextStyle(fontSize: 12)),
+          ),
+        ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: OutlinedButton.icon(
+          key: ValueKey('wiz-companion-$kind'),
+          icon: Icon(kind == 'drone' ? Icons.smart_toy : Icons.pets),
+          label: Text(base == null ? s.t('companion.pickButton', {'kind': label}) : s.t('companion.change')),
+          onPressed: () async {
+            final pick = await pickCompanionBase(context, e.system.id, kind, level: 1);
+            if (pick != null && mounted) setState(() => _companionBases[kind] = pick);
+          },
+        ),
+      ),
     ];
   }
 

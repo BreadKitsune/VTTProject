@@ -856,7 +856,7 @@ class _MapEditorPanelState extends State<MapEditorPanel> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
+        builder: (ctx, setLocal) => AlertDialog(scrollable: true,
           title: Text(s.t('editor.generate')),
           content: SizedBox(
             width: 380,

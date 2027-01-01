@@ -56,7 +56,7 @@ class GameRepository {
   /// catálogos (dezenas de MB), aplicar as traduções e copiar o original
   /// travavam a interface por alguns segundos ao abrir a lista de jogos.
   Future<GameCatalog> loadAll({AssetBundle? bundle, bool force = false}) async {
-    final lang = GameTranslations.language;
+    final lang = GameTranslations.dataLanguage;
     if (!force && bundle == null && _cached != null && _cachedLang == lang) return _cached!;
     final inputs = <_SystemInput>[];
     final errors = <GameLoadError>[];
@@ -124,7 +124,7 @@ class GameRepository {
     }
 
     // Traduções do idioma escolhido (o id vem do JSON; lido por cima, sem decodificar tudo).
-    if (lang != null) {
+    {
       for (final i in inputs) {
         final id = _peekId(i.text);
         if (id == null) continue;
@@ -143,7 +143,7 @@ class GameRepository {
     for (final sys in built.systems) {
       final input = inputs.firstWhere((i) => i.origin == sys.origin);
       if (input.folder != null) GameTranslations.userFolders[sys.id] = input.folder!;
-      if (lang != null) {
+      {
         GameTranslations.seed(sys.id, lang, built.tables[sys.origin]);
         if (built.memories.containsKey(sys.origin)) {
           CatalogTranslation.seed(sys.id, lang, GameTranslations.userFolders[sys.id], built.memories[sys.origin]);

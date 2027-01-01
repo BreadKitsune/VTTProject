@@ -840,7 +840,7 @@ class _InventoryGridState extends State<InventoryGrid> {
     final tool = item['use'] is Map && (item['use'] as Map)['treatWounds'] == true;
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => AlertDialog(scrollable: true,
         title: Row(children: [
           itemIconWidget(item),
           const SizedBox(width: 8),

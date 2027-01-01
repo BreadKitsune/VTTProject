@@ -14,7 +14,9 @@ import '../../combat/combat.dart' show creatureImmune;
 import '../../combat/movement_modes.dart';
 import '../../combat/targeting.dart';
 import '../../core/dice.dart';
+import '../../core/identity.dart' show PlayerNames;
 import '../../core/l10n.dart';
+import '../../core/platform.dart';
 import '../../core/settings.dart';
 import '../../rules/creature_art.dart';
 import '../../rules/character.dart';
@@ -131,7 +133,13 @@ class _TableViewState extends State<TableView> {
   Offset? _rulerDown; // onde o botão desceu (ponto A da régua)
   final Set<String> _multi = {};
   Offset? _boxA, _boxB;
-  bool get _rulerOn => ctl.ruler || _altDown;
+  /// Régua ligada: pelo botão da barra (só no modo "ligada") ou segurando
+  /// Alt (fora do modo "desligada"; José, 31/12).
+  bool get _rulerOn => switch (AppSettingsScope.of(context).rulerMode) {
+        'off' => false,
+        'hotkey' => _altDown,
+        _ => ctl.ruler || _altDown,
+      };
   bool get _toolActive => widget.isDm && ctl.tool != TableTool.move;
 
   // Arrasto de itens no chão (mestre): id da pilha e posição em pixels.
@@ -156,6 +164,24 @@ class _TableViewState extends State<TableView> {
   // Centralização: ao abrir a campanha e quando o mapa muda.
   String? _centeredFor;
   Size _viewport = Size.zero;
+
+  /// Dedos na tela (celular): a vista só anda com dois (José, 30/12).
+  int _touches = 0;
+
+  /// Zoom pelos botões (celular): em volta do centro da tela.
+  void _zoomBy(double f) {
+    final m = _transform.value.clone();
+    final s = m.getMaxScaleOnAxis();
+    final to = (s * f).clamp(0.25, 3.0);
+    final k = to / s;
+    final c = Offset(_viewport.width / 2, _viewport.height / 2);
+    _transform.value = Matrix4.identity()
+      ..translateByDouble(c.dx, c.dy, 0, 1)
+      ..scaleByDouble(k, k, 1, 1)
+      ..translateByDouble(-c.dx, -c.dy, 0, 1)
+      ..multiply(m);
+    _onViewMoved();
+  }
 
   /// Centraliza a vista: jogador no próprio token (se houver), senão o mapa inteiro.
   void _centerView() {
@@ -242,6 +268,9 @@ class _TableViewState extends State<TableView> {
     _transform.value = Matrix4.identity()..scaleByDouble(0.9, 0.9, 1, 1);
     _transform.addListener(_onViewMoved);
     HardwareKeyboard.instance.addHandler(_onKey);
+    // Janela perdeu o foco (Alt+Tab): o Alt solto pode não chegar, então a
+    // régua do Alt desliga aqui (José, 31/12: régua "presa" ligada).
+    _life = AppLifecycleListener(onInactive: _releaseAlt, onHide: _releaseAlt, onPause: _releaseAlt);
     if (widget.isDm) {
       // Alinhado ao relógio do sistema (múltiplos de 6 s), igual ao relógio
       // de turno da hotbar: a volta completa coincide com o passo da patrulha.
@@ -254,6 +283,7 @@ class _TableViewState extends State<TableView> {
             _stepPaths();
             // Efeitos de magia contam os turnos pelo mesmo relógio (6 s).
             if (map.hasFx && map.tickFx()) ctl.save();
+            if (widget.isDm) ctl.onClockTick?.call();
           }
           _rechargeTick();
         }
@@ -264,8 +294,19 @@ class _TableViewState extends State<TableView> {
     }
   }
 
+  AppLifecycleListener? _life;
+
+  void _releaseAlt() {
+    if (!_altDown || !mounted) return;
+    setState(() {
+      _altDown = false;
+      if (!ctl.ruler) _rulerFrom = _rulerTo = null;
+    });
+  }
+
   @override
   void dispose() {
+    _life?.dispose();
     _dragPosN.dispose();
     HardwareKeyboard.instance.removeHandler(_onKey);
     _transform.removeListener(_onViewMoved);
@@ -286,9 +327,28 @@ class _TableViewState extends State<TableView> {
   bool _tokenOnScreen(MapToken t, Rect? view) {
     if (view == null || t.id == _dragToken || t.id == _selectedToken || _multi.contains(t.id)) return true;
     const c = TableMap.cell;
-    final r = Rect.fromCenter(center: _tokenCenter(t), width: c * t.footW, height: c * t.footH);
-    return view.overlaps(r);
+    final center = _tokenCenter(t);
+    // Token que acabou de mudar de casa fica montado até a animação acabar
+    // (anda primeiro, depois some se saiu da vista).
+    final last = _lastCenter[t.id];
+    if (last == null || last.$1 != center) {
+      if (last != null) _movedAt[t.id] = DateTime.now();
+      _lastCenter[t.id] = (center, last?.$1 ?? center);
+    }
+    final moved = _movedAt[t.id];
+    if (moved != null && DateTime.now().difference(moved) < _moveKeep) {
+      final from = _lastCenter[t.id]!.$2;
+      if (view.overlaps(Rect.fromCenter(center: from, width: c * t.footW, height: c * t.footH))) return true;
+    }
+    return view.overlaps(Rect.fromCenter(center: center, width: c * t.footW, height: c * t.footH));
   }
+
+  /// Centro atual e o anterior de cada token, e quando mudou de casa.
+  final Map<String, (Offset, Offset)> _lastCenter = {};
+  final Map<String, DateTime> _movedAt = {};
+
+  /// Tempo da animação mais longa de andar (salto e escavação incluídos).
+  static const _moveKeep = Duration(milliseconds: 1600);
 
   String _onScreenSig() {
     final v = _vp.scene(margin: 160);
@@ -310,7 +370,9 @@ class _TableViewState extends State<TableView> {
   /// mexer o mouse), porque o Windows às vezes engole o aperto ou a soltura
   /// do Alt (Alt+Tab, janela sem foco).
   void _syncAlt() {
-    final down = HardwareKeyboard.instance.isAltPressed;
+    final kb = HardwareKeyboard.instance;
+    // AltGr (teclado ABNT2: Ctrl+Alt) não liga a régua.
+    final down = kb.isAltPressed && !kb.isControlPressed;
     if (down == _altDown || !mounted) return;
     setState(() {
       _altDown = down;
@@ -324,7 +386,8 @@ class _TableViewState extends State<TableView> {
     // Alt segurado: régua de distância (todos).
     if (mounted &&
         (event.logicalKey == LogicalKeyboardKey.altLeft || event.logicalKey == LogicalKeyboardKey.altRight)) {
-      final down = event is! KeyUpEvent;
+      // AltGr (Ctrl+Alt no Windows) é para digitar, não para a régua.
+      final down = event is! KeyUpEvent && !HardwareKeyboard.instance.isControlPressed;
       if (down != _altDown) {
         setState(() {
           _altDown = down;
@@ -495,96 +558,128 @@ class _TableViewState extends State<TableView> {
           Text('$v', key: ValueKey('blank-$key'), style: const TextStyle(fontWeight: FontWeight.w800)),
           IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.add), onPressed: v >= maxC ? null : () => set(v + 1)),
         ]);
+    // Celular (José, 30/12: seletor de cores amassado): tela cheia, em duas
+    // colunas quando deitado; no PC continua o diálogo.
+    List<Widget> left(StateSetter setLocal) => [
+          TextField(
+            key: const ValueKey('blank-title'),
+            controller: title,
+            autofocus: !phoneLayout,
+            maxLength: 40,
+            decoration: InputDecoration(labelText: s.t('blank.title')),
+          ),
+          Text(s.t('blank.shape'), style: const TextStyle(color: HubColors.textMuted)),
+          const SizedBox(height: 4),
+          SegmentedButton<String>(
+            segments: [
+              for (final sh in MapToken.blankShapes)
+                ButtonSegment(
+                  value: sh,
+                  icon: SizedBox(width: 18, height: 18, child: CustomPaint(painter: BlankShapePainter(sh, const Color(0xFFD9C48F)))),
+                  label: Text(s.t('blank.shape.$sh')),
+                ),
+            ],
+            selected: {shape},
+            onSelectionChanged: (v) => setLocal(() => shape = v.first),
+          ),
+          const SizedBox(height: 10),
+          Text(s.t('blank.size', {'max': '$maxC'}), style: const TextStyle(color: HubColors.textMuted)),
+          const SizedBox(height: 4),
+          Wrap(spacing: 6, runSpacing: 4, children: [
+            for (var n = 1; n <= maxC; n++)
+              ChoiceChip(
+                key: ValueKey('blank-size-$n'),
+                label: Text('$n×$n'),
+                selected: w == n && h == n,
+                onSelected: (_) => setLocal(() => w = h = n),
+              ),
+          ]),
+          Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            stepper('blank.width', w, (v) => setLocal(() => w = v)),
+            stepper('blank.height', h, (v) => setLocal(() => h = v)),
+          ]),
+        ];
+    List<Widget> right(StateSetter setLocal) => [
+          ColorSwatchPicker(
+            colors: colors,
+            value: color,
+            dot: phoneLayout ? 30 : 26,
+            ring: Colors.white,
+            keyPrefix: 'blank-color',
+            onChanged: (c) => setLocal(() => color = c),
+          ),
+          const SizedBox(height: 10),
+          Row(children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: Color(color),
+                borderRadius: BorderRadius.circular(6),
+                image: image != null && File(image!).existsSync() ? DecorationImage(image: FileImage(File(image!)), fit: BoxFit.cover) : null,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.image_outlined),
+                label: Text(s.t('blank.image'), overflow: TextOverflow.ellipsis),
+                onPressed: () async {
+                  final dest = await ImageStore.pickAndImport('tokens');
+                  if (dest != null) setLocal(() => image = dest);
+                },
+              ),
+            ),
+            if (image != null) IconButton(icon: const Icon(Icons.close), onPressed: () => setLocal(() => image = null)),
+          ]),
+          const SizedBox(height: 6),
+          Text(s.t('blank.hint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
+        ];
+    Widget column(List<Widget> children) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+    Widget delete(BuildContext ctx) => TextButton(
+          onPressed: () => Navigator.pop(ctx, 'delete'),
+          child: Text(s.t('saves.delete'), style: const TextStyle(color: HubColors.ember)),
+        );
+    Widget confirm(BuildContext ctx) =>
+        FilledButton(key: const ValueKey('blank-ok'), onPressed: () => Navigator.pop(ctx, 'ok'), child: Text(s.t('common.confirm')));
     final ok = await showDialog<String>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: Text(s.t(creating ? 'blank.new' : 'blank.edit')),
-          content: SizedBox(
-            width: 380,
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              TextField(
-                key: const ValueKey('blank-title'),
-                controller: title,
-                autofocus: true,
-                maxLength: 40,
-                decoration: InputDecoration(labelText: s.t('blank.title')),
-              ),
-              Text(s.t('blank.shape'), style: const TextStyle(color: HubColors.textMuted)),
-              const SizedBox(height: 4),
-              SegmentedButton<String>(
-                segments: [
-                  for (final sh in MapToken.blankShapes)
-                    ButtonSegment(
-                      value: sh,
-                      icon: SizedBox(width: 18, height: 18, child: CustomPaint(painter: BlankShapePainter(sh, const Color(0xFFD9C48F)))),
-                      label: Text(s.t('blank.shape.$sh')),
+        builder: (ctx, setLocal) => phoneLayout
+            ? Dialog.fullscreen(
+                child: Scaffold(
+                  appBar: AppBar(
+                    leading: IconButton(icon: const Icon(Icons.close), tooltip: s.t('common.cancel'), onPressed: () => Navigator.pop(ctx)),
+                    title: Text(s.t(creating ? 'blank.new' : 'blank.edit')),
+                    actions: [if (!creating) delete(ctx), confirm(ctx), const SizedBox(width: 8)],
+                  ),
+                  body: SafeArea(
+                    top: false,
+                    child: LayoutBuilder(
+                      builder: (_, box) => box.maxWidth > box.maxHeight
+                          ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Expanded(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16, 8, 8, 16), child: column(left(setLocal)))),
+                              const VerticalDivider(width: 1),
+                              Expanded(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(8, 12, 16, 16), child: column(right(setLocal)))),
+                            ])
+                          : SingleChildScrollView(
+                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                              child: column([...left(setLocal), const SizedBox(height: 12), ...right(setLocal)]),
+                            ),
                     ),
+                  ),
+                ),
+              )
+            : AlertDialog(
+                scrollable: true,
+                title: Text(s.t(creating ? 'blank.new' : 'blank.edit')),
+                content: SizedBox(width: 380, child: column([...left(setLocal), const SizedBox(height: 10), ...right(setLocal)])),
+                actions: [
+                  if (!creating) delete(ctx),
+                  TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.cancel'))),
+                  confirm(ctx),
                 ],
-                selected: {shape},
-                onSelectionChanged: (v) => setLocal(() => shape = v.first),
               ),
-              const SizedBox(height: 10),
-              Text(s.t('blank.size', {'max': '$maxC'}), style: const TextStyle(color: HubColors.textMuted)),
-              const SizedBox(height: 4),
-              Wrap(spacing: 6, runSpacing: 4, children: [
-                for (var n = 1; n <= maxC; n++)
-                  ChoiceChip(
-                    key: ValueKey('blank-size-$n'),
-                    label: Text('$n×$n'),
-                    selected: w == n && h == n,
-                    onSelected: (_) => setLocal(() => w = h = n),
-                  ),
-              ]),
-              Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                stepper('blank.width', w, (v) => setLocal(() => w = v)),
-                stepper('blank.height', h, (v) => setLocal(() => h = v)),
-              ]),
-              const SizedBox(height: 10),
-              ColorSwatchPicker(
-                colors: colors,
-                value: color,
-                dot: 26,
-                ring: Colors.white,
-                keyPrefix: 'blank-color',
-                onChanged: (c) => setLocal(() => color = c),
-              ),
-              const SizedBox(height: 10),
-              Row(children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: Color(color),
-                    borderRadius: BorderRadius.circular(6),
-                    image: image != null && File(image!).existsSync() ? DecorationImage(image: FileImage(File(image!)), fit: BoxFit.cover) : null,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.image_outlined),
-                  label: Text(s.t('blank.image')),
-                  onPressed: () async {
-                    final dest = await ImageStore.pickAndImport('tokens');
-                    if (dest != null) setLocal(() => image = dest);
-                  },
-                ),
-                if (image != null) IconButton(icon: const Icon(Icons.close), onPressed: () => setLocal(() => image = null)),
-              ]),
-              const SizedBox(height: 6),
-              Text(s.t('blank.hint'), style: const TextStyle(fontSize: 11, color: HubColors.textMuted)),
-            ]),
-          ),
-          actions: [
-            if (!creating)
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, 'delete'),
-                child: Text(s.t('saves.delete'), style: const TextStyle(color: HubColors.ember)),
-              ),
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.cancel'))),
-            FilledButton(key: const ValueKey('blank-ok'), onPressed: () => Navigator.pop(ctx, 'ok'), child: Text(s.t('common.confirm'))),
-          ],
-        ),
       ),
     );
     final name = title.text.trim();
@@ -729,10 +824,24 @@ class _TableViewState extends State<TableView> {
   /// O usuário atual pode mover este token?
   bool _canMove(MapToken t) {
     if (widget.isDm) return true;
+    // Invocação: quem invocou move, no turno dele (com o movimento dela).
+    final master = _summonerOf(t);
+    if (master != null) {
+      if (master.owner != widget.playerName) return false;
+      if (widget.mode == TableMode.exploration) return true;
+      final mt = map.tokens.where((x) => x.characterId == master.id).firstOrNull;
+      return mt != null && _isCurrentTurn(mt) && ((_creatureUsed(t)['moveLeft'] as num?) ?? 0) > 0;
+    }
     final c = _characterOf(t);
     if (c == null || c.owner != widget.playerName) return false;
     if (widget.mode == TableMode.exploration || _outsideCombat(t)) return true;
     return _isCurrentTurn(t) && (c.actionsUsed['moveLeft'] ?? 0) > 0;
+  }
+
+  /// Ficha de quem invocou o token (null = não é invocação).
+  Character? _summonerOf(MapToken t) {
+    final id = t.creature?['summoner'];
+    return id == null ? null : widget.characters.where((c) => c.id == id).firstOrNull;
   }
 
   /// É a vez deste token (turnos/combate)?
@@ -844,8 +953,9 @@ class _TableViewState extends State<TableView> {
       if (!seers.any((v) => v.id != t.id && map.within(v.x, v.y, t.x, t.y, v.trueSight))) continue;
       final ch = _characterOf(t);
       final cr = t.creature;
-      if (ch != null && ch.condition('disguised') != null) {
+      if (ch != null && (ch.condition('disguised') != null || ch.form?['kind'] == 'disguise')) {
         widget.engine.setConditionValue(ch, 'disguised', 0);
+        if (ch.form?['kind'] == 'disguise') ch.form = null;
       } else if (ch == null && cr != null && ((cr['conditions'] as Map?)?.containsKey('disguised') ?? false)) {
         cr['conditions'] = Map<String, dynamic>.from(cr['conditions'] as Map)..remove('disguised');
       } else {
@@ -894,6 +1004,14 @@ class _TableViewState extends State<TableView> {
   }
 
   /// Token de jogador (ficha de alguém que não é o mestre).
+  /// Cor do perfil do dono do token (jogador), se houver.
+  Color? _ownerColor(MapToken t) {
+    final owner = _characterOf(t)?.owner;
+    if (owner == null || owner == 'DM') return null;
+    final v = PlayerNames.colorOf(owner);
+    return v == null ? null : Color(v);
+  }
+
   bool _isPlayerToken(MapToken t) {
     if (t.isPlayer) return true;
     final c = _characterOf(t);
@@ -942,7 +1060,22 @@ class _TableViewState extends State<TableView> {
 
   bool get _editing => widget.isDm && (ctl.tool != TableTool.move || ctl.editMode);
 
+  /// Celular: põe o token escolhido (peão) onde se tocou.
+  bool _placeAt(Offset local) {
+    final p = ctl.placing;
+    if (p == null) return false;
+    final box = _mapKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return true;
+    final global = box.localToGlobal(local);
+    ctl.setPlacing(null);
+    if (p is BlankTokenDrag) unawaited(_dropBlank(global));
+    if (p is CharacterDrag) _dropCharacter(p.characterId, global);
+    if (p is CreatureDrag) _dropCreature(p.creature, global);
+    return true;
+  }
+
   void _applyTool(Offset local) {
+    if (_placeAt(local)) return;
     final c = _cellAt(local);
     if (ctl.targeting != null) {
       ctl.targeting!.jump != null ? _jumpTap(c) : _areaTap(c);
@@ -1564,7 +1697,7 @@ class _TableViewState extends State<TableView> {
     if (ok && !widget.isDm && !_flies(t) && _deadlyUnder(t, cell.x, cell.y)) ok = false;
     // Turnos/combate: a ficha gasta o movimento do turno.
     final mover = _characterOf(t);
-    final creatureMove = widget.mode != TableMode.exploration && _isCreature(t) && _inTurnOrder(t);
+    final creatureMove = widget.mode != TableMode.exploration && _isCreature(t) && (_inTurnOrder(t) || _summonerOf(t) != null);
     final budgeted = widget.mode != TableMode.exploration &&
         ((mover != null && _isPlayerToken(t) && !_outsideCombat(t)) || creatureMove);
     // Sem grid: a distância em linha reta (em casas, com fração); a sobra
@@ -1830,6 +1963,7 @@ class _TableViewState extends State<TableView> {
     final fighters = map.tokens.where((t) {
       if (_hiding(t)) return false; // escondido: fica de fora até ser visto
       if (t.isBlank) return false; // token em branco é objeto
+      if (t.creature?['summoner'] != null) return false; // age no turno de quem invocou
       final side = _side(t);
       if (side == 'party' || side == 'friendly') return true;
       if (t.forceCombat) return true;
@@ -2044,6 +2178,9 @@ class _TableViewState extends State<TableView> {
     final order = ((_combat['order'] as List?) ?? const []).whereType<Map>().toList();
     if (widget.mode == TableMode.exploration || order.isEmpty) return true;
     final entry = order[((_combat['current'] as int?) ?? 0).clamp(0, order.length - 1)];
+    // Invocação age no turno de quem invocou.
+    final master = _summonerOf(t);
+    if (master != null) return map.tokens.any((x) => x.characterId == master.id && x.id == entry['tokenId']);
     if (widget.mode == TableMode.turns && _isCreature(t)) return true;
     return entry['tokenId'] == t.id;
   }
@@ -2617,6 +2754,39 @@ class _TableViewState extends State<TableView> {
   // ---------------------------------------------------------------- Alvo
 
   String? _targetPick;
+
+  /// Alvos já marcados numa magia de vários alvos (ids; repetido quando a
+  /// magia deixa escolher o mesmo alvo de novo).
+  final List<String> _multiPicks = [];
+  TargetRequest? _multiFor;
+
+  /// Vários alvos: marca (ou desmarca, sem repetição) o alvo [t].
+  void _multiTap(TargetRequest req, MapToken t) {
+    if (req.needsSight && _sightBlocked(Point(t.x, t.y))) {
+      _noSight();
+      return;
+    }
+    setState(() {
+      if (!req.repeatTargets && _multiPicks.contains(t.id)) {
+        _multiPicks.remove(t.id);
+      } else if (_multiPicks.length < req.maxTargets) {
+        _multiPicks.add(t.id);
+      } else {
+        _snack(context.tr('target.multiFull', {'n': '${req.maxTargets}'}));
+      }
+    });
+  }
+
+  /// Confirma os alvos marcados (na ordem; repetidos ficam repetidos).
+  void _multiConfirm() {
+    final req = ctl.targeting;
+    if (req == null || _multiPicks.isEmpty) return;
+    final byId = {for (final t in map.tokens) t.id: t};
+    final targets = [for (final id in _multiPicks) ?byId[id]];
+    _multiPicks.clear();
+    ctl.finishTargeting();
+    req.onConfirm(targets);
+  }
   Point<int>? _areaCenter;
 
   /// Casa sob o cursor durante a mira de área (prévia no computador antes do
@@ -2646,6 +2816,7 @@ class _TableViewState extends State<TableView> {
 
   void _cancelTargeting() {
     _targetPick = null;
+    _multiPicks.clear();
     _areaCenter = _areaHover = null;
     ctl.cancelTargeting();
   }
@@ -2669,7 +2840,7 @@ class _TableViewState extends State<TableView> {
       _areaTap(Point(t.x, t.y));
       return;
     }
-    if (t.id == req.actorTokenId) return;
+    if (t.id == req.actorTokenId && !req.allowSelf) return;
     // Vulto ou alvo não detectado: não pode ser mirado diretamente (o chão
     // e as áreas continuam valendo).
     if (_stealthLook(t) != StealthLook.identified) {
@@ -2680,11 +2851,12 @@ class _TableViewState extends State<TableView> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('target.outOfRange')), duration: const Duration(seconds: 2)));
       return;
     }
-    final why = req.blockReason?.call(t);
+    final why = req.invalidReason?.call(t) ?? req.blockReason?.call(t);
     if (why != null) {
       _snack(why);
       return;
     }
+    if (req.maxTargets > 1) return _multiTap(req, t);
     if (_targetPick == t.id) {
       if (req.needsSight && _sightBlocked(Point(t.x, t.y))) {
         _noSight();
@@ -3158,14 +3330,30 @@ class _TableViewState extends State<TableView> {
     return map.tokens.where((t) => !((req.areaFromSelf || req.aimed) && t.id == a.id) && hit(t)).toList();
   }
 
+  /// X vermelho sobre um token que não pode ser alvo da ação em mira.
+  Widget _invalidMark(MapToken t) {
+    final c = _tokenCenter(t);
+    final size = cellSize * max(t.footW, t.footH) * 0.9;
+    return Positioned(
+      key: ValueKey('target-invalid-${t.id}'),
+      left: c.dx - size / 2,
+      top: c.dy - size / 2,
+      width: size,
+      height: size,
+      child: IgnorePointer(
+        child: Icon(Icons.close_rounded, size: size, color: const Color(0xFFFF3B30), shadows: const [Shadow(color: Colors.black, blurRadius: 6)]),
+      ),
+    );
+  }
+
   /// Porcentagem de acerto acima do alvo escolhido: vermelho até 30%,
   /// branco até 70% e verde acima.
-  Widget _chanceLabel(MapToken t) {
+  Widget _chanceLabel(MapToken t, {int times = 1}) {
     final req = ctl.targeting!;
     final p = req.chance?.call(t);
     final c = map.center(t.x, t.y);
     final pct = p == null ? null : (p * 100).round();
-    final why = req.blockReason?.call(t);
+    final why = req.invalidReason?.call(t) ?? req.blockReason?.call(t);
     final blocked = why != null || (req.needsSight && _sightBlocked(Point(t.x, t.y)));
     final mode = req.rollModeFor?.call(t) ?? req.rollMode;
     final color = blocked
@@ -3182,7 +3370,7 @@ class _TableViewState extends State<TableView> {
             decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8), border: Border.all(color: color)),
             child: blocked || pct == null
                 ? Text(
-                    why ?? (blocked ? context.tr('target.noSight') : context.tr('target.confirm')),
+                    why ?? (blocked ? context.tr('target.noSight') : (ctl.targeting!.maxTargets > 1 ? '×$times' : context.tr('target.confirm'))),
                     style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12),
                   )
                 : Row(mainAxisSize: MainAxisSize.min, children: [
@@ -3190,6 +3378,8 @@ class _TableViewState extends State<TableView> {
                     if (mode > 0) const Icon(Icons.arrow_upward, size: 16, color: Color(0xFF6FE38A)),
                     if (mode < 0) const Icon(Icons.arrow_downward, size: 16, color: Color(0xFFFF4B4B)),
                     Text('$pct%', style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 15)),
+                    // Mesmo alvo escolhido de novo (fragmentos).
+                    if (times > 1) Text('  ×$times', style: const TextStyle(color: HubColors.gold, fontWeight: FontWeight.w900, fontSize: 15)),
                   ]),
           ),
         ),
@@ -3201,6 +3391,11 @@ class _TableViewState extends State<TableView> {
 
   @override
   Widget build(BuildContext context) {
+    // Outra mira (ou nenhuma): os alvos marcados da anterior saem.
+    if (!identical(_multiFor, ctl.targeting)) {
+      _multiPicks.clear();
+      _multiFor = ctl.targeting;
+    }
     _rulerCache = null;
     final s = context.strings;
     final m = map;
@@ -3283,13 +3478,19 @@ class _TableViewState extends State<TableView> {
             child: Stack(
               children: [
                 Positioned.fill(
+                  child: Listener(
+                  // Celular: conta os dedos; com um só, a vista fica parada
+                  // (o dedo é do token selecionado, da mira ou do toque).
+                  onPointerDown: phoneLayout ? (e) => setState(() => _touches++) : null,
+                  onPointerUp: phoneLayout ? (e) => setState(() => _touches = max(0, _touches - 1)) : null,
+                  onPointerCancel: phoneLayout ? (e) => setState(() => _touches = max(0, _touches - 1)) : null,
                   child: InteractiveViewer(
                     transformationController: _transform,
                     constrained: false,
                     minScale: 0.25,
                     maxScale: 3,
                     boundaryMargin: const EdgeInsets.all(400),
-                    panEnabled: !_toolActive && _dragToken == null && _dragDrop == null && !_rulerOn && _boxA == null,
+                    panEnabled: !_toolActive && _dragToken == null && _dragDrop == null && !_rulerOn && _boxA == null && (!phoneLayout || _touches >= 2),
                     child: SizedBox(
                       key: _mapKey,
                       width: m.pixelSize.width,
@@ -3438,8 +3639,15 @@ class _TableViewState extends State<TableView> {
                                   else if (!t.hidden && _sensed(t) == SenseUse.imprecise)
                                     _sensedMarker(t),
                               ..._canopies(m, visible),
+                              // Alvo que não serve para a ação: X vermelho por cima do token.
+                              if (ctl.targeting?.invalidReason case final invalid?)
+                                for (final t in m.tokens)
+                                  if (t.id != ctl.targeting!.actorTokenId && _tokenOnScreen(t, screen) && _tokenShown(t, visible) && invalid(t) != null)
+                                    _invalidMark(t),
                               if (ctl.targeting != null && _targetPick != null)
                                 for (final t in m.tokens.where((t) => t.id == _targetPick)) _chanceLabel(t),
+                              if (ctl.targeting != null && _multiPicks.isNotEmpty)
+                                for (final t in m.tokens.where((t) => _multiPicks.contains(t.id))) _chanceLabel(t, times: _multiPicks.where((id) => id == t.id).length),
                               // Prévia da área: chance de cada alvo dentro dela.
                               for (final t in areaShown) _chanceLabel(t),
                               ..._floats(m),
@@ -3550,6 +3758,7 @@ class _TableViewState extends State<TableView> {
                       ),
                     ),
                   ),
+                  ),
                 ),
                 if (_activePings(m).isNotEmpty)
                   Positioned.fill(
@@ -3590,6 +3799,28 @@ class _TableViewState extends State<TableView> {
                 if (widget.isDm && ctl.editMode)
                   Positioned(left: 8, right: 64, bottom: 8, child: Center(child: DrawHotbar(ctl: ctl, draw: _draw))),
                 Positioned.fill(child: _turnBanner(s)),
+                if (ctl.placing != null)
+                  Positioned(
+                    top: 8,
+                    left: 56,
+                    right: 56,
+                    child: Center(
+                      child: Material(
+                        key: const ValueKey('placing-banner'),
+                        color: HubColors.panel.withValues(alpha: 0.95),
+                        borderRadius: BorderRadius.circular(12),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            const PawnIcon(size: 18),
+                            const SizedBox(width: 8),
+                            Flexible(child: Text(s.t('place.tap'))),
+                            TextButton(onPressed: () => ctl.setPlacing(null), child: Text(s.t('common.cancel'))),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (ctl.targeting != null)
                   Positioned(
                     top: 8,
@@ -3605,6 +3836,22 @@ class _TableViewState extends State<TableView> {
                             const Icon(Icons.gps_fixed, color: HubColors.gold, size: 18),
                             const SizedBox(width: 8),
                             Text('${ctl.targeting!.label} · ${s.t(ctl.targeting!.jump != null ? 'jump.pick' : ctl.targeting!.areaRadius > 0 ? 'target.pickArea' : 'target.pick')}'),
+                            // Vários alvos (José, 31/12): contador e confirmar.
+                            if (ctl.targeting!.maxTargets > 1 && ctl.targeting!.areaRadius == 0) ...[
+                              const SizedBox(width: 12),
+                              Text(s.t('target.multi', {'n': '${_multiPicks.length}', 'max': '${ctl.targeting!.maxTargets}'}),
+                                  key: const ValueKey('target-multi-count'),
+                                  style: const TextStyle(color: HubColors.gold, fontWeight: FontWeight.w800)),
+                              if (_multiPicks.isNotEmpty) ...[
+                                IconButton(
+                                  tooltip: s.t('target.multiClear'),
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(Icons.backspace_outlined, size: 18),
+                                  onPressed: () => setState(_multiPicks.removeLast),
+                                ),
+                                FilledButton(key: const ValueKey('target-multi-confirm'), onPressed: _multiConfirm, child: Text(s.t('common.confirm'))),
+                              ],
+                            ],
                             const SizedBox(width: 8),
                             TextButton(onPressed: _cancelTargeting, child: Text(s.t('common.cancel'))),
                           ]),
@@ -3614,12 +3861,33 @@ class _TableViewState extends State<TableView> {
                   ),
                 Positioned(
                   right: 8,
-                  bottom: 8,
-                  child: IconButton.filledTonal(
-                    tooltip: s.t('table.center'),
-                    icon: const Icon(Icons.center_focus_strong),
-                    onPressed: () => setState(_centerView),
-                  ),
+                  bottom: phoneLayout ? null : 8,
+                  top: phoneLayout ? 8 : null,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    // Celular: aproximar e afastar sem pinça.
+                    if (phoneLayout) ...[
+                      IconButton.filledTonal(
+                        key: const ValueKey('table-zoom-in'),
+                        visualDensity: VisualDensity.compact,
+                        tooltip: s.t('table.zoomIn'),
+                        icon: const Icon(Icons.zoom_in, size: 20),
+                        onPressed: () => _zoomBy(1.25),
+                      ),
+                      IconButton.filledTonal(
+                        key: const ValueKey('table-zoom-out'),
+                        visualDensity: VisualDensity.compact,
+                        tooltip: s.t('table.zoomOut'),
+                        icon: const Icon(Icons.zoom_out, size: 20),
+                        onPressed: () => _zoomBy(0.8),
+                      ),
+                    ],
+                    IconButton.filledTonal(
+                      visualDensity: phoneLayout ? VisualDensity.compact : null,
+                      tooltip: s.t('table.center'),
+                      icon: Icon(Icons.center_focus_strong, size: phoneLayout ? 20 : null),
+                      onPressed: () => setState(_centerView),
+                    ),
+                  ]),
                 ),
               ],
             ),
@@ -3802,11 +4070,20 @@ class _TableViewState extends State<TableView> {
         order.isNotEmpty &&
         order[((_combat['current'] as int?) ?? 0).clamp(0, order.length - 1)]['tokenId'] == t.id;
     final initials = t.name.trim().split(RegExp(r'\s+')).take(2).map((w) => w.isEmpty ? '' : w[0]).join().toUpperCase();
-    final movable = _canMove(t) && !_editing;
+    // Celular: o token só arrasta depois de selecionado (toque seleciona).
+    final movable = _canMove(t) && !_editing && (!phoneLayout || _selectedToken == t.id);
     // Imagem do token: a do token, a imagem de token da ficha ligada ou,
     // numa criatura, a do bestiário (asset do app).
-    final tokenImg = t.image ?? c?.tokenImage;
-    final ImageProvider? face = tokenImg != null && _hasImage(tokenImg)
+    // Disfarce/transformação (José, 30/12): a imagem da forma (asset).
+    final form = c?.form;
+    // Forma com imagem escolhida pelo jogador (arquivo) ou arte do app (asset).
+    final formImg = form?['image'] is String ? '${form!['image']}' : null;
+    final formArt = formImg != null && formImg.startsWith('assets/') ? formImg : null;
+    final formFile = formArt == null && formImg != null && _hasImage(formImg) ? formImg : null;
+    final tokenImg = formArt ?? formFile ?? t.image ?? c?.tokenImage;
+    final ImageProvider? face = formArt != null
+        ? AssetImage(formArt)
+        : tokenImg != null && _hasImage(tokenImg)
         ? FileImage(File(tokenImg))
         : (cr == null ? null : switch (creatureArtFor(widget.engine.system.id, cr)) { final a? => AssetImage(a), _ => null });
 
@@ -3829,8 +4106,9 @@ class _TableViewState extends State<TableView> {
         border: hp == null ? Border.all(color: ring, width: selected || isTurn ? 3 : 2) : null,
         boxShadow: [
           // Seleção (dourado) e turno (branco) viram brilho por fora do contorno de PV.
-          if (ctl.targeting != null && t.id == _targetPick) const BoxShadow(color: Color(0xFFFF6B3D), blurRadius: 16, spreadRadius: 4),
-          if (ctl.targeting != null && t.id != _targetPick && t.id != ctl.targeting!.actorTokenId && _inRange(t))
+          if (ctl.targeting != null && (t.id == _targetPick || _multiPicks.contains(t.id))) const BoxShadow(color: Color(0xFFFF6B3D), blurRadius: 16, spreadRadius: 4),
+          if (ctl.targeting != null && t.id != _targetPick && !_multiPicks.contains(t.id) && t.id != ctl.targeting!.actorTokenId && _inRange(t) &&
+              ctl.targeting!.invalidReason?.call(t) == null)
             const BoxShadow(color: Color(0xFFFFD36B), blurRadius: 8, spreadRadius: 1),
           if (isTurn) const BoxShadow(color: Colors.white, blurRadius: 12, spreadRadius: 2),
           if (selected && !isTurn) const BoxShadow(color: HubColors.gold, blurRadius: 10, spreadRadius: 2),
@@ -3889,7 +4167,7 @@ class _TableViewState extends State<TableView> {
           message: t.name,
           waitDuration: const Duration(milliseconds: 600),
           child: GestureDetector(
-            onTap: () => ctl.targeting != null ? _targetTap(t) : _selectToken(t),
+            onTap: () => _placeAt(_tokenCenter(t)) ? null : (ctl.targeting != null ? _targetTap(t) : _selectToken(t)),
             onDoubleTap: widget.isDm ? () => _tokenMenu(t) : null,
             // O arrasto conta desde o toque (o token não fica para trás do
             // ponteiro; sem grid, ele para exatamente onde foi solto).
@@ -3945,7 +4223,8 @@ class _TableViewState extends State<TableView> {
                     height: box * 0.42,
                     child: IgnorePointer(child: CustomPaint(painter: _SkullPainter())),
                   ),
-                // Tag "Jogador": selo azul com bonequinho.
+                // Tag "Jogador": selo com bonequinho, na cor que o dono escolheu
+                // no perfil do multiplayer (José, 31/12); sem dono/cor, azul.
                 if (_isPlayerToken(t))
                   Positioned(
                     bottom: 0,
@@ -3954,7 +4233,7 @@ class _TableViewState extends State<TableView> {
                       width: 14,
                       height: 14,
                       decoration: BoxDecoration(
-                        color: dispositionColor('player'),
+                        color: _ownerColor(t) ?? dispositionColor('player'),
                         shape: BoxShape.circle,
                         border: Border.all(color: Colors.black, width: 1),
                       ),
@@ -4028,6 +4307,38 @@ class _TableViewState extends State<TableView> {
                     right: 2,
                     child: Icon(Icons.route, size: 12, color: Colors.white70),
                   ),
+                // Forma: máscara (disfarce) ou pata (transformação); invocação: brilho.
+                if (form != null || t.creature?['summoner'] != null)
+                  Positioned(
+                    top: -7,
+                    right: box * 0.18,
+                    child: IgnorePointer(
+                      child: Container(
+                        key: ValueKey('form-badge-${t.id}'),
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(10), border: Border.all(color: HubColors.gold, width: 1)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(
+                            switch (form?['kind']) {
+                              null => Icons.auto_awesome,
+                              'disguise' => Icons.theater_comedy,
+                              'shape' => Icons.change_circle_outlined,
+                              _ => Icons.pets,
+                            },
+                            size: 12,
+                            color: HubColors.gold,
+                          ),
+                          // Rodadas que restam da invocação ou da forma (José,
+                          // 30/12; como a contagem do movimento).
+                          if (((t.creature?['summonRounds'] ?? form?['rounds']) as num?)?.toInt() case final n?)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 2, right: 2),
+                              child: Text('$n', key: ValueKey('summon-rounds-${t.id}'), style: const TextStyle(color: HubColors.gold, fontSize: 10, fontWeight: FontWeight.w800, height: 1)),
+                            ),
+                        ]),
+                      ),
+                    ),
+                  ),
               ],
             ),
             ),
@@ -4038,7 +4349,11 @@ class _TableViewState extends State<TableView> {
       );
     // Arrasto: só a posição deste token acompanha o ponteiro (sem reconstruir
     // a mesa). A mesma estrutura para todos, para o gesto não se perder.
+    // Chave por token (José, 31/12): quando o zoom tira ou põe tokens na
+    // lista, cada um mantém a própria animação. Sem ela, um token herdava a
+    // posição antiga de outro e "andava" sem ter saído do lugar.
     return ValueListenableBuilder<Offset?>(
+      key: ValueKey('token-${t.id}'),
       valueListenable: dragging ? _dragPosN : _noDrag,
       child: body,
       // Escavando fora do combate, o token fica onde está enquanto é
@@ -4679,7 +4994,7 @@ class _TableViewState extends State<TableView> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
+        builder: (ctx, setLocal) => AlertDialog(scrollable: true,
           title: Text('${t.name} · ${s.t('ring.bonus')}'),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             SegmentedButton<String>(
@@ -4773,7 +5088,7 @@ class _TableViewState extends State<TableView> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) {
           final left = _moveLeft(t);
-          return AlertDialog(
+          return AlertDialog(scrollable: true,
             title: Text('${t.name} · ${s.t('ring.moveTitle')}'),
             content: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(s.t('ring.move', {'n': '$left'}), style: const TextStyle(fontSize: 16)),

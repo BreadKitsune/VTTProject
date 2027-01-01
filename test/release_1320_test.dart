@@ -135,6 +135,14 @@ void main() {
     await tester.tap(find.text('Arcanismo').last);
     await tester.pumpAndSettle();
     expect(find.textContaining('Identificar Magia'), findsWidgets);
+    // Atitudes dos PdMs (José, 31/12).
+    await tester.ensureVisible(find.text('Atitudes dos PdMs').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Atitudes dos PdMs').first);
+    await tester.pumpAndSettle();
+    for (final a in ['Prestativo', 'Amistoso', 'Indiferente', 'Inamistoso', 'Hostil', 'Mudar atitudes']) {
+      expect(find.text(a), findsWidgets, reason: a);
+    }
     expect(tester.takeException(), isNull);
   });
 

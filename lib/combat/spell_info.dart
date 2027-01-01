@@ -2,6 +2,8 @@ import 'dart:math' show max;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../rules/spell_targets.dart';
+
 /// Leitura dos dados de combate de uma magia/ação, nos três sistemas:
 /// área, alcance, se é ataque ou salvaguarda (e qual) e o dano.
 class SpellInfo {
@@ -33,7 +35,12 @@ class SpellInfo {
 
   String? get damageDice => _str(_damage?['dice']);
   String? get damageType => _str(_damage?['type']);
-  String? get healDice => _str(data['heal']);
+  /// Cura: do próprio dado ou da tabela das magias de cura do PF2e/SF2e.
+  String? get healDice => _str(data['heal']) ?? spellHeals[data['id']]?.dice;
+
+  /// Energia que fere em vez de curar ('vitality' fere mortos-vivos,
+  /// 'void' fere vivos), com salvaguarda básica de Fortitude.
+  String? get healHarms => spellHeals[data['id']]?.harms;
 
   /// Área: tipo (burst, cone, emanation, line, sphere...) e tamanho em pés.
   String? get areaType => data['area'] is Map ? _str((data['area'] as Map)['type']) : null;
@@ -59,10 +66,11 @@ class SpellInfo {
   /// Alcance em pés (0 = toque/pessoal). Lê "30 feet", "120 ft", "touch".
   int get rangeFeet {
     final r = _text(data['range']).toLowerCase();
-    if (r.contains('touch') || r.contains('toque')) return 5;
-    if (r.contains('self') || r.contains('pessoal')) return 0;
+    // "touch or 30 feet": a versão com alcance (a de toque fica dentro dele).
     final m = RegExp(r'(\d+)\s*(feet|foot|ft|pés|pes)').firstMatch(r);
     if (m != null) return int.parse(m.group(1)!);
+    if (r.contains('touch') || r.contains('toque')) return 5;
+    if (r.contains('self') || r.contains('pessoal')) return 0;
     if (r.contains('mile')) return 5280;
     if (r.contains('sight') || r.contains('visão')) return 120;
     return 30;
@@ -72,8 +80,6 @@ class SpellInfo {
   bool get needsTarget => isAttack || saveId != null || damageDice != null || hasArea;
 }
 
-/// Magias que disfarçam quem conjura (condição Disfarce).
-const disguiseSpells = {'illusory_disguise', 'focus_deceiver_s_cloak'};
 
 /// Magias que deixam escuridão mágica ('dark') ou névoa ('fog') na área.
 const areaFxSpells = {'darkness': 'dark', 'mist': 'fog', 'toxic_cloud': 'fog'};

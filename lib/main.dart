@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -45,11 +44,8 @@ Future<void> main() async {
     onDetach: LastServer.clear,
   );
 
-  if (isMobile) {
-    // A mesa foi pensada para celular deitado (paisagem).
-    await SystemChrome.setPreferredOrientations(
-        [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
-  }
+  // Celular: deitado, a não ser que o giro esteja solto nas Configurações.
+  settings.applyRotation();
 
   // Diagnóstico de desempenho: HUB_FPS_LOG=<arquivo> grava o FPS por segundo.
   final fpsLog = Platform.environment['HUB_FPS_LOG'];

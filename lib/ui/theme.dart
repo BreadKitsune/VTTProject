@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/platform.dart' show phoneLayout;
+
 /// Paleta do hub: preto profundo, roxo arcano e dourado.
 class HubColors {
   static const background = Color(0xFF07050D);
@@ -27,6 +29,9 @@ ThemeData buildHubTheme() {
   return ThemeData(
     colorScheme: scheme,
     scaffoldBackgroundColor: HubColors.background,
+    // Celular (José, 30/12): botões e campos no menor tamanho que ainda se toca bem.
+    visualDensity: phoneLayout ? VisualDensity.compact : null,
+    materialTapTargetSize: phoneLayout ? MaterialTapTargetSize.shrinkWrap : null,
     textTheme: ThemeData.dark().textTheme.apply(
           bodyColor: HubColors.text,
           displayColor: HubColors.text,

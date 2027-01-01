@@ -39,7 +39,7 @@ void main() {
       // Combate: tudo.
       expect(combat.length, caps.length);
       // Exploração: movimento, furtividade e ataques; sem magias e consumíveis.
-      expect(explo, containsAll(['basic:stride', 'basic:sneak', 'basic:hide', 'attack:main']));
+      expect(explo, containsAll(['basic:stride', 'basic:hide', 'attack:main']));
       expect(explo.any((x) => x.startsWith('spell:')), isFalse);
       expect(explo.any((x) => x.startsWith('item:')), isFalse);
       expect(explo, isNot(contains('basic:delay')));
@@ -47,7 +47,7 @@ void main() {
       expect(caps.any((x) => x.kind == 'spell'), isTrue, reason: 'o personagem de teste conjura');
       expect(turns.any((x) => x.startsWith('spell:')), isTrue);
       expect(turns.any((x) => x.startsWith('item:')), isFalse);
-      expect(turns, containsAll(['basic:stride', 'basic:sneak']));
+      expect(turns, containsAll(['basic:stride', 'basic:hide']));
       // Mostrar tudo passa por cima.
       expect(policy.filter(caps, TableMode.exploration, showAll: true).length, caps.length);
     });
@@ -91,5 +91,33 @@ void main() {
       expect(find.byKey(const ValueKey('subtab-back')), findsNothing);
     }
     expect(c.inventory.first['qty'], 2);
+  });
+
+  testWidgets('exploração: magias e truques numa seção própria (José, 30/12)', (tester) async {
+    SharedPreferences.setMockInitialValues({'language': 'pt'});
+    final settings = await AppSettings.load();
+    final e = engine('pf2e');
+    final Character c = e.createCharacter(name: 'Druida', classId: 'druid');
+    final cantrip = e.allSpells.firstWhere((s) => s['level'] == 0);
+    final first = e.allSpells.firstWhere((s) => s['level'] == 1 && s['focus'] != true);
+    c.spells..add({'id': cantrip['id'], 'prepared': true})..add({'id': first['id'], 'prepared': true});
+    tester.view.physicalSize = const Size(2400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(AppSettingsScope(
+      settings: settings,
+      child: MaterialApp(
+        theme: buildHubTheme(),
+        home: Scaffold(body: Align(alignment: Alignment.bottomCenter, child: GameHotbar(engine: e, character: c, mode: TableMode.exploration, onChanged: () {}, onLog: (_) {}))),
+      ),
+    ));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const ValueKey('spell-section')), findsOneWidget);
+    expect(find.byKey(ValueKey('cap-spell:${cantrip['id']}')), findsOneWidget);
+    expect(find.byKey(ValueKey('cap-spell:${first['id']}')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('nav-spells')));
+    await tester.pump();
+    expect(find.byKey(ValueKey('cap-spell:${cantrip['id']}')), findsOneWidget);
   });
 }

@@ -1,0 +1,1122 @@
+[
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Aves-e-familiares/aguia.png",
+  "file": "aguia",
+  "pt": "Águia",
+  "en": "Eagle",
+  "pf": "^(eagle|giant_eagle|pf2e_bird)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Aves-e-familiares/coruja.png",
+  "file": "coruja",
+  "pt": "Coruja",
+  "en": "Owl",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Aves-e-familiares/corvo.png",
+  "file": "corvo",
+  "pt": "Corvo",
+  "en": "Raven",
+  "pf": "^(trained_raven|raven_swarm)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Aves-e-familiares/crocodilo.png",
+  "file": "crocodilo",
+  "pt": "Crocodilo",
+  "en": "Crocodile",
+  "pf": "^(crocodile|pf2e_crocodile)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Aves-e-familiares/falcao.png",
+  "file": "falcao",
+  "pt": "Falcão",
+  "en": "Falcon",
+  "pf": "^(zephyr_hawk|terror_shrike)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Aves-e-familiares/lagarto-verde.png",
+  "file": "lagarto_verde",
+  "pt": "Lagarto verde",
+  "en": "Green lizard",
+  "pf": "^(giant_gecko|giant_monitor_lizard|giant_frilled_lizard|giant_chameleon|pf2e_monitor_lizard|pf2e_cave_gecko)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Aves-e-familiares/morcego.png",
+  "file": "morcego",
+  "pt": "Morcego",
+  "en": "Bat",
+  "pf": "^(giant_bat|vampire_bat_swarm|pf2e_bat)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Aves-e-familiares/rato.png",
+  "file": "rato",
+  "pt": "Rato",
+  "en": "Rat",
+  "pf": "^(giant_rat|rat_swarm|cinder_rat|rat)$",
+  "sf": "^(scrap_rat|tool_rat)$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Aves-e-familiares/serpente-constritora.png",
+  "file": "serpente_constritora",
+  "pt": "Serpente constritora",
+  "en": "Constrictor snake",
+  "pf": "^(python|pf2e_snake|rat_snake_swarm)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Aves-e-familiares/tubarao.png",
+  "file": "tubarao",
+  "pt": "Tubarão",
+  "en": "Shark",
+  "pf": "^(great_white_shark|brine_shark|pf2e_shark)$",
+  "sf": "^fouled_brine_shark$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Aves-e-familiares/vibora.png",
+  "file": "vibora",
+  "pt": "Víbora",
+  "en": "Viper",
+  "pf": "^(viper|giant_viper|viper_swarm|sea_snake|emperor_cobra)$",
+  "sf": "^vent_viper$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Companheiros-e-familiares/companheiro-coruja-urso.png",
+  "file": "companheiro_coruja_urso",
+  "pt": "Companheiro urso-coruja",
+  "en": "Owlbear companion",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Companheiros-e-familiares/companheiro-grifo.png",
+  "file": "companheiro_grifo",
+  "pt": "Companheiro grifo",
+  "en": "Griffon companion",
+  "pf": "^pf2e_griffon$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Companheiros-e-familiares/companheiro-hipogrifo.png",
+  "file": "companheiro_hipogrifo",
+  "pt": "Companheiro hipogrifo",
+  "en": "Hippogriff companion",
+  "pf": "^(hippogriff|pf2e_hippogriff)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Companheiros-e-familiares/companheiro-unicornio.png",
+  "file": "companheiro_unicornio",
+  "pt": "Companheiro unicórnio",
+  "en": "Unicorn companion",
+  "pf": "^(unicorn|pf2e_unicorn)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Companheiros-e-familiares/espirito-guerreiro-samurai.png",
+  "file": "espirito_guerreiro_samurai",
+  "pt": "Espírito guerreiro",
+  "en": "Warrior spirit",
+  "pf": "^(phantom_knight|pf2e_gray_bladeling)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Companheiros-e-familiares/familiar-caveira-flutuante.png",
+  "file": "familiar_caveira_flutuante",
+  "pt": "Familiar caveira flutuante",
+  "en": "Floating skull familiar",
+  "pf": "^(flaming_skull|severed_head|pf2e_severed_head)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Companheiros-e-familiares/familiar-cogumelo.png",
+  "file": "familiar_cogumelo",
+  "pt": "Familiar cogumelo",
+  "en": "Mushroom familiar",
+  "pf": "^pf2e_umbrella_mushroom$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Companheiros-e-familiares/familiar-diabrete.png",
+  "file": "familiar_diabrete",
+  "pt": "Familiar diabrete",
+  "en": "Imp familiar",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Companheiros-e-familiares/familiar-doninha.png",
+  "file": "familiar_doninha",
+  "pt": "Familiar doninha",
+  "en": "Weasel familiar",
+  "pf": "^pf2e_mongoose$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Companheiros-e-familiares/familiar-donzela-de-gelo.png",
+  "file": "familiar_donzela_de_gelo",
+  "pt": "Familiar donzela de gelo",
+  "en": "Ice maiden familiar",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Companheiros-e-familiares/familiar-fada-dragao.png",
+  "file": "familiar_fada_dragao",
+  "pt": "Familiar fada-dragão",
+  "en": "Faerie dragon familiar",
+  "pf": "^(fey_dragonet|pf2e_riding_dragonet)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Companheiros-e-familiares/familiar-leshy-folha.png",
+  "file": "familiar_leshy_folha",
+  "pt": "Familiar leshy de folha",
+  "en": "Leaf leshy familiar",
+  "pf": "^leaf_leshy$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Companheiros-e-familiares/familiar-raposa-de-nove-caudas.png",
+  "file": "familiar_raposa_de_nove_caudas",
+  "pt": "Familiar raposa de nove caudas",
+  "en": "Nine-tailed fox familiar",
+  "pf": "^(kitsune_trickster|pipefox)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Companheiros-e-familiares/guardiao-de-madeira.png",
+  "file": "guardiao_de_madeira",
+  "pt": "Guardião de madeira",
+  "en": "Wooden guardian",
+  "pf": "^(wyrwood_sneak|pf2e_rootball_chair)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Companheiros-e-familiares/servo-de-carne-zumbi.png",
+  "file": "servo_de_carne_zumbi",
+  "pt": "Servo de carne zumbi",
+  "en": "Zombie flesh servant",
+  "pf": "^pf2e_zombie$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Companheiros-e-familiares/servo-de-ossos.png",
+  "file": "servo_de_ossos",
+  "pt": "Servo de ossos",
+  "en": "Bone servant",
+  "pf": "^pf2e_skeletal_servant$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Extraplanares/aberracao-tentacular.png",
+  "file": "aberracao_tentacular",
+  "pt": "Aberração tentacular",
+  "en": "Tentacled aberration",
+  "pf": "^(ugothol|globster|pf2e_cephalopod)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Extraplanares/aeon-cosmico.png",
+  "file": "aeon_cosmico",
+  "pt": "Éon cósmico",
+  "en": "Cosmic aeon",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Extraplanares/anjo.png",
+  "file": "anjo",
+  "pt": "Anjo",
+  "en": "Angel",
+  "pf": null,
+  "sf": "^(emissar_angel|barachius_angel)$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Extraplanares/arconte-celestial.png",
+  "file": "arconte_celestial",
+  "pt": "Arconte celestial",
+  "en": "Celestial archon",
+  "pf": "^lawbringer_warpriest$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Extraplanares/azata-borboleta.png",
+  "file": "azata_borboleta",
+  "pt": "Azata borboleta",
+  "en": "Butterfly azata",
+  "pf": "^lyrakien$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Extraplanares/daemon-caveira.png",
+  "file": "daemon_caveira",
+  "pt": "Daemon caveira",
+  "en": "Skull daemon",
+  "pf": "^(cacodaemon|lacridaemon|venedaemon|\\w+daemon)$",
+  "sf": "^(cacodaemon|typodaemon|disteadaemon|civusdaemon)$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Extraplanares/demonio.png",
+  "file": "demonio",
+  "pt": "Demônio",
+  "en": "Demon",
+  "pf": "^(abrikandilu|brimorak|vermlek)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Extraplanares/diabo.png",
+  "file": "diabo",
+  "pt": "Diabo",
+  "en": "Devil",
+  "pf": "^(hellbound_attorney|hell_hound)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Extraplanares/diabrete.png",
+  "file": "diabrete",
+  "pt": "Diabrete",
+  "en": "Imp",
+  "pf": "^(imp|grimple|mitflit|pugwampi)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Extraplanares/horror-cerebral.png",
+  "file": "horror_cerebral",
+  "pt": "Horror cerebral",
+  "en": "Brain horror",
+  "pf": "^(brainchild|mi_go)$",
+  "sf": "^(cerebinite|sapient_\\w+_orb)$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Extraplanares/inevitavel-mecanico.png",
+  "file": "inevitavel_mecanico",
+  "pt": "Inevitável mecânico",
+  "en": "Clockwork inevitable",
+  "pf": "^(arbiter|clockwork_soldier)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Extraplanares/olho-flutuante.png",
+  "file": "olho_flutuante",
+  "pt": "Olho flutuante",
+  "en": "Floating eye",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Extraplanares/proteano-serpente.png",
+  "file": "proteano_serpente",
+  "pt": "Proteano serpente",
+  "en": "Serpent protean",
+  "pf": "^(amphisbaena)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Extraplanares/psicopompo.png",
+  "file": "psicopompo",
+  "pt": "Psicopompo",
+  "en": "Psychopomp",
+  "pf": "^(nosoi|esobok|morrigna)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Extraplanares/querubim.png",
+  "file": "querubim",
+  "pt": "Querubim",
+  "en": "Cherub",
+  "pf": "^(cassisian|augur)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Extraplanares/verme-gigante.png",
+  "file": "verme_gigante",
+  "pt": "Verme gigante",
+  "en": "Giant worm",
+  "pf": "^(voidworm|cave_worm|benthic_worm|giant_maggot)$",
+  "sf": "^(dust_worm|rendworm)$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Fauna/cabra.png",
+  "file": "cabra",
+  "pt": "Cabra",
+  "en": "Goat",
+  "pf": "^pf2e_goat$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Fauna/cervo.png",
+  "file": "cervo",
+  "pt": "Cervo",
+  "en": "Deer",
+  "pf": "^pf2e_antelope$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Fauna/esquilo.png",
+  "file": "esquilo",
+  "pt": "Esquilo",
+  "en": "Squirrel",
+  "pf": "^pf2e_flying_squirrel$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Fauna/hiena-esqueletica.png",
+  "file": "hiena_esqueletica",
+  "pt": "Hiena esquelética",
+  "en": "Skeletal hyena",
+  "pf": "^(wolf_skeleton|pf2e_skeletal_mount)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Fauna/lagosta.png",
+  "file": "lagosta",
+  "pt": "Lagosta",
+  "en": "Lobster",
+  "pf": "^(reefclaw|giant_crab)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Fauna/leopardo.png",
+  "file": "leopardo",
+  "pt": "Leopardo",
+  "en": "Leopard",
+  "pf": "^(leopard|pf2e_cat)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Fauna/lesma.png",
+  "file": "lesma",
+  "pt": "Lesma",
+  "en": "Slug",
+  "pf": "^(slurk|giant_amoeba)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Fauna/louva-a-deus-gigante.png",
+  "file": "louva_a_deus_gigante",
+  "pt": "Louva-a-deus gigante",
+  "en": "Giant mantis",
+  "pf": "^(giant_mantis|deadly_mantis)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Fauna/mariposa.png",
+  "file": "mariposa",
+  "pt": "Mariposa",
+  "en": "Moth",
+  "pf": "^(spark_moth|pf2e_moth)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Fauna/mosquito.png",
+  "file": "mosquito",
+  "pt": "Mosquito",
+  "en": "Mosquito",
+  "pf": "^(giant_mosquito|fen_mosquito_swarm)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Fauna/orca.png",
+  "file": "orca",
+  "pt": "Orca",
+  "en": "Orca",
+  "pf": "^(orca|pf2e_orca)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Fauna/peixe-piranha.png",
+  "file": "peixe_piranha",
+  "pt": "Piranha",
+  "en": "Piranha",
+  "pf": "^pf2e_pufferfish$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Fauna/ponei.png",
+  "file": "ponei",
+  "pt": "Pônei",
+  "en": "Pony",
+  "pf": "^(riding_pony|war_pony)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Fauna/sanguessuga.png",
+  "file": "sanguessuga",
+  "pt": "Sanguessuga",
+  "en": "Leech",
+  "pf": "^(giant_leech|brood_leech_swarm)$",
+  "sf": "^flayer_leech$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Fauna/tubarao-martelo.png",
+  "file": "tubarao_martelo",
+  "pt": "Tubarão-martelo",
+  "en": "Hammerhead shark",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Fauna/verme-roxo.png",
+  "file": "verme_roxo",
+  "pt": "Verme roxo",
+  "en": "Purple worm",
+  "pf": "^(magma_worm|pf2e_knurled_worm)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Invertebrados-e-dinossauros/aranha.png",
+  "file": "aranha",
+  "pt": "Aranha",
+  "en": "Spider",
+  "pf": "^(dream_spider|spider_swarm|pf2e_riding_tarantula|giant_tarantula)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Invertebrados-e-dinossauros/arraia.png",
+  "file": "arraia",
+  "pt": "Arraia",
+  "en": "Ray",
+  "pf": null,
+  "sf": "^(cloud_ray|dust_manta)$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Invertebrados-e-dinossauros/besouro.png",
+  "file": "besouro",
+  "pt": "Besouro",
+  "en": "Beetle",
+  "pf": "^(flash_beetle|giant_stag_beetle|beetle_carapace|pf2e_beetle)$",
+  "sf": "^powder_beetle$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Invertebrados-e-dinossauros/caranguejo.png",
+  "file": "caranguejo",
+  "pt": "Caranguejo",
+  "en": "Crab",
+  "pf": "^(hermit_crab_swarm|pf2e_durian_crab)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Invertebrados-e-dinossauros/centopeia.png",
+  "file": "centopeia",
+  "pt": "Centopeia",
+  "en": "Centipede",
+  "pf": "^(giant_centipede|centipede_swarm)$",
+  "sf": "^giant_centipede$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Invertebrados-e-dinossauros/enguia.png",
+  "file": "enguia",
+  "pt": "Enguia",
+  "en": "Eel",
+  "pf": "^(electric_eel|giant_moray_eel|pf2e_giant_eel)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Invertebrados-e-dinossauros/enxame-de-abelhas.png",
+  "file": "enxame_de_abelhas",
+  "pt": "Enxame de abelhas",
+  "en": "Bee swarm",
+  "pf": "^(wasp_swarm)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Invertebrados-e-dinossauros/escorpiao.png",
+  "file": "escorpiao",
+  "pt": "Escorpião",
+  "en": "Scorpion",
+  "pf": "^(giant_scorpion|scorpion_swarm|pf2e_scorpion)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Invertebrados-e-dinossauros/formiga.png",
+  "file": "formiga",
+  "pt": "Formiga",
+  "en": "Ant",
+  "pf": "^(giant_ant|army_ant_swarm)$",
+  "sf": "^terminite_\\w+$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Invertebrados-e-dinossauros/golfinho.png",
+  "file": "golfinho",
+  "pt": "Golfinho",
+  "en": "Dolphin",
+  "pf": "^bottlenose_dolphin$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Invertebrados-e-dinossauros/louva-a-deus.png",
+  "file": "louva_a_deus",
+  "pt": "Louva-a-deus",
+  "en": "Mantis",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Invertebrados-e-dinossauros/pterossauro.png",
+  "file": "pterossauro",
+  "pt": "Pterossauro",
+  "en": "Pterosaur",
+  "pf": "^(pteranodon|pf2e_cave_pterosaur)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Invertebrados-e-dinossauros/raptor-dinossauro.png",
+  "file": "raptor_dinossauro",
+  "pt": "Raptor",
+  "en": "Raptor",
+  "pf": "^(velociraptor|velociraptor_pack|deinonychus|pf2e_dromaeosaur)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Invertebrados-e-dinossauros/tiranossauro.png",
+  "file": "tiranossauro",
+  "pt": "Tiranossauro",
+  "en": "Tyrannosaurus",
+  "pf": "^(tyrannosaurus|pf2e_tyrannosaurus|pf2e_thruneosaurus_rex)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Invertebrados-e-dinossauros/triceratopo.png",
+  "file": "triceratopo",
+  "pt": "Tricerátopo",
+  "en": "Triceratops",
+  "pf": "^(triceratops|pf2e_triceratops)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Invertebrados-e-dinossauros/vespa.png",
+  "file": "vespa",
+  "pt": "Vespa",
+  "en": "Wasp",
+  "pf": "^(giant_wasp|pf2e_giant_wasp)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mamiferos/alce.png",
+  "file": "alce",
+  "pt": "Alce",
+  "en": "Moose",
+  "pf": "^(moose|pf2e_elk)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mamiferos/cao-de-caca.png",
+  "file": "cao_de_caca",
+  "pt": "Cão de caça",
+  "en": "Hound",
+  "pf": "^(guard_dog|riding_dog|pf2e_isgeri_boarhound)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mamiferos/cavalo.png",
+  "file": "cavalo",
+  "pt": "Cavalo",
+  "en": "Horse",
+  "pf": "^(riding_horse|war_horse|pf2e_horse)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mamiferos/gorila.png",
+  "file": "gorila",
+  "pt": "Gorila",
+  "en": "Gorilla",
+  "pf": "^(gorilla|pf2e_ape)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mamiferos/hiena.png",
+  "file": "hiena",
+  "pt": "Hiena",
+  "en": "Hyena",
+  "pf": "^(hyena|pf2e_hyena)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mamiferos/javali.png",
+  "file": "javali",
+  "pt": "Javali",
+  "en": "Boar",
+  "pf": "^(boar|pf2e_boar|pf2e_war_pig)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mamiferos/leao.png",
+  "file": "leao",
+  "pt": "Leão",
+  "en": "Lion",
+  "pf": "^lion$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mamiferos/lobo-cinza.png",
+  "file": "lobo_cinza",
+  "pt": "Lobo cinza",
+  "en": "Gray wolf",
+  "pf": "^(wolf|dire_wolf|warg|pf2e_wolf)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mamiferos/macaco.png",
+  "file": "macaco",
+  "pt": "Macaco",
+  "en": "Monkey",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mamiferos/mamute.png",
+  "file": "mamute",
+  "pt": "Mamute",
+  "en": "Mammoth",
+  "pf": "^(mammoth|pf2e_elephant|elephant)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mamiferos/pantera.png",
+  "file": "pantera",
+  "pt": "Pantera",
+  "en": "Panther",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mamiferos/raposa-vermelha.png",
+  "file": "raposa_vermelha",
+  "pt": "Raposa vermelha",
+  "en": "Red fox",
+  "pf": "^(cunning_fox|ember_fox)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mamiferos/rinoceronte.png",
+  "file": "rinoceronte",
+  "pt": "Rinoceronte",
+  "en": "Rhinoceros",
+  "pf": "^(rhinoceros|woolly_rhinoceros|pf2e_rhinoceros)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mamiferos/texugo.png",
+  "file": "texugo",
+  "pt": "Texugo",
+  "en": "Badger",
+  "pf": "^(badger|giant_badger|pf2e_badger)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mamiferos/tigre.png",
+  "file": "tigre",
+  "pt": "Tigre",
+  "en": "Tiger",
+  "pf": "^(tiger|smilodon)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mamiferos/urso-pardo.png",
+  "file": "urso_pardo",
+  "pt": "Urso pardo",
+  "en": "Brown bear",
+  "pf": "^(grizzly_bear|cave_bear|pf2e_bear|pf2e_cragstone_bear)$",
+  "sf": "^mature_moon_bear$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mortos-e-construtos/armadura-animada.png",
+  "file": "armadura_animada",
+  "pt": "Armadura animada",
+  "en": "Animated armor",
+  "pf": null,
+  "sf": "^animated_tech_armor$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mortos-e-construtos/bau-animado.png",
+  "file": "bau_animado",
+  "pt": "Baú animado",
+  "en": "Animated chest",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mortos-e-construtos/besta-mecanica.png",
+  "file": "besta_mecanica",
+  "pt": "Besta mecânica",
+  "en": "Clockwork beast",
+  "pf": "^(clockwork_spy|clockwork_dragon)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mortos-e-construtos/carnical.png",
+  "file": "carnical",
+  "pt": "Carniçal",
+  "en": "Ghoul",
+  "pf": "^(ghoul_stalker|ghoul_soldier)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mortos-e-construtos/cavaleiro-espectral.png",
+  "file": "cavaleiro_espectral",
+  "pt": "Cavaleiro espectral",
+  "en": "Spectral knight",
+  "pf": "^(graveknight_captain|graveknight|dullahan)$",
+  "sf": "^techno_graveknight$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mortos-e-construtos/espada-animada.png",
+  "file": "espada_animada",
+  "pt": "Espada animada",
+  "en": "Animated sword",
+  "pf": null,
+  "sf": "^animated_firearm$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mortos-e-construtos/esqueleto.png",
+  "file": "esqueleto",
+  "pt": "Esqueleto",
+  "en": "Skeleton",
+  "pf": "^(skeletal_giant|skeletal_horse|pf2e_skeletal_bird_of_prey|pf2e_skeletal_constrictor)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mortos-e-construtos/estatua-de-barro.png",
+  "file": "estatua_de_barro",
+  "pt": "Estátua de barro",
+  "en": "Clay statue",
+  "pf": "^(animated_statue|giant_animated_statue|living_boulder)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mortos-e-construtos/fantasma.png",
+  "file": "fantasma",
+  "pt": "Fantasma",
+  "en": "Ghost",
+  "pf": "^(ghost_commoner|hungry_ghost|poltergeist|pf2e_ghost)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mortos-e-construtos/golem-de-ferro.png",
+  "file": "golem_de_ferro",
+  "pt": "Golem de ferro",
+  "en": "Iron golem",
+  "pf": "^golem$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mortos-e-construtos/golem-de-pedra.png",
+  "file": "golem_de_pedra",
+  "pt": "Golem de pedra",
+  "en": "Stone golem",
+  "pf": "^(stone_lion|stone_lion_cub|sand_sentry)$",
+  "sf": "^(starstone_sentry|starstone_guardian|shimmerstone_sentinel)$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mortos-e-construtos/marionete-de-madeira.png",
+  "file": "marionete_de_madeira",
+  "pt": "Marionete de madeira",
+  "en": "Wooden puppet",
+  "pf": "^(poppet_attendant|poppet_mage|soulbound_doll)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mortos-e-construtos/mumia.png",
+  "file": "mumia",
+  "pt": "Múmia",
+  "en": "Mummy",
+  "pf": "^(mummy_guardian|mummy_pharaoh)$",
+  "sf": "^nuclear_mummy$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mortos-e-construtos/sombra.png",
+  "file": "sombra",
+  "pt": "Sombra",
+  "en": "Shadow",
+  "pf": "^(shadow|greater_shadow|pf2e_shadow_hound)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mortos-e-construtos/vampiro.png",
+  "file": "vampiro",
+  "pt": "Vampiro",
+  "en": "Vampire",
+  "pf": "^pf2e_vampiric_animal$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Mortos-e-construtos/zumbi.png",
+  "file": "zumbi",
+  "pt": "Zumbi",
+  "en": "Zombie",
+  "pf": "^(zombie_hulk|zombie_dragon|pf2e_zombie_mount|pf2e_zombie_carrion_bird)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Natureza-e-elementos/arvore-viva.png",
+  "file": "arvore_viva",
+  "pt": "Árvore viva",
+  "en": "Living tree",
+  "pf": "^(awakened_tree|arboreal_warden|arboreal_reaper|pf2e_arboreal_sapling)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Natureza-e-elementos/cogumelo-vivo.png",
+  "file": "cogumelo_vivo",
+  "pt": "Cogumelo vivo",
+  "en": "Living mushroom",
+  "pf": "^(fungus_leshy|myceloid|slime_mold)$",
+  "sf": "^(shroomclaw|dire_shroomclaw|psychic_fungus_\\w+|elder_psychic_fungus)$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Natureza-e-elementos/elemental-de-agua.png",
+  "file": "elemental_de_agua",
+  "pt": "Elemental da água",
+  "en": "Water elemental",
+  "pf": "^(water_wisp|water_scamp|living_waterfall|pf2e_water_elemental)$",
+  "sf": "^fouled_water_scamp$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Natureza-e-elementos/elemental-de-ar.png",
+  "file": "elemental_de_ar",
+  "pt": "Elemental do ar",
+  "en": "Air elemental",
+  "pf": "^(air_wisp|air_scamp|living_whirlwind|pf2e_air_elemental)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Natureza-e-elementos/elemental-de-fogo.png",
+  "file": "elemental_de_fogo",
+  "pt": "Elemental do fogo",
+  "en": "Fire elemental",
+  "pf": "^(fire_wisp|fire_scamp|living_wildfire|striding_fire|pf2e_fire_elemental)$",
+  "sf": "^(fire_scamp|living_wildfire)$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Natureza-e-elementos/elemental-de-gelo.png",
+  "file": "elemental_de_gelo",
+  "pt": "Elemental do gelo",
+  "en": "Ice elemental",
+  "pf": "^(icicle_snake|blizzardborn)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Natureza-e-elementos/elemental-de-madeira.png",
+  "file": "elemental_de_madeira",
+  "pt": "Elemental da madeira",
+  "en": "Wood elemental",
+  "pf": "^pf2e_wood_elemental$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Natureza-e-elementos/elemental-de-metal.png",
+  "file": "elemental_de_metal",
+  "pt": "Elemental do metal",
+  "en": "Metal elemental",
+  "pf": "^pf2e_metal_elemental$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Natureza-e-elementos/elemental-de-raios.png",
+  "file": "elemental_de_raios",
+  "pt": "Elemental de raios",
+  "en": "Lightning elemental",
+  "pf": "^living_thunderclap$",
+  "sf": "^noquasar_spark$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Natureza-e-elementos/elemental-de-terra.png",
+  "file": "elemental_de_terra",
+  "pt": "Elemental da terra",
+  "en": "Earth elemental",
+  "pf": "^(earth_wisp|earth_scamp|living_landslide|pf2e_earth_elemental)$",
+  "sf": "^earth_scamp$"
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Natureza-e-elementos/espirito-do-bosque.png",
+  "file": "espirito_do_bosque",
+  "pt": "Espírito do bosque",
+  "en": "Grove spirit",
+  "pf": "^(kodama|twigjack|sprigjack)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Natureza-e-elementos/fada-alada.png",
+  "file": "fada_alada",
+  "pt": "Fada alada",
+  "en": "Winged fairy",
+  "pf": "^(tooth_fairy|tooth_fairy_swarm|nixie|brownie)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Natureza-e-elementos/gnomo-feerico.png",
+  "file": "gnomo_feerico",
+  "pt": "Gnomo feérico",
+  "en": "Fey gnome",
+  "pf": "^(leprechaun|redcap|domovoi|dvorovoi)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Natureza-e-elementos/planta-carnivora.png",
+  "file": "planta_carnivora",
+  "pt": "Planta carnívora",
+  "en": "Carnivorous plant",
+  "pf": "^(snapping_flytrap|giant_flytrap|drainberry_bush|mandragora)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Natureza-e-elementos/satiro.png",
+  "file": "satiro",
+  "pt": "Sátiro",
+  "en": "Satyr",
+  "pf": "^satyr$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Natureza-e-elementos/trepadeira-espinhosa.png",
+  "file": "trepadeira_espinhosa",
+  "pt": "Trepadeira espinhosa",
+  "en": "Thorny vine",
+  "pf": "^(viper_vine|pf2e_thorngrip_shuffler)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Servos-e-classes/arauto-elemental.png",
+  "file": "arauto_elemental",
+  "pt": "Arauto elemental",
+  "en": "Elemental herald",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Servos-e-classes/colosso-de-carne-costurada.png",
+  "file": "colosso_de_carne_costurada",
+  "pt": "Colosso de carne costurada",
+  "en": "Stitched flesh colossus",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Servos-e-classes/coruja-de-relogio.png",
+  "file": "coruja_de_relogio",
+  "pt": "Coruja de relógio",
+  "en": "Clockwork owl",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Servos-e-classes/espirito-ancestral.png",
+  "file": "espirito_ancestral",
+  "pt": "Espírito ancestral",
+  "en": "Ancestral spirit",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Servos-e-classes/estouro-de-bufalos.png",
+  "file": "estouro_de_bufalos",
+  "pt": "Estouro de búfalos",
+  "en": "Buffalo stampede",
+  "pf": "^bison$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Servos-e-classes/familiar-draconico.png",
+  "file": "familiar_draconico",
+  "pt": "Familiar dracônico",
+  "en": "Draconic familiar",
+  "pf": "^(house_drake|river_drake)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Servos-e-classes/gato-feerico.png",
+  "file": "gato_feerico",
+  "pt": "Gato feérico",
+  "en": "Fey cat",
+  "pf": "^(dweomercat|silvanshee)$",
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Servos-e-classes/guardiao-da-floresta.png",
+  "file": "guardiao_da_floresta",
+  "pt": "Guardião da floresta",
+  "en": "Forest guardian",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Servos-e-classes/inovacao-construto-a-vapor.png",
+  "file": "inovacao_construto_a_vapor",
+  "pt": "Construto a vapor",
+  "en": "Steam construct",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Servos-e-classes/irii-espirito-do-tempo.png",
+  "file": "irii_espirito_do_tempo",
+  "pt": "Espírito do tempo",
+  "en": "Time spirit",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Servos-e-classes/montaria-de-cavaleiro-sagrado.png",
+  "file": "montaria_de_cavaleiro_sagrado",
+  "pt": "Montaria sagrada",
+  "en": "Holy mount",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Servos-e-classes/olifante-monstruoso.png",
+  "file": "olifante_monstruoso",
+  "pt": "Olifante monstruoso",
+  "en": "Monstrous oliphant",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Servos-e-classes/servo-celestial-menor.png",
+  "file": "servo_celestial_menor",
+  "pt": "Servo celestial menor",
+  "en": "Lesser celestial servant",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Servos-e-classes/servo-da-cura-dourado.png",
+  "file": "servo_da_cura_dourado",
+  "pt": "Servo da cura dourado",
+  "en": "Golden healing servant",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Servos-e-classes/servo-espectral.png",
+  "file": "servo_espectral",
+  "pt": "Servo espectral",
+  "en": "Spectral servant",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Servos-e-classes/servo-esqueletico-de-necromante.png",
+  "file": "servo_esqueletico_de_necromante",
+  "pt": "Servo esquelético",
+  "en": "Skeletal servant",
+  "pf": null,
+  "sf": null
+ },
+ {
+  "src": "../Assets/Imagens/Creatures/Invocacoes-PF2e-SF2e/Invocacoes/PF2e/Servos-e-classes/vassoura-animada.png",
+  "file": "vassoura_animada",
+  "pt": "Vassoura animada",
+  "en": "Animated broom",
+  "pf": "^animated_broom$",
+  "sf": null
+ }
+]

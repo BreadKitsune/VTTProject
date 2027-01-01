@@ -16,9 +16,13 @@ import 'catalog_translation.dart';
 /// Ao carregar, cada texto traduzido vira `{"en": original, "tr": tradução}`;
 /// a interface mostra a tradução e mantém o original (AppStrings.pick).
 class GameTranslations {
-  /// Idioma das traduções escolhido pelo usuário (vale para todos os
-  /// sistemas que tiverem esse idioma). Null = original.
+  /// Idioma em que os textos dos sistemas aparecem: segue o idioma do app
+  /// (José, 31/12: uma opção só, dentro e fora do jogo). Null = original.
   static String? language;
+
+  /// Tradução que fica carregada nos dados (mesmo com o app em inglês): a
+  /// troca de idioma dentro do jogo só muda o que aparece, sem recarregar.
+  static String get dataLanguage => language ?? 'pt';
 
   static final Map<String, Map<String, dynamic>?> _cache = {};
 
@@ -136,8 +140,7 @@ class GameTranslations {
   /// Traduz um sistema inteiro: regras, ações e os talentos dos catálogos
   /// (que usam a mesma tabela de `_feats.json`, por ID).
   static Future<void> localizeSystem(String systemId, Map<String, dynamic> data, {AssetBundle? bundle}) async {
-    final code = language;
-    if (code == null) return;
+    final code = dataLanguage;
     final hasCatalogs = CatalogTranslation.sections.any((s) => data[s] is List && (data[s] as List).isNotEmpty);
     localizeSystemWith(data, await table(systemId, bundle: bundle),
         hasCatalogs ? await CatalogTranslation.memory(systemId, code, bundle: bundle, userFolder: userFolders[systemId]) : null);
@@ -229,3 +232,7 @@ String originalText(Object? v, [String fallback = '']) {
 
 /// Tradução de um campo, se houver.
 String? translatedText(Object? v) => v is Map ? (v['tr'] ?? v['pt'])?.toString() : null;
+
+/// Texto de um campo no idioma escolhido (inglês: o original).
+String shownText(Object? v, [String fallback = '']) =>
+    GameTranslations.language == null ? originalText(v, fallback) : translatedText(v) ?? originalText(v, fallback);

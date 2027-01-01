@@ -4,6 +4,7 @@ import 'ancestry_rules.dart' show shortRestUsePrefix;
 import 'character.dart';
 import 'house_rules.dart';
 import 'rules_engine.dart';
+import 'vitality_network.dart';
 
 /// Descansos da mesa (José, 22/12).
 ///
@@ -107,6 +108,8 @@ const shortRestClears = {'frightened'};
 ShortRestOutcome performShortRest(RulesEngine e, Character c) {
   final spent = c.slotsUsed['focus'] ?? 0;
   if (spent > 0) c.slotsUsed['focus'] = spent - 1;
+  // Refocar enche a Rede de Vitalidade do Místico.
+  regainVitality(c);
   final uses = c.slotsUsed.keys.where((k) => k.startsWith(shortRestUsePrefix)).toList();
   for (final k in uses) {
     c.slotsUsed.remove(k);

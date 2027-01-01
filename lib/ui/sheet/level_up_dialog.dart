@@ -21,7 +21,7 @@ class FeatCatalog {
   static final Map<String, List<Map<String, dynamic>>> _cache = {};
 
   static Future<List<Map<String, dynamic>>> load(String systemId) async {
-    final key = '$systemId|${GameTranslations.language}';
+    final key = '$systemId|${GameTranslations.dataLanguage}';
     final c = _cache[key];
     if (c != null) return c;
     try {
@@ -611,6 +611,21 @@ class _FeatPickerState extends State<_FeatPicker> {
   String _q = '';
   bool _anyType = false;
 
+  /// Só os talentos que a ficha pode escolher agora (José, 31/12): esconde
+  /// os de outra herança, os sem pré-requisito, os já escolhidos e os
+  /// travados pelo mestre.
+  bool _onlyAvailable = true;
+
+  /// O talento aparece bloqueado (e com o motivo) para a ficha?
+  bool _blocked(Map<String, dynamic> f, Set<Object?> taken, bool unlocked) {
+    final e = widget.engine;
+    final c = widget.character;
+    if (taken.contains(f['id']) && f['repeatable'] != true) return true;
+    if (e.isStructuredFeat(f) && !e.canTakeFeat(c, f, widget.level).ok) return true;
+    if (!unlocked && e.restricted(f)) return true;
+    return isArchetypeFeat(f) && _arch?.blockReason(c, f, className: originalText(e.classById(c.classId)?['name'])) != null;
+  }
+
   /// Talentos de arquétipo no lugar do talento de classe (ou de perícia).
   bool _archetypes = false;
   ArchetypeIndex? _arch;
@@ -645,7 +660,10 @@ class _FeatPickerState extends State<_FeatPicker> {
     if (_archetypes) {
       return isArchetypeFeat(f) && (widget.type == 'class' || ((f['traits'] as List?) ?? const []).any((t) => '$t'.toLowerCase() == 'skill'));
     }
-    if (isArchetypeFeat(f) && !_anyType && widget.type != 'any') return false;
+    // Dedicação e talentos de arquétipo só no espaço de talento de classe
+    // (ou de perícia), pela chave de arquétipos (José, 31/12): nunca no de
+    // ancestralidade nem em "todos os tipos".
+    if (isArchetypeFeat(f) && widget.type != 'any') return false;
     // Talento de outra ancestralidade estruturada: só com "todos os tipos".
     if (f['ancestryId'] != null && !e.featFitsAncestry(c, f)) return _anyType;
     if (_anyType || widget.type == 'any') return true;
@@ -697,6 +715,7 @@ class _FeatPickerState extends State<_FeatPicker> {
             .where((f) =>
                 ((f['level'] as num?) ?? 1) <= widget.level &&
                 _matchesType(f) &&
+                (!_onlyAvailable || !_blocked(f, taken, unlocked)) &&
                 (q.isEmpty ||
                     originalText(f['name']).toLowerCase().contains(q) ||
                     s.featName(f).toLowerCase().contains(q) ||
@@ -713,28 +732,46 @@ class _FeatPickerState extends State<_FeatPicker> {
             decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: s.t('lvl.searchFeat'), isDense: true),
             onChanged: (v) => setState(() => _q = v),
           ),
-          if (_archSlot && (_arch?.dedications.isNotEmpty ?? false))
-            SwitchListTile(
-              key: const ValueKey('lvl-archetypes'),
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              secondary: Icon(Icons.call_split, color: context.palette.accent),
-              title: Text(s.t('arch.show'), style: const TextStyle(fontSize: 12)),
-              subtitle: Text(s.t(widget.type == 'skill' ? 'arch.showSkillHint' : 'arch.showHint'), style: const TextStyle(fontSize: 11)),
-              value: _archetypes,
-              onChanged: (v) => setState(() {
-                _archetypes = v;
-                if (v) _anyType = false;
-              }),
-            ),
-          if (widget.type != 'any' && !_archetypes)
-            SwitchListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: Text(s.t('lvl.allTypes'), style: const TextStyle(fontSize: 12)),
-              value: _anyType,
-              onChanged: (v) => setState(() => _anyType = v),
-            ),
+          // Filtros numa linha de chips (José, 31/12): cabem em janela baixa;
+          // as explicações ficam nas dicas.
+          Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 2),
+            // Uma linha só (rola para o lado se não couber).
+            child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(spacing: 6, children: [
+              Tooltip(
+                message: s.t('lvl.onlyAvailableHint'),
+                child: FilterChip(
+                  key: const ValueKey('lvl-only-available'),
+                  visualDensity: VisualDensity.compact,
+                  label: Text(s.t('lvl.onlyAvailable'), style: const TextStyle(fontSize: 12)),
+                  selected: _onlyAvailable,
+                  onSelected: (v) => setState(() => _onlyAvailable = v),
+                ),
+              ),
+              if (_archSlot && (_arch?.dedications.isNotEmpty ?? false))
+                Tooltip(
+                  message: s.t(widget.type == 'skill' ? 'arch.showSkillHint' : 'arch.showHint'),
+                  child: FilterChip(
+                    key: const ValueKey('lvl-archetypes'),
+                    visualDensity: VisualDensity.compact,
+                    avatar: Icon(Icons.call_split, size: 16, color: context.palette.accent),
+                    label: Text(s.t('arch.show'), style: const TextStyle(fontSize: 12)),
+                    selected: _archetypes,
+                    onSelected: (v) => setState(() {
+                      _archetypes = v;
+                      if (v) _anyType = false;
+                    }),
+                  ),
+                ),
+              if (widget.type != 'any' && !_archetypes)
+                FilterChip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text(s.t('lvl.allTypes'), style: const TextStyle(fontSize: 12)),
+                  selected: _anyType,
+                  onSelected: (v) => setState(() => _anyType = v),
+                ),
+            ])),
+          ),
           Expanded(
             child: all == null
                 ? const Center(child: CircularProgressIndicator())
@@ -825,7 +862,7 @@ class _FeatPickerState extends State<_FeatPicker> {
             final desc = TextEditingController();
             final ok = await showDialog<bool>(
               context: context,
-              builder: (ctx) => AlertDialog(
+              builder: (ctx) => AlertDialog(scrollable: true,
                 title: Text(s.t('lvl.customFeat')),
                 content: Column(mainAxisSize: MainAxisSize.min, children: [
                   TextField(controller: name, autofocus: true, decoration: InputDecoration(labelText: s.t('inv.name'))),

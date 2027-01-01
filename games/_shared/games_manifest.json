@@ -4,25 +4,53 @@
    "size": 16890,
    "sha256": "07c8406ab386d36b9f2ef043d53e5b02d99648d3eb59465c7d1cc0f9202a287d"
   },
+  "games/_shared/companions.json": {
+   "size": 131988,
+   "sha256": "186711e94ee77cb492408f27d9d3cdb8be7db0bfd2510e795da9a19495b498d1"
+  },
+  "games/_shared/companions_pt.json": {
+   "size": 88212,
+   "sha256": "f420bafdd53284a32406fac1c5e4020226e6fae421070990699370beb150a0fe"
+  },
   "games/_shared/creature_terms_pt.json": {
-   "size": 53929,
-   "sha256": "80e4311d3a0974dbbfdc108ed1d4b050a5be3a7e164f2c1e0da84ab5513ca8dd"
+   "size": 54288,
+   "sha256": "b0ccbd5603c077383a094eb259cd75755ca9827a3d67c81b65a0ff3b37efeaa3"
   },
   "games/_shared/item_rules.json": {
    "size": 245220,
    "sha256": "9f3f02b0627f68cb50eac49afc39ae11fea31cdd31fae7332bd3ff7227ae8c54"
   },
+  "games/_shared/languages.json": {
+   "size": 7518,
+   "sha256": "d34ea3b361319dfc56591552394074aa5535d85dd1f7ea34cd438caee782360b"
+  },
   "games/_shared/rules_extra.json": {
-   "size": 18629,
-   "sha256": "3a161d4520aacf5e0374cca320e5f2510c410746f698e684aea48a6bc96f5c95"
+   "size": 23744,
+   "sha256": "11856008ca87d079c8fc9ba8846ef2c8b225b7a4ed9d413ca149fb4deee06d48"
   },
   "games/_shared/skill_guide.json": {
    "size": 11109,
    "sha256": "6823d1844f922e05701892d91c976d63388d16e5b719efba0fb15cc1988741b4"
   },
+  "games/_shared/spell_heightening.json": {
+   "size": 19255,
+   "sha256": "ca53ceeee40a768da27f94dab8ac37990ba76fd2d1983e995a0122b8ed8781a1"
+  },
+  "games/_shared/spell_text_pf2e.json": {
+   "size": 502465,
+   "sha256": "8ed4624ed5237b1299a38d2f75ef3a5a981a2c7e4626de10a4c527c112ef76ee"
+  },
+  "games/_shared/spell_text_sf2e.json": {
+   "size": 392039,
+   "sha256": "a4a27b02a62a571525af853a205e86921fd1d54f4ea267cfd0ceddf448a63a9f"
+  },
+  "games/_shared/spell_traits.json": {
+   "size": 91921,
+   "sha256": "725798cd038edc5fc8c346425f6d7d451d227c3f7f3d036ce0de55514b0a416a"
+  },
   "games/pf2e/_actions.json": {
-   "size": 239095,
-   "sha256": "5799c6b900ef8bdbeb539bf8ce5b5244c406ab0e1100202a27de2aafb89208cf"
+   "size": 239336,
+   "sha256": "7b4cd91ca29354f3eda02bdeb28ffdfa3a4d34f011a8b3c3cae3f131919d8238"
   },
   "games/pf2e/_ancestries.json": {
    "size": 6982952,
@@ -69,8 +97,8 @@
    "sha256": "a5d0f2a235e8d881ca1b03973f6e2d915a5e9b4bb684254226d9d03b469ba685"
   },
   "games/pf2e/translations/catalog/pt.json": {
-   "size": 3866585,
-   "sha256": "549b98f91c7b605023ce9b607f1e2573b0b9c5652b565293343c0990c6f31689"
+   "size": 4690649,
+   "sha256": "56e2c56f024db9be0b722c8883f64ed3d22a1635d9ee2e1d245737c166b5bb9b"
   },
   "games/pf2e/translations/imported/pt.json": {
    "size": 352907,
@@ -85,8 +113,8 @@
    "sha256": "94a7487f7caf9e530a05702e0edc5bcaafa85c1187fce5c5636adcdb8a31c53d"
   },
   "games/sf2e/_actions.json": {
-   "size": 188694,
-   "sha256": "968f7dc68f1889d73f0fcad78f94aa1487993cfd4acaaf2e57a406f52b9fa41c"
+   "size": 188680,
+   "sha256": "e8ae173d831dc54754e0798b1ccd4dab5fb628404a2c48677a4d5e58ff185b72"
   },
   "games/sf2e/_ancestries.json": {
    "size": 5035104,
@@ -125,8 +153,8 @@
    "sha256": "cb8dfe2a5f8f032729375812c80983fdff913566c3f5ae3619657bffbd901116"
   },
   "games/sf2e/translations/catalog/pt.json": {
-   "size": 242094,
-   "sha256": "64d57d5423abef636a039b464defa9d829abea0364296fdf3e657f4e87c20d51"
+   "size": 1009793,
+   "sha256": "7a2b53295c6d0cc3d8962cf88071904dce0f5c68ba0be8c6e801e1a7cb51dba0"
   },
   "games/sf2e/translations/imported/pt.json": {
    "size": 2493707,

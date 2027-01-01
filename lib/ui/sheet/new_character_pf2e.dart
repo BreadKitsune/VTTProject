@@ -47,7 +47,6 @@ extension _PfSteps on _NewCharacterDialogState {
     final slots = [for (final x in ((a?['boostSlots'] as List?) ?? const [])) (x as List)];
     final fixed = [for (final x in slots) if (x.length == 1) '${x.first}', ?creation['boost'] as String?];
     final excluded = {for (final x in ((creation['excludeFromFree'] as List?) ?? const [])) '$x'};
-    final langs = ((a?['languages'] as List?) ?? const []).join(', ');
     final extra = (((a?['additionalLanguages'] as Map?) ?? const {})['count'] as num?) ?? 0;
     final detail = <Widget>[
       if (a == null)
@@ -119,18 +118,21 @@ extension _PfSteps on _NewCharacterDialogState {
               _attrDrop(s, s.t('build.ancFlaw'), ancF[i], openFlaws[i], (v) => _setB(() => _b['ancFlaws'] = [...ancF]..[i] = v), blocked: {...fixed, ...ancB.whereType<String>()}),
           ]),
         SectionTitle(s.t('build.languages')),
-        _para(s.t('build.languagesHint', {'fixed': langs.isEmpty ? '—' : langs, 'n': '$extra'}), muted: true),
-        TextFormField(
-          initialValue: ((_b['languages'] as List?) ?? const []).join(', '),
-          decoration: InputDecoration(isDense: true, labelText: s.t('build.languages')),
-          onChanged: (v) => _b['languages'] = [for (final x in v.split(',')) if (x.trim().isNotEmpty) x.trim()],
+        _para(s.t('build.languagesHint', {'n': '$extra'}), muted: true),
+        // Idiomas por seleção (José, 31/12), não digitados.
+        LanguagePicker(
+          system: e.system.id,
+          fixed: [for (final l in ((a['languages'] as List?) ?? const [])) '$l'],
+          selected: [for (final l in ((_b['languages'] as List?) ?? const [])) '$l'],
+          suggested: [for (final l in ((((a['additionalLanguages'] as Map?) ?? const {})['options'] as List?) ?? const [])) '$l'],
+          onChanged: (v) => _setB(() => _b['languages'] = v),
         ),
         for (final t in ((a['traits'] as List?) ?? const []).whereType<Map>())
           ExpansionTile(
             dense: true,
             tilePadding: EdgeInsets.zero,
-            title: Text(s.pick(t['name']), style: TextStyle(fontSize: 13, color: context.palette.accent)),
-            children: [_para(s.pick(t['text'] ?? ''), muted: true), _manualList(s, t['manual'] as List?)],
+            title: Text(s.pick(_ctr(t['name'])), style: TextStyle(fontSize: 13, color: context.palette.accent)),
+            children: [_para(s.pick(_ctr(t['text'] ?? '')), muted: true), _manualList(s, t['manual'] as List?)],
           ),
         SectionTitle(s.t('anc.choices')),
         AncestryChoicesEditor(engine: e, character: _built, kinds: const {'ancestry', 'heritage', 'ability'}, onChanged: () => _harvest(_built)),
@@ -240,7 +242,10 @@ extension _PfSteps on _NewCharacterDialogState {
                   _b.remove('bgBoosts');
                   _choicesB.removeWhere((k, _) => k.startsWith('background:') || k.startsWith('granted:') || k.startsWith('deity'));
                 }),
-            'background'),
+            'background',
+            attrsOf: _bgFixedAttrs,
+            skillsOf: _bgSkills,
+            summaries: true),
         detail,
       ),
     ];
@@ -295,24 +300,7 @@ extension _PfSteps on _NewCharacterDialogState {
         _issues(s, 'class'),
       ],
     ];
-    return [
-      _sideBySide(
-        wide,
-        _pickList(e.classes, _b['classId'] as String?, (v) => _setB(() {
-              _b['classId'] = v;
-              _classId = v;
-              final ks = e.keyAttributes(v);
-              _b['keyAttr'] = ks.length == 1 ? ks.first : null;
-              _b.remove('classFeat');
-              _b.remove('skills');
-              _choicesB.removeWhere((k, _) => k.startsWith('classAxis:') || k.startsWith('classFeature:') || k.startsWith('classOption:'));
-              _cantrips.clear();
-              _firstSpells.clear();
-              _focus.clear();
-            }), s),
-        detail,
-      ),
-    ];
+    return _classGridStep(s, wide, _selectClass, detail);
   }
 
   // ---------------------------------------------------------------- atributos
@@ -399,8 +387,9 @@ extension _PfSteps on _NewCharacterDialogState {
         child: ListTile(
           leading: Icon(Icons.stars, color: context.palette.accent),
           title: Text(def == null ? s.t('lvl.feat.$type') : s.featName(def)),
-          subtitle: Text(def == null ? s.t('lvl.pickFeat') : '${s.t('lvl.feat.$type')} · ${s.pick(def['summary'] ?? '')}',
-              maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+          // Texto inteiro do talento (José, 30/12: só a 1ª frase não explicava).
+          subtitle: Text(def == null ? s.t('lvl.pickFeat') : '${s.t('lvl.feat.$type')} · ${s.pick(def['text'] ?? def['summary'] ?? '')}',
+              style: const TextStyle(fontSize: 12)),
           trailing: const Icon(Icons.search),
           onTap: () async {
             final probe = Character.fromJson(d.toJson())..feats.removeWhere((f) => f['type'] == type);
@@ -418,6 +407,8 @@ extension _PfSteps on _NewCharacterDialogState {
       AncestryChoicesEditor(engine: e, character: d, kinds: const {'feat'}, onChanged: () => _harvest(d)),
       for (final f in d.feats)
         if (e.featDef(f['id']) != null) _manualList(s, e.featDef(f['id'])!['manual'] as List?),
+      // Drone ou companhia animal da subclasse ou de um talento (José, 31/12).
+      ..._companionPicks(s),
       _issues(s, 'feats'),
     ];
   }

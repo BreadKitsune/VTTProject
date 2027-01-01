@@ -33,10 +33,23 @@ class TargetRequest {
     this.rollMode = 0,
     this.rollModeFor,
     this.blockReason,
+    this.invalidReason,
+    this.allowSelf = false,
     this.onCancel,
     this.jump,
     this.onAreaCells,
+    this.maxTargets = 1,
+    this.repeatTargets = false,
   });
+
+  /// Magia de vários alvos (José, 31/12): quantos o jogador pode escolher.
+  /// Com mais de 1, cada clique marca um alvo e o aviso "Alvos selecionados"
+  /// no topo confirma.
+  final int maxTargets;
+
+  /// O mesmo alvo pode ser escolhido mais de uma vez (fragmentos da Rajada
+  /// de Força): [onConfirm] recebe o token repetido.
+  final bool repeatTargets;
 
   /// Área confirmada: as casas (chaves do mapa), para efeitos que ficam no
   /// chão (escuridão, névoa).
@@ -51,6 +64,14 @@ class TargetRequest {
   /// Motivo para não poder atacar este alvo (ex.: corpo a corpo entre
   /// níveis de relevo diferentes); null = pode.
   final String? Function(MapToken target)? blockReason;
+
+  /// O alvo não serve para a ação (ex.: Curar Animal num humanoide): o
+  /// token ganha um X vermelho durante a mira e não pode ser escolhido; na
+  /// área, fica de fora. null = serve.
+  final String? Function(MapToken target)? invalidReason;
+
+  /// Quem age pode ser o próprio alvo (magias de cura).
+  final bool allowSelf;
 
   /// Cancelado sem confirmar: devolve o que a ação gastou (ação, espaço de
   /// magia, usos de item).

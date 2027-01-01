@@ -28,6 +28,8 @@ final pf2eHotbarSkin = HotbarSkin(
   ink: _ink,
   muted: _inkMuted,
   divider: _wineDeep,
+  // Barra de rolagem vermelha como as varas do pergaminho (José, 31/12).
+  scrollThumb: _wineDeep,
   creatureAccent: const Color(0xFFB3261E),
   font: headingFont,
   policy: const HotbarModePolicy(),

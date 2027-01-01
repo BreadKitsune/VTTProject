@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/l10n.dart';
 import '../games/game_system.dart';
+import '../rules/spell_traits.dart';
 import '../games/translations.dart' show originalText;
 import 'theme.dart';
 import 'widgets/cost_icons.dart';
@@ -41,6 +42,9 @@ class _RulesPanelState extends State<RulesPanel> {
         _skillGuide = const {};
       });
     }
+    SpellTraits.load().then((_) {
+      if (mounted) setState(() {});
+    });
     if (_extra == null) {
       rootBundle.loadString('games/_shared/rules_extra.json').then((text) {
         _extra = [
@@ -55,6 +59,7 @@ class _RulesPanelState extends State<RulesPanel> {
 
   static const _icons = <String, IconData>{
     'bolt': Icons.bolt,
+    'handshake': Icons.handshake_outlined,
     'directions_run': Icons.directions_run,
     'sports_kabaddi': Icons.sports_kabaddi,
     'bedtime': Icons.bedtime_outlined,
@@ -139,6 +144,13 @@ class _RulesPanelState extends State<RulesPanel> {
       final abbr = {for (final a in sys.attributes) a['id']: a['abbr']};
       out.add(section('skills', 'list', 'campaign.skills', [
         for (final sk in sys.skills) _skillEntry(sk, abbr[sk['attribute']]),
+      ]));
+    }
+    // Traços das magias (José, 31/12), com a descrição completa.
+    final traits = SpellTraits.all(sys.id)..sort((a, b) => s.pick(a['name']).compareTo(s.pick(b['name'])));
+    if (traits.isNotEmpty) {
+      out.add(section('spelltraits', 'auto_fix_high', 'rules.spellTraits', [
+        for (final t in traits) {'name': t['name'], 'text': t['text']},
       ]));
     }
     return out;

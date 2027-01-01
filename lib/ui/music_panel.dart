@@ -153,7 +153,7 @@ class MusicPanel extends StatelessWidget {
     final title = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => AlertDialog(scrollable: true,
         title: Text(s.t('music.addLink')),
         content: SizedBox(
           width: 420,

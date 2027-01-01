@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../combat/ability_logic.dart' show logicOf, creatureTypeOf;
 import '../core/image_store.dart';
 import '../core/l10n.dart';
+import '../core/platform.dart' show phoneLayout;
 import '../games/creature_terms.dart';
 import '../games/bestiary.dart';
 import '../rules/creature_art.dart';
@@ -17,6 +18,8 @@ import 'widgets/creature_trait_chips.dart';
 import 'widgets/damage_icons.dart';
 import 'widgets/floating_window.dart' show CompactPanel;
 import 'widgets/hub_widgets.dart';
+import 'widgets/pawn_drag.dart';
+import 'widgets/trait_icons.dart';
 
 /// Dados arrastados do compêndio para o mapa (o mestre solta e vira token).
 class CreatureDrag {
@@ -357,8 +360,10 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
           _portraitButton(context, c),
           Tooltip(
             message: s.t('ctype.${creatureTypeOf(c) ?? (c['npc'] == true ? 'humanoid' : 'beast')}'),
-            child: Icon((creatureTypeOf(c) ?? (c['npc'] == true ? 'humanoid' : '')) == 'humanoid' ? Icons.person : Icons.pets,
-                size: 14, color: HubColors.textMuted),
+            child: creatureTypeIconAsset(creatureTypeOf(c) ?? (c['npc'] == true ? 'humanoid' : 'beast')) != null
+                ? TraitIcon(creatureTypeOf(c) ?? (c['npc'] == true ? 'humanoid' : 'beast'), size: 18, tooltip: '')
+                : Icon((creatureTypeOf(c) ?? (c['npc'] == true ? 'humanoid' : '')) == 'humanoid' ? Icons.person : Icons.pets,
+                    size: 14, color: HubColors.textMuted),
           ),
           Expanded(child: _tile(context, c, draggable: true)),
           IconButton(
@@ -479,6 +484,9 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
                     style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white, shadows: levelShadow)),
               ),
               title: Text('${adj == null ? '' : '${s.t('bestiary.$adj')} '}${Bestiary.nameOf(c)}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+              trailing: draggable && phoneLayout
+                  ? PawnDragHandle<CreatureDrag>(key: ValueKey('creature-pawn-${c['id']}'), data: CreatureDrag(c), feedback: _feedback(c), tooltip: s.t('sheet.toGrid'))
+                  : null,
               onTap: () => showCreatureSheet(context, c, onRoll: widget.onRoll),
             )
           : ListTile(
@@ -491,10 +499,19 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
           child: Text(Bestiary.levelLabel(c),
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white, shadows: levelShadow)),
         ),
-        title: Text(
-          '${adj == null ? '' : '${s.t('bestiary.$adj')} '}${Bestiary.nameOf(c)}',
-          overflow: TextOverflow.ellipsis,
-        ),
+        // Ícone do tipo de criatura antes do nome (José, 31/12).
+        title: Row(children: [
+          if (creatureTypeIconAsset(creatureTypeOf(c)) != null) ...[
+            TraitIcon(creatureTypeOf(c), size: 18, tooltip: s.t('ctype.${creatureTypeOf(c)}')),
+            const SizedBox(width: 6),
+          ],
+          Flexible(
+            child: Text(
+              '${adj == null ? '' : '${s.t('bestiary.$adj')} '}${Bestiary.nameOf(c)}',
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ]),
         subtitle: Text(
           [
             '${s.t('bestiary.hpShort')} ${c['hpNow'] ?? c['hp']} · ${s.t('bestiary.acShort')} ${c['ac']} · ${s.t('bestiary.perceptionShort')} ${_signed((c['perception'] as num?) ?? 0)}'
@@ -510,30 +527,36 @@ class _BestiaryPanelState extends State<BestiaryPanel> {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 11),
         ),
-        trailing: draggable ? const Icon(Icons.drag_indicator, color: HubColors.textMuted) : null,
+        // Celular: peão para arrastar (o cartão inteiro brigava com a rolagem).
+        trailing: !draggable
+            ? null
+            : phoneLayout
+                ? PawnDragHandle<CreatureDrag>(key: ValueKey('creature-pawn-${c['id']}'), data: CreatureDrag(c), feedback: _feedback(c), tooltip: s.t('sheet.toGrid'))
+                : const Icon(Icons.drag_indicator, color: HubColors.textMuted),
         onTap: () => showCreatureSheet(context, c, onRoll: widget.onRoll),
       ),
     );
-    if (!draggable) return tile;
+    if (!draggable || phoneLayout) return tile;
     return Draggable<CreatureDrag>(
       data: CreatureDrag(c),
       dragAnchorStrategy: pointerDragAnchorStrategy,
-      feedback: Material(
+      feedback: _feedback(c),
+      childWhenDragging: Opacity(opacity: 0.4, child: tile),
+      child: tile,
+    );
+  }
+
+  Widget _feedback(Map<String, dynamic> c) => Material(
         color: Colors.transparent,
         child: Transform.translate(
           offset: const Offset(-22, -22),
           child: CircleAvatar(
             radius: 22,
             backgroundColor: const Color(0xFF8B1E1E),
-            child: Text(_initials(Bestiary.nameOf(c)),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+            child: Text(_initials(Bestiary.nameOf(c)), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
           ),
         ),
-      ),
-      childWhenDragging: Opacity(opacity: 0.4, child: tile),
-      child: tile,
-    );
-  }
+      );
 }
 
 String _initials(String name) =>
@@ -597,6 +620,7 @@ Future<void> showCreatureSheet(BuildContext context, Map<String, dynamic> c,
               for (final (i, t) in [c['size'], ...((c['traits'] as List?) ?? const [])].indexed)
                 if (t != null && '$t'.isNotEmpty)
                   Chip(
+                      avatar: i > 0 && traitIconAsset('$t') != null ? TraitIcon('$t', size: 18) : null,
                       label: Text(i == 0 ? CreatureTerms.size('$t', pt: pt) : CreatureTerms.trait('$t', pt: pt), style: const TextStyle(fontSize: 11)),
                       visualDensity: VisualDensity.compact),
             ]),

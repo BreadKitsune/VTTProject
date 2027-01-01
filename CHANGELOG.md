@@ -1,5 +1,129 @@
 # Changelog
 
+## 1.13.4.2
+
+### Multiplayer mais estável
+- **Conexão direta por mais caminhos:** o mestre e o jogador descobrem o próprio endereço público por 5 servidores STUN gratuitos (Google, Cloudflare, Twilio, Nextcloud) e tentam a conexão direta por IPv4 além do IPv6. Se a direta não sair, segue pelo relay.
+- **Relay por dois servidores ao mesmo tempo:** a conexão pela internet usa dois servidores públicos de uma vez (EMQX, HiveMQ, Mosquitto e EMQX CN). Se um cair, a partida continua pelo outro e o app reconecta o que caiu sozinho.
+- **Correções:** a confirmação de entrada perdida faz o mestre responder de novo (antes a entrada podia travar), e uma queda de servidor no meio do envio não derruba mais o app.
+
+### Idioma e magias
+- **Uma opção de idioma só:** o idioma do app vale também para os textos dos sistemas (magias, talentos, itens, bestiário), dentro e fora do jogo. Em inglês, tudo aparece no original (ex.: Charm); em português, traduzido (Encantar).
+- **Descrição completa das magias:** ao abrir uma magia, aparece o texto inteiro do livro (629 magias do PF2e e 495 do SF2e), com sucesso/falha, gatilhos e intensificações. Em português, o texto completo, a descrição curta e o alvo de todas as magias e habilidades de foco (PF2e e SF2e) aparecem traduzidos, com distâncias em metros.
+- **Graus de sucesso em blocos:** no texto completo, Sucesso Crítico e Sucesso aparecem em blocos verdes e Falha e Falha Crítica em blocos vermelhos; clique para abrir o que acontece. As 5 magias do SF2e que não têm texto no Foundry (as quatro de nave e Junk Form) usam o texto do próprio app, então nenhuma magia fica sem descrição completa.
+- **Traços de magia traduzidos e clicáveis:** os traços (Concentração, Manuseio, Convocação, Maldição...) aparecem no idioma escolhido, e o clique abre a descrição completa do traço (texto do Foundry/Archive of Nethys). O compêndio de regras ganhou a seção "Traços de magia" com todos eles (77 no PF2e, 65 no SF2e). O alcance e a área da magia aparecem em metros no português.
+- **"No VTT":** cada magia diz o que o VTT faz sozinho com ela (rola ataque, pede salvaguarda, aplica dano ou cura, desenha a área, invoca, transforma, disfarça, aumenta o dano no grau maior) ou avisa que é só de narração.
+- **Magias de cura no VTT:** Cura, Dano, Acalmar, Sopro de Vida, Curar Animal, Curar Companheiro, Névoa Calmante e Infusão (SF2e) agora rolam e aplicam a cura no alvo escolhido, e quem conjura pode se curar. Cura e Névoa Calmante ferem mortos-vivos, e Dano fere os vivos, com salvaguarda básica de Fortitude. A cura sobe com o grau, e as habilidades de foco são conjuradas no grau de metade do nível (arredondado para cima), como manda a regra.
+- **Alvos inválidos marcados com X:** magias que só servem para certos alvos (Curar Animal só em animal vivo, Cura não funciona em constructos, magias de tecnologia só em alvos com o traço tecnológico...) mostram um X vermelho sobre os tokens que não podem ser alvo durante a mira; clicar neles avisa e não conjura. Na área, eles ficam de fora.
+- **Magias marcadas na ficha:** na aba Ações, a lista "Ações e ataques" mostra uma varinha antes do nome de cada magia e uma estrela antes de cada habilidade (classe, ancestralidade, talento, forma), para separar dos ataques e ações. Golpes desarmados vindos de talentos e ancestralidades (ex.: Claw das Garras Retráteis) agora aparecem com o nome do ataque traduzido (Garra, Bico, Chifres, Ferrão, Tentáculo...), separados do Punho.
+- **Talentos concedidos na ficha:** talentos dados pela classe, ancestralidade ou outro talento (ex.: Empatia Animal ou Empatia Vegetal pela Voz da Natureza do druida, e os talentos iniciais das outras classes) aparecem em "Talentos escolhidos" e em "Talentos de classe", com "concedido por ...". A lista ganhou busca pelo nome e filtros por tipo (Ancestralidade, Classe, Perícia, Geral, Outros e Concedidos), cada um com a contagem.
+- **Tabelas de classe legíveis:** a nota de rodapé ("* ...") e o título ("Grau de magia") saem da grade e quebram linha na largura da tela, então a primeira coluna não estica mais e empurra as outras para fora. Colunas de texto (Habilidades de classe) quebram linha; tabelas só de números que não cabem no celular rolam para o lado, com a barra visível. Cabeçalho destacado e linhas alternadas.
+- **Proficiências atuais (PF2e e SF2e):** a seção "Armadura e ajustes" virou "Proficiências atuais". Ela mostra o grau e o bônus em cada categoria de armadura (marcando a que está vestida) e de arma, as armas avulsas da classe, magia e CD de classe, tudo calculado pela classe e pelo nível. Um toque abre como a proficiência funciona nos dois sistemas. Os campos à mão ficaram em "Ajustes manuais", recolhidos.
+- **Idiomas por seleção:** na criação e na aba RP, os idiomas são escolhidos numa lista com busca (80 do PF2e, 84 do SF2e, em português), com os sugeridos pela ancestralidade primeiro. Os da ancestralidade aparecem com cadeado. A aba RP mostra os idiomas falados; o jogador só vê, e o mestre pode mudar.
+
+### Compêndio de magias, ícones e ficha em PDF
+- **Compêndio de magias na barra lateral (PF2e e SF2e):** todos na mesa podem buscar pelo nome (português ou inglês), traço ou alvo e filtrar por tipo (magias ou de foco), grau, tradição, raridade e traço. Um toque abre a magia completa. No celular, os filtros ficam recolhidos.
+- **Ícones de tradição mágica e de tipo de criatura:** arcana, divina, ocultista e primal aparecem nos traços e numa linha "Tradições" nos detalhes da magia, no compêndio e nas magias inatas da ficha. Os tipos de criatura (morto-vivo, dragão, constructo, tecnológico...) aparecem nos traços, na lista e na ficha do bestiário, como os ícones de dano.
+- **Selo de jogador na cor do jogador:** o selo com bonequinho no canto do token de jogador agora usa a cor que o dono escolheu no perfil do multiplayer (todos veem a mesma cor). Sem perfil ou sem cor, continua azul.
+- **Habilidades de classe em português:** as ações que classes, talentos, antecedentes e ancestralidades concedem (ex.: Drenar Item Vinculado do mago, Fúria do bárbaro, Golpe Mágico do magus, Liderar pelo Exemplo do enviado) tinham 724 linhas em inglês: 538 no PF2e e 186 no SF2e. Todas foram traduzidas, e as ações de classe passam pela tradução também na hotbar.
+- **Dado RGB:** novo estilo nas configurações de dado. O interior e a aresta giram pelo arco-íris sem parar, e o número fica sempre na cor oposta à do interior, para dar para ler.
+- **Ícones das invocações:** 140 imagens novas de token para invocações e companheiros. Elas também valem para as criaturas parecidas do bestiário: 277 do PF2e e 41 do SF2e (ex.: lobo, elementais, besouros, zumbis espaciais). Ficam na galeria do criador de NPC, no grupo "Invocações e companheiros".
+- **Invocação onde você escolher:** invocar criatura ou companheiro mostra o alcance e um quadrado do tamanho da criatura. O primeiro clique posiciona e o segundo confirma. Se a casa estiver ocupada quando o mestre receber, a criatura vai para a casa livre mais perto, como antes. Funciona no multiplayer, porque a casa vai junto do pedido.
+- **Kit inicial com munição:** flechas, virotes e balas de funda tinham saído do catálogo quando a munição virou por família, e os kits que dependiam delas vinham sem munição. Eram 9 classes do PF2e: patrulheiro, alquimista, bardo, investigador, oráculo, feiticeiro, espadachim, bruxa e mago. O kit agora compra a munição comum da família da arma. As classes com kit montado pelo VTT (ex.: animista com besta pesada) também ganham munição.
+- **Antecedentes com filtro de atributo:** a busca por nome e os novos chips de atributo ficam sempre no topo da lista (a lista rola sozinha). Os chips mostram só antecedentes cujo aumento fixo inclui um dos atributos marcados. Um seletor de perícia mostra só quem treina a perícia escolhida (ou um Conhecimento). Cada nome aparece em destaque, com uma frase curta sobre o antecedente e os atributos que ele dá (ex.: "Destreza ou Inteligência").
+- **Ações que trocam de lugar na hotbar:** caído, Caminhar vira Rastejar e Deitar vira Levantar-se, no mesmo lugar, e Passo e Saltar somem. Escondido, Caminhar vira Esgueirar-se (metade do Deslocamento, continua escondido) e Esconder-se vira Revelar-se. Fora do modo escondido, Esgueirar-se não aparece.
+- **Magias simples causam dano no VTT:** Arco Elétrico, Atordoar, Lança Divina, Rajada de Vento, Garra Dilacerante e Pedra Arremessada (foco) ganharam o dano que faltava, com intensificação. 30 magias (16 do PF2e e 14 do SF2e) cuja salvaguarda era básica no texto, mas não nos dados, agora dão metade do dano no sucesso (ex.: Atordoar, Queimadura de Gelo, Relâmpago em Cadeia).
+- **Hotbar do Pathfinder:** a barra de rolagem embaixo dos grupos ficou vermelha (cor das varas do pergaminho), em vez de branca sobre o papel.
+- **Classes com ícones na criação:** no PF2e e no SF2e, a etapa de classe virou uma grade com o ícone de cada classe e o nome embaixo. Tocar numa classe mostra um resumo (o que ela faz, atributo favorecido e PV) e o botão Continuar. Ele abre a tela completa da classe com a subclasse e o atributo, e "Escolher outra classe" volta para a grade.
+- **Seleção de talentos:** filtros numa linha de chips, com o novo "Só os que posso escolher" ligado por padrão. Ele esconde talentos de outra herança, sem pré-requisito, já escolhidos ou travados pelo mestre (desligado, eles aparecem bloqueados e com o motivo). Pré-requisitos em texto que citam heranças ("irongut goblin or razortooth goblin heritage") agora conferem a herança da ficha e os talentos citados. Dedicações e talentos de arquétipo só aparecem no espaço de talento de classe ou de perícia, pela chave de arquétipos, e nunca no de ancestralidade nem em "todos os tipos".
+- **Correção (zoom):** ao ampliar ou afastar a vista, os tokens pareciam andar e voltar. Quando um token saía da vista, os outros herdavam a animação dele. Agora cada token tem a própria animação, que só roda quando ele muda de casa. Um token que anda para fora da vista termina a animação antes de sumir.
+- **Tradição elemental:** nome traduzido (antes aparecia a chave "npcSpell.trad.elemental") e ícone próprio.
+- **Correção:** o retrato da hotbar de criaturas e invocações mostrava só o nível (ex.: "-1") em vez da arte do bestiário que o token usa.
+- **Trocar magias conhecidas (só o mestre):** na aba de magias, ao lado de Adicionar magia, o mestre tem "Trocar magias conhecidas". Abre a lista com busca, por círculo (truques incluídos), com as magias da ficha e as da tradição até o maior círculo dela, e mostra quantas há agora e quantas havia em cada círculo para trocar uma por uma. As de foco e as personalizadas ficam. Como é regra da casa, os jogadores não veem o botão.
+- **Magias de vários alvos:** magias como Arco Elétrico (2 alvos), Medo elevado (5) e dezenas de outras do PF2e e do SF2e mostram no topo da mesa "Alvos selecionados: x/N". Cada clique marca um alvo (clicar de novo desmarca), e Confirmar lança. Na Rajada de Força, cada ação vira um fragmento (mais um por ação a cada 2 graus), o mesmo alvo pode ser escolhido de novo (aparece ×2) e o dano dos fragmentos no mesmo alvo é somado antes das resistências, como manda a regra.
+- **Imagem do token por forma:** quem tem Mudar de Forma (kitsune, tanuki...) toca na imagem do token da ficha e escolhe uma imagem para a forma natural e uma para cada forma alternativa. Forma sem imagem usa a arte padrão do VTT (animal do bestiário ou arte da ancestralidade). Vai junto no multiplayer, como a imagem do token.
+- **Compêndio de regras:** nova seção "Atitudes dos PdMs" (PF2e e SF2e), com Prestativo, Amistoso, Indiferente, Inamistoso e Hostil em detalhe, um exemplo de cada e como mudar atitudes (Causar Boa Impressão, Pedido e Coagir).
+- **Compêndio de magias:** cada magia da lista mostra o ícone dela (o mesmo da hotbar) e o grau vem antes do nome, como "[1] Dreno Mental" (truques com "[T]").
+- **Companheiros em português:** os 113 companheiros (animais do PF2e e do SF2e e os chassis do drone) têm nome, descrição, benefício de apoio e manobra traduzidos, e a ficha, a escolha e a criação mostram ataques, dano, tamanho e sentidos no idioma escolhido, com o deslocamento em metros. Na criação do PF2e e do SF2e, quem ganha drone ou companhia animal (pela subclasse ou por um talento) escolhe o companheiro na etapa de talentos.
+- **Membros do corpo (regra de casa):** os nomes por extenso deram lugar aos ícones de cada parte, montados como um corpo. A cor vai do verde ao vermelho conforme os PV do membro e fica preta quando ele está quebrado ou decepado. Tocar numa parte mostra o nome, os PV, a chance de ser acertada e o dano mínimo para chegar até ela; o mestre restaura o membro dali.
+- **Exportar a ficha para o PDF oficial (PF2e e SF2e):** no menu da ficha (lista de fichas e Editor de fichas), "Exportar para o PDF da ficha" gera a ficha oficial do Starfinder 2e com os campos preenchidos: atributos, CA, salvaguardas, PV, perícias com os graus marcados, Percepção, idiomas, deslocamento, golpes, proficiências, CD de classe, talentos e habilidades por nível, inventário, Volume, créditos, ações e reações, magias, espaços por grau e magias inatas. No SF2e o PDF continua editável. A ficha do PF2e Remaster não tem campos, então as informações são escritas por cima da página, cada uma no seu lugar (com moedas PC/PP/PO/PL e armas junto dos itens vestidos).
+- **Graus de proficiência corrigidos:** as habilidades de classe agora sobem os graus que os livros mandam (magia de especialista a lendário, armas e armaduras de especialista). Mudaram Bardo, Comandante, Druida, Guardião, Cinético, Magus, Necromante, Oráculo, Psíquico, Patrulheiro, Ladino, Runesmith, Feiticeiro, Invocador, Espadachim, Taumaturgo, Bruxa e Mago no PF2e, e o Operativo no SF2e. Fichas existentes se atualizam ao abrir.
+- **Correção:** abrir os detalhes de algumas magias (ex.: Curar) travava a janela.
+
+### Régua e barra lateral
+- **Opção da régua (PC):** "Só tecla de atalho" (padrão: segure Alt), "Desligada" ou "Ligada" (botão na barra lateral, como antes). Correção: a régua não fica mais presa quando o Alt "gruda" (AltGr, trocar de janela).
+- **Ícone ativo piscando:** o que estiver ativo na barra lateral (régua, peão, filtro, painéis, trapaças) pisca devagar.
+
+### Fichas
+- **Mestre edita o XP:** novo botão "Editar XP" na ficha (ao lado do +XP) para digitar o total certo quando o XP for entregue errado, e um botão para tirar um Marco entregue por engano. Editar não baixa o nível; para isso existe o Resetar Nível.
+
+### Chat
+- **Chat fixo no canto inferior direito** de todos os jogos, sempre aberto no PC, para mestre e jogadores digitarem na partida. Com o painel de dados aberto, o chat fica embaixo dele e o histórico de rolagens encolhe para caber. No celular, abre por um botão. Ações, magias e avisos vão para o chat; o histórico de rolagens fica só com as rolagens de dados.
+- **Chat e rolagens são da sessão:** ficam num arquivo temporário e começam vazios toda vez que o jogo é aberto, sem encher o save.
+
+## 1.13.4.0
+
+### Ações das subraças e subclasses
+- **Ações "sem definição" agora funcionam:** as 131 ações que heranças, talentos e habilidades de classe do PF2e e do SF2e concedem (ex.: Veneno Anadi, Mira do Autômato, Brilho Ofuscante) aparecem com nome, custo, frequência e texto completo na ficha. As que custam ações vão para a hotbar; reações e passivas ficam na ficha para ler. Na criação do personagem, a concessão aparece como "Ação: nome", com o texto ao passar o mouse.
+
+- **Habilidades de ancestralidade em português:** 298 textos que ainda apareciam em inglês no PF2e e no SF2e (ex.: Asas do strix, Núcleo de Autômato, Benefícios Básicos de Morto-Vivo, Cápsula Viva) agora aparecem traduzidos na criação, na ficha e na hotbar.
+- **Mudar de Forma (kitsune, tanuki, yaoguai...):** nova ação "Mudar de Forma" (1 ação) na hotbar. Ela oferece as formas da ancestralidade (ex.: kitsune sem cauda, raposa) e a forma natural, e troca a arte do token. As formas saíram das "Escolhas" da criação, onde não faziam nada.
+- **Truques de talento com "escolha A, B ou C":** talentos como Familiaridade com Magias Kitsune agora pedem qual truque você quer (aparece na etapa de talentos da criação e na ficha) e ele vai para as magias inatas e a hotbar. Antes davam todos de uma vez, ou nenhum quando a magia tinha nome antigo (ex.: Ghost Sound, agora Ilusão Sonora/Figment).
+- **Talento na criação mostra o texto inteiro**, não só a primeira frase. Regras que o mestre aplica deixaram de aparecer como código (ex.: "ActiveEffectLike" virou "Habilidades de familiar por dia: 2"), e o Orbe Estelar do kitsune libera o familiar na ficha.
+- **Magias na exploração:** em vez de sumirem, as magias aparecem numa seção "Magias" própria da hotbar no modo exploração, com os truques junto (truques, depois por grau, foco e inatas). A aba "Magias" mostra a mesma lista em qualquer modo.
+- **Correção: hotbar travava ao ter "Invocar" ou forma ativa.** O ícone das ações Invocar familiar/companhia/drone, Dispensar forma, Desfazer disfarce e Mudar de Forma procurava uma ação que não existe e derrubava a hotbar inteira, bloqueando todas as ações. Agora cada uma tem ícone próprio.
+- **Tempo das invocações:** o selo dourado em cima do token invocado (e de quem está em forma com duração) mostra as rodadas que faltam, como a contagem do movimento. Na exploração as invocações não acabam mais por tempo; a contagem só corre nos modos por turnos e combate.
+- **Transferir Vitalidade (Místico do SF2e):** nova ação especial na hotbar. Ela mostra a Rede de Vitalidade (6 + 4 PV por nível), deixa escolher você ou um aliado no mapa e a quantidade (até 10, +10 no 5º, 10º, 15º e 20º) e cura pelo caminho normal da mesa (funciona para jogador e mestre). A rede recarrega 4/6/8 PV no começo de cada turno em combate e enche ao Refocar. As alterações de conexão nessa ação deixaram de aparecer como código na criação.
+- **Queda pela ancestralidade:** as asas do strix e do dragonete anulam o dano de queda, e Cair de Pé (ex.: felinídeo) corta o dano pela metade e não deixa Caído. O registro diz qual habilidade valeu.
+
+### Magias em grau maior
+- **Conjurar acima do grau:** 393 magias (PF2e e SF2e) melhoram o dano ou a cura ao serem conjuradas num grau maior (ex.: Bola de Fogo +2d6 por grau). A hotbar e o botão de conjurar da ficha usam o grau escolhido.
+- **Opção do jogo "Perguntar o grau ao conjurar":** ligada, abre um seletor no centro da tela com os graus que ainda têm espaço. Desligada (padrão), usa o menor grau possível.
+
+### Celular
+- **Token em branco:** no celular, abre em tela cheia. Deitado, fica em duas colunas (forma e tamanho de um lado, cores e imagem do outro), com Confirmar no topo; o seletor de cores não fica mais amassado.
+- **Janelas que estouravam a tela:** mais 20 janelas pequenas passam a rolar quando não cabem (no PC, nada muda).
+
+### Disfarces, transformações e invocações
+- **Seletor no centro da tela:** botões redondos com imagem, em dois arcos, com setas, busca pelo nome e descrição (no celular, o primeiro toque mostra e o segundo escolhe). Usado no grau da magia, no disfarce, nas formas, nas invocações e nos companheiros.
+- **Disfarce (Disfarce Ilusório, Manto do Enganador, Forma Humanoide):** escolhe uma das ancestralidades que têm imagem. O token mostra a imagem dela e uma máscara, e a hotbar ganha "Desfazer disfarce" (ação livre). Visão verdadeira desfaz o disfarce, como antes.
+- **Transformações (Forma Animal, de Inseto, Aérea, de Dinossauro, Elemental, de Planta, de Dragão, Monstruosa, Forma Indomada e outras):** escolhe uma criatura do bestiário com os traços da magia e nível de acordo com o grau. O token usa a imagem e o tamanho da forma, a ficha mostra um quadro com a forma e as rodadas, e a hotbar troca armas e magias pelos golpes e habilidades da criatura. A CA é a da forma ou a sua, a maior; os PV continuam os seus. Volta no fim da duração, com "Dispensar forma" (1 ação) ou ao cair a 0 PV.
+- **Invocações (Invocar Animal, Constructo, Fada, Elemental, Morto-vivo, Dragão, Robô e as outras):** escolhe a criatura (nível pela tabela de invocação do grau) e ela aparece num espaço livre a até 9 m de quem invocou. O jogador move o próprio token e o da invocação, e a hotbar da invocação aparece ao selecioná-la. Ela não entra na iniciativa: age no turno de quem invocou, com até 2 ações, e cada ação dela gasta uma de quem invocou. Dura 1 minuto (10 rodadas); invocar de novo pela mesma magia dispensa a anterior; "Dispensar invocação" fica na hotbar dela. As magias de invocação continuam na parte de magias, com o nome da magia.
+- **Familiar, companhia animal e drone:** a aba de classe mostra os companheiros que a ficha permite (pelos talentos e habilidades: Familiar, Animal Companion, ordem animal, drone do Mecânico), com escolha da criatura no seletor, nome, PV, CA, salvaguardas e golpes. O familiar segue a regra (PV 5 por nível, CA e salvaguardas do mestre). Na hotbar, cada um tem a sua ação especial: "Invocar familiar", "Invocar companhia animal", "Invocar drone".
+- **Multiplayer:** a forma vai na ficha; a invocação é criada pelo mestre a pedido do jogador (como soltar um item), e o mestre confere o dono. O movimento do token invocado segue o mesmo caminho do token do jogador.
+
+- Iniciar jogo no celular deitado: os cartões Criar e Carregar mesa ganharam o formato de duas teclas Enter viradas uma para a outra, com o Jogo rápido no vão de baixo, no meio (sem rolar a tela).
+
+### Drone e companhia animal pelas regras
+- **Mecânico com exocórtex Drone:** na criação, logo abaixo da subclasse, escolhe o chassis do drone (Ágil, Imitador, Poderoso, Vigilância ou Tanque). A ordem Animal do druida escolhe o animal do mesmo jeito.
+- **Números pela regra do companheiro:** PV, CA, salvaguardas, Percepção e golpes saem do chassis ou do animal e acompanham o nível da ficha. O talento de companheiro maduro ou de drone tático aumenta o tamanho, dobra os dados e soma +1 nos atributos. A aba de classe mostra o benefício de apoio.
+- **Invocar drone:** com o drone escolhido, a hotbar ganha "Invocar drone", que põe o token ao lado do Mecânico com os números atuais.
+- **Dados oficiais:** 5 chassis de drone (Tech Core), 4 animais do SF2e e 104 do PF2e.
+
+### Jogo rápido: Editor de fichas
+- **Iniciar jogo → Jogo rápido → Editor de fichas:** escolhe um dos sistemas instalados e abre uma lista de fichas como a da barra lateral, sem mesa. Cria personagens pelo assistente, abre a ficha completa (as ações aparecem para leitura, para mesa física), sobe de nível pelo assistente de nível, exporta, importa (ficha do Hub ou do Pathbuilder) e apaga. As fichas ficam em Documentos/HubAugusto/sheets/<sistema>.
+
+## 1.13.3.0
+
+### Celular
+- **Mesa em tela cheia:** sem o cabeçalho da campanha, do modo da mesa e do nome do mapa. Uma engrenagem no canto abre e fecha a barra lateral, que agora traz a campanha, o modo da mesa, salvar e a sala.
+- **Toque na mesa:** o token só se arrasta depois de selecionado (um toque seleciona). A tela só se move com dois dedos (pinça continua aproximando e afastando), e há botões de aproximar e afastar ao lado do centralizar.
+- **Hotbar:** fica por cima da mesa, um pouco transparente, e some enquanto se escolhe o alvo de um ataque, habilidade ou magia. Segurar o relógio (ou tocar no botão do modo) abre os modos de movimento em botões redondos no meio da tela.
+- **Ficha:** abas com ícones (o nome aparece ao segurar), nome do personagem numa linha só e CA e nível embaixo dele, menos espaço nas bordas.
+- **Tamanho:** a interface começa em 85% no celular (ajustável em Configurações) e os botões e campos ficam compactos.
+- **Telas que estouravam:** perfil com o teclado aberto (agora rola), aviso "Aguardando o mestre..." (texto em cima, botões embaixo), Novo personagem em tela cheia com as etapas numa linha que rola de lado, e a lista de fichas com mais espaço para o nome e o jogador ("Abrir" foi para o menu ⋮).
+- **Colocar no grid:** o mestre tem um peão ao lado dos três pontos de cada ficha e de cada monstro do bestiário. Tocar no peão (ou no peão do token em branco, na barra lateral) fecha o painel e o próximo toque no mapa põe o token ali; um aviso no alto permite cancelar. Também dá para arrastar o peão até o mapa.
+- **Giro da tela (Configurações do hub):** Travar em paisagem (padrão: tudo em paisagem, fichas e listas em tela cheia), Automático (como antes: a mesa deitada e fichas e listas giram para em pé) ou Manual (todo o VTT acompanha o celular). Em pé, a faixa da campanha passa o modo da mesa para uma segunda linha.
+- **Aviso de erro:** no alto, ao lado da engrenagem (embaixo cobria a hotbar).
+
+### Multiplayer (todas as versões: Windows, Linux e Android)
+- **Ping menor:** cada comando sai na hora. O jogador manda o pacote e o PC do mestre confirma o recebimento, e as mudanças do mestre também saem na hora para todos (antes esperavam até 2,5 s).
+- **Verificação a cada 1 s como reforço:** o jogador reenvia o que o mestre ainda não confirmou (sem aplicar duas vezes, e um comando atrasado não desfaz um mais novo), e o mestre manda a impressão de cada parte da mesa para o jogador pedir de novo o que não bater.
+
+### Correções
+- "Usar ficha anterior" dava erro (lista do cache não podia ser ordenada).
+- Celular sem IPv6 (comum no 4G) registrava erro de rede a cada 90 s ao tentar a conexão direta. Agora o IPv6 só é tentado quando o aparelho tem endereço IPv6 global.
+
 ## 1.13.2.0
 
 ### Principais adições

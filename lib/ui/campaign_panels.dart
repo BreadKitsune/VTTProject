@@ -15,7 +15,12 @@ class _SheetListTile extends StatelessWidget {
     required this.onExport,
     this.onDelete,
     this.onGive,
+    this.onExportPdf,
+    this.pawn,
   });
+
+  /// Celular, mestre: peão para arrastar o token ao mapa.
+  final Widget? pawn;
 
   final Character character;
   final bool selected;
@@ -23,6 +28,9 @@ class _SheetListTile extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onOpen;
   final VoidCallback onExport;
+
+  /// Exportar para o PDF oficial da ficha (só nos sistemas que têm).
+  final VoidCallback? onExportPdf;
 
   /// Só o mestre apaga fichas.
   final VoidCallback? onDelete;
@@ -53,8 +61,11 @@ class _SheetListTile extends StatelessWidget {
           ),
           title: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
           subtitle: c.owner == 'DM' ? null : PlayerNameText(c.owner),
+          // Celular: "abrir" vai para o menu (sobra espaço para nome e jogador).
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             if (levelUp) const Icon(Icons.upgrade, size: 18, color: HubColors.gold),
+            ?pawn,
+            if (!phoneLayout)
             IconButton(
               tooltip: context.tr('sheet.open'),
               icon: const Icon(Icons.open_in_full, size: 18),
@@ -63,11 +74,18 @@ class _SheetListTile extends StatelessWidget {
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert, size: 18),
               onSelected: (v) => switch (v) {
+                'open' => onOpen(),
                 'export' => onExport(),
+                'pdf' => onExportPdf?.call(),
                 'give' => onGive?.call(),
                 _ => onDelete?.call(),
               },
               itemBuilder: (ctx) => [
+                if (phoneLayout)
+                  PopupMenuItem(
+                    value: 'open',
+                    child: ListTile(dense: true, leading: const Icon(Icons.open_in_full), title: Text(ctx.tr('sheet.open'))),
+                  ),
                 if (onGive != null)
                   PopupMenuItem(
                     value: 'give',
@@ -77,6 +95,11 @@ class _SheetListTile extends StatelessWidget {
                   value: 'export',
                   child: ListTile(dense: true, leading: const Icon(Icons.save_alt), title: Text(ctx.tr('sheet.export'))),
                 ),
+                if (onExportPdf != null)
+                  PopupMenuItem(
+                    value: 'pdf',
+                    child: ListTile(dense: true, leading: const Icon(Icons.picture_as_pdf_outlined), title: Text(ctx.tr('sheet.exportPdf'))),
+                  ),
                 if (onDelete != null)
                   PopupMenuItem(
                     value: 'delete',

@@ -10,18 +10,24 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/identity.dart';
 import '../../core/image_store.dart';
 import '../../core/l10n.dart';
+import '../../core/platform.dart' show phoneLayout;
 import '../../core/settings.dart';
 import '../../combat/movement_modes.dart' show characterMoveSquares, moveModeIcons;
+import '../../rules/ancestry_rules.dart';
 import '../../rules/character.dart';
+import '../../rules/languages.dart';
 import '../../rules/level_history.dart';
+import '../../rules/proficiencies.dart';
 import '../../rules/rules_engine.dart';
 import '../theme.dart';
 import '../house_rules_ui.dart';
 import '../widgets/damage_icons.dart';
+import '../widgets/language_picker.dart';
 import '../widgets/rule_term.dart';
 import 'attribute_menu.dart';
 import 'actions_tab.dart';
 import 'class_tab.dart';
+import 'form_banner.dart';
 import 'inventory_grid.dart';
 import 'spells_tab.dart';
 import 'proficiency_view.dart';
@@ -77,9 +83,11 @@ class CharacterSheet extends StatelessWidget {
     final c = character;
     final derived = engine.derived(c);
     final skin = SheetStyle.of(context);
+    final categoryProfs = hasCategoryProficiencies(engine);
 
     final left = [
       _Header(sheet: this),
+      FormBanner(sheet: this),
       _HpCard(sheet: this, maxHp: engine.maxHp(c)),
       _DeathCard(sheet: this),
       HouseSheetCard(engine: engine, character: c, isDm: isDm, onChanged: onChanged, ink: context.palette.ink),
@@ -99,9 +107,24 @@ class CharacterSheet extends StatelessWidget {
         SheetTitle(s.t('sheet.strikes')),
         _Strikes(sheet: this),
       ],
-      SheetTitle(s.t('sheet.equipment')),
+      // PF2e/SF2e (José, 31/12): "Proficiências atuais" no lugar dos campos de
+      // grau; os ajustes à mão ficam recolhidos embaixo.
+      SheetTitle(s.t(categoryProfs ? 'prof.current' : 'sheet.equipment')),
       if (engine.hasArmorRules) _Armor(sheet: this),
-      _Inputs(sheet: this),
+      if (categoryProfs) ...[
+        CurrentProficienciesView(engine: engine, character: c),
+        ExpansionTile(
+          key: const ValueKey('sheet-manual-adjust'),
+          dense: true,
+          tilePadding: EdgeInsets.zero,
+          leading: Icon(Icons.tune, size: 18, color: context.palette.accent),
+          title: Text(s.t('prof.manual'), style: TextStyle(fontSize: 13, color: context.palette.accent)),
+          subtitle: Text(s.t('prof.manualHint'), style: TextStyle(fontSize: 11, color: context.palette.inkMuted)),
+          childrenPadding: const EdgeInsets.only(bottom: 8),
+          children: [_Inputs(sheet: this)],
+        ),
+      ] else
+        _Inputs(sheet: this),
       SheetTitle(s.t('sheet.notes')),
       _Notes(sheet: this),
       const SizedBox(height: 12),
@@ -130,7 +153,7 @@ class CharacterSheet extends StatelessWidget {
                 ),
               ],
             )
-          : ListView(padding: const EdgeInsets.all(16), children: [...left, ...right]),
+          : ListView(padding: EdgeInsets.all(phoneLayout ? 8 : 16), children: [...left, ...right]),
     );
 
     return Card(
@@ -139,6 +162,24 @@ class CharacterSheet extends StatelessWidget {
         length: 7,
         child: Column(
           children: [
+            // Celular (José, 30/12): ícones no lugar dos nomes (o nome fica na dica).
+            if (phoneLayout)
+              TabBar(
+                labelPadding: EdgeInsets.zero,
+                tabs: [
+                  for (final (icon, key) in const [
+                    (Icons.badge_outlined, 'sheet.tab.general'),
+                    (Icons.workspace_premium_outlined, 'sheet.tab.class'),
+                    (Icons.auto_awesome_outlined, 'sheet.tab.abilities'),
+                    (Icons.flash_on_outlined, 'sheet.tab.actions'),
+                    (Icons.menu_book_outlined, 'sheet.tab.spells'),
+                    (Icons.backpack_outlined, 'side.inventory'),
+                    (Icons.theater_comedy_outlined, 'rp.tab'),
+                  ])
+                    Tooltip(message: s.t(key), child: Tab(key: ValueKey('sheet-tab-$key'), height: 36, icon: Icon(icon, size: 20))),
+                ],
+              )
+            else
             TabBar(
               tabs: [
                 Tab(text: s.t('sheet.tab.general')),
@@ -266,7 +307,7 @@ class _Header extends StatelessWidget {
     Widget fixed(String label, String value) => Tooltip(
       message: s.t('sheet.fixedHint'),
       child: SizedBox(
-        width: 220,
+        width: phoneLayout ? 160 : 220,
         child: InputDecorator(
           decoration: InputDecoration(labelText: label, isDense: true, suffixIcon: const Icon(Icons.lock_outline, size: 16)),
           child: Text(value.isEmpty ? '—' : value, maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -274,18 +315,39 @@ class _Header extends StatelessWidget {
       ),
     );
 
+    final phone = phoneLayout;
+    final badges = <Widget>[
+      AcBadge(engine: e, character: c),
+      const SizedBox(width: 8),
+      SheetLevelBadge(level: c.level, label: s.t('sheet.level', {'n': '${c.level}'})),
+      // Mestre: volta ao nível anterior com as escolhas de antes.
+      if (sheet.isDm)
+        IconButton(
+          key: const ValueKey('sheet-reset-level'),
+          tooltip: canResetLevel(c) ? s.t('sheet.resetLevel') : s.t('sheet.resetLevelNone'),
+          icon: Icon(Icons.history, color: context.palette.danger),
+          onPressed: canResetLevel(c) ? () => _confirmReset(context, sheet) : null,
+        ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
             _CharacterImage(sheet: sheet, portrait: false),
-            const SizedBox(width: 12),
+            SizedBox(width: phone ? 8 : 12),
             Expanded(
-              child: Text(
-                c.name,
-                style: const TextStyle(fontFamily: headingFont, fontSize: 28, fontWeight: FontWeight.w700),
-              ),
+              // Celular: o nome numa linha só (encolhe em vez de quebrar).
+              child: phone
+                  ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(c.name, maxLines: 1, style: const TextStyle(fontFamily: headingFont, fontSize: 22, fontWeight: FontWeight.w700)),
+                    )
+                  : Text(
+                      c.name,
+                      style: const TextStyle(fontFamily: headingFont, fontSize: 28, fontWeight: FontWeight.w700),
+                    ),
             ),
             IconButton(
               tooltip: s.t('sheet.rename'),
@@ -298,19 +360,11 @@ class _Header extends StatelessWidget {
                 }
               },
             ),
-            AcBadge(engine: e, character: c),
-            const SizedBox(width: 8),
-            SheetLevelBadge(level: c.level, label: s.t('sheet.level', {'n': '${c.level}'})),
-            // Mestre: volta ao nível anterior com as escolhas de antes.
-            if (sheet.isDm)
-              IconButton(
-                key: const ValueKey('sheet-reset-level'),
-                tooltip: canResetLevel(c) ? s.t('sheet.resetLevel') : s.t('sheet.resetLevelNone'),
-                icon: Icon(Icons.history, color: context.palette.danger),
-                onPressed: canResetLevel(c) ? () => _confirmReset(context, sheet) : null,
-              ),
+            if (!phone) ...badges,
           ],
         ),
+        // Celular: CA e nível embaixo do nome.
+        if (phone) Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: badges)),
         const SizedBox(height: 10),
         Wrap(
           spacing: 12,
@@ -367,6 +421,35 @@ class _Header extends StatelessWidget {
                     }
                   },
                   child: Text(s.t('sheet.addXp')),
+                ),
+              // Corrigir XP entregue errado (José, 31/12): o mestre digita o
+              // total. Não baixa o nível (para isso, Resetar Nível).
+              if (next != null)
+                Tooltip(
+                  message: s.t('sheet.editXpHint'),
+                  child: TextButton(
+                    key: const ValueKey('sheet-edit-xp'),
+                    onPressed: () async {
+                      final xp = await askNumber(context, s.t('sheet.editXpTitle', {'n': '${c.xp}'}), initial: c.xp);
+                      if (xp == null || xp == c.xp) return;
+                      c.xp = xp.clamp(0, 99999999);
+                      sheet.onChanged();
+                      if (e.levelUpAvailable(c)) sheet.onLevelUp();
+                    },
+                    child: Text(s.t('sheet.editXp')),
+                  ),
+                ),
+              if (c.pendingMilestones > 0)
+                Tooltip(
+                  message: s.t('sheet.removeMilestone'),
+                  child: IconButton(
+                    key: const ValueKey('sheet-remove-milestone'),
+                    icon: const Icon(Icons.remove_circle_outline, size: 18),
+                    onPressed: () {
+                      c.pendingMilestones--;
+                      sheet.onChanged();
+                    },
+                  ),
                 ),
               if (e.progressionModes.contains('milestone') && c.level < e.maxLevel)
                 Tooltip(
@@ -838,7 +921,7 @@ class _Derived extends StatelessWidget {
     final modes = {'walk': walkMeters, for (final m in characterMoveSquares(e, sheet.character, walkSq).entries) m.key: m.value * grid};
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => AlertDialog(scrollable: true,
         key: const ValueKey('sheet-speeds'),
         title: Text(s.t('move.modes')),
         content: Column(
@@ -1107,7 +1190,7 @@ class _Armor extends StatelessWidget {
     }
 
     final warnings = <String>[
-      if (armor != null && !e.proficientIn(c, armor['category'] as String?) || c.shield && !e.proficientIn(c, 'shield')) s.t('armor.warnNonProf'),
+      if (armor != null && !e.proficientIn(c, armor['category'] as String?) || c.shield && !e.proficientIn(c, 'shield')) s.t(hasCategoryProficiencies(e) ? 'armor.warnPfNonProf' : 'armor.warnNonProf'),
       if (e.lacksStrengthFor(c)) s.t('armor.warnPfStrength', {'n': signed(armor!['strength'] as num)}),
     ];
 
@@ -1315,6 +1398,8 @@ class _RoleplayTabState extends State<_RoleplayTab> {
   Widget build(BuildContext context) {
     final s = context.strings;
     final c = widget.sheet.character;
+    final e = widget.sheet.engine;
+    final anc = e.ancestryOf(c);
     final wide = MediaQuery.sizeOf(context).width > 700;
     final images = Column(
       children: [
@@ -1330,6 +1415,28 @@ class _RoleplayTabState extends State<_RoleplayTab> {
     final texts = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Idiomas falados (José, 31/12): os da ancestralidade e os escolhidos
+        // na criação, por seleção da lista do sistema.
+        if (hasCategoryProficiencies(e)) ...[
+          SheetTitle(s.t('rp.languages')),
+          LanguagePicker(
+            key: ValueKey('rp-langs-${c.id}'),
+            system: e.system.id,
+            fixed: [for (final l in ((anc?['languages'] as List?) ?? const [])) '$l'],
+            selected: [for (final l in ((c.build['languages'] as List?) ?? const [])) '$l'],
+            suggested: [for (final l in ((((anc?['additionalLanguages'] as Map?) ?? const {})['options'] as List?) ?? const [])) '$l'],
+            enabled: !widget.sheet.buildLocked,
+            onChanged: (v) => setState(() {
+              c.build['languages'] = v;
+              widget.sheet.onChanged();
+            }),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(s.t(widget.sheet.buildLocked ? 'rp.languagesLocked' : 'rp.languagesHint', {'n': '${extraLanguages(e, c)}'}),
+                style: TextStyle(fontSize: 11, color: context.palette.inkMuted)),
+          ),
+        ],
         // Regra de casa "Cicatrizes": escritas aqui sozinhas.
         if (((c.house['scars'] as List?) ?? const []).isNotEmpty) ...[
           SheetTitle(s.t('house.scars.title')),
@@ -1393,11 +1500,15 @@ class _CharacterImage extends StatelessWidget {
       sheet.onChanged();
     }
 
+    // Formas alternativas (Mudar de Forma; José, 31/12): uma imagem por forma.
+    final forms = portrait ? const <Map<String, dynamic>>[] : sheet.engine.changeShapeForms(c);
     return Tooltip(
       message: s.t(portrait ? 'gen.portrait' : 'gen.tokenImage'),
       child: InkWell(
         borderRadius: BorderRadius.circular(portrait ? 8 : 40),
-        onTap: file == null
+        onTap: forms.isNotEmpty
+            ? () => showDialog<void>(context: context, builder: (_) => FormImagesDialog(sheet: sheet, forms: forms))
+            : file == null
             ? change
             : () => showDialog<void>(
                 context: context,
@@ -1434,6 +1545,83 @@ class _CharacterImage extends StatelessWidget {
           child: file == null ? Icon(portrait ? Icons.portrait : Icons.account_circle_outlined, size: 20, color: context.palette.inkMuted) : null,
         ),
       ),
+    );
+  }
+}
+
+/// Imagens do token por forma (José, 31/12): a natural e uma para cada forma
+/// do Mudar de Forma da ficha. Forma sem imagem própria usa a arte padrão do
+/// VTT (animal do bestiário ou arte da ancestralidade).
+class FormImagesDialog extends StatefulWidget {
+  const FormImagesDialog({super.key, required this.sheet, required this.forms});
+  final CharacterSheet sheet;
+  final List<Map<String, dynamic>> forms;
+
+  @override
+  State<FormImagesDialog> createState() => _FormImagesDialogState();
+}
+
+class _FormImagesDialogState extends State<FormImagesDialog> {
+  Character get c => widget.sheet.character;
+
+  Future<void> _pick(String? form) async {
+    final dest = await ImageStore.pickAndImport('characters');
+    if (dest == null || !mounted) return;
+    setState(() => form == null ? c.tokenImage = dest : c.formImages[form] = dest);
+    _syncActive(form);
+  }
+
+  void _clear(String form) {
+    setState(() => c.formImages.remove(form));
+    _syncActive(form);
+  }
+
+  /// Na forma escolhida agora, o token troca na hora.
+  void _syncActive(String? form) {
+    if (form != null && c.form?['kind'] == 'shape' && c.form?['shape'] == form && c.formImages[form] != null) {
+      c.form!['image'] = c.formImages[form];
+    }
+    widget.sheet.onChanged();
+  }
+
+  Widget _row(BuildContext context, String? form, String name) {
+    final s = context.strings;
+    final path = form == null ? c.tokenImage : c.formImages[form];
+    final file = path != null && File(path).existsSync() ? File(path) : null;
+    return ListTile(
+      key: ValueKey('form-image-${form ?? 'natural'}'),
+      contentPadding: EdgeInsets.zero,
+      leading: CircleAvatar(
+        radius: 22,
+        backgroundColor: Colors.black26,
+        backgroundImage: file == null ? null : FileImage(file),
+        child: file == null ? Icon(form == null ? Icons.account_circle_outlined : Icons.change_circle_outlined, color: context.palette.inkMuted) : null,
+      ),
+      title: Text(name),
+      subtitle: form != null && file == null ? Text(s.t('form.defaultArt'), style: const TextStyle(fontSize: 11)) : null,
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        IconButton(tooltip: s.t('gen.changeImage'), icon: const Icon(Icons.image_outlined), onPressed: () => _pick(form)),
+        if (form != null && path != null)
+          IconButton(key: ValueKey('form-image-clear-$form'), tooltip: s.t('form.useDefault'), icon: const Icon(Icons.restart_alt), onPressed: () => _clear(form)),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.strings;
+    return AlertDialog(
+      title: Text(s.t('form.tokenImages')),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            _row(context, null, s.t('form.natural')),
+            for (final f in widget.forms) _row(context, '${f['id']}', s.pick(f['label'] ?? f['id'])),
+          ]),
+        ),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(s.t('common.close')))],
     );
   }
 }

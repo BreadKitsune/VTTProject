@@ -1,0 +1,708 @@
+{
+ "meta": {
+  "language": "pt",
+  "note": "Companheiros animais e chassis de robô em português (José, 31/12). Os dados em companions.json continuam em inglês; a ficha mostra isto."
+ },
+ "companions": {
+  "pf2e_air_elemental": {
+   "name": "Elemental do Ar",
+   "summary": "Seu companheiro é um elemental do ar, como um falcão-zéfiro.",
+   "support": "Seu elemental do ar rodopia à sua volta com rajadas que o ocultam, dificultando que os inimigos o acertem e talvez dando a você um momento para se esconder. Até o início do seu próximo turno, se você acertar um Golpe e causar dano a uma criatura no alcance do seu elemental do ar, você fica oculto para essa criatura até o início do seu próximo turno.",
+   "maneuver": "Rasante Circular: Duas Ações. Seu elemental do ar voa em círculo, soprando rajadas contra seus inimigos antes de voltar à posição inicial. O elemental do ar Voa até metade do seu Deslocamento, faz dois Golpes de rajada e Voa de novo até metade do Deslocamento para voltar ao lugar de origem. Os dois ataques contam para a penalidade por ataques múltiplos do elemental, mas ela só aumenta depois que ele fizer os dois."
+  },
+  "pf2e_antelope": {
+   "name": "Antílope",
+   "summary": "Seu companheiro é um antílope ou animal parecido, como um dik-dik, uma gazela ou um gnu.",
+   "support": "O antílope empala seus inimigos distraídos. Até o início do seu próximo turno, enquanto você monta seu antílope, seus Golpes que causam dano a uma criatura no alcance dele também causam 1d6 de dano persistente de sangramento. Se o antílope for ágil ou selvagem, o dano persistente de sangramento sobe para 2d6.",
+   "maneuver": "Recuo aos Saltos: Duas Ações. O antílope Salta duas vezes. Se tiver um cavaleiro, pode deixá-lo num espaço vazio ao Saltar para fora dele."
+  },
+  "pf2e_ape": {
+   "name": "Macaco",
+   "summary": "Seu companheiro é um macaco grande ou outro primata.",
+   "support": "Seu macaco ameaça seus inimigos com rosnados assustadores. Até o início do seu próximo turno, se você acertar e causar dano a uma criatura no alcance do macaco, a criatura fica amedrontada 1.",
+   "maneuver": "Exibição Assustadora: Uma Ação. Seu macaco faz uma exibição barulhenta e assustadora, desequilibrando um inimigo. O macaco tenta Desmoralizar a criatura alvo; a exibição ganha o traço visual e não exige idioma. Enquanto estiver amedrontado por essa habilidade, o alvo fica desprevenido contra o seu macaco."
+  },
+  "pf2e_arboreal_sapling": {
+   "name": "Muda Arbórea",
+   "summary": "Seu companheiro é uma árvore que anda, prima dos grandes guardiões e regentes arbóreos. A muda arbórea tem o traço planta em vez de animal…",
+   "support": "Sua muda arbórea finca raízes em volta do inimigo, atrapalhando seus movimentos. Até o início do seu próximo turno, se você acertar e causar dano a uma criatura no alcance da muda, o primeiro quadrado em que a criatura entrar depois de sofrer esse dano é terreno difícil.",
+   "maneuver": "Arremessar Pedra: Uma Ação. A muda arbórea Interage para pegar uma pedra ao alcance ou uma pedra guardada e a arremessa com um Golpe à distância de pedra que causa 2d6 de dano de concussão (3d6 para um companheiro especializado), com incremento de distância de 9 m."
+  },
+  "pf2e_augdunar": {
+   "name": "Augdunar",
+   "summary": "Seu companheiro é um augdunar, uma raça robusta de mula preferida pelos anões de Elmo Alto.",
+   "support": "O augdunar muda o peso de lado e lhe oferece um item. Você Interage para sacar uma arma ou item que o augdunar esteja carregando.",
+   "maneuver": "Coice Pesado: Duas Ações. Seu augdunar dá um coice pesado com as patas traseiras, jogando o peso da carga sobre o alvo. Ele faz um Golpe de casco. Se acertar, o augdunar automaticamente Empurra o alvo 1,5 m para trás (3 m num sucesso crítico)."
+  },
+  "pf2e_bacallia": {
+   "name": "Bacália",
+   "summary": "Seu companheiro é um animal de carga parecido com uma alpaca, criado pela sua lã brilhante.",
+   "support": "A lã brilhante da sua bacália reflete a luz nos olhos do inimigo. Até o início do seu próximo turno, as criaturas no alcance da bacália que você ferir com seus Golpes ficam ofuscadas.",
+   "maneuver": "Cuspe: Uma Ação, Floreio. A bacália regurgita parte do conteúdo do estômago num Golpe à distância de cuspe que causa 1d6 de dano de ácido, com incremento de distância de 3 m. O dano é 2d6 para uma bacália madura e 3d6 para uma especializada. Uma criatura viva atingida também fica enjoada 1 (enjoada 2 num acerto crítico)."
+  },
+  "pf2e_badger": {
+   "name": "Texugo",
+   "summary": "Seu companheiro é um texugo, um carcaju ou outro mustelídeo grande.",
+   "support": "Seu texugo cava em volta do inimigo, atrapalhando o apoio dos pés dele. Até o início do seu próximo turno, se você acertar e causar dano a uma criatura que seu texugo ameaça, o alvo não pode usar a ação Passo (a menos que possa dar Passos em terreno difícil) até sair da posição atual.",
+   "maneuver": "Fúria do Texugo: Uma Ação, Concentração, Emoção, Mental. Requisitos: o texugo não está fatigado nem em fúria. O texugo entra numa fúria pura que dura 1 minuto, até não haver inimigos que ele perceba, ou até ficar inconsciente, o que vier primeiro. Ele não pode parar a fúria por vontade própria. Em fúria, ele causa 4 de dano adicional com mordidas e 2 com garras, sofre –1 de penalidade na CA e não pode usar ações com o traço concentração, mas ainda pode Procurar. Depois que a fúria acaba, não pode usar Fúria do Texugo de novo por 1 minuto."
+  },
+  "pf2e_bat": {
+   "name": "Morcego",
+   "summary": "Seu companheiro é um morcego especialmente grande, como um morcego gigante.",
+   "support": "Seu morcego bate as asas em volta dos braços e rostos dos inimigos, atrapalhando os ataques deles. Até o início do seu próximo turno, as criaturas no alcance do morcego que você ferir com Golpes sofrem –1 de penalidade de circunstância nas jogadas de ataque.",
+   "maneuver": "Debater de Asas: Duas Ações. O morcego se debate com as asas, fazendo Golpes de asa contra até três inimigos adjacentes. Cada ataque conta para a penalidade por ataques múltiplos do morcego, mas ela só aumenta depois de todos os ataques."
+  },
+  "pf2e_bear": {
+   "name": "Urso",
+   "summary": "Seu companheiro é um urso-negro, pardo, polar ou de outro tipo.",
+   "support": "Seu urso estraçalha seus inimigos quando você abre uma brecha. Até o início do seu próximo turno, cada vez que você acertar um Golpe numa criatura no alcance do urso, ela sofre 1d8 de dano cortante do urso. Se o urso for ágil ou selvagem, o dano sobe para 2d8.",
+   "maneuver": "Abraço de Urso: Uma Ação. Requisitos: a última ação do urso foi um Golpe de garra bem-sucedido. O urso faz outro Golpe de garra contra o mesmo alvo. Se acertar, o alvo também fica agarrado, como se o urso o tivesse Agarrado com sucesso."
+  },
+  "pf2e_beetle": {
+   "name": "Besouro",
+   "summary": "Seu companheiro animal é um besouro-veado grande que não voa.",
+   "support": "Seu besouro pisoteia e se choca contra os inimigos, desequilibrando-os ou empurrando-os quando você abre uma brecha. Até o início do seu próximo turno, enquanto você monta o besouro, seus Golpes que causam dano deixam o alvo desprevenido até o fim do seu próximo turno ou o movem 1,5 m para longe do besouro (movimento forçado). O alvo escolhe qual efeito acontece.",
+   "maneuver": "Disparada: Duas Ações. O besouro se move a uma velocidade incrível. Ele Anda três vezes."
+  },
+  "pf2e_bird": {
+   "name": "Ave",
+   "summary": "Seu companheiro é uma ave de rapina, como uma águia, um falcão ou uma coruja.",
+   "support": "A ave bica os olhos dos inimigos quando você abre uma brecha. Até o início do seu próximo turno, seus Golpes que causam dano a uma criatura que sua ave ameaça também causam 1d4 de dano persistente de sangramento, e o alvo fica ofuscado até remover o sangramento. Se a ave for ágil ou selvagem, o sangramento sobe para 2d4.",
+   "maneuver": "Ataque em Rasante: Duas Ações. A ave Voa e faz um Golpe de garra em qualquer ponto do trajeto."
+  },
+  "pf2e_boar": {
+   "name": "Javali",
+   "summary": "Seu companheiro é um javali ou um porco.",
+   "support": "Seu javali chifra seus inimigos com as presas. Até o início do seu próximo turno, seus Golpes que causam dano a uma criatura no alcance do javali também causam 1d6 de dano persistente de sangramento. Se o javali for ágil ou selvagem, o sangramento sobe para 2d6.",
+   "maneuver": "Investida do Javali: Duas Ações. O javali Anda duas vezes em linha reta e faz um Golpe de presa. Se tiver se movido pelo menos 6 m, ganha +2 de bônus de circunstância na jogada de ataque."
+  },
+  "pf2e_camel": {
+   "name": "Camelo",
+   "summary": "Seu companheiro é um camelo ou uma lhama.",
+   "support": "O camelo faz um ataque à distância cuspindo um longo jato de saliva num inimigo a até 3 m. Se acertar, o inimigo fica ofuscado por 1 rodada.",
+   "maneuver": "Passada na Areia: Duas Ações, Movimento. O camelo Anda duas vezes com +1,5 m de bônus de circunstância no Deslocamento, ignorando terreno difícil de entulho, areia e chão irregular de terra e pedra."
+  },
+  "pf2e_capybara": {
+   "name": "Capivara",
+   "summary": "Seu companheiro animal é uma capivara, um roedor gigante comum nas florestas de Arcádia.",
+   "support": "Sua capivara o ajuda na luta. Você ganha +1 de bônus de circunstância na sua próxima jogada de ataque para Golpear um inimigo no alcance da capivara. O bônus dura até você usá-lo ou até o início do seu próximo turno, o que vier primeiro.",
+   "maneuver": "Jato Desconcertante: Duas Ações. A capivara borrifa um alvo adjacente com suas glândulas de cheiro. O alvo faz uma salvaguarda de Fortitude. Limpar o almíscar exige uma ação de Interagir e encerra o efeito. A CD é treinada com o modificador de Constituição da capivara, ou especialista se ela for especializada. Sucesso Crítico: nada acontece. Sucesso: desajeitado 1 por 1 rodada. Falha: desajeitado 1 por 1 minuto. Falha Crítica: desajeitado 2 por 1 minuto."
+  },
+  "pf2e_cat": {
+   "name": "Felino",
+   "summary": "Seu companheiro é um felino grande, como um leopardo ou um tigre.",
+   "support": "Seu felino desequilibra os inimigos quando você abre uma brecha. Até o início do seu próximo turno, seus Golpes que causam dano a uma criatura no alcance do felino deixam o alvo desprevenido até o fim do seu próximo turno.",
+   "maneuver": "Bote do Felino: Uma Ação, Floreio. O felino Anda e depois Golpeia. Se estava não detectado no início do Bote, continua não detectado até depois do ataque."
+  },
+  "pf2e_cave_gecko": {
+   "name": "Lagartixa das Cavernas",
+   "summary": "Seu companheiro é um lagarto de patas adesivas, como uma lagartixa ou um anole.",
+   "support": "Sua lagartixa ajuda você a ficar de pé, apoiando-se em você enquanto você manobra o oponente. Até o fim do seu próximo turno, enquanto estiver adjacente à lagartixa, se você tentar Desarmar, Empurrar ou Derrubar um oponente e tirar uma falha crítica, conta como falha.",
+   "maneuver": "Puxão de Língua: Uma Ação, Ataque. A lagartixa lança a língua tentando puxar um inimigo a até 3 m. Ela faz um teste de Atletismo contra a CD de Fortitude do inimigo. Num sucesso, puxa o inimigo para junto dela (movimento forçado). Num sucesso crítico, o inimigo também fica agarrado até o início do seu próximo turno."
+  },
+  "pf2e_cave_pterosaur": {
+   "name": "Pterossauro das Cavernas",
+   "summary": "Seu companheiro é uma criatura pré-histórica voadora, como um dimorfodonte ou um pterodáctilo, adaptada à vida nas grandes cavernas sob a…",
+   "support": "Seu pterossauro abre as asas e as bate para distrair. Qualquer criatura que ganharia cobertura menor do pterossauro ganha cobertura padrão.",
+   "maneuver": "Mergulho do Pterossauro: Duas Ações. O pterossauro Voa até o seu Deslocamento e faz um Golpe de bico em qualquer ponto do movimento."
+  },
+  "pf2e_cephalopod": {
+   "name": "Cefalópode",
+   "summary": "Seu companheiro é um polvo, uma lula, um náutilo ou outro cefalópode.",
+   "support": "Seu cefalópode espirra tinta no rosto do inimigo. Até o início do seu próximo turno, se você acertar e causar dano a uma criatura no alcance dele, a criatura sofre –1 de penalidade de circunstância nos ataques até o início do seu próximo turno.",
+   "maneuver": "Abraço Esmagador: Duas Ações. O cefalópode enrola os tentáculos num inimigo e o esmaga. Ele faz um Golpe de braço. Se acertar, o alvo fica agarrado automaticamente e sofre 1d6 de dano de concussão. Se o cefalópode for ágil ou selvagem, o dano sobe para 2d6."
+  },
+  "pf2e_chetamog": {
+   "name": "Chetamog",
+   "summary": "Seu companheiro é um chetamog, um roedor grande que vive nos galhos das maiores e mais antigas árvores da Floresta Verduran…",
+   "support": "O chetamog ignora terreno difícil e terreno difícil maior causados por folhagem não mágica.",
+   "maneuver": "Correria: Duas Ações. Seu chetamog faz qualquer combinação de duas ações de Andar ou Escalar, com +3 m de bônus de circunstância no Deslocamento durante essas ações."
+  },
+  "pf2e_cragstone_bear": {
+   "name": "Urso de Pedra-Escarpa",
+   "summary": "Seu companheiro é um urso de caverna de quatro patas cuja dieta inclui água mineral de caverna, que faz placas de rocha crescerem sobre o pelo. Brincalhão e…",
+   "support": "Seu urso de pedra-escarpa o defende com entusiasmo. Até o início do seu próximo turno, você ganha +1 de bônus de circunstância na CA se o urso estiver adjacente a você. Se ele for ágil ou selvagem, o bônus sobe para +2.",
+   "maneuver": "Investida Rolante: Duas Ações. O urso se enrola numa bola e Anda duas vezes em linha reta. Em qualquer ponto do movimento, pode fazer um Golpe de pancada contra uma criatura adjacente. Num acerto crítico, o alvo também cai."
+  },
+  "pf2e_crocodile": {
+   "name": "Crocodilo",
+   "summary": "Seu companheiro é um crocodilo ou réptil parecido, como um jacaré ou um caimão.",
+   "support": "Seu crocodilo crava as mandíbulas no inimigo e não larga. Até o início do seu próximo turno, se seu Golpe ferir uma criatura no alcance do crocodilo, ele pode se prender a ela e acompanhá-la sempre que ela se mover, até o fim do seu próximo turno. Ele só se prende a uma criatura assim e precisa soltá-la para fazer um Golpe de mandíbulas. Se o alvo for menor que o crocodilo, sofre –3 m de penalidade de circunstância nos Deslocamentos e não pode Voar enquanto estiver preso.",
+   "maneuver": "Giro da Morte: Uma Ação. Requisitos: o crocodilo está agarrando uma criatura. O crocodilo recolhe as patas e gira rápido, torcendo a vítima. Faz um Golpe de mandíbulas com +2 de bônus de circunstância contra a criatura agarrada. Se acertar, também a derruba. Se errar, solta a criatura."
+  },
+  "pf2e_cu_sith": {
+   "name": "Cu Sith",
+   "summary": "Apesar da aparência canina, o cu sith não é um simples cão, mas um guardião aterrorizante das passagens feéricas cujo uivo anuncia a morte…",
+   "support": "Seu cu sith late de forma terrível, roubando o juízo do inimigo. Até o início do seu próximo turno, quando você acertar e causar dano a uma criatura no alcance dele, o alvo fica estupefato 1.",
+   "maneuver": "Ruína Aflitiva: Uma Ação, Floreio. O cu sith estraçalha uma criatura que esteja agarrando ou contendo, aproximando-a da morte. A criatura fica amedrontada 1 e não pode reduzir essa condição abaixo de 1 até o início do seu próximo turno."
+  },
+  "pf2e_draft_lizard": {
+   "name": "Lagarto de Tração",
+   "summary": "Seu companheiro é um lagarto gigante, usado nas profundezas de Elmo Alto como montaria e animal de carga.",
+   "support": "Seu lagarto de tração o ajuda na luta. Você ganha +1 de bônus de circunstância na sua próxima jogada de ataque para Golpear um inimigo no alcance dele. O bônus dura até você usá-lo ou até o início do seu próximo turno, o que vier primeiro.",
+   "maneuver": "Varrida de Cauda: Duas Ações. Seu lagarto varre com a cauda, fazendo Golpes de cauda contra até dois inimigos adjacentes. Cada ataque conta para a penalidade por ataques múltiplos dele, mas ela só aumenta depois de todos os ataques."
+  },
+  "pf2e_dromaeosaur": {
+   "name": "Dromeossauro",
+   "summary": "Seu companheiro é um dromeossauro (também chamado raptor), como um velocirraptor ou um deinonico.",
+   "support": "Seu raptor está sempre se lançando para flanquear. Até o início do seu próximo turno, para saber se vocês estão flanqueando, ele conta como estando no próprio espaço ou num espaço vazio à sua escolha a até 3 m; você pode escolher um espaço diferente para cada ataque.",
+   "maneuver": "Ataque Ligeiro: Uma Ação, Floreio. O raptor dá um Passo de até 3 m e Golpeia, ou Golpeia e dá um Passo de até 3 m."
+  },
+  "pf2e_durian_crab": {
+   "name": "Caranguejo-Durião",
+   "summary": "Nas províncias do sul de Nagajor, em Xa Hoi, por todo o arquipélago de Minata e escondido na mata fechada da Selva Valashmai…",
+   "support": "Seu caranguejo-durião se lança junto com seu ataque à distância para desequilibrar os inimigos. Até o início do seu próximo turno, enquanto o caranguejo estiver ao seu alcance, seus Golpes à distância que causam dano a uma criatura a até 9 m deixam o alvo desprevenido até o fim do seu próximo turno. Logo depois do Golpe, o caranguejo corre ou se lança de volta ao espaço de onde você o arremessou, para você poder arremessá-lo de novo.",
+   "maneuver": "Canhão de Caranguejo: Duas Ações. O caranguejo se enrola numa bola e se lança com a garra poderosa contra um alvo a até 6 m. Ao cair, faz um Golpe de garra com dano de concussão em vez de perfurante. Se acertar, o alvo fica ofuscado por 1 rodada e o Golpe causa 1d8 de dano adicional, ou 2d8 se o caranguejo for especializado."
+  },
+  "pf2e_earth_elemental": {
+   "name": "Elemental da Terra",
+   "summary": "Seu companheiro é um elemental da terra, como um rochedo vivo ou um cão de torrão.",
+   "support": "Seu elemental da terra racha o chão sob os pés do inimigo, dificultando que ele se mova. Até o início do seu próximo turno, se você acertar um Golpe e causar dano a uma criatura no alcance do elemental, o primeiro quadrado em que ela entrar depois disso é terreno difícil.",
+   "maneuver": "Derrubada Rolante: Duas Ações. Seu elemental da terra rola pelo chão como uma bola de boliche e derruba um inimigo. Ele Anda até 3 m e faz um Golpe de punho. Se acertar, o alvo também cai."
+  },
+  "pf2e_elephant": {
+   "name": "Elefante",
+   "summary": "Seu companheiro é um elefante ou um mamute.",
+   "support": "Seu elefante barre alto e ameaça o inimigo. A primeira criatura no alcance do elefante que você acertar e ferir antes do início do seu próximo turno fica com dificuldade de ouvir por causa do zumbido, sofrendo –4 de penalidade de estado em testes de Percepção só auditivos até o fim do seu próximo turno.",
+   "maneuver": "Tromba Agarradora: Duas Ações. O elefante agarra o inimigo com a tromba e o carrega. Ele usa Atletismo para Agarrar com a tromba uma criatura até dois tamanhos menor. Se o alvo estiver agarrado ou contido, o elefante o reposiciona em outro espaço no seu alcance."
+  },
+  "pf2e_elk": {
+   "name": "Alce",
+   "summary": "Seu companheiro é um alce ou cervídeo parecido, como uma rena ou um cervo grande.",
+   "support": "Seu alce agita a galhada de forma ameaçadora. Até o início do seu próximo turno, se você acertar e causar dano a uma criatura no alcance dele, ela fica amedrontada 1.",
+   "maneuver": "Catapulta de Galhada: Duas Ações. O alce dá um Passo e faz um Golpe de galhada. Se tiver se movido e acertar, pode arremessar o alvo para o espaço de onde saiu (movimento forçado)."
+  },
+  "pf2e_fire_elemental": {
+   "name": "Elemental do Fogo",
+   "summary": "Seu companheiro é um elemental do fogo, como um rato de cinzas ou uma lontra de lava.",
+   "support": "Seu elemental do fogo queima seus inimigos e os incendeia. Até o início do seu próximo turno, seus Golpes que causam dano a uma criatura no alcance dele também causam 1d6 de dano persistente de fogo. Se o elemental for ágil ou selvagem, o dano sobe para 2d6.",
+   "maneuver": "Lança-Chamas: Duas Ações. Frequência: uma vez a cada 10 minutos. O elemental do fogo faz um Golpe de tentáculo contra todas as criaturas numa linha de 18 m, mesmo fora do alcance do tentáculo. Todos esses Golpes contam para a penalidade por ataques múltiplos dele, mas ela só aumenta depois de todos."
+  },
+  "pf2e_flying_squirrel": {
+   "name": "Esquilo Voador",
+   "summary": "Seu companheiro é um esquilo voador gigante ou um petauro.",
+   "support": "Seu esquilo voador envolve os inimigos com as membranas, atrapalhando o movimento deles. Até o fim do seu próximo turno, se seu Golpe ferir uma criatura no alcance do esquilo, ela sofre –3 m de penalidade de circunstância nos Deslocamentos por 1 rodada.",
+   "maneuver": "Morte Vinda do Alto: Uma Ação, Floreio. Requisitos: o esquilo está acima do alvo. O esquilo despenca sobre o alvo arranhando com fúria. Ele cai num espaço vazio ao lado do alvo, sem sofrer dano, e faz dois Golpes de garra. Os dois contam para a penalidade por ataques múltiplos, mas ela só aumenta depois dos dois."
+  },
+  "pf2e_ghost": {
+   "name": "Fantasma",
+   "summary": "Seu companheiro é um fantasma preso a um item que você carrega. Por esse vínculo, ele pode ir além da área de uma única moradia…",
+   "support": "Seu fantasma assusta os inimigos enquanto você os ataca. Até o início do seu próximo turno, se você acertar e causar dano a uma criatura no alcance dele, ela fica amedrontada 1.",
+   "maneuver": "Assalto Telecinético: Duas Ações, Divino, Evocação. Frequência: uma vez por hora. Seu fantasma solta uma torrente de emoções que faz pequenos objetos e destroços voarem numa emanação de 6 m, causando 1d6 de dano de concussão a cada 2 níveis do fantasma (salvaguarda básica de Reflexos). A CD é treinada com o modificador de Carisma do fantasma, ou especialista se ele for especializado."
+  },
+  "pf2e_giant_dragonfly": {
+   "name": "Libélula Gigante",
+   "summary": "Os olhos compostos e as asas silenciosas e poderosas deste inseto fazem dele um ótimo caçador aéreo.",
+   "support": "Sua libélula gigante alça voo, podendo levar um inimigo junto. Até o início do seu próximo turno, quando você acertar e causar dano a uma criatura no alcance dela, a libélula pode Voar como ação livre. Se estiver agarrando ou contendo uma criatura, pode carregá-la, tratando todos os espaços como terreno difícil.",
+   "maneuver": "Mergulho da Libélula: Duas Ações. A libélula gigante Voa e faz um Golpe de mandíbula em qualquer ponto do movimento."
+  },
+  "pf2e_giant_eel": {
+   "name": "Enguia Gigante",
+   "summary": "Seu companheiro é um peixe longo como uma fita, de dentes serrilhados.",
+   "support": "Sua enguia gigante nada em arrancadas confusas. Até o início do seu próximo turno, para saber se vocês estão flanqueando, ela conta como estando no próprio espaço ou num espaço vazio à sua escolha a até 3 m; você pode escolher um espaço diferente para cada ataque.",
+   "maneuver": "Bote Nadando: Duas Ações. A enguia gigante Nada e faz um Golpe de mandíbulas em qualquer ponto do trajeto."
+  },
+  "pf2e_giant_frog": {
+   "name": "Sapo Gigante",
+   "summary": "Seu companheiro é uma rã ou um sapo enorme.",
+   "support": "A língua do seu sapo gigante entra nas brechas que você cria e gruda nos oponentes, atrapalhando os movimentos deles. Até o início do seu próximo turno, sempre que você Golpear com sucesso uma criatura que o sapo ameaça, ela não pode usar reações provocadas pelas suas ações, a menos que tenha nível maior que o seu.",
+   "maneuver": "Agarrão de Língua: Duas Ações. O sapo gigante lança a língua num Golpe de língua. Se acertar, o alvo fica agarrado automaticamente e é puxado para um quadrado adjacente ao sapo. A condição agarrado dura até o fim do seu próximo turno."
+  },
+  "pf2e_giant_rock_tuatara": {
+   "name": "Tuatara-das-Rochas Gigante",
+   "summary": "Seu companheiro é um primo bem maior da tuatara-das-rochas comum, com até 1,8 m de comprimento e 1,2 m de altura. O terceiro olho branco-leitoso, o dorso espinhoso e…",
+   "support": "Sua tuatara gigante faz os inimigos tropeçarem quando você abre uma brecha. Até o início do seu próximo turno, seus Golpes que causam dano a uma criatura no alcance dela deixam o alvo desajeitado 1 até o fim do seu próximo turno.",
+   "maneuver": "Fuga pela Cauda: Uma Ação. Frequência: uma vez a cada 10 minutos. Requisitos: a tuatara está agarrada ou contida. A tuatara solta a cauda para se livrar do inimigo. Ela Escapa automaticamente e pode dar um Passo. Depois não pode usar o Golpe de pancada de cauda até regenerar a cauda, o que leva 10 minutos ou uma magia de cura que restaure Pontos de Vida."
+  },
+  "pf2e_giant_wasp": {
+   "name": "Vespa Gigante",
+   "summary": "Seu companheiro é uma vespa grande, um marimbondo ou outro himenóptero com ferrão.",
+   "support": "Sua vespa zumbe com as asas, enervando seus inimigos. Até o início do seu próximo turno, se você acertar e causar dano a uma criatura no alcance dela, ela fica amedrontada 1.",
+   "maneuver": "Ferroada Ligeira: Duas Ações, Floreio. A vespa gigante Voa até 4,5 m e Golpeia, ou Golpeia e Voa até 4,5 m."
+  },
+  "pf2e_giraffe": {
+   "name": "Girafa",
+   "summary": "Seu companheiro é uma girafa.",
+   "support": "Sua girafa empurra os oponentes com o pescoço comprido. Enquanto você a monta neste turno, não precisa de uma mão livre para Empurrar, e o inimigo que você Empurrar com sucesso se move 3 m (4,5 m num sucesso crítico).",
+   "maneuver": "Pisada Longa: Duas Ações. Sua girafa Anda duas vezes e faz um Golpe de casco. Se tiver se movido pelo menos 6 m, causa 1d6 de dano de concussão adicional, ou 2d6 se ela for especializada."
+  },
+  "pf2e_goat": {
+   "name": "Cabra",
+   "summary": "Seu companheiro é uma raça de cabra-montesa comum nas Montanhas dos Cinco Reis.",
+   "support": "Sua cabra o impulsiona parede acima, para você chegar mais alto. Você escala uma superfície como se tivesse tirado sucesso numa ação de Escalar.",
+   "maneuver": "Empurrão de Lado: Uma Ação. Requisitos: a última ação do companheiro foi um Golpe de cabeçada bem-sucedido. A cabra empurra o alvo 1,5 m para trás automaticamente, ou 3 m se o Golpe foi um acerto crítico."
+  },
+  "pf2e_goblin_dog": {
+   "name": "Cão Goblin",
+   "summary": "Seu companheiro é um roedor magro de focinho achatado, montaria popular entre os goblins.",
+   "support": "Seu cão goblin se coça e espalha uma caspa que dá coceira. Até o início do seu próximo turno, se você acertar e causar dano a uma criatura no alcance dele, ela fica enjoada 1 até o início do seu próximo turno ou até Interagir para tirar a caspa.",
+   "maneuver": "Mordida Babenta: Duas Ações. Seu cão goblin faz um Golpe de mandíbulas. Se acertar, o alvo fica coberto de saliva grossa e não pode usar reações até Interagir para limpar a baba."
+  },
+  "pf2e_gray_bladeling": {
+   "name": "Laminado Cinzento",
+   "summary": "Seu companheiro é um constructo vagamente humanoide feito de lâminas afiadas e animado por um amálgama de fragmentos de almas inquietas, parecido com…",
+   "support": "O laminado cinzento corta o inimigo com violência quando você abre uma brecha. Até o início do seu próximo turno, cada vez que você acertar um Golpe numa criatura no alcance dele, ela sofre 1d4 de dano persistente de sangramento, ou fica amedrontada 1 se já estiver sangrando. Se o laminado for especializado, o sangramento sobe para 1d8.",
+   "maneuver": "Golpe Possessor: Duas Ações, Maldição, Mental, Oculto. Frequência: uma vez por hora. O laminado tenta injetar um fragmento de alma maligno numa vítima para controlar suas ações. Ele faz um Golpe de lâmina contra uma criatura viva. Se acertar e causar dano, o alvo faz uma salvaguarda de Vontade contra a sua CD de classe ou de magia, a maior. Seja qual for o resultado, o alvo fica imune ao Golpe Possessor por 24 horas. Sucesso Crítico: nada acontece. Sucesso: o alvo repele o fragmento, mas fica atordoado 1. Falha: o alvo fica confuso por 1 rodada e não pode usar ações ofensivas contra você nem contra o laminado. Falha Crítica: como a falha, mas se o alvo sofrer dano de ataque ou magia, a CD do teste simples para se recuperar da confusão é 15."
+  },
+  "pf2e_griffon": {
+   "name": "Grifo",
+   "summary": "Seu companheiro é uma fera majestosa que junta traços de uma ave de rapina e de um leão.",
+   "support": "Seu grifo assume uma pose nobre, inspirando você a enfrentar os horrores à sua frente. Até o início do seu próximo turno, você e o grifo ganham +2 de bônus de circunstância em salvaguardas contra efeitos de emoção.",
+   "maneuver": "Metralha Aérea: Duas Ações. O grifo Voa até o seu Deslocamento de voo e faz dois Golpes de garra em qualquer ponto, cada um contra uma criatura diferente."
+  },
+  "pf2e_hermit_krait": {
+   "name": "Krait-Ermitão",
+   "summary": "Há incontáveis histórias de crianças brincando na água rasa, encostando a boca de uma concha aparentemente vazia no ouvido, na esperança de…",
+   "support": "Seu krait-ermitão morde os inimigos com presas venenosas. Até o início do seu próximo turno, seus Golpes que causam dano a uma criatura no alcance dele também causam 1d6 de dano persistente de veneno. Se ele for ágil ou selvagem, o dano sobe para 2d6.",
+   "maneuver": "Enrolar Defensivo: Uma Ação. O krait-ermitão recolhe as cabeças na concha para se proteger. Ganha +2 de bônus de circunstância na CA e +4 em testes para se passar por uma concha comum. Qualquer criatura que o acerte com um ataque desarmado corpo a corpo enquanto ele está enrolado sofre 2d6 de dano persistente de veneno, quando uma das cabeças dá o bote de dentro da concha. Dentro da concha, ele não pode se mover nem fazer ações que usem os membros, mas pode sair dela com uma ação, encerrando o efeito."
+  },
+  "pf2e_hippocampus": {
+   "name": "Hipocampo",
+   "summary": "Seu companheiro é uma fera estranha que junta traços de cavalo e de peixe.",
+   "support": "Até o início do seu próximo turno, se você estiver montado no hipocampo e tiver se movido 3 m ou mais na ação anterior a um Golpe corpo a corpo, some ao dano desse Golpe um bônus de circunstância igual ao dobro do número de dados de dano da arma. Se a arma já tiver o traço justa, aumente o bônus de dano do traço em 2 por dado.",
+   "maneuver": "Recuo Súbito: Duas Ações. O hipocampo faz um Golpe de cauda e Nada com +3 m de bônus de circunstância no Deslocamento de natação. Ele e o cavaleiro ganham +2 de bônus de circunstância na CA contra reações provocadas por esse movimento."
+  },
+  "pf2e_hippogriff": {
+   "name": "Hipogrifo",
+   "summary": "Seu companheiro junta traços de um falcão e de um cavalo.",
+   "support": "Até o início do seu próximo turno, se você estiver montado no hipogrifo e tiver se movido 3 m ou mais na ação anterior a um Golpe corpo a corpo, some ao dano desse Golpe um bônus de circunstância igual ao dobro do número de dados de dano da arma. Se a arma já tiver o traço justa, aumente o bônus de dano do traço em 2 por dado.",
+   "maneuver": "Recuo Aéreo: Duas Ações. O hipogrifo faz um Golpe de garra e Voa com +3 m de bônus de circunstância no Deslocamento de voo. Ele e o cavaleiro ganham +2 de bônus de circunstância na CA contra reações provocadas por esse movimento."
+  },
+  "pf2e_horse": {
+   "name": "Cavalo",
+   "summary": "Seu companheiro é um cavalo, um pônei ou equino parecido.",
+   "support": "Até o início do seu próximo turno, se você estiver montado no cavalo e tiver se movido 3 m ou mais na ação anterior a um Golpe corpo a corpo, some ao dano desse Golpe um bônus de circunstância igual ao dobro do número de dados de dano da arma. Se a arma já tiver o traço justa, aumente o bônus de dano do traço em 2 por dado.",
+   "maneuver": "Galope: Duas Ações, Movimento. O cavalo Anda duas vezes com +3 m de bônus de circunstância no Deslocamento."
+  },
+  "pf2e_hyena": {
+   "name": "Hiena",
+   "summary": "Seu companheiro é uma hiena.",
+   "support": "A hiena gargalha zombando dos inimigos e os morde quando você abre uma brecha. Até o início do seu próximo turno, cada vez que você acertar um Golpe numa criatura no alcance dela, a criatura fica amedrontada 1.",
+   "maneuver": "Roer: Uma Ação. Requisitos: a última ação do companheiro foi um Golpe de mandíbulas bem-sucedido. O alvo sofre 1d6 de dano persistente de sangramento e –3 m de penalidade de estado no Deslocamento até remover o sangramento. Se a hiena for um companheiro especializado, o sangramento sobe para 2d6."
+  },
+  "pf2e_iridescent_salamander": {
+   "name": "Salamandra Iridescente",
+   "summary": "Seu companheiro é uma salamandra iridescente, um anfíbio incomumente grande que usa a pele refletora que muda de cor para confundir os inimigos.",
+   "support": "Sua salamandra reflete a luz nas escamas brilhantes. Até o início do seu próximo turno, se você acertar e causar dano a uma criatura adjacente à salamandra, ela fica ofuscada até o início do seu próximo turno, a menos que tenha nível maior que o seu.",
+   "maneuver": "Turbilhão de Cores: Duas Ações. Sua salamandra muda de cor rapidamente num padrão estonteante. Uma criatura a até 9 m faz uma salvaguarda de Fortitude contra a sua CD de classe ou de magia, a maior. Numa falha, fica enjoada 1, ou enjoada 2 numa falha crítica."
+  },
+  "pf2e_isgeri_boarhound": {
+   "name": "Cão-de-Javali de Isger",
+   "summary": "Com treino e cruzamentos seletivos, os gnomos de Umok aproveitaram o faro excepcional dos cães-de-javali nativos de Isger e…",
+   "support": "Seu cão-de-javali é um companheiro de caça fiel. Você ganha +1 de bônus de circunstância na sua próxima jogada de ataque para Golpear um inimigo no alcance dele. O bônus dura até você usá-lo ou até o início do seu próximo turno, o que vier primeiro. Se esse Golpe ferir uma criatura com o traço do inimigo designado do cão, ela sofre 1d6 de dano perfurante adicional do cão. Se ele for ágil ou selvagem, o dano sobe para 2d6.",
+   "maneuver": "Mandíbula Travada: Uma Ação. Requisitos: a última ação do cão foi um Golpe de mandíbulas bem-sucedido. O alvo fica agarrado, como se o cão o tivesse Agarrado com sucesso."
+  },
+  "pf2e_jimothy": {
+   "name": "Jimothy",
+   "summary": "Com muita paciência e agrado, você recebe a ajuda de Jimothy, a criatura lendária. Jimothy é uma criatura parecida com um guaxinim, de…",
+   "support": "Só de ver Jimothy, os aliados se animam. Escolha você ou um aliado a até 9 m de Jimothy que possa vê-lo. Até o início do seu próximo turno, ele ganha +2 de bônus de circunstância em salvaguardas contra efeitos de emoção.",
+   "maneuver": "Bote Rolante: Duas Ações, Manipulação, Movimento. Jimothy Anda até o seu Deslocamento. Durante o movimento, pode tentar passar pelo espaço de um inimigo e pegar um objeto pequeno dele, fazendo um teste de Furtividade contra a CD de Reflexos do inimigo ao entrar no espaço. Sucesso Crítico: Jimothy atravessa o espaço e pega um objeto de Volume desprezível que o inimigo esteja vestindo sem vigiar de perto (como uma bolsinha); precisa de uma mão livre, e se não tiver Deslocamento para atravessar todo o espaço, o efeito é o da falha. Sucesso: como o sucesso crítico, mas o espaço do inimigo conta como terreno difícil (cada 1,5 m custa 3 m). Falha: o movimento de Jimothy acaba e ele provoca reações como se tivesse saído do quadrado em que começou. Falha Crítica: como a falha, e Jimothy também cai."
+  },
+  "pf2e_kangaroo": {
+   "name": "Canguru",
+   "summary": "Seu companheiro é um canguru ou um wallaby.",
+   "support": "Seu canguru salta e se desloca de um lado para o outro. Até o início do seu próximo turno, para saber se vocês estão flanqueando, ele conta como estando no próprio espaço ou num espaço vazio à sua escolha a até 1,5 m; você pode escolher um espaço diferente para cada ataque.",
+   "maneuver": "Coice Saltado: Duas Ações. O canguru se apoia na cauda e dá um coice poderoso com as duas patas. Faz um Golpe de pé. Se acertar, o alvo é empurrado 3 m para trás. Num acerto crítico, também cai."
+  },
+  "pf2e_keulia": {
+   "name": "Keulia",
+   "summary": "Seu companheiro é um lagarto de chifres e gola com uma \"carapaça\" única de detritos, que pode ter metais e gemas preciosas.",
+   "support": "Com a carapaça dura de objetos, sua keulia se choca contra os inimigos quando você abre uma brecha. Até o início do seu próximo turno, cada vez que você acertar um Golpe numa criatura no alcance dela e causar dano físico, a criatura sofre 1d8 de dano de concussão da keulia. Se ela for ágil ou selvagem, o dano sobe para 2d8.",
+   "maneuver": "Salto do Lagarto: Duas Ações. A keulia Salta e faz um Golpe de mordida. Se tiver se movido pelo menos 3 m, o Golpe causa 1d6 de dano perfurante adicional, ou 2d6 se ela for ágil ou selvagem."
+  },
+  "pf2e_knurled_worm": {
+   "name": "Verme Nodoso",
+   "summary": "Seu companheiro é um verme enorme coberto de calombos, usado por fazendeiros goblinoides para arar a terra e comer pragas.",
+   "support": "Seu verme nodoso solta uma gosma escorregadia. Até o início do seu próximo turno, se você acertar e causar dano a uma criatura no alcance dele, o primeiro quadrado em que ela entrar depois disso é terreno difícil.",
+   "maneuver": "Regurgitar Terra: Duas Ações. Frequência: uma vez por hora. Seu verme vomita com violência um cone de 9 m de terra, causando 1d6 de dano de concussão a cada 2 níveis do verme a todas as criaturas na área (salvaguarda básica de Reflexos). A CD é treinada com o modificador de Constituição do verme, ou especialista se ele for especializado."
+  },
+  "pf2e_legchair": {
+   "name": "Cadeira de Pernas",
+   "summary": "Seu companheiro é uma criatura estranha, como uma cadeira com pernas de bicho.",
+   "support": "Sua cadeira de pernas põe os membros no caminho dos ataques inimigos. Você ganha cobertura menor da cadeira contra todos os ataques, não só os em que ela estaria no caminho.",
+   "maneuver": "Retirada Cuidadosa: Duas Ações. A cadeira tira você com cuidado de uma situação perigosa. Ela dá dois Passos e depois Anda."
+  },
+  "pf2e_metal_elemental": {
+   "name": "Elemental do Metal",
+   "summary": "Seu companheiro é um elemental do metal, como um mercurial. Elementais do metal não têm acesso especial porque os druidas não têm uma ordem dedicada…",
+   "support": "Seu elemental do metal perfura um inimigo com espetos de metal que o fazem sangrar. Até o início do seu próximo turno, seus Golpes que causam dano a uma criatura no alcance dele também causam 1d6 de dano persistente de sangramento. Se ele for ágil ou selvagem, o dano sobe para 2d6.",
+   "maneuver": "Casamata de Espetos: Uma Ação. Seu elemental do metal se cerca de espetos protetores e se entrincheira. Ganha +2 de bônus de circunstância na CA. Qualquer criatura que o acerte com um ataque desarmado corpo a corpo enquanto ele está assim sofre 2d6 de dano perfurante (3d6 se ele tiver especialização). Ele não pode se mover, Golpear nem fazer ações que usem o corpo, mas pode recolher os espetos com uma ação, encerrando o efeito."
+  },
+  "pf2e_mole": {
+   "name": "Toupeira",
+   "summary": "Seu companheiro é uma toupeira gigante, um esquilo-da-terra ou um cão-da-pradaria.",
+   "support": "Sua toupeira mergulha no chão e cava por baixo dos inimigos, abalando o apoio deles. Até o fim do seu próximo turno, se você acertar e ferir uma criatura adjacente à toupeira, ela fica desajeitada 1 até sair da posição atual.",
+   "maneuver": "Emboscada Subterrânea: Duas Ações. Sua toupeira Escava e faz um Golpe. Se começou o movimento debaixo da terra, o alvo fica desprevenido contra esse ataque."
+  },
+  "pf2e_mongoose": {
+   "name": "Mangusto",
+   "summary": "Seu companheiro é um mangusto ou um suricato.",
+   "support": "O mangusto salta para o seu lado, alerta e pronto. Até o fim do seu próximo turno, criaturas adjacentes a ele não podem flanquear você.",
+   "maneuver": "Mordida Libertadora: Uma Ação, Floreio. O mangusto faz um Golpe de mandíbulas que pode ajudar criaturas a se soltarem de um aperto, como o de uma naja. Se acertar, cada criatura agarrada ou contida pelo alvo pode Escapar como ação livre."
+  },
+  "pf2e_monitor_lizard": {
+   "name": "Varano",
+   "summary": "Seu companheiro é um lagarto de patas grossas e corpo longo, quase de serpente.",
+   "support": "O varano distrai um oponente adjacente com mordidas e movimentos rápidos. Até o início do seu próximo turno, se seu Golpe ferir um inimigo, sempre que ele tentar uma ação com o traço manipulação até o fim do seu próximo turno, faz um teste simples CD 5. Numa falha, a ação é interrompida.",
+   "maneuver": "Arrancada Cambaleante: Duas Ações. O varano Anda e faz um Golpe de mandíbulas. Se tiver se afastado pelo menos 6 m da posição inicial, ganha +2 de bônus de circunstância nessa jogada de ataque."
+  },
+  "pf2e_moth": {
+   "name": "Mariposa",
+   "summary": "Seu companheiro animal é uma mariposa gigante que come frutas, com uma probóscide forte capaz de perfurar a pele.",
+   "support": "Sua mariposa solta uma chuva de pó que revela os inimigos. Até o início do seu próximo turno, se você ferir com um Golpe uma criatura oculta ou escondida no alcance da mariposa, mirar nela exige só um teste simples CD 3 se estiver oculta, ou CD 9 se estiver escondida. A CD reduzida dura até o fim do seu próximo turno.",
+   "maneuver": "Grito Ultrassônico: Duas Ações. A mariposa bate as asas e solta guinchos ultrassônicos que embaralham os sentidos. Escolha uma criatura a até 9 m dela, que faz uma salvaguarda de Fortitude. A CD é treinada com o modificador de Constituição da mariposa, ou especialista se ela for especializada. Sucesso: o alvo trata todas as criaturas como ocultas no próximo ataque antes do início do seu próximo turno. Falha: o alvo trata todas as criaturas como ocultas até o início do seu próximo turno. Falha Crítica: como a falha, e o alvo também fica atordoado 1."
+  },
+  "pf2e_oozeform_chair": {
+   "name": "Cadeira de Gosma",
+   "summary": "Seu companheiro é uma gosma alquímica que estica pseudópodes para se mover.",
+   "support": "Um pseudópode sai da sua cadeira e pega um objeto largado a até 4,5 m. Se você não tiver uma mão livre para recebê-lo, a cadeira o deixa no seu espaço.",
+   "maneuver": "Esticar Pseudópode: Uma Ação. Sua cadeira se alonga, dando ao Golpe de pseudópode o traço alcance 3 m até o início do seu próximo turno."
+  },
+  "pf2e_orca": {
+   "name": "Orca",
+   "summary": "Seu companheiro é uma baleia-assassina.",
+   "support": "Sua orca tenta arrastar nadadores desatentos para o fundo. Até o início do seu próximo turno, cada vez que você acertar uma criatura nadando no alcance da orca, o alvo é puxado 1,5 m para baixo da água (movimento forçado).",
+   "maneuver": "Salto Fora d'Água: Duas Ações. A orca Nada até o seu Deslocamento de natação e Salta na vertical para fora da água, até 7,5 m no ar, fazendo um Golpe contra uma criatura em qualquer ponto do salto (assim pode atacar uma criatura a até 9 m da superfície). Depois do Golpe, cai de volta na água."
+  },
+  "pf2e_pangolin": {
+   "name": "Pangolim",
+   "summary": "Seu companheiro é um pangolim especialmente grande, como um ugvashi de Vudra.",
+   "support": "Seu pangolim rasga os inimigos com as placas serrilhadas. Até o início do seu próximo turno, seus Golpes que causam dano a uma criatura no alcance dele também causam 1d6 de dano persistente de sangramento. Se ele for ágil ou selvagem, o sangramento sobe para 2d6.",
+   "maneuver": "Enrolar Defensivo: Uma Ação. O pangolim se enrola numa bola para se defender. Ganha +2 de bônus de circunstância na CA. Qualquer criatura que o acerte com um ataque desarmado corpo a corpo enquanto ele está enrolado sofre 2d6 de dano persistente de sangramento. Enrolado, ele não pode se mover, usar ataques desarmados nem fazer ações que usem os membros, mas pode se desenrolar com uma ação, encerrando o efeito."
+  },
+  "pf2e_pufferfish": {
+   "name": "Baiacu",
+   "summary": "Seu companheiro é um baiacu, um peixe redondo coberto de espinhos afiados que consegue inflar o corpo.",
+   "support": "Seu baiacu infla e crava os espinhos nos inimigos. Até o início do seu próximo turno, seus Golpes que causam dano a uma criatura no alcance dele também causam 1d6 de dano persistente de veneno. Se ele for ágil ou selvagem, o dano sobe para 2d6.",
+   "maneuver": "Arrancada Espinhosa: Duas Ações. O baiacu infla e nada passando por um inimigo, furando-o com os espinhos. Ele tenta Atravessar Acrobaticamente um inimigo. Num sucesso, causa 1 de dano perfurante e mais 1d6 de dano persistente de veneno ao passar pelo espaço dele. Se o baiacu for ágil ou selvagem, o veneno sobe para 2d6."
+  },
+  "pf2e_regal_toad": {
+   "name": "Sapo Régio",
+   "summary": "Seu companheiro é um sapo corpulento com chifres ósseos fundidos que lembram uma coroa.",
+   "support": "Seu sapo régio se infla como um balão. Até o início do seu próximo turno, ele dá cobertura como se fosse Enorme (normalmente cobertura padrão para criaturas Médias), mas continua ocupando o mesmo espaço.",
+   "maneuver": "Coaxar Retumbante: Duas Ações, Auditivo, Sônico. Frequência: uma vez por dia. Seu sapo régio solta um coaxar de sangrar os ouvidos. Todas as criaturas numa emanação de 4,5 m sofrem 1d6 de dano sônico a cada 2 níveis do sapo (salvaguarda básica de Fortitude). A CD é treinada com o modificador de Constituição do sapo, ou especialista se ele for especializado."
+  },
+  "pf2e_rhinoceros": {
+   "name": "Rinoceronte",
+   "summary": "Seu companheiro é um rinoceronte ou um rinoceronte-lanudo.",
+   "support": "Seu rinoceronte balança a cabeça pesada para desequilibrar o inimigo. A primeira criatura no alcance dele que você acertar e ferir antes do início do seu próximo turno fica desajeitada 1 até o fim do seu próximo turno.",
+   "maneuver": "Investida do Rinoceronte: Duas Ações. O rinoceronte Anda e faz um Golpe de chifre no fim do movimento. Se tiver se movido pelo menos 6 m, o Golpe causa 1d8 de dano perfurante adicional, ou 2d8 se ele for ágil ou selvagem."
+  },
+  "pf2e_riding_dragonet": {
+   "name": "Dragonete de Montaria",
+   "summary": "Seu companheiro é um dragonete que não voa, preso ao chão pelo tamanho acima da média. Embora costumem ser arredios com outras criaturas, eles têm…",
+   "support": "As asas do seu dragonete batem rápido, fazendo o ar pulsar à volta de vocês. Até o início do seu próximo turno, cada vez que você Golpear montado nele e acertar uma criatura no alcance dele, ela sofre 1d4 de dano de concussão da força das asas. Se ele for ágil ou selvagem, o dano sobe para 2d4.",
+   "maneuver": "Exalação Encantadora: Duas Ações, Olfativo. Frequência: uma vez a cada 10 minutos. Seu dragonete encanta quem está perto, soltando um cone de 4,5 m de feromônios. Cada criatura na área fica fascinada por você e pelo dragonete até o fim do seu próximo turno, a menos que passe numa salvaguarda de Fortitude. A CD é treinada com o modificador de Carisma do dragonete, ou especialista se ele for especializado."
+  },
+  "pf2e_riding_drake": {
+   "name": "Draco de Montaria",
+   "summary": "Seu companheiro é um draco veloz que não voa, de inteligência limitada, menos cruel que a maioria dos dracos mas ferozmente leal a você. O draco de montaria tem…",
+   "support": "Seu draco bufa fogo no rosto dos inimigos. Até o início do seu próximo turno, cada vez que você Golpear montado nele e acertar uma criatura no alcance dele, ela sofre 1d4 de dano de fogo do draco. Se ele for ágil ou selvagem, o dano sobe para 2d4.",
+   "maneuver": "Sopro de Fogo: Duas Ações. Frequência: uma vez por hora. O draco sopra um cone de 9 m de fogo, causando 1d6 de dano de fogo a cada 2 níveis dele a todas as criaturas na área (salvaguarda básica de Reflexos). A CD é treinada com o modificador de Constituição do draco, ou especialista se ele for especializado."
+  },
+  "pf2e_riding_tarantula": {
+   "name": "Tarântula de Montaria",
+   "summary": "Seu companheiro é uma aranha peluda enorme.",
+   "support": "Sua tarântula atira pelos urticantes no inimigo, atrapalhando a concentração dele. Até o início do seu próximo turno, se você acertar e causar dano a uma criatura que a tarântula ameaça, o alvo precisa passar num teste simples CD 5 sempre que usar uma ação de concentração, ou perde a ação.",
+   "maneuver": "Rajada de Pelos: Duas Ações. A tarântula agita as pernas e lança pelos espinhentos num cone de 4,5 m, causando 4d6 de dano perfurante (salvaguarda básica de Reflexos). A CD é treinada com o modificador de Destreza da tarântula, ou especialista se ela for especializada. O dano aumenta em 1d6 a cada 4 níveis seus acima do 6º."
+  },
+  "pf2e_roc": {
+   "name": "Roca",
+   "summary": "Seu companheiro é um exemplar jovem da lendária ave de rapina.",
+   "support": "Sua roca bate as asas, criando uma forte corrente de ar para baixo. Até o início do seu próximo turno, seus Golpes que causam dano a uma criatura que a roca ameaça empurram o alvo 1,5 m para longe dela.",
+   "maneuver": "Arrebatar: Duas Ações. A roca Golpeia uma criatura com a garra e tenta Agarrá-la. Se conseguir, Voa até metade do seu Deslocamento levando a criatura junto."
+  },
+  "pf2e_rootball_chair": {
+   "name": "Cadeira de Raízes",
+   "summary": "Seu companheiro é uma esfera trançada de raízes vivas que rola pelo chão, enquanto você vai sentado num assento estável em cima dela.",
+   "support": "Sua cadeira de raízes estica as gavinhas para se mover suave pelo terreno. Ela ignora terreno difícil até o fim do turno e Anda.",
+   "maneuver": "Salto de Vagem: Duas Ações. Uma vagem dentro da cadeira estoura e se desenrola, soltando um tufo leve de material algodoado. A cadeira Salta até 9 m na vertical ou na horizontal e desce flutuando, caindo 1,5 m a cada 1,5 m percorrido na horizontal, sem você sofrer dano de queda. O material se dispersa quando vocês pousam."
+  },
+  "pf2e_salamander": {
+   "name": "Salamandra",
+   "summary": "Seu companheiro é uma salamandra, um tritão, um axolote ou anfíbio parecido.",
+   "support": "Sua salamandra solta pela pele um líquido grosso e venenoso. Até o início do seu próximo turno, se você ou a salamandra forem atingidos por uma criatura adjacente a ela, essa criatura sofre 1d6 de dano de veneno, ou 2d6 se a salamandra for ágil ou selvagem.",
+   "maneuver": "Varrida Venenosa: Uma Ação, Floreio, Veneno. A salamandra solta veneno das glândulas da cauda e golpeia um inimigo para aplicá-lo. Faz um Golpe de cauda. Se acertar, o alvo sofre mais 1d6 de dano persistente de veneno, ou 2d6 se ela for ágil ou selvagem."
+  },
+  "pf2e_scorpion": {
+   "name": "Escorpião",
+   "summary": "Seu companheiro é uma das várias espécies de escorpião gigante.",
+   "support": "Seu escorpião pinga veneno do ferrão quando você abre uma brecha. Até o início do seu próximo turno, seus Golpes que causam dano a uma criatura no alcance dele também causam 1d6 de dano persistente de veneno. Se ele for ágil ou selvagem, o dano sobe para 2d6.",
+   "maneuver": "Agarrar e Ferroar: Duas Ações. O escorpião prende o inimigo com as pinças para ferroá-lo. Faz um Golpe de pinça. Se acertar, o alvo fica agarrado automaticamente e o escorpião faz um Golpe de ferrão contra ele. A condição agarrado dura até o fim do seu próximo turno."
+  },
+  "pf2e_severed_head": {
+   "name": "Cabeça Decepada",
+   "summary": "Seu companheiro é uma cabeça decepada morta-viva. A Revolução Vermelha deixou incontáveis valas comuns por Galt, cheias dos corpos decapitados de…",
+   "support": "A cabeça crava as mandíbulas no inimigo quando você abre uma brecha, distraindo-o e atrapalhando seus movimentos. A próxima criatura ao alcance da cabeça que você Golpear com sucesso antes do início do seu próximo turno sofre –1,5 m de penalidade de estado nos Deslocamentos e precisa passar num teste simples CD 5 para usar reações provocadas pelas suas ações até o início do seu próximo turno. Numa falha, perde a reação.",
+   "maneuver": "Rilhar: Uma Ação. Requisitos: a última ação da cabeça foi um Golpe de mandíbulas bem-sucedido. A cabeça se sacode com violência tentando arrancar um naco de carne. Faz outro Golpe de mandíbulas contra o mesmo alvo. Se acertar, causa também 1d6 de dano persistente de sangramento."
+  },
+  "pf2e_shadow_hound": {
+   "name": "Cão das Sombras",
+   "summary": "Seu companheiro é uma criatura canina aparentada com os habitantes do Plano das Sombras conhecidos como mastins das sombras.",
+   "support": "Seu cão das sombras envolve os inimigos em sombras quando você abre uma brecha. Até o início do seu próximo turno, quando você ferir com um Golpe uma criatura no alcance dele, você e o cão ficam ocultos para ela até o fim do seu próximo turno.",
+   "maneuver": "Uivo: Duas Ações. O cão das sombras solta um uivo sinistro, tentando Desmoralizar cada inimigo numa emanação de 6 m. Essas tentativas não exigem idioma nem sofrem penalidade por não compartilhar um."
+  },
+  "pf2e_shark": {
+   "name": "Tubarão",
+   "summary": "Seu companheiro é um tubarão de qualquer tipo, como um tubarão-martelo, um tubarão-branco ou um tubarão-serra.",
+   "support": "Quando sente sangue, seu tubarão estraçalha os inimigos. Até o início do seu próximo turno, cada vez que você acertar um Golpe numa criatura no alcance dele e causar dano cortante ou perfurante, ela sofre 1d8 de dano cortante do tubarão. Se ele for ágil ou selvagem, o dano sobe para 2d8.",
+   "maneuver": "Dilacerar: Uma Ação. Requisitos: o tubarão acertou um Golpe de mandíbulas na ação mais recente deste turno. O tubarão rasga a ferida com violência. O alvo sofre 2d8 de dano cortante (3d8 para um companheiro especializado)."
+  },
+  "pf2e_shotalashu": {
+   "name": "Shotalashu",
+   "summary": "Seu companheiro é um shotalashu, uma criatura telepática originária do planeta Castrovel, hoje introduzida em pequenos números em Golarion…",
+   "support": "O shotalashu ataca seus inimigos por telepatia quando você abre uma brecha. Até o início do seu próximo turno, cada vez que você acertar um Golpe numa criatura no alcance dele, ela sofre 1d6 de dano mental. Se ele for ágil ou selvagem, o dano sobe para 2d6.",
+   "maneuver": "Bote Telepático: Duas Ações, Mental, Oculto. O shotalashu caça prendendo os inimigos não só com as garras, mas com a mente. Uma criatura a até 9 m faz uma salvaguarda de Vontade. A CD é treinada com o modificador de Carisma dele, ou especialista se ele for especializado. Sucesso Crítico: nada acontece. Sucesso: –1,5 m de penalidade de estado nos Deslocamentos por uma rodada. Falha: –3 m de penalidade de estado nos Deslocamentos por uma rodada, e o shotalashu pode Saltar. Falha Crítica: a criatura fica desprevenida e imobilizada por uma rodada, e o shotalashu pode Saltar."
+  },
+  "pf2e_silt_frog": {
+   "name": "Rã do Lodo",
+   "summary": "Seu companheiro é uma rã do lodo, uma rã enorme com o dom natural de detectar magia, seu principal alimento.",
+   "support": "Sua rã do lodo solta um coaxar de estourar os tímpanos quando você abre uma brecha. Até o início do seu próximo turno, se você acertar e causar dano a uma criatura no alcance dela, a criatura fica ensurdecida até o início do seu próximo turno.",
+   "maneuver": "Ingerir Magia: Duas Ações. A rã faz um Golpe de mandíbulas. Se acertar, tenta neutralizar uma magia ou efeito mágico no alvo (o modificador de neutralização é igual ao modificador de ataque do Golpe de língua, sem bônus nem efeitos sobre jogadas de ataque, e o grau de neutralização é metade do nível dela, arredondado para cima)."
+  },
+  "pf2e_skeletal_bird_of_prey": {
+   "name": "Ave de Rapina Esquelética",
+   "summary": "Seu companheiro é o esqueleto de uma ave de rapina, como um falcão ou uma coruja.",
+   "support": "A ave bate as asas à volta do inimigo e o desequilibra. Até o início do seu próximo turno, quando você ferir com um Golpe uma criatura no alcance dela, a criatura fica desajeitada 1 até o fim do seu próximo turno.",
+   "maneuver": "Guincho Enervante: Uma Ação, Auditivo. Sua ave solta um guincho antinatural ensurdecedor, que assusta um inimigo a até 9 m. O alvo faz uma salvaguarda de Fortitude e fica imune por 1 hora. A condição amedrontado é um efeito mental, de emoção e de medo, mas a criatura ainda pode ficar ensurdecida se for imune a eles. Sucesso Crítico: nada acontece. Sucesso: ensurdecido por 1 rodada e amedrontado 1. Falha: ensurdecido por 1 minuto e amedrontado 1. Falha Crítica: ensurdecido por 10 minutos e amedrontado 2."
+  },
+  "pf2e_skeletal_constrictor": {
+   "name": "Constritora Esquelética",
+   "summary": "Seu companheiro é o esqueleto de uma cobra constritora, como uma jiboia ou uma píton. Luzes vermelhas ardem no fundo das órbitas.",
+   "support": "Sua cobra balança, hipnotizando um inimigo. Escolha uma criatura a até 6 m da constritora que possa vê-la. Até o início do seu próximo turno, seus Golpes que causam dano a essa criatura a deixam desprevenida até o fim do seu próximo turno.",
+   "maneuver": "Constrição Óssea: Uma Ação. Requisitos: a constritora está agarrando uma criatura. Ela causa 12 de dano perfurante à criatura agarrada com as costelas afiadas (salvaguarda básica de Fortitude), ou 20 se for um companheiro especializado. A CD é treinada com o modificador de Constituição da constritora, ou especialista se ela for especializada."
+  },
+  "pf2e_skeletal_mount": {
+   "name": "Montaria Esquelética",
+   "summary": "Seu companheiro é um cavalo, draco, alce ou outro animal de montaria esquelético. Montarias esqueléticas podem ser desmontadas em pilhas de ossos…",
+   "support": "Sua montaria esquelética causa medo na investida. Até o início do seu próximo turno, se você a estiver montando e se mover pelo menos 3 m na ação anterior ao ataque, qualquer criatura ferida pelo ataque fica amedrontada 1, ou amedrontada 2 num acerto crítico. É um efeito de emoção, medo e mental.",
+   "maneuver": "Galope: Duas Ações, Movimento. A montaria esquelética Anda duas vezes com +3 m de bônus de circunstância no Deslocamento."
+  },
+  "pf2e_skeletal_servant": {
+   "name": "Servo Esquelético",
+   "summary": "Seu companheiro é um esqueleto humanoide, sem mente, mas capaz de ajudar em tarefas simples. Como a montaria esquelética, pode ser desmontado para…",
+   "support": "Seu servo esquelético cutuca os inimigos com ossos para distraí-los enquanto você ataca. Até o início do seu próximo turno, quando seu Golpe acertar e ferir uma criatura no alcance dele, o alvo fica desprevenido até o fim do seu próximo turno.",
+   "maneuver": "Crânio Gritante: Duas Ações, Auditivo, Emoção, Medo, Mental. O esqueleto tira o crânio e o arremessa, fazendo um Golpe de mandíbulas com distância de 6 m. Acertando ou não, o alvo e todos os inimigos a até 3 m fazem uma salvaguarda de Vontade ou ficam amedrontados 1 (amedrontados 2 numa falha crítica). A CD é treinada com o modificador de Carisma do esqueleto, ou especialista se ele for especializado. No início do próximo turno do esqueleto, a cabeça quica, rola ou voa de volta para o lugar. O esqueleto fica cego enquanto está sem a cabeça."
+  },
+  "pf2e_snake": {
+   "name": "Cobra",
+   "summary": "Seu companheiro é uma cobra constritora, como uma jiboia ou uma píton.",
+   "support": "Sua cobra prende os inimigos com os anéis, atrapalhando as reações. Até o início do seu próximo turno, qualquer criatura que a cobra ameaça não pode usar reações provocadas pelas suas ações, a menos que tenha nível maior que o seu.",
+   "maneuver": "Constringir: Uma Ação. Requisitos: a cobra está agarrando uma criatura menor. Ela causa 12 de dano de concussão à criatura agarrada (salvaguarda básica de Fortitude contra a sua CD de classe), ou 20 se for um companheiro especializado."
+  },
+  "pf2e_sundaflora": {
+   "name": "Sundaflora",
+   "summary": "Sundafloras são criaturas bípedes amistosas, com ondas sobrepostas de escamas coloridas parecidas com pétalas cobrindo quase todo o corpo. Embora raras de…",
+   "support": "Sua sundaflora inspira os aliados com o jeito calmo e os passos ágeis. Escolha um aliado a até 9 m dela. Ele ganha +1 de bônus de circunstância na próxima jogada de ataque para Golpear um inimigo no alcance da sundaflora. O bônus dura até o aliado usá-lo ou até o início do seu próximo turno, o que vier primeiro.",
+   "maneuver": "Dança das Flores: Duas Ações, Movimento, Visual. A sundaflora se ergue nas patas traseiras e começa a acenar e dançar, exibindo sua beleza para distrair os atacantes. Ela tenta Fintar a criatura alvo usando Performance em vez de Enganação. Num sucesso (ou sucesso crítico), o alvo fica desprevenido contra você, e não contra a sundaflora."
+  },
+  "pf2e_terror_bird": {
+   "name": "Ave do Terror",
+   "summary": "Seu companheiro é uma ave do terror, uma espécie grande de ave carnívora que não voa.",
+   "support": "Sua ave do terror guincha contra os inimigos quando você abre uma brecha. Até o início do seu próximo turno, seus Golpes que causam dano a uma criatura no alcance dela deixam o alvo desprevenido até o início do seu próximo turno.",
+   "maneuver": "Garra Dilacerante: Duas Ações. A ave do terror faz um Golpe de bico; se acertar, o alvo sofre 2d6 de dano persistente de sangramento."
+  },
+  "pf2e_thorngrip_shuffler": {
+   "name": "Arrastador Agarra-Espinhos",
+   "summary": "Seu companheiro é uma massa de espinhos sobre três pernas farpadas, que se move num rastejar perturbador. Essas criaturas são populares entre os bugbears…",
+   "support": "Seu arrastador se contorce, preparando as farpas para fisgar a presa. Até o início do seu próximo turno, seus Golpes que causam dano a uma criatura no alcance dele também a fisgam até o início do seu próximo turno. Se uma criatura fisgada no alcance dele fizer uma ação com o traço movimento que não seja Passo, sofre 1d6 de dano perfurante (2d6 se ele for ágil ou selvagem), no máximo uma vez por rodada.",
+   "maneuver": "Estridulação Perturbadora: Uma Ação. O arrastador esfrega as pernas, criando um rangido dissonante. Ele tenta Desmoralizar uma criatura a até 9 m; a tentativa ganha o traço auditivo e não sofre penalidade por não compartilhar um idioma com o alvo. Enquanto amedrontado por essa habilidade, o alvo fica desprevenido contra o arrastador."
+  },
+  "pf2e_thruneosaurus_rex": {
+   "name": "Truneossauro Rex",
+   "summary": "Criados por diabolistas chelaxianos, os truneossauros são terópodes poderosos impregnados com a fúria do Inferno. Poucos treinadores conseguem domar uma fera tão teimosa…",
+   "support": "Os chifres do seu truneossauro irradiam calor, incendiando inimigos distraídos. Até o início do seu próximo turno, seus Golpes que causam dano a uma criatura no alcance dele também causam 1d6 de dano persistente de fogo. Se ele for ágil ou selvagem, o dano sobe para 2d6.",
+   "maneuver": "Olhar do Fogo Infernal: Duas Ações. Frequência: uma vez por minuto. Os olhos do truneossauro projetam fogo numa linha de 9 m, causando 1d6 de dano de fogo a cada 2 níveis dele a todas as criaturas na área (salvaguarda básica de Reflexos). Quem tiver falha crítica também sofre dano persistente de fogo igual ao número de dados de dano. A CD é treinada com o modificador de Constituição dele, ou especialista se ele for especializado."
+  },
+  "pf2e_tikar_urchinpad": {
+   "name": "Ouriço-Almofada de Tikar",
+   "summary": "Ouriços-almofada de Tikar são criaturas curiosas parecidas com águas-vivas, com cabeça que lembra uma planta ou almofada flutuante, e que usam suas gavinhas viscosas…",
+   "support": "Seu ouriço-almofada tenta enrolar as gavinhas nos membros do inimigo, desequilibrando-o. Até o fim do seu próximo turno, enquanto você estiver adjacente a ele, se tentar Empurrar ou Derrubar um oponente e tirar uma falha crítica, conta como falha.",
+   "maneuver": "Gavinhas Envolventes: Uma Ação. O ouriço-almofada faz outro Golpe de gavinha contra o mesmo alvo. Se acertar, o alvo também fica agarrado, como se ele o tivesse Agarrado com sucesso."
+  },
+  "pf2e_triceratops": {
+   "name": "Tricerátops",
+   "summary": "Seu companheiro é um tricerátops ou outro dinossauro encouraçado. Se preciso, troque o ataque de chifre e o tipo de dano por um ataque adequado ao…",
+   "support": "Seu tricerátops chifra os alvos caídos no seu rastro. Até o início do seu próximo turno, seus Golpes que causam dano a uma criatura caída no alcance dele também causam 1d8 de dano persistente de sangramento. Se ele for ágil ou selvagem, o sangramento sobe para 2d8.",
+   "maneuver": "Derrubada Pesada: Duas Ações. Seu tricerátops Anda até 3 m e faz um Golpe de chifres. Num sucesso, o alvo cai."
+  },
+  "pf2e_tyrannosaurus": {
+   "name": "Tiranossauro",
+   "summary": "Seu companheiro é um tiranossauro, um alossauro ou dinossauro carnívoro grande parecido.",
+   "support": "Seu tiranossauro ruge e faz uma exibição assustadora enquanto você ataca. Até o início do seu próximo turno, se você acertar e causar dano a uma criatura no alcance dele, ela fica amedrontada 1.",
+   "maneuver": "Esmagar: Duas Ações. O tiranossauro avança sobre um inimigo e o prende com as mandíbulas. Faz um Golpe de mandíbulas; se acertar, o alvo fica agarrado."
+  },
+  "pf2e_ulgrem_lurann": {
+   "name": "Ulgrem-Lurann",
+   "summary": "Seu companheiro é um dos poucos sobreviventes de uma espécie antes perdida, nascido da última ninhada de Ulgrem-Axaan. Por ser tão jovem, seu…",
+   "support": "O Ulgrem-Lurann agarra o inimigo e lhe dá um choque. Até o início do seu próximo turno, cada vez que você acertar um Golpe numa criatura no alcance dele, ela sofre mais 1d4 de dano perfurante e 1d4 de dano elétrico. Se ele for ágil ou selvagem, cada dano sobe para 2d4.",
+   "maneuver": "Agarrar e Eletrocutar: Duas Ações. O Ulgrem-Lurann morde com força e solta uma descarga elétrica. Faz um Golpe de mandíbulas. Se acertar, o alvo fica agarrado automaticamente e sofre 1d4 de dano elétrico (2d4 se ele for maduro, 3d4 se for especializado). A condição agarrado dura até o fim do seu próximo turno, mas ele pode usar Agarrar para tentar prolongá-la normalmente."
+  },
+  "pf2e_umbrella_mushroom": {
+   "name": "Cogumelo-Guarda-Chuva",
+   "summary": "Seu companheiro é um cogumelo de chapéu largo capaz de flutuar nas correntes de ar. Um laço na base do talo serve de estribo para montar…",
+   "support": "Seu cogumelo solta esporos que entorpecem os sentidos quando você abre uma brecha. Até o início do seu próximo turno, seus Golpes que causam dano a uma criatura no alcance dele a deixam estupefata 1 por 1 rodada. Esse efeito tem o traço veneno.",
+   "maneuver": "Flutuar: Reação. Gatilho: o cogumelo está caindo. Ele infla bolsas de ar e começa a girar para frear a queda, descendo a 18 m por rodada. Pode usar essa reação mesmo inconsciente."
+  },
+  "pf2e_undead_hand": {
+   "name": "Mão Morta-Viva",
+   "summary": "Seu companheiro é uma grande mão humanoide, esquelética ou carnuda, parecida com uma mão rastejante gigante.",
+   "support": "A mão espanca com violência os inimigos que você ataca. Até o início do seu próximo turno, cada vez que você acertar um Golpe numa criatura no alcance dela, a criatura sofre 1d6 de dano de concussão da mão. Se ela for ágil ou selvagem, o dano sobe para 2d6.",
+   "maneuver": "Apertar a Garganta: Uma Ação. A mão tenta Agarrar pela garganta uma criatura Média ou menor. Se conseguir, além dos efeitos normais, a criatura tem dificuldade para falar: enquanto estiver agarrada ou contida pela mão, gasta uma ação a mais para usar qualquer ação com o traço verbal."
+  },
+  "pf2e_unicorn": {
+   "name": "Unicórnio",
+   "summary": "Talvez não haja sinal mais claro de favor das cortes feéricas do que a amizade de um unicórnio. Este companheiro aceita servir de montaria por vontade…",
+   "support": "O chifre do seu unicórnio brilha com uma luz sagrada perolada que afasta a escuridão. Até o início do seu próximo turno, ele emite luz plena num raio de 3 m; dentro dela, você e seus Golpes ganham o traço sagrado e os benefícios de uma runa de toque fantasma.",
+   "maneuver": "Nobreza Revigorante: Uma Ação, Cura, Manipulação, Primal, Vitalidade. O unicórnio toca com o chifre um virtuoso caído, afastando-o da beira da morte. Cura uma criatura adjacente em 2d8 + o seu nível Pontos de Vida. Se o alvo estiver caído, pode Levantar como ação livre. Depois fica imune à Nobreza Revigorante por 10 minutos."
+  },
+  "pf2e_vampiric_animal": {
+   "name": "Animal Vampírico",
+   "summary": "Seu companheiro é um lobo, uma doninha, uma raposa ou outro predador com presas e a sede de sangue de um vampiro. Costumam servir vampiros que compartilharam…",
+   "support": "Quando sente sangue, seu animal vampírico estraçalha os inimigos. Até o início do seu próximo turno, seus Golpes que causam dano a uma criatura no alcance dele também causam 1d6 de dano persistente de sangramento. Se ele for ágil ou selvagem, o sangramento sobe para 2d6.",
+   "maneuver": "Banquete de Sangue: Duas Ações. Seu animal vampírico ataca um inimigo que esteja sangrando e bebe seu sangue. Faz um Golpe contra uma criatura sofrendo dano persistente de sangramento, com 2d8 de dano adicional. Se acertar e causar dano, ganha Pontos de Vida temporários iguais à metade do seu nível, que duram até 1 minuto."
+  },
+  "pf2e_vulture": {
+   "name": "Abutre",
+   "summary": "Seu companheiro é um abutre, um condor ou outra ave carniceira grande.",
+   "support": "O abutre vomita num inimigo a até 3 m. Até o início do seu próximo turno, se você acertar e causar dano ao alvo, ele precisa passar numa salvaguarda de Fortitude ou fica enjoado 1 (enjoado 2 numa falha crítica). A CD é 12 (ou 14, se o abutre for um companheiro especializado) + o seu nível + o modificador de Constituição do abutre.",
+   "maneuver": "Banquete dos Caídos: Reação, Cura, Manipulação. Frequência: uma vez por hora. Gatilho: uma criatura adjacente ao abutre cai a 0 Pontos de Vida. O abutre come um pedaço do inimigo derrotado e recupera 18 Pontos de Vida, ou 30 se for um companheiro especializado."
+  },
+  "pf2e_war_pig": {
+   "name": "Porco de Guerra",
+   "summary": "O suíno nativo de Belkzen é o javali-cerdoso, uma fera temível cujos espinhos impedem que seja montado. Há milênios, os orcs tomaram porcos domesticados…",
+   "support": "Seu porco de guerra dá trombadas nos inimigos, deixando-os dormentes com o impacto. Até o início do seu próximo turno, seus Golpes que causam dano a uma criatura no alcance dele deixam o alvo desajeitado 1 até o fim do seu próximo turno.",
+   "maneuver": "Frenesi de Coices: Duas Ações. O porco de guerra transforma o medo em fúria e dá coices descontrolados. Reduz a própria condição amedrontado em 1 (mínimo 0) e faz Golpes de casco contra até três inimigos diferentes no alcance, cada um com –2 de penalidade, a menos que tenha começado o turno amedrontado. Cada ataque conta para a penalidade por ataques múltiplos, mas ela só aumenta depois de todos."
+  },
+  "pf2e_water_elemental": {
+   "name": "Elemental da Água",
+   "summary": "Seu companheiro é um elemental da água, como um tubarão de salmoura.",
+   "support": "Seu elemental da água encharca um inimigo. Na primeira vez antes do início do seu próximo turno em que você acertar um Golpe que cause dano a uma criatura no alcance dele, ela fica desajeitada 1 até o fim do seu próximo turno.",
+   "maneuver": "Encharcar: Uma Ação. Seu elemental encharca as chamas próximas para apagá-las. Apaga todos os fogos numa emanação de 1,5 m: os não mágicos automaticamente, e tenta neutralizar os mágicos (o modificador de neutralização é igual ao modificador de ataque do Golpe de onda, sem bônus nem efeitos sobre jogadas de ataque)."
+  },
+  "pf2e_water_wraith": {
+   "name": "Espectro d'Água",
+   "summary": "Seu companheiro é um espectro d'água, um lagarto anfíbio e expressivo capaz de mudar a cor das escamas como quiser. Enquanto seu companheiro…",
+   "support": "Seu espectro d'água sibila e muda de cor rapidamente num choque iridescente, sufocando os inimigos numa avalanche de tons. Até o início do seu próximo turno, cada vez que você acertar uma criatura no alcance dele, ela fica ofuscada por 1 rodada.",
+   "maneuver": "Sorver Sangue: Uma Ação. Requisitos: a última ação do espectro d'água foi um ataque de mandíbulas bem-sucedido. Ele ganha 2d8 Pontos de Vida temporários por 1 rodada e o inimigo sofre 2d6 de dano persistente de sangramento. Se tiver especialização, ganha 3d8 e o alvo sofre 3d6. Se o alvo não tiver nenhum fluido vital, a habilidade pode não funcionar, a critério do mestre."
+  },
+  "pf2e_wolf": {
+   "name": "Lobo",
+   "summary": "Seu companheiro é um lobo, um cão ou outro canino.",
+   "support": "Seu lobo rasga tendões a cada brecha. Até o início do seu próximo turno, seus Golpes que causam dano a criaturas que o lobo ameaça dão ao alvo –1,5 m de penalidade de estado nos Deslocamentos por 1 minuto (–3 m num sucesso crítico).",
+   "maneuver": "Derrubar: Uma Ação. Requisitos: a última ação do companheiro foi um Golpe de mandíbulas bem-sucedido. O lobo derruba automaticamente o alvo do Golpe."
+  },
+  "pf2e_wood_elemental": {
+   "name": "Elemental da Madeira",
+   "summary": "Seu companheiro é um elemental da madeira, como uma preguiça de musgo.",
+   "support": "Seu elemental da madeira enrosca os inimigos com galhos e raízes destacáveis. Até o início do seu próximo turno, se você acertar um Golpe que cause dano a uma criatura no alcance dele, ela sofre –1,5 m de penalidade de circunstância nos Deslocamentos por 1 minuto (–3 m num sucesso crítico). A criatura, ou outra adjacente a ela, pode usar uma ação de Interagir para desenroscar os galhos e tirar a penalidade.",
+   "maneuver": "Galhos Agarradores: Duas Ações. Seu elemental cerca um inimigo com galhos, prendendo-o no lugar. Faz um Golpe de galho; num sucesso, o alvo também fica agarrado até o fim do seu próximo turno, a menos que o elemental se mova ou o alvo Escape."
+  },
+  "pf2e_wyvern": {
+   "name": "Serpe",
+   "summary": "Embora a maioria das serpes seja orgulhosa e teimosa demais para aceitar ser \"bicho de estimação\", os orcs que vivem perto de Ferrão-de-Serpe têm fama de…",
+   "support": "Sua serpe chicoteia o ferrão nos inimigos. Até o início do seu próximo turno, seus Golpes que causam dano a uma criatura no alcance dela também causam 1d6 de dano persistente de veneno. Se ela for ágil ou selvagem, o dano sobe para 2d6.",
+   "maneuver": "Espeto em Mergulho: Duas Ações. A serpe Voa até metade do seu Deslocamento e faz um Golpe de ferrão. Se acertar, o alvo também cai. Num sucesso crítico, o alvo também sofre 2d6 de dano persistente de veneno."
+  },
+  "pf2e_yzobu": {
+   "name": "Yzobu",
+   "summary": "Seu companheiro é um animal de rebanho malcheiroso, popular entre os hobgoblins como montaria ou animal de carga.",
+   "support": "Seu yzobu solta um cheiro horrível. Até o início do seu próximo turno, se você acertar e causar dano a uma criatura no alcance dele, ela fica enjoada 1. Essa condição acaba sozinha depois de 1 rodada, sem a criatura precisar vomitar.",
+   "maneuver": "Atropelo aos Coices: Duas Ações. O yzobu Anda até o seu Deslocamento e pode Golpear até duas vezes em qualquer ponto do movimento, contra alvos diferentes."
+  },
+  "pf2e_zombie": {
+   "name": "Zumbi",
+   "summary": "Seu companheiro é um zumbi sem mente feito de um cadáver sem alma, animal ou humanoide. Os números abaixo trazem um Golpe de punho, mas ele pode ser…",
+   "support": "O zumbi emana uma aura de podridão que faz as feridas infeccionarem. Até o início do seu próximo turno, cada vez que você acertar e ferir uma criatura a até 3 m do zumbi, ela sofre mais 1d6 de dano com a ferida infeccionando. Se ele for ágil ou selvagem, o dano sobe para 2d6. É um efeito de doença e necromancia.",
+   "maneuver": "Provar um Pedaço: Uma Ação. Requisitos: o zumbi está agarrando ou contendo uma criatura. Ele tenta segurar e morder a criatura, fazendo um Golpe de mandíbulas com os mesmos números do Golpe corpo a corpo normal, mas com dado de dano 1d10 e dano perfurante."
+  },
+  "pf2e_zombie_carrion_bird": {
+   "name": "Ave Carniceira Zumbi",
+   "summary": "Seu companheiro é o cadáver zumbificado de uma ave carniceira grande, como um abutre ou um corvo, que se alimenta de carne.",
+   "support": "O zumbi emana uma aura de podridão que faz as feridas infeccionarem. Até o início do seu próximo turno, cada vez que você acertar e ferir uma criatura a até 3 m da ave, ela sofre mais 1d6 de dano com a ferida infeccionando. Se a ave for ágil ou selvagem, o dano sobe para 2d6. É um efeito de doença e necromancia.",
+   "maneuver": "Bicar a Carne: Uma Ação. Requisitos: a última ação do companheiro foi um Golpe de mandíbulas bem-sucedido. A ave bica a ferida que acabou de abrir. O alvo sofre 1d8 de dano de sangramento, ou 2d8 se a ave for especializada."
+  },
+  "pf2e_zombie_mount": {
+   "name": "Montaria Zumbi",
+   "summary": "Seu companheiro é o cadáver podre e reanimado de um cavalo, camelo ou animal de montaria parecido.",
+   "support": "Sua montaria zumbi morde os inimigos. Até o início do seu próximo turno, cada vez que você Golpear montado nela e acertar uma criatura no alcance dela, a criatura sofre 1d4 de dano de concussão da montaria. Se ela for ágil ou selvagem, o dano sobe para 2d4. O benefício considera um cavalo ou camelo zumbi, mas pode causar dano perfurante se a montaria tiver dentes afiados.",
+   "maneuver": "Galope Nojento: Duas Ações, Doença, Movimento. A montaria zumbi Anda duas vezes, espalhando cuspe pútrido enquanto corre. Uma vez durante o movimento, escolha uma criatura adjacente: ela precisa passar numa salvaguarda de Fortitude ou fica enjoada 1, e depois fica imune ao cuspe por 24 horas. A CD é treinada com o modificador de Constituição da montaria, ou especialista se ela for especializada."
+  },
+  "sf2e_arabuk": {
+   "name": "Arabuk",
+   "summary": "Seu companheiro é um arabuk, um predador carnívoro que lembra um leopardo-das-neves e um alce com galhada cristalina.",
+   "support": "Seu arabuk sacode a cabeça, fazendo a galhada cristalina soltar uma cacofonia dolorosa. Até o início do seu próximo turno, seus Golpes que causam dano a uma criatura no alcance dele deixam o alvo desprevenido até o fim do seu próximo turno.",
+   "maneuver": "Golpe em Passada: Duas Ações. O arabuk Anda uma vez, ignorando terreno difícil de gelo e neve, e faz um Golpe de galhada. Se acertar, causa mais 1d6 de dano sônico, mais 1d6 se ele for robusto ou hábil e mais 1d6 se o companheiro for especializado."
+  },
+  "sf2e_combat_squox_companion": {
+   "name": "Squox de Combate",
+   "summary": "Seu companheiro é um squox aprimorado.",
+   "support": "Seu squox trabalha com você para abrir uma brecha na luta. Até o início do seu próximo turno, se seu Golpe ferir uma criatura no alcance do squox, ele pode tentar Desarmar o alvo usando Acrobacia em vez de Atletismo.",
+   "maneuver": "Nos Olhos!: Duas Ações, Mental. O squox Anda, faz um teste de Acrobacia contra a CD de Percepção de uma criatura adjacente e depois faz um Golpe de mandíbulas. Sucesso Crítico: surpreso com o salto, o alvo fica desprevenido até o fim do próximo turno do squox. Sucesso: o alvo se assusta só por um instante e fica desprevenido até o fim do turno atual do squox. Falha Crítica: o squox calcula mal a distância até o rosto do alvo e cai."
+  },
+  "sf2e_khefak": {
+   "name": "Khefak",
+   "summary": "Seu companheiro é um khefak, uma criatura resistente parecida com um inseto, comum em Akiton, que come sucata.",
+   "support": "Seu khefak rói o equipamento de uma criatura. Se o alvo estiver com o escudo erguido, o escudo deixa de estar erguido. Além disso, até o fim do seu próximo turno, se você tentar Desarmar, Empurrar ou Derrubar uma criatura no alcance corpo a corpo do khefak e tirar uma falha crítica, conta como falha.",
+   "maneuver": "Agarrar e Roer: Duas Ações. O khefak faz um Golpe de garra. Se acertar, o alvo fica agarrado automaticamente até o fim do seu próximo turno, e um item que ele esteja empunhando ou vestindo sofre o dano do ataque de mandíbulas do khefak."
+  },
+  "sf2e_shotalashu": {
+   "name": "Shotalashu",
+   "summary": "Seu companheiro é um shotalashu, uma criatura telepática originária do planeta Castrovel. Conseguir um shotalashu normalmente exige que o interessado…",
+   "support": "O shotalashu ataca seus inimigos por telepatia quando você abre uma brecha. Até o início do seu próximo turno, cada vez que você acertar um Golpe numa criatura no alcance dele, ela sofre 1d6 de dano mental. Se ele for robusto ou hábil, o dano sobe para 2d6.",
+   "maneuver": "Bote Telepático: Duas Ações, Mental, Oculto. O shotalashu caça prendendo os inimigos não só com as garras, mas com a mente. Uma criatura a até 9 m faz uma salvaguarda de Vontade. A CD é treinada com o modificador de Carisma dele, ou especialista se ele for especializado. Sucesso Crítico: nada acontece. Sucesso: –1,5 m de penalidade de estado nos Deslocamentos por 1 rodada. Falha: –3 m de penalidade de estado nos Deslocamentos por 1 rodada, e o shotalashu pode Saltar. Falha Crítica: a criatura fica desprevenida e imobilizada por 1 rodada, e o shotalashu pode Saltar."
+  },
+  "sf2e_agile_chassis": {
+   "name": "Chassi Ágil",
+   "summary": "Seu companheiro é leve e construído para a agilidade.",
+   "support": "Um item ou arma que o robô carrega é lançado até 6 m no ar, e você Interage para pegá-lo.",
+   "maneuver": "Golpe Cirúrgico: Duas Ações, Travessia. O robô Anda e faz um Golpe de lâmina. Se acertar e estava não detectado, o alvo sofre mais 1d6 de dano de precisão (2d6 se o robô for robusto ou hábil). Se estava não detectado no início do Golpe Cirúrgico, continua não detectado até depois do Golpe."
+  },
+  "sf2e_imitator_chassis": {
+   "name": "Chassi Imitador",
+   "summary": "Seu robô companheiro foi construído para imitar seres vivos.",
+   "support": "Seu robô se concentra no seu alvo, distraindo um inimigo no primeiro incremento de distância da arma dele ou no alcance dele. Até o início do seu próximo turno, seus Golpes contra esse alvo que causam dano o deixam desprevenido até o início do seu próximo turno.",
+   "maneuver": "Exibição Perturbadora: Uma Ação. O robô deforma as feições para mostrar a maquinaria se contorcendo sob a pele sintética. Ele tenta Desmoralizar uma criatura usando Enganação em vez de Intimidação; a exibição ganha o traço visual e não exige idioma. Enquanto amedrontado por essa habilidade, o alvo fica desprevenido contra o robô."
+  },
+  "sf2e_powerful_chassis": {
+   "name": "Chassi Poderoso",
+   "summary": "Seu companheiro é construído para força bruta.",
+   "support": "Seu robô rasga sem piedade com a lâmina. Até o início do seu próximo turno, seus Golpes que causam dano a criaturas no alcance corpo a corpo dele também causam 1d6 de dano persistente de sangramento. Se ele for robusto ou hábil, o sangramento sobe para 2d6.",
+   "maneuver": "Alavanca Hidráulica: Duas Ações. O robô faz um Golpe corpo a corpo. Se acertar, derruba o alvo."
+  },
+  "sf2e_surveillance_chassis": {
+   "name": "Chassi de Vigilância",
+   "summary": "Seu companheiro é pequeno e leve, para poder voar e passar despercebido com mais facilidade.",
+   "support": "Seu robô fica alerta e pronto para avisar você do perigo. Até o fim do seu próximo turno, criaturas adjacentes ao chassi de vigilância não podem flanquear você nem deixá-lo desprevenido.",
+   "maneuver": "Holofote Ofuscante: Duas Ações, Luz. Seu robô acende um holofote potente sobre uma criatura que ele veja a até 18 m. O alvo fica ofuscado até o fim do seu próximo turno ou até usar a ação Desviar o Olhar, o que vier primeiro. Isso Aponta a criatura se ela estava não detectada por você ou por algum aliado."
+  },
+  "sf2e_tank_chassis": {
+   "name": "Chassi Tanque",
+   "summary": "Seu companheiro é construído para aguentar.",
+   "support": "Seu robô o ajuda na luta. Você ganha +1 de bônus de circunstância na sua próxima jogada de ataque para Golpear um inimigo no alcance corpo a corpo dele. O bônus dura até você Golpear ou até o início do seu próximo turno, o que vier primeiro.",
+   "maneuver": "Aríete: Duas Ações, Travessia. Seu robô Anda em linha reta e faz um Golpe de aríete. Se tiver se movido pelo menos 6 m e acertar, o alvo é empurrado 3 m para trás."
+  }
+ },
+ "senses": {
+  "darkvision": "visão no escuro",
+  "low-light vision": "visão na penumbra",
+  "low-light vision, scent (imprecise) 30 feet": "visão na penumbra, faro (impreciso) 9 m",
+  "low-light vision, scent (imprecise, 30 feet)": "visão na penumbra, faro (impreciso, 9 m)",
+  "echolocation 20 feet (the bat can use hearing as a precise sense within this range), low-light vision": "ecolocalização 6 m (o morcego usa a audição como sentido preciso nesse alcance), visão na penumbra",
+  "darkvision, tremorsense (imprecise, 20 feet)": "visão no escuro, sentido sísmico (impreciso, 6 m)",
+  "darkvision, scent (imprecise) 30 feet": "visão no escuro, faro (impreciso) 9 m",
+  "darkvision, scent (imprecise, 30 feet)": "visão no escuro, faro (impreciso, 9 m)",
+  "scent (imprecise) 30 feet": "faro (impreciso) 9 m",
+  "normal": "normais",
+  "darkvision, lifesense (imprecise) 30 feet": "visão no escuro, sentir vida (impreciso) 9 m",
+  "foe scent (precise, 40 feet), scent (imprecise) 40 feet": "faro do inimigo (preciso, 12 m), faro (impreciso) 12 m",
+  "motion sense  your oozeform chair can sense nearby creatures through vibration in the air. this is an imprecise sense with a range of 30 feet.": "sentido de movimento: sente criaturas próximas pela vibração do ar (impreciso, 9 m)",
+  "echolocation 30 feet (the orca can use hearing as a precise sense within this range while underwater)": "ecolocalização 9 m (a orca usa a audição como sentido preciso nesse alcance debaixo d'água)",
+  "scent (imprecise, 30 feet)": "faro (impreciso, 9 m)",
+  "blood scent, scent (imprecise, 60 feet)": "faro de sangue, faro (impreciso, 18 m)",
+  "low-light vision, magic sense (imprecise) 30 feet (the silt frog can sense the presence of magical auras within 30 feet as an imprecise sense)": "visão na penumbra, sentir magia (impreciso) 9 m (a rã sente auras mágicas a até 9 m)",
+  "scent(precise, 10 feet)": "faro (preciso, 3 m)",
+  "darkvision, snow vision (snow doesn't impair an arabuk's vision; it ignores concealment from snowfall)": "visão no escuro, visão na neve (ignora a ocultação da neve caindo)",
+  "darkvision, tremorsense (imprecise, 30 feet)": "visão no escuro, sentido sísmico (impreciso, 9 m)"
+ }
+}

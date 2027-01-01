@@ -54,7 +54,12 @@ Future<void> driveCatalogWizard(WidgetTester tester,
   Future<void> pickFromList(String query) async {
     await tester.enterText(inDialog(find.byType(TextField)).first, query);
     await tester.pump();
-    await tap(inDialog(find.byType(ListTile)).first);
+    // Em janela baixa o item pode ficar sob os filtros: aciona como o toque.
+    final tile = inDialog(find.byType(ListTile)).first;
+    await tester.ensureVisible(tile);
+    await tester.pump();
+    tester.widget<ListTile>(tile).onTap!();
+    await tester.pump(const Duration(milliseconds: 200));
   }
 
   /// Dropdowns vazios: a primeira opção habilitada (as já usadas ficam
@@ -177,5 +182,21 @@ Future<void> driveCatalogWizard(WidgetTester tester,
 /// Classe pela busca do nome (lista sem campo de busca: rola até achar).
 Future<void> pickFromListByText(WidgetTester tester, Finder Function(Finder) inDialog, String text, Future<void> Function(Finder) tap) async {
   final f = inDialog(find.widgetWithText(ListTile, text));
-  if (f.evaluate().isNotEmpty) await tap(f.first);
+  if (f.evaluate().isNotEmpty) return tap(f.first);
+  // Grade de classes (José, 31/12): toca no ícone pelo nome e em Continuar.
+  final g = inDialog(find.ancestor(of: find.text(text), matching: find.byType(InkWell)));
+  if (g.evaluate().isEmpty) return;
+  await tester.ensureVisible(g.first);
+  await tester.pumpAndSettle();
+  // Toque perto do topo do ícone: em janela baixa o meio pode ficar fora.
+  await tester.tapAt(tester.getTopLeft(g.first) + const Offset(20, 12));
+  await tester.pump(const Duration(milliseconds: 200));
+  final go = inDialog(find.byKey(const ValueKey('wiz-class-continue')));
+  if (go.evaluate().isNotEmpty) await tap(go);
+}
+
+/// Classe na grade pelo id, seguida de Continuar (tela completa).
+Future<void> pickClassTile(Finder Function(Finder) inDialog, String id, Future<void> Function(Finder) tap) async {
+  await tap(inDialog(find.byKey(ValueKey('wiz-class-$id'))));
+  await tap(inDialog(find.byKey(const ValueKey('wiz-class-continue'))));
 }

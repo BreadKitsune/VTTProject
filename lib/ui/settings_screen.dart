@@ -47,6 +47,33 @@ class SettingsScreen extends StatelessWidget {
               ),
             );
           }),
+          // Celular: giro da tela (José, 30/12).
+          if (isMobile) ...[
+            SectionTitle(context.tr('settings.rotation')),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  SegmentedButton<ScreenRotation>(
+                    key: const ValueKey('settings-rotation'),
+                    showSelectedIcon: false,
+                    segments: [
+                      for (final (r, icon) in const [
+                        (ScreenRotation.landscape, Icons.stay_current_landscape),
+                        (ScreenRotation.auto, Icons.screen_rotation),
+                        (ScreenRotation.free, Icons.screen_rotation_alt),
+                      ])
+                        ButtonSegment(value: r, icon: Icon(icon, size: 18), label: Text(context.tr('settings.rotation.${r.name}'))),
+                    ],
+                    selected: {s.rotation},
+                    onSelectionChanged: (v) => s.rotation = v.first,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(context.tr('settings.rotation.${s.rotation.name}Hint'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted)),
+                ]),
+              ),
+            ),
+          ],
           if (isDesktop) ...[
             SectionTitle(context.tr('settings.display')),
             Card(

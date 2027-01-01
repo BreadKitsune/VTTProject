@@ -7,10 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
-import 'package:file_picker/file_picker.dart';
 import '../rules/house_rules.dart';
-import '../rules/pathbuilder_import.dart';
-import '../rules/sheet_file.dart';
 import '../audio/sfx.dart';
 import '../combat/feature_effects.dart';
 import '../combat/ability_actions.dart';
@@ -26,6 +23,7 @@ import '../combat/targeting.dart';
 import '../games/translations.dart' show originalText;
 import '../core/app_version.dart';
 import '../core/dice.dart';
+import '../core/session_log.dart';
 import '../audio/music_engine.dart';
 import '../core/image_store.dart';
 import '../core/l10n.dart';
@@ -56,11 +54,17 @@ import 'documents_panel.dart';
 import 'notes_quests.dart';
 import 'rest_ui.dart';
 import '../rules/rest_rules.dart';
+import '../rules/spell_multi_targets.dart';
+import '../rules/spell_targets.dart';
+import 'spell_compendium.dart';
 import '../rules/level_history.dart';
 import '../core/campaign_view.dart';
 import 'help_panel.dart';
 import 'house_rules_ui.dart';
 import 'items/item_compendium.dart';
+import 'sheet/sheet_pdf.dart';
+import 'sheet/sheet_transfer.dart';
+import '../rules/companions.dart' show liveCompanion;
 import 'items/chest_ui.dart';
 import 'items/stash_ui.dart';
 import 'items/item_aura.dart' show ItemView, itemIconWidget;
@@ -81,6 +85,8 @@ import 'widgets/action_icon.dart' show TurnResourceIcon;
 import '../combat/abilities.dart';
 import '../combat/feature_effects.dart' show describeEffects;
 import 'widgets/damage_icons.dart' show DamageText, damageLabel;
+import 'widgets/blink.dart';
+import 'widgets/mini_chat.dart';
 import 'widgets/color_wheel.dart';
 import 'widgets/floating_window.dart';
 
@@ -89,6 +95,12 @@ import 'widgets/turn_clock.dart' show TurnClock;
 import 'theme.dart';
 import 'widgets/hub_widgets.dart';
 import 'widgets/confirm.dart';
+import 'widgets/pawn_drag.dart';
+import 'widgets/radial_picker.dart';
+import 'sheet/ancestry_images.dart';
+import '../rules/forms_summons.dart';
+import '../rules/vitality_network.dart';
+import '../rules/creature_art.dart' show creatureArtFor;
 import 'widgets/player_name.dart';
 import '../core/identity.dart';
 import '../core/image_resize.dart';
@@ -99,6 +111,7 @@ part 'campaign_abilities.dart';
 part 'campaign_reactions.dart';
 part 'campaign_panels.dart';
 part 'campaign_ammo.dart';
+part 'campaign_forms.dart';
 
 /// Tela da campanha: fichas automatizadas, modo da mesa, regras do sistema
 /// e rolador de dados, com autosave a cada 5 minutos. A mesa virtual
@@ -168,15 +181,18 @@ class _CampaignScreenState extends State<CampaignScreen> {
     ..onLeaveReach = _onLeaveReach
     ..onFall = ((t, n) => unawaited(_onCheatFall(t, n)))
     ..onTurnStart = ((t) {
+      _summonsTurnStart(t);
       _logicTurnStart(t);
       _reactionEvents({'turnStart'}, t, only: [t]);
     })
     ..onTurnEnd = ((t) {
+      _formsTurnEnd(t);
       _logicTurnStart(t, end: true);
       _lingeringTurnEnd(t);
       _reactionEvents({'turnEnd'}, t, only: [t]);
     })
     ..onStep = _logicStepped
+    ..onClockTick = (() => _formsClockTick())
     ..onCombatStart = ((fighters) {
       _passivesOnCombatStart(fighters);
       for (final f in fighters) {
@@ -189,6 +205,27 @@ class _CampaignScreenState extends State<CampaignScreen> {
   List<dynamic> get _rollLog =>
       (_campaign['rollLog'] as List?) ?? (_campaign['rollLog'] = <dynamic>[]);
 
+  /// Mini chat (José, 31/12): mensagens digitadas e tudo do histórico que
+  /// não é rolagem de dados (ações, magias, avisos).
+  List<dynamic> get _chatLog => (_campaign['chat'] as List?) ?? (_campaign['chat'] = <dynamic>[]);
+
+  late final SessionLog _sessionLog = SessionLog(widget.save.id);
+
+  /// Põe a entrada no histórico de rolagens ou no chat.
+  void _addLogEntry(Map<String, dynamic> e) {
+    final list = isDiceEntry(e) ? _rollLog : _chatLog;
+    list.insert(0, e);
+    if (list.length > sessionLogMax) list.removeRange(sessionLogMax, list.length);
+    _sessionLog.save(_rollLog, _chatLog);
+  }
+
+  /// Mensagem digitada no mini chat (vai para todos, mesmo com rolagens ocultas).
+  void _sendChat(String text) {
+    final t = text.trim();
+    if (t.isEmpty) return;
+    _log({'text': t.length > 500 ? t.substring(0, 500) : t, 'public': true});
+  }
+
   /// Personagem selecionado (jogadores só selecionam as próprias fichas).
   Character? get _selected {
     final pool = _visibleCharacters;
@@ -199,6 +236,12 @@ class _CampaignScreenState extends State<CampaignScreen> {
   void initState() {
     super.initState();
     _engine.houseOf = () => HouseRules.of(_campaign);
+    // Chat e rolagens recomeçam a cada abertura (arquivo temporário, nunca no save).
+    if (widget.isDm) {
+      _rollLog.clear();
+      _chatLog.clear();
+    }
+    unawaited(_sessionLog.reset());
     // Fechar o app com a mesa aberta: o texto da confirmação muda e o mestre salva.
     AppExitGuard.context = widget.isDm ? 'dm' : 'player';
     if (widget.isDm) unawaited(_loadThumb());
@@ -1456,6 +1499,18 @@ class _CampaignScreenState extends State<CampaignScreen> {
       if (up != null) return up;
       return File(path).existsSync() ? path : current;
     }
+
+    // Imagens das formas alternativas, como as do token.
+    void mapFormImages(Character c, Character? old) {
+      for (final k in c.formImages.keys.toList()) {
+        final v = mapImage(c.formImages[k], old?.formImages[k]);
+        if (v == null) {
+          c.formImages.remove(k);
+        } else {
+          c.formImages[k] = v;
+        }
+      }
+    }
     final req = msg['requestSheet'];
     if (req is Map) unawaited(_askSheetRequest(player, Map<String, dynamic>.from(req), mapImage));
     if (msg['waiting'] == true && !_characters.any((c) => c.owner == player)) {
@@ -1479,6 +1534,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
         c.owner = player;
         c.tokenImage = mapImage(c.tokenImage);
         c.portraitImage = mapImage(c.portraitImage);
+        mapFormImages(c, null);
         _characters.add(c);
         _waitingPlayers.remove(player);
         touched = true;
@@ -1493,6 +1549,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       mergeIncomingInventory(_characters[i], incoming);
       incoming.tokenImage = mapImage(incoming.tokenImage, _characters[i].tokenImage);
       incoming.portraitImage = mapImage(incoming.portraitImage, _characters[i].portraitImage);
+      mapFormImages(incoming, _characters[i]);
       _applyEffectDecisions(incoming);
       // Mestre voltou o nível: a cópia antiga do jogador não desfaz.
       if (resetCount(incoming) < resetCount(_characters[i])) copyBuild(_characters[i], incoming);
@@ -1533,6 +1590,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       final rev = _revealedAt[incoming.id];
       if (rev != null && DateTime.now().difference(rev).inSeconds < 10) incoming.tags.remove('hiding');
       _characters[i] = incoming;
+      _syncFormToken(incoming);
       touched = true;
       for (final fx in incoming.activeEffects.where((x) => x['pending'] == true && !_effectDecisions.containsKey(x['id']))) {
         _askEffect(player, incoming, fx);
@@ -1546,7 +1604,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
     for (final raw in ((msg['tokens'] as List?) ?? const []).whereType<Map>()) {
       final map = _table.maps.where((m) => m.id == raw['mapId']).firstOrNull;
       final token = map?.tokens.where((t) => t.id == raw['id']).firstOrNull;
-      final owner = _characters.where((c) => c.id == token?.characterId).firstOrNull?.owner;
+      // Invocação: quem move é o dono de quem invocou.
+      final owner = _characters.where((c) => c.id == (token?.characterId ?? token?.creature?['summoner'])).firstOrNull?.owner;
       if (map == null || token == null || owner != player) continue;
       final x = (raw['x'] as num).toInt(), y = (raw['y'] as num).toInt();
       final ghost = token.translucent || _characters.any((c) => c.id == token.characterId && c.tags.contains('translucent'));
@@ -1601,6 +1660,14 @@ class _CampaignScreenState extends State<CampaignScreen> {
       }
       if (a['drop'] is Map) {
         _placeDrop(Map<String, dynamic>.from(a['drop'] as Map), by: player);
+        continue;
+      }
+      if (a['summon'] is Map) {
+        _placeSummon(a['summon'] as Map, by: player);
+        continue;
+      }
+      if (a['dismissSummon'] is String) {
+        _dismissSummon(a['dismissSummon'] as String, by: player);
         continue;
       }
       if (a['endTurn'] == true) {
@@ -1658,19 +1725,18 @@ class _CampaignScreenState extends State<CampaignScreen> {
     }
     final log = ((msg['log'] as List?) ?? const []).whereType<Map>().toList();
     for (final e in log.reversed) {
-      _rollLog.insert(0, {...Map<String, dynamic>.from(e), 'player': player});
+      _addLogEntry({...Map<String, dynamic>.from(e), 'player': player});
     }
-    if (_rollLog.length > 100) _rollLog.removeRange(100, _rollLog.length);
     if (touched || log.isNotEmpty) _table.save(); // grava e retransmite
   }
 
   void _broadcastSoon() {
     final host = _host;
     if (host == null || !host.running) return;
-    // Intervalo fixo (José, 23/12): as mudanças se juntam e saem juntas a
-    // cada [netSyncInterval]; mudanças seguidas não adiam mais o envio.
+    // Envio primário (José, 30/12): sai na hora; só junta o que acontece no
+    // mesmo instante. A verificação de 1 s fica no HostSession.
     if (_broadcastTimer?.isActive ?? false) return;
-    _broadcastTimer = Timer(netSyncInterval, () {
+    _broadcastTimer = Timer(netSendDelay, () {
       if (mounted && host.running) host.broadcastState(_campaign);
     });
   }
@@ -1681,7 +1747,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     final client = _client;
     final uploads = <String, String>{};
     for (final c in chars) {
-      for (final path in [c.tokenImage, c.portraitImage]) {
+      for (final path in [c.tokenImage, c.portraitImage, ...c.formImages.values]) {
         if (path == null || _uploaded.contains(path) || client?.remoteOf(path) != null) continue;
         final f = File(path);
         if (!f.existsSync() || f.lengthSync() > 8 * 1024 * 1024) continue;
@@ -1706,6 +1772,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
       } else if (v == null) {
         j[k] = client.remoteImage(id, k);
       }
+    }
+    if (j['formImages'] case final Map forms) {
+      j['formImages'] = {for (final e in forms.entries) e.key: client.remoteOf('${e.value}') ?? e.value};
     }
     return j;
   }
@@ -1761,7 +1830,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
   /// Jogador esperando: escolhe uma ficha que já usou e pede ao mestre.
   Future<void> _requestPreviousSheet() async {
     final s = context.strings;
-    final list = await ClientCache.sheets();
+    final list = [...await ClientCache.sheets()]; // cópia: a do cache não aceita ordenar
     if (!mounted) return;
     final current = _client?.cacheKey;
     list.sort((a, b) => (b['campaign'] == current ? 1 : 0).compareTo(a['campaign'] == current ? 1 : 0));
@@ -1800,7 +1869,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     final s = context.strings;
     return showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => AlertDialog(scrollable: true,
         title: Text(s.t('net.roster')),
         content: SizedBox(
           width: 380,
@@ -1881,7 +1950,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       'tokens': [
         for (final m in _table.maps)
           for (final t in m.tokens)
-            if (ids.contains(t.characterId))
+            if (ids.contains(t.characterId) || ids.contains(t.creature?['summoner']))
               {'mapId': m.id, 'id': t.id, 'x': t.x, 'y': t.y, 'elev': ?t.elev, if (t.ox != 0) 'ox': t.ox, if (t.oy != 0) 'oy': t.oy},
       ],
       'log': List.of(_pendingLog),
@@ -1906,14 +1975,13 @@ class _CampaignScreenState extends State<CampaignScreen> {
 
   @override
   void dispose() {
+    _sessionLog.dispose();
     AppExitGuard.context = null;
     AppExitGuard.beforeExit = null;
     PlayerNames.clear();
     _client?.roster.removeListener(_publishOnline);
     if (identical(SharedInventory.current, _shared)) SharedInventory.current = null;
-    if (_portraitPanel) {
-      SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
-    }
+    if (_portraitPanel) _settingsRef?.applyRotation();
     _autosave.stop();
     _broadcastTimer?.cancel();
     // Antes ficava em _broadcastSoon: a cada envio do mestre com a sala
@@ -1939,6 +2007,10 @@ class _CampaignScreenState extends State<CampaignScreen> {
   void _changed() {
     setState(_sync);
     if (widget.isDm) {
+      // Forma de batalha mudou pela ficha: o token acompanha o tamanho.
+      for (final c in _characters) {
+        _syncFormToken(c);
+      }
       _campaign['assetPaths'] = [
         ..._world.assetPaths,
         // Imagem de NPC mostrada aos jogadores ("Aparência de X").
@@ -1976,10 +2048,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       'player': _isDm ? 'DM' : widget.playerName,
       if (_isDm && _hiddenRolls && entry['public'] != true) 'hidden': true,
     }..remove('public');
-    setState(() {
-      _rollLog.insert(0, e);
-      if (_rollLog.length > 100) _rollLog.removeRange(100, _rollLog.length);
-    });
+    setState(() => _addLogEntry(e));
     if (widget.isDm) {
       _broadcastSoon();
     } else if (_client != null) {
@@ -2012,7 +2081,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     return showDialog<List<Map<String, dynamic>>>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) => AlertDialog(
+        builder: (ctx, setD) => AlertDialog(scrollable: true,
           title: Text(s.t('situational.title')),
           content: SizedBox(
             width: 420,
@@ -2118,7 +2187,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       sides: 20,
       label: label,
       resultText: '${g.kept.join('+')}${mod == 0 ? '' : (mod > 0 ? ' + $mod' : ' − ${-mod}')} = ${r.total}${extra ?? ''}',
-      style: DiceStyle(fill: Color(st.diceFill), edge: Color(st.diceEdge), edgeWidth: st.diceEdgeWidth),
+      style: DiceStyle.of(st),
       critical: natural == 20,
       fumble: natural == 1,
     );
@@ -2482,10 +2551,19 @@ class _CampaignScreenState extends State<CampaignScreen> {
   /// Dano de queda (metade da queda em pés) e Caído, com texto e registro.
   void _applyFall(MapToken t, int levels) {
     final cb = _combatantOf(t);
-    final dmg = fallDamage(levels);
-    if (cb == null || dmg <= 0) return;
-    _applyToTarget(t, cb, damage: dmg, condition: 'prone');
-    _log({'label': t.name, 'expr': context.tr('jump.fall', {'n': '$levels'}), 'total': '$dmg', 'detail': context.tr('jump.fallDetail')});
+    final full = fallDamage(levels);
+    if (cb == null || full <= 0) return;
+    // Asas (sem dano) e Cair de Pé (metade, sem ficar Caído).
+    final ch = _charOfTok(t);
+    final factor = ch == null ? 1.0 : _engine.fallDamageFactor(ch);
+    final dmg = (full * factor).floor();
+    if (dmg > 0) _applyToTarget(t, cb, damage: dmg, condition: factor < 1 ? null : 'prone');
+    _log({
+      'label': t.name,
+      'expr': context.tr('jump.fall', {'n': '$levels'}),
+      'total': '$dmg',
+      'detail': context.tr(factor == 0 ? 'jump.fallNone' : factor < 1 ? 'jump.fallHalf' : 'jump.fallDetail'),
+    });
   }
 
   /// Trapaça do mestre derrubou um token 4+ níveis: pergunta (ou não, se
@@ -2649,6 +2727,12 @@ class _CampaignScreenState extends State<CampaignScreen> {
     }
     // Habilidades da criatura que reagem ao dano (reação, cargas, 0 PV).
     if (cb is CreatureCombatant) _logicDamaged(cb, damage, by);
+    // Forma de batalha acaba ao cair a 0 PV.
+    if (cb is CharacterCombatant && cb.hp <= 0 && cb.character.form?['kind'] == 'transform') {
+      endForm(cb.character);
+      _syncFormToken(cb.character);
+      _log({'label': cb.name, 'expr': context.tr('form.ended'), 'total': '🐾', 'detail': ''});
+    }
     // Reações "você cairia a 0 PV".
     if (hpBefore > 0 && cb.hp <= 0) {
       final tok = cb is CreatureCombatant
@@ -2749,7 +2833,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
     var color = Color(settings.pingColor);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => AlertDialog(scrollable: true,
         title: Text(ctx.tr('side.pingColor')),
         content: SizedBox(width: 240, child: ColorWheel(color: color, size: 200, onChanged: (c) => color = c)),
         actions: [
@@ -3269,6 +3353,10 @@ class _CampaignScreenState extends State<CampaignScreen> {
     _table.save();
   }
 
+  /// Traços conhecidos do token para os alvos das magias (fichas de
+  /// jogador contam como humanoides vivos).
+  Set<String> _targetTraitsOf(MapToken t) => targetTraits(t.creature, isCharacter: t.characterId != null);
+
   /// Magia com alvo/área (dados de combate em SpellInfo). Devolve false
   /// quando a magia não tem alvo, e a hotbar só registra o lançamento.
   bool _castSpell(Character c, Map<String, dynamic> sp, int? slotLevel, [VoidCallback? refund]) {
@@ -3277,11 +3365,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
     final heals = info.healDice != null;
     final tok = _tokenOf(c);
     final sid = '${sp['id'] ?? ''}';
-    // Magias de disfarce: quem conjura fica com a condição Disfarce (máscara).
-    if (disguiseSpells.contains(sid) && _engine.conditionDef('disguised') != null) {
-      _engine.setConditionValue(c, 'disguised', 1);
-      _changed();
-    }
+    // Disfarce, transformação e invocação: seletor no centro (José, 30/12).
+    if (_formSpell(c, sp, slotLevel, refund)) return true;
     if (tok == null || (!info.needsTarget && !heals)) return false;
     final name = s.pick(sp['name']);
     // Escuridão mágica / névoa: a área fica no mapa pelos turnos da magia.
@@ -3301,6 +3386,29 @@ class _CampaignScreenState extends State<CampaignScreen> {
     final rank = (slotLevel == null || slotLevel == 0) ? (c.level + 1) ~/ 2 : slotLevel;
     final dmgBonus = info.damageDice == null ? 0 : _engine.damageModifier(c, on: 'spell', damageType: info.damageType, rank: rank);
     final damageDice = info.damageDice == null || dmgBonus == 0 ? info.damageDice : '${info.damageDice}+$dmgBonus';
+    // Vários alvos (José, 31/12): quantos a magia aceita no grau lançado e
+    // se o mesmo alvo pode ser escolhido de novo (fragmentos).
+    final sys = _engine.system.id;
+    final maxTargets = info.hasArea ? 1 : spellTargetCount(sys, sid, rank, actions: (sp['castActions'] as num?)?.toInt() ?? 1);
+    final repeats = maxTargets > 1 && spellRepeatsTarget(sys, sid);
+
+    /// Fragmentos no mesmo alvo: o dano de cada um é somado antes de
+    /// resistências e fraquezas (e os bônus entram uma vez só).
+    void resolveShards(MapToken t, int shards, List<String> lines) {
+      final cb = _combatantOf(t);
+      final dice = info.damageDice;
+      if (cb == null || dice == null) return;
+      _stealthActed(tok);
+      _lastDealt = 0;
+      final rolled = [for (var i = 0; i < shards; i++) _roller.roll(dice).total];
+      final dmg = cb.adjustDamage((rolled.fold<int>(0, (a, b) => a + b) + dmgBonus).round(), info.damageType);
+      _applyToTarget(t, cb, damage: dmg, by: c.name, source: name);
+      _logicSoon(t, 'spellHit', tok);
+      _reactAfterHit(tok, t, damage: dmg);
+      if (dmg > 0) _float(t, '-$dmg', damageColor(info.damageType ?? ''));
+      if (_lastDealt > 0) _notifyAttacked(t, c.name, surprise: c.tags.contains('hiding'), attackerId: tok.id);
+      lines.add('${cb.name}: ${shards > 1 ? '${rolled.join(' + ')}${dmgBonus == 0 ? '' : ' + $dmgBonus'} = ' : ''}$dmg ${_damageName(info.damageType)}');
+    }
 
     void resolveOne(MapToken t, List<String> lines) {
       final cb = _combatantOf(t);
@@ -3348,7 +3456,19 @@ class _CampaignScreenState extends State<CampaignScreen> {
       } else if (c.tags.contains('hiding') && info.needsTarget) {
         _notifyAttacked(t, c.name, missed: true, attackerId: tok.id);
       }
-      if (heals) {
+      // Cura com energia (Cura, Dano): fere quem a energia machuca
+      // (vitalidade fere mortos-vivos, vazio fere vivos), salvaguarda
+      // básica de Fortitude.
+      final harms = info.healHarms;
+      if (heals && harms != null && isUndeadTraits(_targetTraitsOf(t)) == (harms == 'vitality')) {
+        final res = resolver.save(cb,
+            saveId: 'fortitude', dc: dc, damage: info.healDice, damageType: harms, halfOnSave: true, apply: false, cheat: _cheatVs(true, cb));
+        if (res.damage > 0) _applyToTarget(t, cb, damage: res.damage, by: c.name, source: name);
+        if (res.damage > 0) _float(t, '-${res.damage}', damageColor(harms));
+        _logicSoon(t, res.degree.index >= Degree.success.index ? 'saveSuccess' : 'spellHit', tok);
+        _reactAfterHit(tok, t, save: res.degree, damage: res.damage);
+        lines.add('${cb.name}: ${res.total} vs ${s.t('combat.dc')} $dc · ${_degreeText(res.degree, save: true)} · ${res.damage} ${_damageName(harms)}');
+      } else if (heals) {
         final h = _roller.roll(info.healDice!).total;
         _applyToTarget(t, cb, heal: h);
         _float(t, '+$h', const Color(0xFF6FE38A));
@@ -3383,15 +3503,33 @@ class _CampaignScreenState extends State<CampaignScreen> {
             },
       rollModeFor: info.isAttack && !touch ? (t) => _heightMode(tok, t, 0) : null,
       blockReason: info.isAttack && touch ? (t) => _meleeBlock(tok, t) : null,
+      // Alvos de um tipo só (ex.: Curar Animal): X nos que não servem.
+      invalidReason: spellTargetKinds.containsKey(sid) ? (t) => spellTargetAllowed(sid, _targetTraitsOf(t)) ? null : s.t('target.invalid') : null,
+      // Magias de cura: quem conjura pode curar a si mesmo.
+      allowSelf: heals && !info.hasArea && spellTargetAllowed(sid, _targetTraitsOf(tok)),
       chance: chance,
       chanceLabel: s.t(info.isAttack ? 'target.hit' : 'target.fail'),
+      maxTargets: maxTargets,
+      repeatTargets: repeats,
       onConfirm: (targets) {
         if (!mounted) return;
         // Quem está perto e reage a "conjura uma magia".
         _reactionEvents({'spellCast'}, tok, source: tok);
         final lines = <String>[];
+        if (repeats) {
+          // Um alvo por vez, com quantos fragmentos recebeu.
+          final shards = <MapToken, int>{};
+          for (final t in targets) {
+            shards[t] = (shards[t] ?? 0) + 1;
+          }
+          targets = [];
+          for (final MapEntry(key: t, value: n) in shards.entries) {
+            if (spellTargetAllowed(sid, _targetTraitsOf(t))) resolveShards(t, n, lines);
+          }
+        }
         for (final t in targets) {
-          resolveOne(t, lines);
+          // Na área, quem não serve para a magia fica de fora.
+          if (spellTargetAllowed(sid, _targetTraitsOf(t))) resolveOne(t, lines);
         }
         if (info.isAttack) c.tags.remove('taking_cover');
         _log({
@@ -3705,6 +3843,12 @@ class _CampaignScreenState extends State<CampaignScreen> {
   final Set<String> _minWindows = {};
   Set<String> get _compactable => _side.compactable;
   String? _mobilePanel;
+
+  /// Celular: barra lateral aberta pela engrenagem (fechada = mesa inteira).
+  bool _sideOpen = false;
+
+  /// Configurações (para voltar o giro ao sair da mesa, já sem contexto).
+  AppSettings? _settingsRef;
   bool _diceDocked = true;
 
   bool get _isDm => widget.isDm;
@@ -3727,7 +3871,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
             setState(() {});
           }
 
-          return AlertDialog(
+          return AlertDialog(scrollable: true,
             title: Text(s.t('vf.title')),
             content: SizedBox(
               width: 360,
@@ -3771,23 +3915,22 @@ class _CampaignScreenState extends State<CampaignScreen> {
   bool _panelAllowed(String id) =>
       (!_dmPanels.contains(id) || _isDm) && (id != 'house' || HouseRules.supports(widget.system.id));
 
-  /// No celular, fichas e listas abrem em retrato (tela cheia); a mesa, o
-  /// editor de mapa e o mapa-mundi ficam em paisagem.
-  Set<String> get _portraitPanels => _side.portraitPanels;
-
-  bool get _phone => Platform.isAndroid || Platform.isIOS;
-  bool get _portraitPanel => _phone && _mobilePanel != null && _portraitPanels.contains(_mobilePanel);
-
-  void _applyOrientation() {
-    if (!_phone) return;
-    SystemChrome.setPreferredOrientations(_portraitPanel
-        ? [DeviceOrientation.portraitUp]
-        : [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
-  }
+  /// No celular, fichas e listas abrem em tela cheia. O giro segue a opção
+  /// das Configurações (José, 30/12): deitado, automático (esses painéis em
+  /// pé, a mesa deitada) ou manual (acompanha o celular).
+  bool get _portraitPanel => phoneLayout && _mobilePanel != null && _side.portraitPanels.contains(_mobilePanel);
 
   void _setMobilePanel(String? id) {
     setState(() => _mobilePanel = id);
-    _applyOrientation();
+    AppSettingsScope.maybeOf(context)?.applyRotation(portrait: _portraitPanel);
+  }
+
+  /// Celular: token escolhido (peão); a barra e o painel fecham para o
+  /// próximo toque cair no mapa.
+  void _pickToPlace(Object data) {
+    setState(() => _sideOpen = false);
+    _setMobilePanel(null);
+    _table.setPlacing(data);
   }
 
   void _togglePanel(String id, {required bool desktop}) {
@@ -3892,6 +4035,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
           library: _isDm ? _itemLibrary : null,
           onLog: (line) => _log({'label': line, 'expr': '', 'total': '⚒', 'detail': ''}),
         );
+      case 'spellc':
+        return SpellCompendiumPanel(engine: _engine);
       case 'stash':
         return StashPanel(shared: _shared, onChanged: _changed);
       case 'bestiary':
@@ -3916,6 +4061,15 @@ class _CampaignScreenState extends State<CampaignScreen> {
     return const SizedBox.shrink();
   }
 
+  Widget _miniChat({double width = 320, double height = 260, bool fixed = false}) => MiniChat(
+        key: const ValueKey('mini-chat-box'),
+        entries: _chatLog,
+        onSend: _sendChat,
+        width: width,
+        height: height,
+        fixed: fixed,
+      );
+
   Widget _dicePanel() => _DicePanel(
         system: widget.system,
         controller: _diceController,
@@ -3929,9 +4083,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
       );
 
   /// Mestre: a ficha pode ser arrastada para o mapa e vira o token do personagem.
-  Widget _draggableSheet(Character ch, Widget child) {
-    if (!_isDm) return child;
-    final feedback = Material(
+  Widget _sheetFeedback(Character ch) => Material(
       color: Colors.transparent,
       child: Transform.translate(
         offset: const Offset(-22, -22),
@@ -3943,6 +4095,10 @@ class _CampaignScreenState extends State<CampaignScreen> {
         ),
       ),
     );
+
+  Widget _draggableSheet(Character ch, Widget child) {
+    if (!_isDm) return child;
+    final feedback = _sheetFeedback(ch);
     return _phoneDrag
         ? LongPressDraggable<CharacterDrag>(
             data: CharacterDrag(ch.id),
@@ -3958,7 +4114,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
           );
   }
 
-  bool get _phoneDrag => Platform.isAndroid || Platform.isIOS;
+  bool get _phoneDrag => phoneLayout;
 
 
   /// Jogadores só veem/editam as próprias fichas; o mestre vê todas.
@@ -4036,13 +4192,15 @@ class _CampaignScreenState extends State<CampaignScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _engine3.volume = _musicVolume;
     });
-    final desktop = !isMobile && size.width > 1000;
+    final desktop = !phoneLayout && size.width > 1000;
     CampaignItems.library = _itemLibrary;
     CampaignItems.onChanged = _changed;
     InventoryGrid.spendEquip = _spendEquip;
     InventoryGrid.throwItem = _throwItem;
     InventoryGrid.dropItem = _dropFromSheet;
     SharedInventory.current = _shared;
+    PawnDragHandle.pick = _pickToPlace;
+    _settingsRef = AppSettingsScope.maybeOf(context);
     final t = _lastSaved;
     final savedLabel = t == null ? '' : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
     final c = _selected;
@@ -4050,20 +4208,27 @@ class _CampaignScreenState extends State<CampaignScreen> {
     // Hotbar do jogo: a do token selecionado (personagem ou criatura). Mestre
     // sem token selecionado: sem hotbar. Jogadores: o próprio personagem.
     final dmToken = _isDm ? _table.map.tokens.where((t) => t.id == _dmTokenId).firstOrNull : null;
-    final barChar = _isDm ? _characters.where((x) => x.id == dmToken?.characterId).firstOrNull : c;
+    // Jogador com a própria invocação selecionada: a hotbar é a dela.
+    final picked = _isDm ? null : _table.map.tokens.where((t) => t.id == _dmTokenId).firstOrNull;
+    final mySummon = picked != null && _summonerOf(picked)?.owner == widget.playerName ? picked : null;
+    final barChar = _isDm ? _characters.where((x) => x.id == dmToken?.characterId).firstOrNull : (mySummon == null ? c : null);
     final Widget bar;
-    if (_isDm && dmToken?.creature != null && barChar == null) {
-      final tok = dmToken!;
+    if ((_isDm && dmToken?.creature != null && barChar == null) || mySummon != null) {
+      final tok = mySummon ?? dmToken!;
+      final master = _summonerOf(tok);
       bar = GameHotbar(
         key: ValueKey('hb-${tok.id}'),
         engine: _engine,
         token: tok,
         mode: _mode,
-        isDm: true,
+        isDm: _isDm,
+        master: master,
+        onEndForm: master == null ? null : () => _requestDismiss(tok),
         combat: _combatState,
         collapsible: !desktop,
         onFullScreen: _setHotbarFull,
-        myTurn: _creatureActive(tok),
+        // Invocação age no turno de quem invocou.
+        myTurn: master != null ? _isMyTurn(master) || (_isDm && _creatureActive(tok)) : _creatureActive(tok),
         speedSquares: _creatureSpeed(tok),
         onChanged: () => _table.save(),
         onLog: _log,
@@ -4101,6 +4266,15 @@ class _CampaignScreenState extends State<CampaignScreen> {
         onRoll: (label, line) => _rollLine(ch, label, line),
         onAttack: (atk, label, refund, [then]) => _attackWithTarget(ch, atk, label, refund, then),
         onCastSpell: (sp, lvl, refund) => _castSpell(ch, sp, lvl, refund),
+        // Forma de batalha: os golpes da criatura (José, 30/12).
+        onStrike: (st, bonus, label, refund) {
+          final tok = _tokenOf(ch);
+          if (tok != null) _creatureStrike(tok, st, bonus, label, refund);
+        },
+        onEndForm: () => _endFormOf(ch),
+        onCompanion: (comp) => _summonCompanion(ch, comp),
+        onChangeShape: (refund) => unawaited(_pickShape(ch, refund)),
+        onVitality: (refund) => unawaited(_transferVitality(ch, refund)),
         onAbilityArea: (ga, refund) {
           final tok = _tokenOf(ch);
           if (tok == null) return false;
@@ -4228,12 +4402,17 @@ class _CampaignScreenState extends State<CampaignScreen> {
               // Peão: arrastar para o mapa cria um token em branco (objeto).
               Tooltip(
                 message: '${s.t('blank.pawn')} · ${s.t('side.dmOnly')}',
+                // Celular (José, 30/12): toque escolhe, o próximo toque no mapa põe.
                 child: _phoneDrag
-                    ? const LongPressDraggable<BlankTokenDrag>(
-                        data: BlankTokenDrag(),
-                        dragAnchorStrategy: pointerDragAnchorStrategy,
-                        feedback: PawnIcon(size: 36, color: Color(0xFFE8A0FF)),
-                        child: _PawnButton(),
+                    ? GestureDetector(
+                        onTap: () => _pickToPlace(const BlankTokenDrag()),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _table.placing is BlankTokenDrag ? HubColors.gold.withValues(alpha: 0.22) : null,
+                          ),
+                          child: BlinkWhen(active: _table.placing is BlankTokenDrag, child: const _PawnButton()),
+                        ),
                       )
                     : const Draggable<BlankTokenDrag>(
                         data: BlankTokenDrag(),
@@ -4251,7 +4430,10 @@ class _CampaignScreenState extends State<CampaignScreen> {
                   style: IconButton.styleFrom(
                     backgroundColor: _table.seeCanopies || _table.viewMode != 'manual' ? HubColors.gold.withValues(alpha: 0.22) : null,
                   ),
-                  icon: const Icon(Icons.filter_alt_outlined, color: Color(0xFFE8A0FF)),
+                  icon: BlinkWhen(
+                    active: _table.seeCanopies || _table.viewMode != 'manual',
+                    child: const Icon(Icons.filter_alt_outlined, color: Color(0xFFE8A0FF)),
+                  ),
                   onPressed: _viewFilterDialog,
                 ),
               ),
@@ -4271,22 +4453,29 @@ class _CampaignScreenState extends State<CampaignScreen> {
                       ? HubColors.gold.withValues(alpha: 0.22)
                       : null,
                 ),
-                icon: id == 'rest'
-                    ? Badge(isLabelVisible: _restRequests.isNotEmpty, label: Text('${_restRequests.length}'), child: const ZzzIcon())
-                    : Icon(_panelIcon(id), color: _dmPanels.contains(id) ? const Color(0xFFE8A0FF) : HubColors.gold),
+                icon: BlinkWhen(
+                  active: desktop ? (id == 'dice' ? _diceDocked : _openWindows.contains(id)) : _mobilePanel == id,
+                  child: id == 'rest'
+                      ? Badge(isLabelVisible: _restRequests.isNotEmpty, label: Text('${_restRequests.length}'), child: const ZzzIcon())
+                      : Icon(_panelIcon(id), color: _dmPanels.contains(id) ? const Color(0xFFE8A0FF) : HubColors.gold),
+                ),
                 onPressed: () => _togglePanel(id, desktop: desktop),
               ),
             ),
             const SizedBox(height: 4),
             // Régua junto dos ícones de todos (logo depois das configurações).
-            if (id == 'settings') ...[
-            // Régua e alerta (todos). Toque duplo escolhe a cor do alerta.
+            // No computador, só no modo "ligada" (José, 31/12); nos outros,
+            // a régua é só pelo Alt (ou desligada).
+            if (id == 'settings' && AppSettingsScope.of(context).rulerMode == 'on') ...[
+            // Régua e alerta (todos). Clique liga/desliga na hora; clique
+            // longo ou com o botão direito escolhe a cor do alerta.
             Tooltip(
               message: s.t('side.ruler'),
               child: GestureDetector(
                 key: const ValueKey('side-ruler'),
                 onTap: () => setState(() => _table.ruler = !_table.ruler),
-                onDoubleTap: _pickPingColor,
+                onLongPress: _pickPingColor,
+                onSecondaryTap: _pickPingColor,
                 child: Container(
                   width: 40,
                   height: 40,
@@ -4295,7 +4484,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
                     color: _table.ruler ? HubColors.gold.withValues(alpha: 0.22) : null,
                   ),
                   child: Stack(alignment: Alignment.center, children: [
-                    const Icon(Icons.straighten, color: HubColors.gold),
+                    BlinkWhen(active: _table.ruler, child: const Icon(Icons.straighten, color: HubColors.gold)),
                     Positioned(
                       right: 6,
                       bottom: 6,
@@ -4327,7 +4516,10 @@ class _CampaignScreenState extends State<CampaignScreen> {
                 style: IconButton.styleFrom(
                   backgroundColor: _table.cheats ? HubColors.ember.withValues(alpha: 0.3) : null,
                 ),
-                icon: Icon(Icons.auto_fix_high, color: _table.cheats ? HubColors.ember : const Color(0xFFE8A0FF)),
+                icon: BlinkWhen(
+                  active: _table.cheats,
+                  child: Icon(Icons.auto_fix_high, color: _table.cheats ? HubColors.ember : const Color(0xFFE8A0FF)),
+                ),
                 onPressed: () {
                   setState(() => _table.cheats = !_table.cheats);
                   _table.touch();
@@ -4349,6 +4541,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
         final area = Size(box.maxWidth, box.maxHeight);
         return Stack(children: [
           Positioned.fill(child: table),
+          // Chat fixo no canto (José, 31/12); com os dados abertos, ele fica
+          // embaixo do painel de dados, na mesma coluna.
+          if (!editMode && !_diceDocked) Positioned(right: 8, bottom: 8, child: _miniChat(fixed: true)),
           for (final id in _openWindows)
             if (id != 'map')
             FloatingWindow(
@@ -4419,6 +4614,19 @@ class _CampaignScreenState extends State<CampaignScreen> {
       }
     }
 
+    if (phoneLayout) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) unawaited(_confirmLeave());
+        },
+        child: ListenableBuilder(
+          listenable: Listenable.merge([_table, PawnDragHandle.dragging]),
+          builder: (context, _) => _phoneShell(s, sidebar: sidebar, bar: bar, barFull: barFull, editMode: editMode, table: table, size: size, savedLabel: savedLabel),
+        ),
+      );
+    }
+
     // Sair da mesa pede confirmação (voltar, gesto do Android, Esc).
     return PopScope(
       canPop: false,
@@ -4477,55 +4685,7 @@ class _CampaignScreenState extends State<CampaignScreen> {
                       onPressed: _showRoster,
                     ),
                 ]),
-              if (_isDm)
-                for (final player in _waitingPlayers)
-                  Container(
-                    margin: const EdgeInsets.only(top: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: HubColors.arcane.withValues(alpha: 0.25),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(children: [
-                      const Icon(Icons.hourglass_top, size: 18, color: HubColors.gold),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(s.t('player.waitingDm', {'name': _nameOf(player)}))),
-                      FilledButton.tonal(onPressed: () => _giveSheetTo(player), child: Text(s.t('player.giveSheet'))),
-                    ]),
-                  ),
-              if (!_isDm && _waitingForSheet && !_hasOwnSheet(widget.playerName))
-                Container(
-                  margin: const EdgeInsets.only(top: 6),
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: HubColors.arcane.withValues(alpha: 0.25),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(children: [
-                    const Icon(Icons.hourglass_top, size: 18, color: HubColors.gold),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(s.t('player.waitingSelf'))),
-                    TextButton(onPressed: _requestPreviousSheet, child: Text(s.t('player.previous'))),
-                    TextButton(
-                      onPressed: () {
-                        _askedSheet = false;
-                        _checkPlayerSheet();
-                      },
-                      child: Text(s.t('player.create')),
-                    ),
-                  ]),
-                ),
-              if (_music['now'] is Map)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Chip(
-                      avatar: Icon(_engine3.muted ? Icons.volume_off : Icons.graphic_eq, size: 16, color: HubColors.gold),
-                      label: Text('♪ ${(_music['now'] as Map)['title']}'),
-                    ),
-                  ),
-                ),
+              ..._notices(s),
               if (!_isDm && _world.shown)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
@@ -4544,7 +4704,19 @@ class _CampaignScreenState extends State<CampaignScreen> {
           ),
           if (desktop && _diceDocked) ...[
             const SizedBox(width: 8),
-            SizedBox(width: 320, child: _dicePanel()),
+            SizedBox(
+              width: 320,
+              child: editMode
+                  ? _dicePanel()
+                  : LayoutBuilder(
+                      builder: (context, box) => Column(children: [
+                        // O histórico de rolagens encolhe para o chat caber.
+                        Expanded(child: _dicePanel()),
+                        const SizedBox(height: 8),
+                        _miniChat(width: 320, height: (box.maxHeight * 0.4).clamp(200.0, 320.0), fixed: true),
+                      ]),
+                    ),
+            ),
           ],
         ]),
       ),
@@ -4571,6 +4743,248 @@ class _CampaignScreenState extends State<CampaignScreen> {
           ),
       ]),
     ));
+  }
+
+  /// Celular (José, 30/12): a mesa cobre a tela toda. A engrenagem abre a
+  /// barra lateral com campanha, modo da mesa e painéis; a hotbar fica por
+  /// cima, meio transparente, e some enquanto se escolhe o alvo de uma ação.
+  Widget _phoneShell(AppStrings s,
+      {required Widget sidebar,
+      required Widget bar,
+      required bool barFull,
+      required bool editMode,
+      required Widget table,
+      required Size size,
+      required String savedLabel}) {
+    final aiming = _table.targeting != null;
+    final panelId = _mobilePanel != null && _mobilePanel != 'map' ? _mobilePanel : null;
+    final full = _portraitPanel;
+    // Peão arrastado de um painel: a mesa aparece e o painel some até soltar.
+    final pawnDrag = PawnDragHandle.dragging.value;
+    final hideTable = ((barFull && !aiming) || full) && !pawnDrag;
+    final panelWidth = (size.width * 0.55).clamp(280.0, 520.0);
+    Widget? panel;
+    if (panelId != null) {
+      panel = Container(
+        key: const ValueKey('phone-panel'),
+        decoration: BoxDecoration(
+          color: HubColors.panel.withValues(alpha: 0.97),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: HubColors.gold.withValues(alpha: 0.35)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: [
+          Container(
+            height: 32,
+            color: HubColors.panelLight,
+            padding: const EdgeInsets.only(left: 8),
+            child: Row(children: [
+              Icon(_panelIcon(panelId), size: 15, color: HubColors.gold),
+              const SizedBox(width: 6),
+              Expanded(child: Text(_panelTitle(s, panelId), overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.close, size: 18),
+                onPressed: () => _setMobilePanel(null),
+              ),
+            ]),
+          ),
+          Expanded(child: _panelContent(panelId, desktop: false)),
+        ]),
+      );
+    }
+    // Campanha, modo e ações do mestre: só com a barra aberta.
+    // Em pé (tela estreita): o modo da mesa desce para uma segunda linha.
+    final narrow = size.width < 600;
+    final modeBar = _isDm
+        ? _ModeBar(mode: _mode, onChanged: _setMode)
+        : Text(s.t('mode.${_mode.name}'), style: const TextStyle(fontSize: 12, color: HubColors.textMuted));
+    final info = Material(
+      color: HubColors.panel.withValues(alpha: 0.95),
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          IconButton(
+            key: const ValueKey('phone-leave'),
+            visualDensity: VisualDensity.compact,
+            tooltip: s.t('leave.confirm'),
+            icon: const Icon(Icons.arrow_back, size: 20),
+            onPressed: _confirmLeave,
+          ),
+          Flexible(
+            child: Text(
+              '${widget.save.campaignName} · ${widget.system.shortName}${_isDm ? '' : ' · ${_nameOf(widget.playerName)}'}',
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontFamily: headingFont, color: HubColors.gold, fontSize: 13),
+            ),
+          ),
+          const SizedBox(width: 6),
+          if (!narrow) Flexible(flex: 2, child: modeBar),
+          if (_client != null)
+            IconButton(visualDensity: VisualDensity.compact, tooltip: s.t('net.roster'), icon: const Icon(Icons.groups_outlined, size: 20), onPressed: _showRoster),
+          if (_isDm) ...[
+            Text(savedLabel, style: const TextStyle(color: HubColors.textMuted, fontSize: 11)),
+            IconButton(visualDensity: VisualDensity.compact, tooltip: s.t('common.save'), onPressed: _save, icon: const Icon(Icons.save, size: 20)),
+            ValueListenableBuilder<List<String>>(
+              valueListenable: _host?.players ?? ValueNotifier(const []),
+              builder: (context, players, _) => IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: _host == null ? s.t('campaign.host') : s.t('net.playersOnline', {'n': '${players.length}'}),
+                onPressed: _openHost,
+                icon: Badge(
+                  isLabelVisible: _host != null,
+                  label: Text('${players.length}'),
+                  child: Icon(Icons.wifi_tethering, size: 20, color: _host != null ? const Color(0xFF4CD964) : null),
+                ),
+              ),
+            ),
+          ],
+        ]),
+        if (narrow) Padding(padding: const EdgeInsets.only(bottom: 4), child: modeBar),
+        ]),
+      ),
+    );
+    return Scaffold(
+      backgroundColor: HubColors.background,
+      body: SafeArea(
+        child: Stack(children: [
+          Positioned.fill(child: Offstage(offstage: hideTable, child: TickerMode(enabled: !hideTable, child: table))),
+          // Hotbar: sempre no mesmo lugar da árvore (não perde o estado).
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            top: barFull && !aiming ? 0 : null,
+            child: Offstage(
+              offstage: aiming || editMode || full,
+              child: Opacity(opacity: barFull ? 0.94 : 0.82, child: bar),
+            ),
+          ),
+          if (!full)
+            Positioned(
+              top: 4,
+              left: 52,
+              right: 52,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (_sideOpen) info,
+                ..._notices(s, compact: true),
+              ]),
+            ),
+          if (!full)
+            Positioned(
+              left: 4,
+              top: 48,
+              bottom: 4,
+              child: Offstage(
+                offstage: pawnDrag,
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (_sideOpen) sidebar,
+                  if (panel != null) SizedBox(width: panelWidth, child: panel),
+                ]),
+              ),
+            ),
+          if (full && panel != null) Positioned.fill(child: Offstage(offstage: pawnDrag, child: panel)),
+          // Mini chat à direita, acima da hotbar.
+          if (!full && !editMode && !aiming && !barFull)
+            Positioned(right: 4, bottom: size.height * 0.34, child: _miniChat(width: (size.width * 0.45).clamp(240.0, 320.0), height: 200)),
+          if (!full)
+            Positioned(
+              left: 4,
+              top: 4,
+              child: Material(
+                color: HubColors.panel.withValues(alpha: 0.9),
+                shape: const CircleBorder(),
+                child: IconButton(
+                  key: const ValueKey('phone-gear'),
+                  tooltip: s.t('side.toggle'),
+                  icon: Icon(_sideOpen ? Icons.close : Icons.settings, color: HubColors.gold),
+                  onPressed: () => setState(() => _sideOpen = !_sideOpen),
+                ),
+              ),
+            ),
+          if (editMode) const Positioned.fill(child: IgnorePointer(child: RgbBorder(dividers: [72]))),
+          if (editMode)
+            Positioned(
+              left: 52,
+              top: 6,
+              child: Material(
+                color: HubColors.ember,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => setState(() {
+                    _openWindows.remove('map');
+                    if (_mobilePanel == 'map') _mobilePanel = null;
+                  }),
+                  child: const Padding(padding: EdgeInsets.all(5), child: Icon(Icons.close, size: 20, color: Colors.white)),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  /// Avisos acima da mesa: jogadores esperando ficha, a sua ficha, música.
+  List<Widget> _notices(AppStrings s, {bool compact = false}) {
+    Widget box(Widget child, {EdgeInsets pad = const EdgeInsets.all(10)}) => Container(
+          margin: const EdgeInsets.only(top: 6),
+          padding: compact ? const EdgeInsets.all(6) : pad,
+          decoration: BoxDecoration(
+            color: HubColors.arcane.withValues(alpha: compact ? 0.85 : 0.25),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: child,
+        );
+    return [
+      if (_isDm)
+        for (final player in _waitingPlayers)
+          box(
+            pad: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            Row(children: [
+              const Icon(Icons.hourglass_top, size: 18, color: HubColors.gold),
+              const SizedBox(width: 8),
+              Expanded(child: Text(s.t('player.waitingDm', {'name': _nameOf(player)}))),
+              FilledButton.tonal(onPressed: () => _giveSheetTo(player), child: Text(s.t('player.giveSheet'))),
+            ]),
+          ),
+      if (!_isDm && _waitingForSheet && !_hasOwnSheet(widget.playerName))
+        Builder(builder: (context) {
+          final text = Row(children: [
+            const Icon(Icons.hourglass_top, size: 18, color: HubColors.gold),
+            const SizedBox(width: 8),
+            Expanded(child: Text(s.t('player.waitingSelf'))),
+          ]);
+          final buttons = [
+            TextButton(key: const ValueKey('player-previous'), onPressed: _requestPreviousSheet, child: Text(s.t('player.previous'))),
+            TextButton(
+              key: const ValueKey('player-create'),
+              onPressed: () {
+                _askedSheet = false;
+                _checkPlayerSheet();
+              },
+              child: Text(s.t('player.create')),
+            ),
+          ];
+          // Celular: texto em cima e botões embaixo (nada espreme o texto).
+          return box(compact
+              ? Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [text, Wrap(spacing: 4, children: buttons)])
+              : Row(children: [Expanded(child: text), ...buttons]));
+        }),
+      if (_music['now'] is Map && !compact)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Chip(
+              avatar: Icon(_engine3.muted ? Icons.volume_off : Icons.graphic_eq, size: 16, color: HubColors.gold),
+              label: Text('♪ ${(_music['now'] as Map)['title']}'),
+            ),
+          ),
+        ),
+    ];
   }
 
   /// Mestre saindo da mesa ou jogador saindo da partida: confirma antes.
@@ -4606,8 +5020,17 @@ class _CampaignScreenState extends State<CampaignScreen> {
               onTap: () => setState(() => _selectedId = ch.id),
               onOpen: () => _openSheet(ch),
               onExport: () => _exportCharacter(ch),
+              onExportPdf: SheetPdf.supports(widget.system.id) ? () => exportSheetPdf(context, _engine, ch) : null,
               onDelete: _isDm ? () => _deleteCharacter(ch) : null,
               onGive: _isDm && _host != null ? () => _giveSheet(ch) : null,
+              pawn: _isDm && phoneLayout
+                  ? PawnDragHandle<CharacterDrag>(
+                      key: ValueKey('sheet-pawn-${ch.id}'),
+                      data: CharacterDrag(ch.id),
+                      feedback: _sheetFeedback(ch),
+                      tooltip: s.t('sheet.toGrid'),
+                    )
+                  : null,
             ),
           ),
         Padding(
@@ -4764,98 +5187,12 @@ class _CampaignScreenState extends State<CampaignScreen> {
   }
 
   /// Salva a ficha num arquivo (com as imagens), para levar a outra mesa.
-  Future<void> _exportCharacter(Character ch) async {
-    final s = context.strings;
-    final text = SheetFile.encode(ch, widget.system.id);
-    final name = '${ch.name.replaceAll(RegExp(r'[^\w\- ]'), '').trim().replaceAll(' ', '_')}.hubsheet.json';
-    try {
-      final uri = await FilePicker.saveFile(
-        dialogTitle: s.t('sheet.export'),
-        fileName: name.isEmpty ? 'ficha.hubsheet.json' : name,
-        bytes: utf8.encode(text),
-      );
-      final path = uri == null ? null : (uri.scheme == 'file' ? uri.toFilePath() : uri.toString());
-      if (path != null && isDesktop && uri!.scheme == 'file' && !File(path).existsSync()) await File(path).writeAsString(text);
-      if (path != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('sheet.exported', {'path': path}))));
-      }
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
-    }
-  }
+  Future<void> _exportCharacter(Character ch) => exportSheetFile(context, ch, widget.system.id);
 
   /// Abre um arquivo de ficha. O jogador importa para si; o mestre, para a mesa.
   Future<void> _importCharacter() async {
-    final s = context.strings;
-    final picked = await FilePicker.pickFiles(type: FileType.any);
-    final path = picked.firstOrNull?.path;
-    if (path == null || !mounted) return;
-    try {
-      final bytes = await File(path).readAsBytes();
-      final text = utf8.decode(bytes);
-      // JSON exportado pelo Pathbuilder 2e: vira ficha deste sistema.
-      final pb = _pathbuilderJson(text);
-      if (pb != null) {
-        await _importPathbuilder(pb);
-        return;
-      }
-      final r = await SheetFile.decode(text, (b, ext) => ImageStore.saveBytes(b, 'characters', ext));
-      if (!mounted) return;
-      if (r.systemId.isNotEmpty && r.systemId != widget.system.id) {
-        final ok = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            content: Text(s.t('sheet.importOtherSystem', {'system': r.systemId})),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('common.cancel'))),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('common.confirm'))),
-            ],
-          ),
-        );
-        if (ok != true) return;
-      }
-      _addImported(r.character, sameSystem: r.systemId == widget.system.id);
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.t('sheet.importFailed'))));
-    }
-  }
-
-  Map<String, dynamic>? _pathbuilderJson(String text) {
-    try {
-      final j = jsonDecode(text);
-      return j is Map<String, dynamic> && PathbuilderImport.matches(j) ? j : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// Ficha do Pathbuilder: talentos e itens procurados nos catálogos.
-  Future<void> _importPathbuilder(Map<String, dynamic> json) async {
-    final s = context.strings;
-    final feats = await FeatCatalog.load(widget.system.id);
-    final items = (await ItemCatalog.load(widget.system.id)).items;
-    if (!mounted) return;
-    final r = PathbuilderImport.build(
-      _engine,
-      json,
-      owner: _isDm ? 'DM' : widget.playerName,
-      catalogFeats: feats,
-      item: (name, qty) {
-        final i = PathbuilderImport.find(items, name);
-        return i == null ? null : compendiumToInventory(_engine, s, i, qty: qty);
-      },
-    );
-    _addImported(r.character, sameSystem: true);
-    if (r.missing.isNotEmpty && mounted) {
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(s.t('sheet.pbMissingTitle')),
-          content: SingleChildScrollView(child: Text('${s.t('sheet.pbMissing')}\n\n• ${r.missing.join('\n• ')}')),
-          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(s.t('common.confirm')))],
-        ),
-      );
-    }
+    final r = await importSheetFile(context, _engine, owner: _isDm ? 'DM' : widget.playerName);
+    if (r != null && mounted) _addImported(r.character, sameSystem: r.sameSystem);
   }
 
   /// Ficha importada: o jogador fica com ela; o mestre põe na mesa.

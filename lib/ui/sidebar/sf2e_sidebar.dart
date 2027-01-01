@@ -4,10 +4,10 @@ import 'system_sidebar.dart';
 
 /// Barra lateral do Starfinder 2e. Mudar aqui não mexe no outro sistema.
 const sf2eSidebar = SystemSidebar(
-  panels: ['sheets', 'rules', 'house', 'docs', 'notes', 'quests', 'rest', 'dice', 'bestiary', 'itemc', 'stash', 'help', 'settings', 'maps', 'map', 'world', 'music'],
+  panels: ['sheets', 'rules', 'house', 'docs', 'notes', 'quests', 'rest', 'dice', 'bestiary', 'itemc', 'spellc', 'stash', 'help', 'settings', 'maps', 'map', 'world', 'music'],
   dmPanels: {'maps', 'map', 'world', 'music'},
   compactable: {'bestiary', 'itemc'},
-  portraitPanels: {'sheets', 'rules', 'house', 'docs', 'notes', 'quests', 'dice', 'bestiary', 'itemc', 'stash', 'help', 'maps', 'music', 'settings'},
+  portraitPanels: {'sheets', 'rules', 'house', 'docs', 'notes', 'quests', 'dice', 'bestiary', 'itemc', 'spellc', 'stash', 'help', 'maps', 'music', 'settings'},
   icons: {
     'sheets': Icons.badge_outlined,
     'inventory': Icons.backpack_outlined,
@@ -24,6 +24,7 @@ const sf2eSidebar = SystemSidebar(
     'music': Icons.queue_music,
     'bestiary': Icons.pest_control_outlined,
     'itemc': Icons.inventory_2_outlined,
+    'spellc': Icons.auto_stories_outlined,
     'stash': Icons.inventory_outlined,
     'help': Icons.help_outline,
   },
@@ -34,6 +35,7 @@ const sf2eSidebar = SystemSidebar(
     'rules': (820, null),
     'bestiary': (860, 680),
     'itemc': (860, 680),
+    'spellc': (860, 680),
     'world': (400, null),
     'music': (420, null),
   },

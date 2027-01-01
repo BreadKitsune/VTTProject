@@ -41,7 +41,7 @@ class _GameSelectScreenState extends State<GameSelectScreen> {
   late Future<GameCatalog> _catalog = _games.loadAll();
 
   /// Tradução com que o catálogo foi carregado (troca ⇒ recarrega).
-  String? _loadedTranslation = GameTranslations.language;
+  String? _loadedTranslation = GameTranslations.dataLanguage;
 
   void _reload() => setState(() => _catalog = _games.loadAll(force: true));
 
@@ -89,8 +89,8 @@ class _GameSelectScreenState extends State<GameSelectScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loadedTranslation != GameTranslations.language) {
-      _loadedTranslation = GameTranslations.language;
+    if (_loadedTranslation != GameTranslations.dataLanguage) {
+      _loadedTranslation = GameTranslations.dataLanguage;
       _catalog = _games.loadAll();
     }
     final strings = context.strings;

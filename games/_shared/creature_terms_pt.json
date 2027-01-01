@@ -519,7 +519,9 @@
   "plus": "mais",
   "and": "e",
   "or": "ou",
-  "splash damage": "dano de respingo"
+  "splash damage": "dano de respingo",
+  "negative": "negativo",
+  "varies": "varia"
  },
  "strikes": {
   "jaws": "mandíbulas",
@@ -1106,7 +1108,18 @@
   "static": "estática",
   "jet": "jato",
   "toxic globule": "glóbulo tóxico",
-  "transreality beam": "feixe transrealidade"
+  "transreality beam": "feixe transrealidade",
+  "head": "cabeça",
+  "tail slam": "pancada de cauda",
+  "neck": "pescoço",
+  "spines": "espinhos",
+  "clubbed tail": "cauda em clava",
+  "barbs": "farpas",
+  "stalk": "talo",
+  "varies": "varia",
+  "hydraulic fist": "punho hidráulico",
+  "serrated blade": "lâmina serrilhada",
+  "battering ram": "aríete"
  },
  "runes": {
   "keen": "afiada",

@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/l10n.dart';
 import '../core/menu_music.dart';
+import '../core/platform.dart' show phoneLayout;
 import '../saves/save_repository.dart';
 import 'game_select_screen.dart';
+import 'sheet_editor_screen.dart';
 import 'theme.dart';
 import 'widgets/campaign_thumb.dart';
 import 'widgets/confirm.dart';
@@ -17,58 +19,80 @@ class StartGameScreen extends StatelessWidget {
 
   final MenuMusic? music;
 
-  void _quick(BuildContext context) => showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(ctx.tr('start.quick')),
-          content: Text(ctx.tr('start.quickNone')),
-          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('common.close')))],
-        ),
-      );
+  /// Jogo rápido (José, 30/12): módulos sem mesa (Editor de fichas).
+  void _quick(BuildContext context) => Navigator.push(context, fadeRoute(const QuickPlayScreen()));
 
   @override
   Widget build(BuildContext context) {
     final s = context.strings;
-    Widget big(String key, IconData icon, String title, String hint, Widget page) => _BigOption(
+    Widget big(String key, IconData icon, String title, String hint, Widget page, {Size? notch, bool notchLeft = false}) => _BigOption(
           key: ValueKey(key),
           icon: icon,
           title: title,
           hint: hint,
           onTap: () => Navigator.push(context, fadeRoute(page)),
+          notch: notch,
+          notchLeft: notchLeft,
         );
     return HubScaffold(
       title: s.t('menu.start'),
       maxWidth: 980,
       child: LayoutBuilder(builder: (context, c) {
-        final options = [
-          big('start-new', Icons.add_box_outlined, s.t('start.new'), s.t('start.newHint'), GameSelectScreen(music: music)),
-          big('start-load', Icons.history_edu, s.t('start.load'), s.t('start.loadHint'), LoadGameScreen(music: music)),
-        ];
+        List<Widget> options({Size? notch}) => [
+              big('start-new', Icons.add_box_outlined, s.t('start.new'), s.t('start.newHint'), GameSelectScreen(music: music), notch: notch),
+              big('start-load', Icons.history_edu, s.t('start.load'), s.t('start.loadHint'), LoadGameScreen(music: music), notch: notch, notchLeft: true),
+            ];
         final narrow = c.maxWidth < 640;
+        final opts = options();
+        final quick = MenuButton(
+          key: const ValueKey('start-quick'),
+          icon: Icons.bolt,
+          label: s.t('start.quick'),
+          onPressed: () => _quick(context),
+        );
+        // Celular deitado (José, 30/12): os dois cartões como teclas Enter
+        // viradas uma para a outra e o Jogo rápido no vão de baixo, no meio.
+        if (phoneLayout && !narrow) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: LayoutBuilder(builder: (context, box) {
+              const gap = 16.0, qh = 56.0, margin = 10.0;
+              final h = box.maxHeight.isFinite ? box.maxHeight.clamp(200.0, 320.0) : 300.0;
+              final w = box.maxWidth;
+              final qw = (w * 0.34).clamp(220.0, 300.0);
+              final cardW = (w - gap) / 2;
+              final notch = Size(qw / 2 - gap / 2 + margin, qh + margin);
+              final cards = options(notch: notch);
+              return Align(
+                alignment: Alignment.topCenter,
+                child: SizedBox(
+                  height: h,
+                  child: Stack(children: [
+                    Positioned(left: 0, top: 0, width: cardW, height: h, child: cards[0]),
+                    Positioned(right: 0, top: 0, width: cardW, height: h, child: cards[1]),
+                    Positioned(left: (w - qw) / 2, width: qw, bottom: 0, height: qh, child: quick),
+                  ]),
+                ),
+              );
+            }),
+          );
+        }
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           child: Column(children: [
             if (narrow)
-              ...[for (final o in options) Padding(padding: const EdgeInsets.only(bottom: 14), child: SizedBox(height: 200, child: o))]
+              ...[for (final o in opts) Padding(padding: const EdgeInsets.only(bottom: 14), child: SizedBox(height: 200, child: o))]
             else
               SizedBox(
                 height: 300,
                 child: Row(children: [
-                  Expanded(child: options[0]),
+                  Expanded(child: opts[0]),
                   const SizedBox(width: 20),
-                  Expanded(child: options[1]),
+                  Expanded(child: opts[1]),
                 ]),
               ),
             const SizedBox(height: 22),
-            SizedBox(
-              width: 280,
-              child: MenuButton(
-                key: const ValueKey('start-quick'),
-                icon: Icons.bolt,
-                label: s.t('start.quick'),
-                onPressed: () => _quick(context),
-              ),
-            ),
+            SizedBox(width: 280, child: quick),
           ]),
         );
       }),
@@ -77,16 +101,29 @@ class StartGameScreen extends StatelessWidget {
 }
 
 class _BigOption extends StatelessWidget {
-  const _BigOption({super.key, required this.icon, required this.title, required this.hint, required this.onTap});
+  const _BigOption({super.key, required this.icon, required this.title, required this.hint, required this.onTap, this.notch, this.notchLeft = false});
 
   final IconData icon;
   final String title;
   final String hint;
   final VoidCallback onTap;
 
+  /// Recorte no canto de baixo voltado para o meio (vão do Jogo rápido).
+  final Size? notch;
+  final bool notchLeft;
+
+  Widget _content(double iconSize, double titleSize) => Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: iconSize, color: HubColors.gold),
+        SizedBox(height: iconSize * 0.22),
+        Text(title, textAlign: TextAlign.center, style: TextStyle(fontFamily: headingFont, fontSize: titleSize, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        Text(hint, textAlign: TextAlign.center, style: const TextStyle(color: HubColors.textMuted)),
+      ]);
+
   @override
   Widget build(BuildContext context) => Card(
         clipBehavior: Clip.antiAlias,
+        shape: notch == null ? null : _NotchedBorder(notch!, left: notchLeft, side: BorderSide(color: HubColors.gold.withValues(alpha: 0.25))),
         child: InkWell(
           onTap: onTap,
           child: Container(
@@ -97,19 +134,88 @@ class _BigOption extends StatelessWidget {
                 colors: [HubColors.arcane.withValues(alpha: 0.35), Colors.transparent],
               ),
             ),
-            padding: const EdgeInsets.all(20),
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(icon, size: 64, color: HubColors.gold),
-              const SizedBox(height: 14),
-              Text(title,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontFamily: headingFont, fontSize: 24, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              Text(hint, textAlign: TextAlign.center, style: const TextStyle(color: HubColors.textMuted)),
-            ]),
+            padding: notch == null ? const EdgeInsets.all(20) : EdgeInsets.fromLTRB(14, 10, 14, 6 + notch!.height),
+            child: notch == null
+                ? _content(64, 24)
+                // Celular: encolhe o conteúdo para caber acima do vão.
+                : LayoutBuilder(
+                    builder: (context, box) => FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SizedBox(width: box.maxWidth, child: _content(44, 20)),
+                    ),
+                  ),
           ),
         ),
       );
+}
+
+/// Retângulo arredondado com um recorte no canto de baixo (esquerdo ou
+/// direito): o formato de tecla Enter dos cartões no celular.
+class _NotchedBorder extends ShapeBorder {
+  const _NotchedBorder(this.notch, {required this.left, this.side = BorderSide.none, this.radius = 14});
+
+  final Size notch;
+  final bool left;
+  final BorderSide side;
+  final double radius;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.all(side.width);
+
+  Path _path(Rect r) {
+    final rr = radius, nr = radius * 0.6;
+    final nw = notch.width.clamp(0.0, r.width - 2 * rr), nh = notch.height.clamp(0.0, r.height - 2 * rr);
+    final p = Path();
+    if (!left) {
+      // Recorte no canto de baixo à direita.
+      p
+        ..moveTo(r.left + rr, r.top)
+        ..lineTo(r.right - rr, r.top)
+        ..arcToPoint(Offset(r.right, r.top + rr), radius: Radius.circular(rr))
+        ..lineTo(r.right, r.bottom - nh - nr)
+        ..arcToPoint(Offset(r.right - nr, r.bottom - nh), radius: Radius.circular(nr))
+        ..lineTo(r.right - nw + nr, r.bottom - nh)
+        ..arcToPoint(Offset(r.right - nw, r.bottom - nh + nr), radius: Radius.circular(nr), clockwise: false)
+        ..lineTo(r.right - nw, r.bottom - nr)
+        ..arcToPoint(Offset(r.right - nw - nr, r.bottom), radius: Radius.circular(nr))
+        ..lineTo(r.left + rr, r.bottom)
+        ..arcToPoint(Offset(r.left, r.bottom - rr), radius: Radius.circular(rr))
+        ..lineTo(r.left, r.top + rr)
+        ..arcToPoint(Offset(r.left + rr, r.top), radius: Radius.circular(rr));
+    } else {
+      // Espelho: recorte no canto de baixo à esquerda.
+      p
+        ..moveTo(r.right - rr, r.top)
+        ..lineTo(r.left + rr, r.top)
+        ..arcToPoint(Offset(r.left, r.top + rr), radius: Radius.circular(rr), clockwise: false)
+        ..lineTo(r.left, r.bottom - nh - nr)
+        ..arcToPoint(Offset(r.left + nr, r.bottom - nh), radius: Radius.circular(nr), clockwise: false)
+        ..lineTo(r.left + nw - nr, r.bottom - nh)
+        ..arcToPoint(Offset(r.left + nw, r.bottom - nh + nr), radius: Radius.circular(nr))
+        ..lineTo(r.left + nw, r.bottom - nr)
+        ..arcToPoint(Offset(r.left + nw + nr, r.bottom), radius: Radius.circular(nr), clockwise: false)
+        ..lineTo(r.right - rr, r.bottom)
+        ..arcToPoint(Offset(r.right, r.bottom - rr), radius: Radius.circular(rr), clockwise: false)
+        ..lineTo(r.right, r.top + rr)
+        ..arcToPoint(Offset(r.right - rr, r.top), radius: Radius.circular(rr), clockwise: false);
+    }
+    return p..close();
+  }
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => _path(rect);
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => _path(rect.deflate(side.width));
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    if (side.style == BorderStyle.none) return;
+    canvas.drawPath(_path(rect.deflate(side.width / 2)), side.toPaint());
+  }
+
+  @override
+  ShapeBorder scale(double t) => _NotchedBorder(notch * t, left: left, side: side.scale(t), radius: radius * t);
 }
 
 /// Mesas salvas: imagem, nome, última abertura e jogadores que já entraram.

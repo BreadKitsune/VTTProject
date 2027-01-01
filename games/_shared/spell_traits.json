@@ -1,0 +1,1426 @@
+{
+ "pf2e": {
+  "acid": {
+   "name": {
+    "en": "Acid",
+    "pt": "Ácido"
+   },
+   "text": {
+    "en": "Effects with this trait deal acid damage. Creatures with this trait have a magical connection to acid.",
+    "pt": "Efeitos com este traço causam dano de ácido. Criaturas com este traço possuem uma conexão mágica ao ácido."
+   }
+  },
+  "air": {
+   "name": {
+    "en": "Air",
+    "pt": "Ar"
+   },
+   "text": {
+    "en": "Effects with the air trait either manipulate or conjure air. Those that manipulate air have no effect in a vacuum or an area without air. Creatures with this trait consist primarily of air or have a connection to magical air.",
+    "pt": "Efeitos com o traço ar conjuram ou manipulam ar. Efeitos que manipulam ar não possuem efeito no vácuo ou em uma área sem ar. Criaturas com este traço consistem principalmente de ar ou possuem uma conexão com ar mágico."
+   }
+  },
+  "attack": {
+   "name": {
+    "en": "Attack",
+    "pt": "Ataque"
+   },
+   "text": {
+    "en": "An ability with this trait involves an attack. For each attack you make beyond the first on your turn, you take a multiple attack penalty.",
+    "pt": "Uma habilidade com esse traço envolve um ataque. Para cada ataque que você fizer após o primeiro em seu turno, você sofre uma penalidade de ataques múltiplos."
+   }
+  },
+  "auditory": {
+   "name": {
+    "en": "Auditory",
+    "pt": "Auditivo"
+   },
+   "text": {
+    "en": "Auditory actions and effects rely on sound. An action with the auditory trait can be successfully performed only if the creature using the action can speak or otherwise produce the required sounds. A spell or effect with the auditory trait has its effect only if the target can hear it. This applies only to sound-based parts of the effect, as determined by the GM. This is different from a sonic effect, which still affects targets who can't hear it (such as deaf targets) as long as the effect itself makes sound.",
+    "pt": "Ações e efeitos auditivos se baseiam em som. Uma ação com o traço auditivo pode ser executada com sucesso somente se a criatura usando a ação puder falar ou de outra forma produzir os sons requeridos. Uma magia ou efeito com o traço auditivo surte efeito somente se o alvo puder ouvi-los. Isto se aplica somente às partes do efeito baseadas em som, conforme determinado pelo mestre. Isto é diferente de um efeito sônico, que ainda afeta alvos incapazes de ouvi-lo (como alvos surdos) desde que o efeito emita um som."
+   }
+  },
+  "aura": {
+   "name": {
+    "en": "Aura",
+    "pt": "Aura"
+   },
+   "text": {
+    "en": "An aura is an emanation that continually ebbs out from you, affecting creatures within a certain radius. Aura can also refer to the magical signature of an item.",
+    "pt": "Uma aura é uma emanação que se espalha continuamente a partir de você, afetando criaturas dentro de um certo raio. Aura também pode se referir à assinatura mágica de um item."
+   }
+  },
+  "bard": {
+   "name": {
+    "en": "Bard",
+    "pt": "Bardo"
+   },
+   "text": {
+    "en": "This indicates abilities from the bard class.",
+    "pt": "Indica habilidades da classe bardo."
+   }
+  },
+  "cantrip": {
+   "name": {
+    "en": "Cantrip",
+    "pt": "Truque"
+   },
+   "text": {
+    "en": "A spell you can cast at will that is automatically heightened to half your level rounded up.",
+    "pt": "Uma magia que você pode conjurar à vontade e que é intensificada automaticamente para metade do seu nível, arredondada para cima."
+   }
+  },
+  "champion": {
+   "name": {
+    "en": "Champion",
+    "pt": "Campeão"
+   },
+   "text": {
+    "en": "This indicates abilities from the champion class.",
+    "pt": "Indica habilidades da classe campeão."
+   }
+  },
+  "cleric": {
+   "name": {
+    "en": "Cleric",
+    "pt": "Clérigo"
+   },
+   "text": {
+    "en": "This indicates abilities from the cleric class.",
+    "pt": "Indica habilidades da classe clérigo."
+   }
+  },
+  "cold": {
+   "name": {
+    "en": "Cold",
+    "pt": "Frio"
+   },
+   "text": {
+    "en": "Effects with this trait deal cold damage. Creatures with this trait have a connection to magical cold.",
+    "pt": "Efeitos com este traço causam dano de frio. Criaturas com este traço possuem uma conexão mágica ao frio."
+   }
+  },
+  "composition": {
+   "name": {
+    "en": "Composition",
+    "pt": "Composição"
+   },
+   "text": {
+    "en": "To cast a composition cantrip or focus spell, you use a type of Performance. If the spell requires an auditory performance, you might recite a poem, sing a song, or perform a dramatic monologue. If the spell requires a visual performance, you might dance or pantomime. You can cast only one composition spell each turn, and you can have only one active at a time. If you cast a new composition spell, any ongoing effects from your previous composition spell end immediately.",
+    "pt": "Para conjurar um truque ou magia de foco de composição, você usa um tipo de Atuação. Se a magia exige uma atuação auditiva, você pode recitar um poema, cantar uma canção ou fazer um monólogo dramático. Se exige uma atuação visual, você pode dançar ou fazer mímica. Você só pode conjurar uma magia de composição por turno e só pode ter uma ativa ao mesmo tempo. Se conjurar uma nova magia de composição, os efeitos em andamento da composição anterior terminam na hora."
+   }
+  },
+  "concentrate": {
+   "name": {
+    "en": "Concentrate",
+    "pt": "Concentração"
+   },
+   "text": {
+    "en": "An action with this trait requires a degree of mental concentration and discipline.",
+    "pt": "Uma ação com este traço requer um grau de concentração mental e disciplina."
+   }
+  },
+  "consecration": {
+   "name": {
+    "en": "Consecration",
+    "pt": "Consagração"
+   },
+   "text": {
+    "en": "A consecration spell enhances an area for an extended period of time. A given area can have only a single consecration effect at a time. The new effect attempts to counteract any existing one in areas of overlap.",
+    "pt": "Uma magia de consagração melhora uma área por um longo período de tempo. Uma determinada área pode ter somente um único efeito de consagração ao mesmo tempo. O novo efeito tenta neutralizar qualquer outro existindo em áreas que se sobrepuserem."
+   }
+  },
+  "curse": {
+   "name": {
+    "en": "Curse",
+    "pt": "Maldição"
+   },
+   "text": {
+    "en": "A curse is an effect that places some long-term affliction on a creature. Curses are always magical and are typically the result of a spell or trap. Effects with this trait can be removed only by effects that specifically target curses.",
+    "pt": "Uma maldição é um efeito que impõe alguma aflição de longo prazo a uma criatura. Maldições sempre são mágicas e normalmente são resultado de uma magia ou armadilha. Efeitos com este traço podem ser removidos apenas por efeitos que afetam especificadamente maldições."
+   }
+  },
+  "darkness": {
+   "name": {
+    "en": "Darkness",
+    "pt": "Escuridão"
+   },
+   "text": {
+    "en": "Darkness effects extinguish non-magical light in the area, and can counteract less powerful magical light. You must usually target light magic with your darkness magic directly to counteract the light, but some darkness spells automatically attempt to counteract light.",
+    "pt": "Efeitos de escuridão extinguem luz não-mágica na área e podem neutralizar luz mágica menos poderosa. Você normalmente deve mirar luz mágica com sua escuridão mágica diretamente para neutralizar a luz, mas algumas magias de escuridão tentam neutralizar luz automaticamente."
+   }
+  },
+  "death": {
+   "name": {
+    "en": "Death",
+    "pt": "Morte"
+   },
+   "text": {
+    "en": "An effect with the death trait kills you immediately if it reduces you to 0 HP. Some death effects can bring you closer to death or slay you outright without reducing you to 0 HP.",
+    "pt": "Um efeito com o traço morte lhe mata imediatamente se reduzi-lo a 0 PV. Alguns efeitos de morte podem deixá-lo mais perto da morte ou matá-lo imediatamente mesmo sem reduzi-lo a 0 PV."
+   }
+  },
+  "detection": {
+   "name": {
+    "en": "Detection",
+    "pt": "Detecção"
+   },
+   "text": {
+    "en": "Effects with this trait attempt to determine the presence or location of a person, object, or aura.",
+    "pt": "Efeitos com esta traço tentam determinar a presença ou localização de uma pessoa, objeto ou aura."
+   }
+  },
+  "disease": {
+   "name": {
+    "en": "Disease",
+    "pt": "Doença"
+   },
+   "text": {
+    "en": "An effect with this trait applies one or more diseases. A disease is typically an affliction.",
+    "pt": "Um efeito com este traço aplica uma ou mais doenças. Uma doença normalmente é uma aflição."
+   }
+  },
+  "druid": {
+   "name": {
+    "en": "Druid",
+    "pt": "Druida"
+   },
+   "text": {
+    "en": "This indicates abilities from the druid class.",
+    "pt": "Indica habilidades da classe druida."
+   }
+  },
+  "earth": {
+   "name": {
+    "en": "Earth",
+    "pt": "Terra"
+   },
+   "text": {
+    "en": "Effects with the earth trait either manipulate or conjure earth. Those that manipulate earth have no effect in an area without earth. Creatures with this trait consist primarily of earth or have a connection to magical earth.",
+    "pt": "Efeitos com o traço terra conjuram ou manipulam terra. Efeitos que manipulam terra não possuem efeito em uma área sem terra. Criaturas com este traço consistem principalmente de terra ou possuem uma conexão com terra mágica."
+   }
+  },
+  "electricity": {
+   "name": {
+    "en": "Electricity",
+    "pt": "Eletricidade"
+   },
+   "text": {
+    "en": "Effects with this trait deal electricity damage. A creature with this trait has a magical connection to electricity.",
+    "pt": "Efeitos com este traço causam dano de eletricidade. Criaturas com este traço possuem uma conexão mágica ao eletricidade."
+   }
+  },
+  "emotion": {
+   "name": {
+    "en": "Emotion",
+    "pt": "Emoção"
+   },
+   "text": {
+    "en": "This effect alters a creature's emotions. Effects with this trait always have the mental trait as well. Creatures with special training or that have mechanical or artificial intelligence are immune to emotion effects.",
+    "pt": "Este efeito altera as emoções de uma criatura. Efeitos com este traço sempre possuem também o traço mental. Criaturas com treinamento especial ou que possuem inteligência artificial ou mecânica são imunes a efeitos de emoção."
+   }
+  },
+  "extradimensional": {
+   "name": {
+    "en": "Extradimensional",
+    "pt": "Extradimensional"
+   },
+   "text": {
+    "en": "This effect or item creates an extradimensional space. An extradimensional effect placed inside another extradimensional space ceases to function until it is removed.",
+    "pt": "Este efeito ou item cria um espaço extradimensional. Um efeito extradimensional colocado dentro de outro espaço extradimensional para de funcionar até ser removido."
+   }
+  },
+  "fear": {
+   "name": {
+    "en": "Fear",
+    "pt": "Medo"
+   },
+   "text": {
+    "en": "Fear effects evoke the emotion of fear. Effects with this trait always have the mental and emotion traits as well.",
+    "pt": "Efeitos de medo evocam a emoção do medo. Efeitos com este traço sempre também possuem os traços emoção e mental."
+   }
+  },
+  "fire": {
+   "name": {
+    "en": "Fire",
+    "pt": "Fogo"
+   },
+   "text": {
+    "en": "Effects with the fire trait deal fire damage, or either conjure or manipulate fire. Those that manipulate fire have no effect in an area without fire. Creatures with this trait consist primarily of fire or have a connection to magical fire.",
+    "pt": "Efeitos com o traço fogo causam dano de fogo, conjuram ou manipulam fogo. Efeitos que manipulam fogo não possuem efeito em uma área sem fogo. Criaturas com este traço consistem principalmente de fogo ou possuem uma conexão com fogo mágico."
+   }
+  },
+  "force": {
+   "name": {
+    "en": "Force",
+    "pt": "Força"
+   },
+   "text": {
+    "en": "Effects with this trait deal force damage or create objects made of pure magical force.",
+    "pt": "Efeitos com este traço causam dano de força. Criaturas com este traço são feitas de pura energia mágica."
+   }
+  },
+  "fortune": {
+   "name": {
+    "en": "Fortune",
+    "pt": "Fortuna"
+   },
+   "text": {
+    "en": "A fortune effect beneficially alters how you roll your dice. You can never have more than one fortune effect alter a single roll. If multiple fortune effects would apply, you have to pick which to use. If a fortune effect and a misfortune effect would apply to the same roll, the two cancel each other out, and you roll normally.",
+    "pt": "Um efeito de fortuna altera beneficamente como você rola seus dados. Você nunca pode ter mais de um efeito de fortuna alterando uma mesma rolagem. Se múltiplos efeitos de fortuna fossem se aplicar, você deve escolher qual usar. Se um efeito de fortuna e um efeito de infortúnio se aplicarem à mesma rolagem, as duas se cancelam e você rola normalmente."
+   }
+  },
+  "fungus": {
+   "name": {
+    "en": "Fungus",
+    "pt": "Fungo"
+   },
+   "text": {
+    "en": "Fungal creatures have the fungus trait. They are distinct from normal fungi.",
+    "pt": "Criaturas fúngicas possuem o atributo fungo. Elas são distintas dos fungos normais."
+   }
+  },
+  "healing": {
+   "name": {
+    "en": "Healing",
+    "pt": "Cura"
+   },
+   "text": {
+    "en": "A healing effect restores a creature's body, typically by restoring Hit Points, but sometimes by removing diseases or other debilitating effects.",
+    "pt": "Um efeito de cura restaura o corpo de uma criatura, normalmente ao restaurar Pontos de Vida, mas às vezes pode remover doenças ou outros efeitos debilitantes."
+   }
+  },
+  "hex": {
+   "name": {
+    "en": "Hex",
+    "pt": "Maldição"
+   },
+   "text": {
+    "en": "A hex is a spell caused by your patron's direct attention and intervention. Your patron does not take well to being disturbed repeatedly, so you can cast only one spell that has the hex trait each turn; attempts to use a second automatically fail and usually cause your familiar to hiss in displeasure as your patron rejects your call.",
+    "pt": "Uma maldição é uma magia causada pela atenção e intervenção direta do seu patrono. Seu patrono não gosta de ser incomodado várias vezes, então você só pode conjurar uma magia com o traço maldição por turno; tentar usar uma segunda falha automaticamente e costuma fazer seu familiar sibilar de desagrado quando o patrono recusa o chamado."
+   }
+  },
+  "holy": {
+   "name": {
+    "en": "Holy",
+    "pt": "Sagrado"
+   },
+   "text": {
+    "en": "Effects with the holy trait are tied to powerful magical forces of benevolence and virtue. They often have stronger effects on unholy creatures. Creatures with this trait are strongly devoted to holy causes and often have weakness to unholy. If a creature with weakness to holy uses a holy item or effect, it takes damage from its weakness.",
+    "pt": "Os efeitos com o traço sagrado estão ligados a poderosas forças mágicas de benevolência e virtude. Eles frequentemente têm efeitos mais fortes em criaturas profanas. Criaturas com este traço são fortemente dedicadas a causas sagradas e muitas vezes têm fraqueza a profano. Se uma criatura com fraqueza a sagrado usar um item ou efeito sagrado, ela recebe dano de sua fraqueza."
+   }
+  },
+  "illusion": {
+   "name": {
+    "en": "Illusion",
+    "pt": "Ilusão"
+   },
+   "text": {
+    "en": "Effects and magic items with this trait involve false sensory stimuli.",
+    "pt": "Efeitos e itens mágicos com este traço são associados à escola de magia de ilusão, e normalmente envolvem estímulos sensoriais falsos."
+   }
+  },
+  "incapacitation": {
+   "name": {
+    "en": "Incapacitation",
+    "pt": "Incapacitação"
+   },
+   "text": {
+    "en": "An ability with this trait can take a character completely out of the fight or even kill them, and it's harder to use on a more powerful character. If a spell has the incapacitation trait, any creature of more than twice the spell's rank treats the result of their check to prevent being incapacitated by the spell as one degree of success better, or the result of any check the spellcaster made to incapacitate them as one degree of success worse. If any other effect has the incapacitation trait, a creature of higher level than the item, creature, or hazard generating the effect gains the same benefits.",
+    "pt": "Uma habilidade com este traço pode tirar um personagem da luta ou até mesmo matá-lo, e é mais difícil de se usar contra um personagem mais poderoso. Se uma magia tiver o traço incapacitação, qualquer criatura que tenha nível maior do que o dobro do nível da magia trata o resultado do teste dele para impedir que seja incapacitada pela magia como um grau de sucesso melhor, ou o resultado de qualquer teste feito pelo conjurador para incapacitá-la como um grau de sucesso pior. Se qualquer outro efeito tiver o traço incapacitação, uma criatura de nível superior ao da criatura, item ou perigo gerando o efeito recebe os mesmos benefícios."
+   }
+  },
+  "light": {
+   "name": {
+    "en": "Light",
+    "pt": "Luz"
+   },
+   "text": {
+    "en": "Light effects overcome non-magical darkness in the area, and can counteract magical darkness. You must usually target darkness magic with your light magic directly to counteract the darkness, but some light spells automatically attempt to counteract darkness.",
+    "pt": "Efeitos de luz superam escuridão não-mágica na área e podem neutralizar escuridão mágica menos poderosa. Você normalmente deve mirar escuridão mágica com sua luz mágica diretamente para neutralizar a escuridão, mas algumas magias de luz tentam neutralizar escuridão automaticamente."
+   }
+  },
+  "linguistic": {
+   "name": {
+    "en": "Linguistic",
+    "pt": "Linguístico"
+   },
+   "text": {
+    "en": "An effect with this trait depends on language comprehension. A linguistic effect that targets a creature works only if the target understands the language you are using.",
+    "pt": "Um efeito come este traço depende de compreensão de idioma. Um efeito de linguística que mirar uma criatura funciona somente se o alvo compreender o idioma você estiver usando."
+   }
+  },
+  "manipulate": {
+   "name": {
+    "en": "Manipulate",
+    "pt": "Manuseio"
+   },
+   "text": {
+    "en": "You must physically manipulate an item or make gestures to use an action with this trait. Creatures without a suitable appendage can't perform actions with this trait. Manipulate actions often trigger reactions.",
+    "pt": "Você deve manusear fisicamente um item ou fazer gestos para usar uma ação com este traço. Criaturas sem um apêndice apropriado não pode executar ações com este traço. Ações de Manuseio frequentemente acionam reações."
+   }
+  },
+  "mental": {
+   "name": {
+    "en": "Mental",
+    "pt": "Mental"
+   },
+   "text": {
+    "en": "A mental effect can alter the target's mind. It has no effect on an object or a mindless creature.",
+    "pt": "Um efeito mental pode alterar a mente do alvo. Isso não surte efeito em um objeto ou em uma criatura acéfala."
+   }
+  },
+  "metal": {
+   "name": {
+    "en": "Metal",
+    "pt": "Metal"
+   },
+   "text": {
+    "en": "Effects with the metal trait conjure or manipulate metal. Those that manipulate metal have no effect in an area without metal. Creatures with this trait consist primarily of metal or have a connection to magical metal.",
+    "pt": "Efeitos com o traço de metal conjuram ou manipulam metal. Efeitos que manipulam metal não têm efeito em uma área sem metal. Criaturas com esta característica consistem principalmente de metal ou têm uma conexão com metal mágico."
+   }
+  },
+  "metamagic": {
+   "name": {
+    "en": "Metamagic",
+    "pt": "Metamagia"
+   },
+   "text": {
+    "en": "Legacy name of spellshape (before the Remaster). Metamagic actions tweak your spells and must be used directly before Casting the Spell you want to alter.",
+    "pt": "Nome antigo de Moldar Magia (antes do Remaster). Ações de metamagia alteram as propriedades das suas magias e precisam ser usadas logo antes de Conjurar a Magia que você quer alterar; se usar qualquer outra ação no meio, ou se o turno acabar antes, o benefício se perde."
+   }
+  },
+  "misfortune": {
+   "name": {
+    "en": "Misfortune",
+    "pt": "Infortúnio"
+   },
+   "text": {
+    "en": "A misfortune effect detrimentally alters how you roll your dice. You can never have more than one misfortune effect alter a single roll. If multiple misfortune effects would apply, the GM decides which is worse and applies it. If a fortune effect and a misfortune effect would apply to the same roll, the two cancel each other out, and you roll normally.",
+    "pt": "Um efeito de infortúnio altera prejudicialmente como você rola seus dados. Você nunca pode ter mais de um efeito de infortúnio alterando uma mesma rolagem. Se múltiplos efeitos de infortúnio fossem se aplicar, O mestre deve escolher qual é pior e aplicá-lo. Se um efeito de fortuna e um efeito de infortúnio se aplicarem à mesma rolagem, as duas se cancelam e você rola normalmente."
+   }
+  },
+  "monk": {
+   "name": {
+    "en": "Monk",
+    "pt": "Monge"
+   },
+   "text": {
+    "en": "Abilities with this trait are from the monk class. A weapon with this trait is primarily used by monks.",
+    "pt": "Esse traço indica habilidades da classe monge ou armas que são primariamente utilizadas por monges."
+   }
+  },
+  "morph": {
+   "name": {
+    "en": "Morph",
+    "pt": "Morfia"
+   },
+   "text": {
+    "en": "Effects that slightly alter a creature's form have the morph trait. Any Strikes specifically granted by a morph effect are magical. You can be affected by multiple morph spells at once, but if you morph the same body part more than once, the second morph effect attempts to counteract the first (in the same manner as two polymorph effects, described in that trait). Your morph effects might also end if you are polymorphed and the polymorph effect invalidates or overrides your morph effect. The GM determines which morph effects can be used together and which can't.",
+    "pt": "Efeitos que alteram levemente a forma de uma criatura possuem o traço morfia. Quaisquer Golpes especificamente concedidos por um efeito de morfia são mágicos. Você pode ser afetado por múltiplos efeitos de morfia ao mesmo tempo, mas se morfar a mesma parte do corpo mais de uma vez, o segundo efeito de morfia tenta neutralizar o primeiro (da mesma maneira que dois efeitos de polimorfia, descrito no traço). Seus efeitos de morfia tendem a acabar se você estiver polimorfado e o efeito de polimorfia invalidar ou sobrepuser seu efeito de morfia. O mestre determina quais efeitos de morfia podem ser utilizados juntos e quais não."
+   }
+  },
+  "move": {
+   "name": {
+    "en": "Move",
+    "pt": "Movimento"
+   },
+   "text": {
+    "en": "An action with this trait involves moving from one space to another.",
+    "pt": "Uma ação com este traço envolve se mover de um espaço para outro."
+   }
+  },
+  "negative": {
+   "name": {
+    "en": "Negative",
+    "pt": "Negativo"
+   },
+   "text": {
+    "en": "Legacy name of void (before the Remaster): negative effects harm the living and heal the undead.",
+    "pt": "Nome antigo de Vazio (antes do Remaster). Efeitos negativos usam energia do vazio: ferem os vivos e curam os mortos-vivos."
+   }
+  },
+  "nonlethal": {
+   "name": {
+    "en": "Nonlethal",
+    "pt": "Não-letal"
+   },
+   "text": {
+    "en": "Attacks with this weapon are nonlethal, and are used to knock creatures unconscious instead of kill them. You can use a nonlethal weapon to make a lethal attack with a -2 circumstance penalty.",
+    "pt": "Ataques com esta arma são não-letais e são usados para deixar criaturas inconscientes em vez de matá-las. Você pode usar uma arma não-letal para fazer ataques letais com -2 de penalidade de circunstância."
+   }
+  },
+  "olfactory": {
+   "name": {
+    "en": "Olfactory",
+    "pt": "Olfativo"
+   },
+   "text": {
+    "en": "An olfactory effect can affect only creatures that can smell it. This applies only to olfactory parts of the effect, as determined by the GM.",
+    "pt": "Um efeito olfativo apenas pode afetar criaturas que possam farejá-lo. Isso se aplica apenas para as partes olfativas do efeito, conforme determinado pelo mestre."
+   }
+  },
+  "oracle": {
+   "name": {
+    "en": "Oracle",
+    "pt": "Oráculo"
+   },
+   "text": {
+    "en": "This indicates abilities from the oracle class.",
+    "pt": "Indica habilidades da classe oráculo."
+   }
+  },
+  "plant": {
+   "name": {
+    "en": "Plant",
+    "pt": "Planta"
+   },
+   "text": {
+    "en": "Vegetable creatures have the plant trait. They are distinct from normal plants. Magical effects with this trait manipulate or conjure plants or plant matter in some way. Those that manipulate plants have no effect in an area with no plants.",
+    "pt": "Criaturas vegetais tem o traço Planta. Eles são distintos de plantas convencionais. Efeitos mágicos com este traço manipulam ou conjuram plantas, ou matéria vegetal de alguma forma. Aqueles que manipulam plantas não tem efeito em uma área sem elas."
+   }
+  },
+  "poison": {
+   "name": {
+    "en": "Poison",
+    "pt": "Veneno"
+   },
+   "text": {
+    "en": "An effect with this trait delivers a poison or deals poison damage. An item with this trait is poisonous and might cause an affliction.",
+    "pt": "Um efeito com este traço transmite um veneno ou causa dano de veneno. Um item com este traço é venenoso e pode causar uma aflição."
+   }
+  },
+  "polymorph": {
+   "name": {
+    "en": "Polymorph",
+    "pt": "Polimorfia"
+   },
+   "text": {
+    "en": "These effects completely transform the target into a new form. A target can't be under the effect of more than one polymorph at a time. If it comes under the effect of another, the second effect attempts to counteract the first. If it succeeds, it takes effect, and if it fails, the spell has no effect on that target. Any Strikes granted by a polymorph effect are magical. Unless otherwise stated, polymorph spells don't allow the target to take on the appearance of a specific individual creature. If you take on a battle form with a polymorph spell, the special statistics can be adjusted only by circumstance bonuses, status bonuses, and penalties. Unless otherwise noted, the battle form prevents you from casting spells, speaking, and using most manipulate actions that require hands. (If there's doubt about whether you can use an action, the GM decides.) Your gear is absorbed into you; the constant abilities of your gear still function, but you can't activate any items. You lose your Speeds and gain those of the battle form. If a polymorph effect causes you to increase in size, you must have space to expand into or the effect is disrupted.",
+    "pt": "Estes efeitos transformam o alvo em uma nova forma. Um alvo não pode estar sob o efeito de mais de um efeito de polimorfia por vez. Se ficar sob o efeito de um segundo efeito de polimorfia, o segundo efeito de polimorfia tenta neutralizar o primeiro. Se for bem-sucedido, ele surte efeito; se falhar, a magia não surte efeito no alvo. Quaisquer Golpes especificamente concedidos por um efeito de polimorfia são mágicos. Exceto se especificado o contrário, magias de polimorfia não permitem que o alvo assuma a aparência de um indivíduo específico, somente uma criatura genérica de um tipo ou ancestralidade em geral. Você pode assumir uma forma de batalha com uma magia de polimorfia, e suas estatísticas especiais pode ser ajustadas somente por bônus de circunstância, bônus de estado e penalidades. Exceto se especificado o contrário, a forma de batalha impede que você conjure magias, fale e use a maioria das ações de manuseio que requerem mãos. (Se houver dúvidas se você pode usar uma ação, a decisão cabe ao mestre.) Seus equipamentos são absorvidos pelo seu corpo; as habilidades constantes de seus equipamentos ainda funcionam, mas você não pode ativar quaisquer itens."
+   }
+  },
+  "positive": {
+   "name": {
+    "en": "Positive",
+    "pt": "Positivo"
+   },
+   "text": {
+    "en": "Legacy name of vitality (before the Remaster): positive effects heal the living and harm the undead.",
+    "pt": "Nome antigo de Vitalidade (antes do Remaster). Efeitos positivos usam energia vital: curam os vivos e ferem os mortos-vivos."
+   }
+  },
+  "possession": {
+   "name": {
+    "en": "Possession",
+    "pt": "Possessão"
+   },
+   "text": {
+    "en": "Effects with this trait allow a creature to project its mind and spirit into a target. A creature immune to mental effects can't use a possession effect. While possessing a target, a possessor's true body is unconscious (and can't wake up normally), unless the possession effect allows the creature to physically enter the target. Whenever the target takes damage, the possessor takes half that amount of damage as mental damage. A possessor loses the benefits of any of its active spells or abilities that affect its physical body, though it gains the benefits of the target's active spells and abilities that affect their body. A possessor can use any of the target's abilities that are purely physical, and it can't use any of its own abilities except spells and purely mental abilities. The GM decides whether an ability is purely physical or purely mental. A possessor uses the target's attack modifier, AC, Fortitude save, Reflex save, Perception, and physical skills, and its own Will save, mental skills, spell attack roll, and spell DC; benefits of invested items apply where relevant (the possessor's invested items apply when using its own values, and the target's invested items apply when using the target's values). A possessor gains no benefit from casting spells that normally affect only the caster, since it isn't in its own body. The possessor must use its own actions to make the possessed creature act. If a possessor reaches 0 Hit Points through any combination of damage to its true body and mental damage from the possession, it is knocked out as normal and the possession immediately ends. If the target reaches 0 Hit Points first, the possessor can either fall unconscious with the body and continue the possession or end the effect as a free action and return to its body. If the target dies, the possession ends immediately and the possessor is stunned for 1 minute.",
+    "pt": "Efeitos com este traço permitem uma criatura projetar a mente e espírito dela em um alvo. Uma criatura imune a efeitos mentais não pode usar um efeito de possessão. Enquanto possuir um alvo, o corpo verdadeiro do possuidor fica inconsciente (e não pode ser despertado normalmente), a menos que o efeito de possessão permita a criatura entrar fisicamente no alvo. Sempre que o alvo sofrer dano, o possuidor sofre metade dessa quantidade de dano como dano mental. Um possuidor perde os benefícios de quaisquer magias ou habilidades ativas que estiverem afetando o corpo físico dele, mas recebe os benefícios das magias e habilidades ativas do alvo que estiverem afetando seu corpo. Um possuidor pode usar quaisquer das habilidades do alvo que sejam puramente físicas, mas não pode usar quaisquer de suas próprias habilidades exceto por magias e habilidades puramente mentais. O mestre decide se uma habilidade é puramente física ou puramente mental. Um possuidor utiliza o modificador de ataque, CA, salvamento de Fortitude, salvamento de Reflexos, Percepção e perícias físicas do alvo, enquanto utiliza seu próprio salvamento de Vontade, perícias mentais, ataque de magia e CD de magia; benefícios de itens investidos se aplicam quando relevantes (os itens investidos do possuidor se aplicam quando ele utilizar seus próprios valores, e os itens investidos do alvo se aplicam quando forem utilizados os valores do alvo). Um possuidor não recebe qualquer benefício por conjurar magias que normalmente afetam somente o conjurador, já que ele não está em seu próprio corpo. O possuidor deve usar suas próprias ações para fazer a criatura possuída agir. Se um possuidor chegar a 0 Pontos de Vida através de qualquer combinação de dano ao corpo verdadeiro dele e ao dano mental sofrido durante a possessão, ele é nocauteado normalmente e a possessão é imediatamente encerrada. Se o alvo alcançar 0 Pontos de Vida primeiro, o possuidor pode ficar inconsciente com o corpo e continuar a possessão ou encerrar o efeito como uma ação livre e retornar para seu próprio corpo. Se o alvo morrer, a possessão é encerrada imediatamente e o possuidor fica atordoado por 1 minuto."
+   }
+  },
+  "prediction": {
+   "name": {
+    "en": "Prediction",
+    "pt": "Predição"
+   },
+   "text": {
+    "en": "Effects with this trait determine what is likely to happen in the near future. Most predictions are divinations.",
+    "pt": "Efeitos com este traço terminam o que é provável de acontecer no futuro próximo. A maioria das predições são adivinhações."
+   }
+  },
+  "ranger": {
+   "name": {
+    "en": "Ranger",
+    "pt": "Patrulheiro"
+   },
+   "text": {
+    "en": "This indicates abilities from the ranger class.",
+    "pt": "Indica habilidades da classe patrulheiro."
+   }
+  },
+  "revelation": {
+   "name": {
+    "en": "Revelation",
+    "pt": "Revelação"
+   },
+   "text": {
+    "en": "Effects with this trait see things as they truly are.",
+    "pt": "Efeitos com este traço veem coisas como elas realmente são."
+   }
+  },
+  "sanctified": {
+   "name": {
+    "en": "Sanctified",
+    "pt": "Santificado"
+   },
+   "text": {
+    "en": "If you are holy or unholy, your sanctified actions and spells gain the same trait.",
+    "pt": "Se você for sagrado ou profano, suas ações e magias santificadas ganham o mesmo traço."
+   }
+  },
+  "scrying": {
+   "name": {
+    "en": "Scrying",
+    "pt": "Vidência"
+   },
+   "text": {
+    "en": "A scrying effect lets you see, hear, or otherwise get sensory information from a distance using a sensor or apparatus, rather than your own eyes and ears.",
+    "pt": "Um efeito de vidência lhe permite ver, ouvir ou de alguma forma obter informações sensoriais à distância utilizando um sensor ou aparato em vez de seus próprios olhos e orelhas."
+   }
+  },
+  "shadow": {
+   "name": {
+    "en": "Shadow",
+    "pt": "Sombras"
+   },
+   "text": {
+    "en": "This magic involves shadows or the energy of the Netherworld.",
+    "pt": "Esta magia envolve sombras ou a energia do Plano das Sombras."
+   }
+  },
+  "sleep": {
+   "name": {
+    "en": "Sleep",
+    "pt": "Sono"
+   },
+   "text": {
+    "en": "This effect can cause a creature to fall asleep or get drowsy.",
+    "pt": "Este efeito pode fazer uma criatura adormecer ou ficar sonolenta."
+   }
+  },
+  "sonic": {
+   "name": {
+    "en": "Sonic",
+    "pt": "Sônico"
+   },
+   "text": {
+    "en": "An effect with the sonic trait functions only if it makes sound, meaning it has no effect in an area of silence or in a vacuum. This is different from an auditory spell, which is effective only if the target can hear it. A sonic effect might deal sonic damage.",
+    "pt": "Um efeito com o traço sônico funciona somente se ele fizer som, o que significa que ele não possui efeito no vácuo ou em uma área de silêncio. Isto é diferente de uma magia auditiva, que é efetiva somente se o alvo puder ouvi-la. Um efeito sônico pode causar dano sônico."
+   }
+  },
+  "sorcerer": {
+   "name": {
+    "en": "Sorcerer",
+    "pt": "Feiticeiro"
+   },
+   "text": {
+    "en": "This indicates abilities from the sorcerer class.",
+    "pt": "Indica habilidades da classe feiticeiro."
+   }
+  },
+  "spellshape": {
+   "name": {
+    "en": "Spellshape",
+    "pt": "Moldar Magia"
+   },
+   "text": {
+    "en": "Spellshape actions tweak the properties of your spells. You must use a spellshape action directly before casting the spell you want to alter. If you use any action (including free actions and reactions) other than casting a spell directly after, you waste the benefits of the spellshape action. The benefit is also lost if your turn ends before you cast the spell. Any additional effects added by a spellshape action are part of the spell's effect, not of the spellshape action itself.",
+    "pt": "Ações de moldar magia ajustam as propriedades das suas magias. Você precisa usar a ação de moldar magia logo antes de conjurar a magia que quer alterar. Se usar qualquer ação (inclusive ações livres e reações) que não seja conjurar uma magia logo depois, o benefício da ação de moldar magia se perde. O benefício também se perde se o seu turno acabar antes de você conjurar a magia. Os efeitos adicionais de uma ação de moldar magia fazem parte do efeito da magia, não da ação de moldar magia em si."
+   }
+  },
+  "spirit": {
+   "name": {
+    "en": "Spirit",
+    "pt": "Espírito"
+   },
+   "text": {
+    "en": "Effects with this trait can affect creatures with spiritual essence and might deal spirit damage. A creature with this trait is defined by its spiritual essence. Spirit creatures often lack a material form.",
+    "pt": "Efeitos com este traço podem afetar criaturas com essência espiritual e causar dano espiritual. Uma criatura com este traço é definida pela sua essência espiritual. As criaturas espirituais muitas vezes carecem de forma material."
+   }
+  },
+  "stance": {
+   "name": {
+    "en": "Stance",
+    "pt": "Postura"
+   },
+   "text": {
+    "en": "A stance is a general combat strategy that you enter by using an action with the stance trait, and that you remain in for some time. A stance lasts until you get knocked out, until its requirements (if any) are violated, until the encounter ends, or until you enter a new stance, whichever comes first. After you use an action with the stance trait, you can't use another one for 1 round. You can enter or be in a stance only in encounter mode.",
+    "pt": "Uma postura é uma estratégia geral de combate em que você entra usando uma ação com o traço postura e na qual permanece por algum tempo. A postura dura até você ser nocauteado, até os requisitos dela (se houver) deixarem de ser cumpridos, até o encontro acabar ou até você entrar em uma nova postura, o que vier primeiro. Depois de usar uma ação com o traço postura, você não pode usar outra por 1 rodada. Você só pode entrar ou estar em uma postura no modo de encontro."
+   }
+  },
+  "structure": {
+   "name": {
+    "en": "Structure",
+    "pt": "Estrutura"
+   },
+   "text": {
+    "en": "A spell, item activation, or ability with the structure trait creates a magical building or other structure. The structure must be created on a plot of land free of other structures. The structure adapts to the natural terrain, adopting the structural requirements for being built there. The structure adjusts around small features such as ponds or spires of rock, but it can't be created on water or other nonsolid surfaces. If created on snow, sand dunes, or other soft surfaces with a solid surface underneath, the structure's foundation (if any) reaches the solid ground. If the structure is on a solid but unstable surface, such as a swamp or an area plagued by tremors, roll a DC 3 flat check each day; on a failure, the structure begins to sink or collapse.The structure doesn't harm creatures within the area when it appears, and it can't be created within a crowd or in a densely populated area. Any creature inadvertently caught inside the structure when it's created ends up unharmed inside the complete structure and always has a clear path of escape. A creature inside the structure when the effect ends isn't harmed, and it lands harmlessly on the ground if it was on an upper level of the structure",
+    "pt": "Uma magia, ativação de item ou habilidade com o traço estrutura cria uma construção mágica ou outra estrutura. A estrutura precisa ser criada em um terreno livre de outras estruturas. Ela se adapta ao terreno natural, seguindo os requisitos estruturais para ser construída ali. A estrutura se ajusta ao redor de pequenos detalhes, como lagoas ou pilares de pedra, mas não pode ser criada sobre água ou outras superfícies não sólidas. Se criada sobre neve, dunas de areia ou outras superfícies moles com chão sólido por baixo, a fundação da estrutura (se houver) chega ao chão sólido. Se a estrutura estiver sobre uma superfície sólida mas instável, como um pântano ou uma área com tremores, role um teste simples CD 3 todo dia; em uma falha, a estrutura começa a afundar ou desabar. A estrutura não fere as criaturas na área quando aparece e não pode ser criada no meio de uma multidão ou em uma área muito povoada. Qualquer criatura presa sem querer dentro da estrutura quando ela é criada fica ilesa dentro da estrutura completa e sempre tem um caminho livre para sair. Uma criatura dentro da estrutura quando o efeito termina não é ferida e cai no chão sem dano se estava em um andar de cima."
+   }
+  },
+  "subtle": {
+   "name": {
+    "en": "Subtle",
+    "pt": "Sutil"
+   },
+   "text": {
+    "en": "A spell with the subtle trait can be cast without incantations and doesn't have obvious manifestations.",
+    "pt": "Uma magia com o traço sutil pode ser conjurada sem encantamentos e não tem manifestações óbvias."
+   }
+  },
+  "summon": {
+   "name": {
+    "en": "Summon",
+    "pt": "Convocação"
+   },
+   "text": {
+    "en": "Spells with the summon trait can conjure creatures, typically ones with a particular trait. Such creatures can be found in Monster Core and similar books. Unless noted otherwise, the creature must be common, it gains the summoned trait, and it must appear in an unoccupied space in range large enough to contain it. The highest level of creature the spell can summon depends on the rank of the spell, as listed below. The spell can still summon a creature of a lower level if you so choose. These rules apply only to spells that have the summon trait; other spells that call or conjure items or beings but that don't have the trait, like summon instrument, work as explained in the spell.\nRank 1: level -1 · Rank 2: level 1 · Rank 3: level 2 · Rank 4: level 3 · Rank 5: level 5 · Rank 6: level 7 · Rank 7: level 9 · Rank 8: level 11 · Rank 9: level 13 · Rank 10: level 15.",
+    "pt": "Magias com o traço convocação podem conjurar criaturas, normalmente com um traço específico. Essas criaturas estão no Monster Core e livros parecidos (no VTT, no bestiário). A menos que se diga o contrário, a criatura precisa ser comum, ganha o traço convocado e precisa aparecer em um espaço desocupado dentro do alcance grande o bastante para ela. O nível máximo da criatura depende do grau da magia, como na tabela abaixo; a magia pode convocar uma criatura de nível menor se você quiser. Estas regras valem só para magias com o traço convocação; outras magias que chamam ou conjuram itens ou seres sem o traço, como convocar instrumento, funcionam como explicado na magia.\nGrau 1: nível -1 · Grau 2: nível 1 · Grau 3: nível 2 · Grau 4: nível 3 · Grau 5: nível 5 · Grau 6: nível 7 · Grau 7: nível 9 · Grau 8: nível 11 · Grau 9: nível 13 · Grau 10: nível 15."
+   }
+  },
+  "teleportation": {
+   "name": {
+    "en": "Teleportation",
+    "pt": "Teleportação"
+   },
+   "text": {
+    "en": "Teleportation effects allow you to instantaneously move from one point in space to another. Teleportation does not usually trigger reactions based on movement.",
+    "pt": "Efeitos de teleportação permitem você se mover instantaneamente de um local para outro. Teleportação normalmente não aciona reações baseadas em movimento."
+   }
+  },
+  "uncommon": {
+   "name": {
+    "en": "Uncommon",
+    "pt": "Incomum"
+   },
+   "text": {
+    "en": "Something of uncommon rarity requires special training or comes from a particular culture or part of the world. Some character choices give access to uncommon options, and the GM can choose to allow access for anyone. Less is known about uncommon creatures than common creatures. They typically can't be summoned. The DC of Recall Knowledge checks related to these creature is increased by 2.",
+    "pt": "Algo de raridade incomum exige treinamento especial ou vem de uma cultura ou parte do mundo específica. Algumas escolhas de personagem dão acesso a opções incomuns, e o Mestre pode permitir o acesso a qualquer um. Sabe-se menos sobre criaturas incomuns do que sobre as comuns. Normalmente elas não podem ser convocadas. A CD dos testes de Recordar Conhecimento sobre essas criaturas aumenta em 2."
+   }
+  },
+  "unholy": {
+   "name": {
+    "en": "Unholy",
+    "pt": "Profano"
+   },
+   "text": {
+    "en": "Effects with the unholy trait are tied to powerful magical forces of cruelty and sin. They often have stronger effects on holy creatures. Creatures with this trait are strongly devoted to unholy causes, and often have weakness to holy. If a creature with weakness to unholy uses an unholy item or effect, it takes damage from its weakness.",
+    "pt": "Os efeitos com o traço profano estão ligados a poderosas forças mágicas de crueldade e pecado. Frequentemente, eles têm efeitos mais fortes em criaturas sagradas. Criaturas com este traço são fortemente devotadas a causas profanas e muitas vezes têm fraqueza para sagrado. Se uma criatura com fraqueza para profano usar um item ou efeito profano, ela sofre dano por sua fraqueza."
+   }
+  },
+  "visual": {
+   "name": {
+    "en": "Visual",
+    "pt": "Visual"
+   },
+   "text": {
+    "en": "A visual effect can affect only creatures that can see it. This applies only to visible parts of the effect, as determined by the GM.",
+    "pt": "Um efeito visual pode afetar somente criaturas capazes de vê-lo. Isto se aplica somente a partes visíveis do efeitos, conforme determinado pelo mestre."
+   }
+  },
+  "vitality": {
+   "name": {
+    "en": "Vitality",
+    "pt": "Vitalidade"
+   },
+   "text": {
+    "en": "Effects with this trait heal living creatures with energy from the Forge of Creation, deal vitality energy damage to undead, or manipulate vitality energy.",
+    "pt": "Efeitos com este traço curam criaturas vivas com energia da Forja da Criação, causam dano de energia vital a mortos-vivos ou manipulam energia vital."
+   }
+  },
+  "void": {
+   "name": {
+    "en": "Void",
+    "pt": "Vazio"
+   },
+   "text": {
+    "en": "Effects with this trait heal undead creatures with void energy, deal void damage to living creatures, or manipulate void energy.",
+    "pt": "Efeitos com este traço curam criaturas mortas-vivas com energia do vazio, causam dano de vazio a criaturas vivas ou manipulam energia do vazio."
+   }
+  },
+  "water": {
+   "name": {
+    "en": "Water",
+    "pt": "Água"
+   },
+   "text": {
+    "en": "Effects with the water trait either manipulate or conjure water. Those that manipulate water have no effect in an area without water. Creatures with this trait consist primarily of water or have a connection to magical water.",
+    "pt": "Efeitos com o traço água conjuram ou manipulam água. Efeitos que manipulam água não possuem efeito em uma área sem água. Criaturas com este traço consistem principalmente de água ou possuem uma conexão com água mágica."
+   }
+  },
+  "witch": {
+   "name": {
+    "en": "Witch",
+    "pt": "Bruxa"
+   },
+   "text": {
+    "en": "This indicates abilities from the witch class.",
+    "pt": "Indica habilidades da classe bruxa."
+   }
+  },
+  "wizard": {
+   "name": {
+    "en": "Wizard",
+    "pt": "Mago"
+   },
+   "text": {
+    "en": "This indicates abilities from the wizard class.",
+    "pt": "Indica habilidades da classe mago."
+   }
+  },
+  "wood": {
+   "name": {
+    "en": "Wood",
+    "pt": "Madeira"
+   },
+   "text": {
+    "en": "Effects with the wood trait conjure or manipulate wood. Those that manipulate wood have no effect in an area without wood. Creatures with this trait consist primarily of wood or have a connection to magical wood.",
+    "pt": "Efeitos com o traço madeira conjuram ou manipulam madeira. Efeitos que manipulam madeira não possuem efeito em uma área sem madeira. Criaturas com este traço consistem principalmente de madeira ou têm uma conexão com madeira mágica."
+   }
+  }
+ },
+ "sf2e": {
+  "acid": {
+   "name": {
+    "en": "Acid",
+    "pt": "Ácido"
+   },
+   "text": {
+    "en": "Effects with this trait deal acid damage. Creatures with this trait have a magical connection to acid.",
+    "pt": "Efeitos com este traço causam dano de ácido. Criaturas com este traço possuem uma conexão mágica ao ácido."
+   }
+  },
+  "air": {
+   "name": {
+    "en": "Air",
+    "pt": "Ar"
+   },
+   "text": {
+    "en": "Effects with the air trait either manipulate or conjure air. Those that manipulate air have no effect in a vacuum or an area without air. Creatures with this trait consist primarily of air or have a connection to magical air.",
+    "pt": "Efeitos com o traço ar conjuram ou manipulam ar. Efeitos que manipulam ar não possuem efeito no vácuo ou em uma área sem ar. Criaturas com este traço consistem principalmente de ar ou possuem uma conexão com ar mágico."
+   }
+  },
+  "anchoring": {
+   "name": {
+    "en": "Anchoring",
+    "pt": "Ancoragem"
+   },
+   "text": {
+    "en": "You can use abilities with the anchoring trait only while your quantum field is activated. If you use the ability on your turn, in addition to their stated effects, they automatically Sustain your quantum field.",
+    "pt": "Você só pode usar habilidades com o traço ancoragem enquanto seu campo quântico estiver ativo. Se usar a habilidade no seu turno, além dos efeitos dela, ela Sustenta automaticamente seu campo quântico."
+   }
+  },
+  "attack": {
+   "name": {
+    "en": "Attack",
+    "pt": "Ataque"
+   },
+   "text": {
+    "en": "An ability with this trait involves an attack. For each attack you make beyond the first on your turn, you take a multiple attack penalty.",
+    "pt": "Uma habilidade com esse traço envolve um ataque. Para cada ataque que você fizer após o primeiro em seu turno, você sofre uma penalidade de ataques múltiplos."
+   }
+  },
+  "auditory": {
+   "name": {
+    "en": "Auditory",
+    "pt": "Auditivo"
+   },
+   "text": {
+    "en": "Auditory actions and effects rely on sound. An action with the auditory trait can be successfully performed only if the creature using the action can speak or otherwise produce the required sounds. A spell or effect with the auditory trait has its effect only if the target can hear it. This applies only to sound-based parts of the effect, as determined by the GM. This is different from a sonic effect, which still affects targets who can't hear it (such as deaf targets) as long as the effect itself makes sound.",
+    "pt": "Ações e efeitos auditivos se baseiam em som. Uma ação com o traço auditivo pode ser executada com sucesso somente se a criatura usando a ação puder falar ou de outra forma produzir os sons requeridos. Uma magia ou efeito com o traço auditivo surte efeito somente se o alvo puder ouvi-los. Isto se aplica somente às partes do efeito baseadas em som, conforme determinado pelo mestre. Isto é diferente de um efeito sônico, que ainda afeta alvos incapazes de ouvi-lo (como alvos surdos) desde que o efeito emita um som."
+   }
+  },
+  "aura": {
+   "name": {
+    "en": "Aura",
+    "pt": "Aura"
+   },
+   "text": {
+    "en": "An aura is an emanation that continually ebbs out from you, affecting creatures within a certain radius. Aura can also refer to the magical signature of an item.",
+    "pt": "Uma aura é uma emanação que se espalha continuamente a partir de você, afetando criaturas dentro de um certo raio. Aura também pode se referir à assinatura mágica de um item."
+   }
+  },
+  "cantrip": {
+   "name": {
+    "en": "Cantrip",
+    "pt": "Truque"
+   },
+   "text": {
+    "en": "A spell you can cast at will that is automatically heightened to half your level rounded up.",
+    "pt": "Uma magia que você pode conjurar à vontade e que é intensificada automaticamente para metade do seu nível, arredondada para cima."
+   }
+  },
+  "cold": {
+   "name": {
+    "en": "Cold",
+    "pt": "Frio"
+   },
+   "text": {
+    "en": "Effects with this trait deal cold damage. Creatures with this trait have a connection to magical cold.",
+    "pt": "Efeitos com este traço causam dano de frio. Criaturas com este traço possuem uma conexão mágica ao frio."
+   }
+  },
+  "concentrate": {
+   "name": {
+    "en": "Concentrate",
+    "pt": "Concentração"
+   },
+   "text": {
+    "en": "An action with this trait requires a degree of mental concentration and discipline.",
+    "pt": "Uma ação com este traço requer um grau de concentração mental e disciplina."
+   }
+  },
+  "curse": {
+   "name": {
+    "en": "Curse",
+    "pt": "Maldição"
+   },
+   "text": {
+    "en": "A curse is an effect that places some long-term affliction on a creature. Curses are always magical and are typically the result of a spell or trap. Effects with this trait can be removed only by effects that specifically target curses.",
+    "pt": "Uma maldição é um efeito que impõe alguma aflição de longo prazo a uma criatura. Maldições sempre são mágicas e normalmente são resultado de uma magia ou armadilha. Efeitos com este traço podem ser removidos apenas por efeitos que afetam especificadamente maldições."
+   }
+  },
+  "darkness": {
+   "name": {
+    "en": "Darkness",
+    "pt": "Escuridão"
+   },
+   "text": {
+    "en": "Darkness effects extinguish non-magical light in the area, and can counteract less powerful magical light. You must usually target light magic with your darkness magic directly to counteract the light, but some darkness spells automatically attempt to counteract light.",
+    "pt": "Efeitos de escuridão extinguem luz não-mágica na área e podem neutralizar luz mágica menos poderosa. Você normalmente deve mirar luz mágica com sua escuridão mágica diretamente para neutralizar a luz, mas algumas magias de escuridão tentam neutralizar luz automaticamente."
+   }
+  },
+  "death": {
+   "name": {
+    "en": "Death",
+    "pt": "Morte"
+   },
+   "text": {
+    "en": "An effect with the death trait kills you immediately if it reduces you to 0 HP. Some death effects can bring you closer to death or slay you outright without reducing you to 0 HP.",
+    "pt": "Um efeito com o traço morte lhe mata imediatamente se reduzi-lo a 0 PV. Alguns efeitos de morte podem deixá-lo mais perto da morte ou matá-lo imediatamente mesmo sem reduzi-lo a 0 PV."
+   }
+  },
+  "detection": {
+   "name": {
+    "en": "Detection",
+    "pt": "Detecção"
+   },
+   "text": {
+    "en": "Effects with this trait attempt to determine the presence or location of a person, object, or aura.",
+    "pt": "Efeitos com esta traço tentam determinar a presença ou localização de uma pessoa, objeto ou aura."
+   }
+  },
+  "earth": {
+   "name": {
+    "en": "Earth",
+    "pt": "Terra"
+   },
+   "text": {
+    "en": "Effects with the earth trait either manipulate or conjure earth. Those that manipulate earth have no effect in an area without earth. Creatures with this trait consist primarily of earth or have a connection to magical earth.",
+    "pt": "Efeitos com o traço terra conjuram ou manipulam terra. Efeitos que manipulam terra não possuem efeito em uma área sem terra. Criaturas com este traço consistem principalmente de terra ou possuem uma conexão com terra mágica."
+   }
+  },
+  "electricity": {
+   "name": {
+    "en": "Electricity",
+    "pt": "Eletricidade"
+   },
+   "text": {
+    "en": "Effects with this trait deal electricity damage. A creature with this trait has a magical connection to electricity.",
+    "pt": "Efeitos com este traço causam dano de eletricidade. Criaturas com este traço possuem uma conexão mágica ao eletricidade."
+   }
+  },
+  "emotion": {
+   "name": {
+    "en": "Emotion",
+    "pt": "Emoção"
+   },
+   "text": {
+    "en": "This effect alters a creature's emotions. Effects with this trait always have the mental trait as well. Creatures with special training or that have mechanical or artificial intelligence are immune to emotion effects.",
+    "pt": "Este efeito altera as emoções de uma criatura. Efeitos com este traço sempre possuem também o traço mental. Criaturas com treinamento especial ou que possuem inteligência artificial ou mecânica são imunes a efeitos de emoção."
+   }
+  },
+  "extradimensional": {
+   "name": {
+    "en": "Extradimensional",
+    "pt": "Extradimensional"
+   },
+   "text": {
+    "en": "This effect or item creates an extradimensional space. An extradimensional effect placed inside another extradimensional space ceases to function until it is removed.",
+    "pt": "Este efeito ou item cria um espaço extradimensional. Um efeito extradimensional colocado dentro de outro espaço extradimensional para de funcionar até ser removido."
+   }
+  },
+  "fear": {
+   "name": {
+    "en": "Fear",
+    "pt": "Medo"
+   },
+   "text": {
+    "en": "Fear effects evoke the emotion of fear. Effects with this trait always have the mental and emotion traits as well.",
+    "pt": "Efeitos de medo evocam a emoção do medo. Efeitos com este traço sempre também possuem os traços emoção e mental."
+   }
+  },
+  "fire": {
+   "name": {
+    "en": "Fire",
+    "pt": "Fogo"
+   },
+   "text": {
+    "en": "Effects with the fire trait deal fire damage, or either conjure or manipulate fire. Those that manipulate fire have no effect in an area without fire. Creatures with this trait consist primarily of fire or have a connection to magical fire.",
+    "pt": "Efeitos com o traço fogo causam dano de fogo, conjuram ou manipulam fogo. Efeitos que manipulam fogo não possuem efeito em uma área sem fogo. Criaturas com este traço consistem principalmente de fogo ou possuem uma conexão com fogo mágico."
+   }
+  },
+  "force": {
+   "name": {
+    "en": "Force",
+    "pt": "Força"
+   },
+   "text": {
+    "en": "Effects with this trait deal force damage or create objects made of pure magical force.",
+    "pt": "Efeitos com este traço causam dano de força. Criaturas com este traço são feitas de pura energia mágica."
+   }
+  },
+  "fortune": {
+   "name": {
+    "en": "Fortune",
+    "pt": "Fortuna"
+   },
+   "text": {
+    "en": "A fortune effect beneficially alters how you roll your dice. You can never have more than one fortune effect alter a single roll. If multiple fortune effects would apply, you have to pick which to use. If a fortune effect and a misfortune effect would apply to the same roll, the two cancel each other out, and you roll normally.",
+    "pt": "Um efeito de fortuna altera beneficamente como você rola seus dados. Você nunca pode ter mais de um efeito de fortuna alterando uma mesma rolagem. Se múltiplos efeitos de fortuna fossem se aplicar, você deve escolher qual usar. Se um efeito de fortuna e um efeito de infortúnio se aplicarem à mesma rolagem, as duas se cancelam e você rola normalmente."
+   }
+  },
+  "healing": {
+   "name": {
+    "en": "Healing",
+    "pt": "Cura"
+   },
+   "text": {
+    "en": "A healing effect restores a creature's body, typically by restoring Hit Points, but sometimes by removing diseases or other debilitating effects.",
+    "pt": "Um efeito de cura restaura o corpo de uma criatura, normalmente ao restaurar Pontos de Vida, mas às vezes pode remover doenças ou outros efeitos debilitantes."
+   }
+  },
+  "holy": {
+   "name": {
+    "en": "Holy",
+    "pt": "Sagrado"
+   },
+   "text": {
+    "en": "Effects with the holy trait are tied to powerful magical forces of benevolence and virtue. They often have stronger effects on unholy creatures. Creatures with this trait are strongly devoted to holy causes and often have weakness to unholy. If a creature with weakness to holy uses a holy item or effect, it takes damage from its weakness.",
+    "pt": "Os efeitos com o traço sagrado estão ligados a poderosas forças mágicas de benevolência e virtude. Eles frequentemente têm efeitos mais fortes em criaturas profanas. Criaturas com este traço são fortemente dedicadas a causas sagradas e muitas vezes têm fraqueza a profano. Se uma criatura com fraqueza a sagrado usar um item ou efeito sagrado, ela recebe dano de sua fraqueza."
+   }
+  },
+  "illusion": {
+   "name": {
+    "en": "Illusion",
+    "pt": "Ilusão"
+   },
+   "text": {
+    "en": "Effects and magic items with this trait involve false sensory stimuli.",
+    "pt": "Efeitos e itens mágicos com este traço são associados à escola de magia de ilusão, e normalmente envolvem estímulos sensoriais falsos."
+   }
+  },
+  "incapacitation": {
+   "name": {
+    "en": "Incapacitation",
+    "pt": "Incapacitação"
+   },
+   "text": {
+    "en": "An ability with this trait can take a character completely out of the fight or even kill them, and it's harder to use on a more powerful character. If a spell has the incapacitation trait, any creature of more than twice the spell's rank treats the result of their check to prevent being incapacitated by the spell as one degree of success better, or the result of any check the spellcaster made to incapacitate them as one degree of success worse. If any other effect has the incapacitation trait, a creature of higher level than the item, creature, or hazard generating the effect gains the same benefits.",
+    "pt": "Uma habilidade com este traço pode tirar um personagem da luta ou até mesmo matá-lo, e é mais difícil de se usar contra um personagem mais poderoso. Se uma magia tiver o traço incapacitação, qualquer criatura que tenha nível maior do que o dobro do nível da magia trata o resultado do teste dele para impedir que seja incapacitada pela magia como um grau de sucesso melhor, ou o resultado de qualquer teste feito pelo conjurador para incapacitá-la como um grau de sucesso pior. Se qualquer outro efeito tiver o traço incapacitação, uma criatura de nível superior ao da criatura, item ou perigo gerando o efeito recebe os mesmos benefícios."
+   }
+  },
+  "incarnate": {
+   "name": {
+    "en": "Incarnate",
+    "pt": "Encarnação"
+   },
+   "text": {
+    "en": "A spell with the incarnate trait is similar in theme to spells that summon creatures, but it doesn't conjure a minion with the summoned trait. Instead, when summoned, the incarnate creature takes its Arrive action when you finish Casting the Spell. At the end of your next turn, the incarnate creature can either Step, Stride, or take the action for another movement type it has (such as Climb or Burrow), and then takes its Depart action. The spell then ends. The names of specific Arrive and Depart actions are listed in italics after the word “Arrive” or “Depart” respectively, along with any traits. A creature summoned by an incarnate spell acts in your interests, directs its effects away from you and your allies as much as possible, and might listen to your requests, but ultimately makes its own decisions. If the spell indicates that the incarnate makes a decision, the GM determines what the incarnate would do. It might even become more inclined to do precisely as you wish over multiple summonings. The incarnate is not fully a creature. It can't take any other actions, nor can it be targeted or harmed by Strikes, spells, or other effects unless they would be able to target or end a spell effect (such as dispel magic). It has a size for the purposes of determining its placement for effects, but it doesn't block movement. If applicable, its effects use your spell DCs and spell attack roll modifier.",
+    "pt": "Uma magia com o traço encarnação lembra as magias que convocam criaturas, mas não conjura um lacaio com o traço convocado. Em vez disso, ao ser chamada, a criatura encarnada usa sua ação Chegada quando você termina de Conjurar a Magia. No fim do seu próximo turno, a criatura encarnada pode dar um Passo, Andar ou usar a ação de outro tipo de movimento que tenha (como Escalar ou Escavar), e então usa sua ação Partida. A magia então termina. Os nomes das ações de Chegada e Partida aparecem em itálico depois das palavras \"Chegada\" ou \"Partida\", junto com os traços. A criatura de uma magia de encarnação age a seu favor, desvia os efeitos de você e dos seus aliados o máximo possível e pode atender seus pedidos, mas no fim toma as próprias decisões. Se a magia diz que a encarnação toma uma decisão, o Mestre decide o que ela faria. Ela pode até ficar mais disposta a fazer exatamente o que você quer ao longo de várias convocações. A encarnação não é totalmente uma criatura. Ela não pode usar outras ações nem ser alvo ou ferida por Golpes, magias ou outros efeitos, a menos que eles possam afetar ou encerrar um efeito de magia (como dissipar magia). Ela tem tamanho para definir onde fica nos efeitos, mas não bloqueia movimento. Quando for o caso, os efeitos dela usam suas CDs de magia e seu modificador de ataque de magia."
+   }
+  },
+  "junk": {
+   "name": {
+    "en": "Junk",
+    "pt": "Sucata"
+   },
+   "text": {
+    "en": "Spells with the junk trait use scrap, trash, and other debris found in any environment. While casting a junk spell requires no locus, it assumes the spellcaster always has access to discarded scraps or naturally occurring detritus. If the caster has absolutely nothing on their person or in their environment, they might be unable to cast a junk spell.",
+    "pt": "Magias com o traço sucata usam restos, lixo e outros detritos encontrados em qualquer ambiente. Conjurar uma magia de sucata não exige foco, porque se supõe que o conjurador sempre tem acesso a restos descartados ou detritos naturais. Se o conjurador não tiver absolutamente nada consigo nem no ambiente, pode não conseguir conjurar uma magia de sucata."
+   }
+  },
+  "light": {
+   "name": {
+    "en": "Light",
+    "pt": "Luz"
+   },
+   "text": {
+    "en": "Light effects overcome non-magical darkness in the area, and can counteract magical darkness. You must usually target darkness magic with your light magic directly to counteract the darkness, but some light spells automatically attempt to counteract darkness.",
+    "pt": "Efeitos de luz superam escuridão não-mágica na área e podem neutralizar escuridão mágica menos poderosa. Você normalmente deve mirar escuridão mágica com sua luz mágica diretamente para neutralizar a escuridão, mas algumas magias de luz tentam neutralizar escuridão automaticamente."
+   }
+  },
+  "linguistic": {
+   "name": {
+    "en": "Linguistic",
+    "pt": "Linguístico"
+   },
+   "text": {
+    "en": "An effect with this trait depends on language comprehension. A linguistic effect that targets a creature works only if the target understands the language you are using.",
+    "pt": "Um efeito come este traço depende de compreensão de idioma. Um efeito de linguística que mirar uma criatura funciona somente se o alvo compreender o idioma você estiver usando."
+   }
+  },
+  "manipulate": {
+   "name": {
+    "en": "Manipulate",
+    "pt": "Manuseio"
+   },
+   "text": {
+    "en": "You must physically manipulate an item or make gestures to use an action with this trait. Creatures without a suitable appendage can't perform actions with this trait. Manipulate actions often trigger reactions.",
+    "pt": "Você deve manusear fisicamente um item ou fazer gestos para usar uma ação com este traço. Criaturas sem um apêndice apropriado não pode executar ações com este traço. Ações de Manuseio frequentemente acionam reações."
+   }
+  },
+  "mental": {
+   "name": {
+    "en": "Mental",
+    "pt": "Mental"
+   },
+   "text": {
+    "en": "A mental effect can alter the target's mind. It has no effect on an object or a mindless creature.",
+    "pt": "Um efeito mental pode alterar a mente do alvo. Isso não surte efeito em um objeto ou em uma criatura acéfala."
+   }
+  },
+  "metal": {
+   "name": {
+    "en": "Metal",
+    "pt": "Metal"
+   },
+   "text": {
+    "en": "Effects with the metal trait conjure or manipulate metal. Those that manipulate metal have no effect in an area without metal. Creatures with this trait consist primarily of metal or have a connection to magical metal.",
+    "pt": "Efeitos com o traço de metal conjuram ou manipulam metal. Efeitos que manipulam metal não têm efeito em uma área sem metal. Criaturas com esta característica consistem principalmente de metal ou têm uma conexão com metal mágico."
+   }
+  },
+  "misfortune": {
+   "name": {
+    "en": "Misfortune",
+    "pt": "Infortúnio"
+   },
+   "text": {
+    "en": "A misfortune effect detrimentally alters how you roll your dice. You can never have more than one misfortune effect alter a single roll. If multiple misfortune effects would apply, the GM decides which is worse and applies it. If a fortune effect and a misfortune effect would apply to the same roll, the two cancel each other out, and you roll normally.",
+    "pt": "Um efeito de infortúnio altera prejudicialmente como você rola seus dados. Você nunca pode ter mais de um efeito de infortúnio alterando uma mesma rolagem. Se múltiplos efeitos de infortúnio fossem se aplicar, O mestre deve escolher qual é pior e aplicá-lo. Se um efeito de fortuna e um efeito de infortúnio se aplicarem à mesma rolagem, as duas se cancelam e você rola normalmente."
+   }
+  },
+  "morph": {
+   "name": {
+    "en": "Morph",
+    "pt": "Morfia"
+   },
+   "text": {
+    "en": "Effects that slightly alter a creature's form have the morph trait. Any Strikes specifically granted by a morph effect are magical. You can be affected by multiple morph spells at once, but if you morph the same body part more than once, the second morph effect attempts to counteract the first (in the same manner as two polymorph effects, described in that trait). Your morph effects might also end if you are polymorphed and the polymorph effect invalidates or overrides your morph effect. The GM determines which morph effects can be used together and which can't.",
+    "pt": "Efeitos que alteram levemente a forma de uma criatura possuem o traço morfia. Quaisquer Golpes especificamente concedidos por um efeito de morfia são mágicos. Você pode ser afetado por múltiplos efeitos de morfia ao mesmo tempo, mas se morfar a mesma parte do corpo mais de uma vez, o segundo efeito de morfia tenta neutralizar o primeiro (da mesma maneira que dois efeitos de polimorfia, descrito no traço). Seus efeitos de morfia tendem a acabar se você estiver polimorfado e o efeito de polimorfia invalidar ou sobrepuser seu efeito de morfia. O mestre determina quais efeitos de morfia podem ser utilizados juntos e quais não."
+   }
+  },
+  "move": {
+   "name": {
+    "en": "Move",
+    "pt": "Movimento"
+   },
+   "text": {
+    "en": "An action with this trait involves moving from one space to another.",
+    "pt": "Uma ação com este traço envolve se mover de um espaço para outro."
+   }
+  },
+  "mystic": {
+   "name": {
+    "en": "Mystic",
+    "pt": "Místico"
+   },
+   "text": {
+    "en": "This indicates abilities from the mystic class.",
+    "pt": "Indica habilidades da classe místico."
+   }
+  },
+  "nonlethal": {
+   "name": {
+    "en": "Nonlethal",
+    "pt": "Não-letal"
+   },
+   "text": {
+    "en": "Attacks with this weapon are nonlethal, and are used to knock creatures unconscious instead of kill them. You can use a nonlethal weapon to make a lethal attack with a -2 circumstance penalty.",
+    "pt": "Ataques com esta arma são não-letais e são usados para deixar criaturas inconscientes em vez de matá-las. Você pode usar uma arma não-letal para fazer ataques letais com -2 de penalidade de circunstância."
+   }
+  },
+  "olfactory": {
+   "name": {
+    "en": "Olfactory",
+    "pt": "Olfativo"
+   },
+   "text": {
+    "en": "An olfactory effect can affect only creatures that can smell it. This applies only to olfactory parts of the effect, as determined by the GM.",
+    "pt": "Um efeito olfativo apenas pode afetar criaturas que possam farejá-lo. Isso se aplica apenas para as partes olfativas do efeito, conforme determinado pelo mestre."
+   }
+  },
+  "plant": {
+   "name": {
+    "en": "Plant",
+    "pt": "Planta"
+   },
+   "text": {
+    "en": "Vegetable creatures have the plant trait. They are distinct from normal plants. Magical effects with this trait manipulate or conjure plants or plant matter in some way. Those that manipulate plants have no effect in an area with no plants.",
+    "pt": "Criaturas vegetais tem o traço Planta. Eles são distintos de plantas convencionais. Efeitos mágicos com este traço manipulam ou conjuram plantas, ou matéria vegetal de alguma forma. Aqueles que manipulam plantas não tem efeito em uma área sem elas."
+   }
+  },
+  "poison": {
+   "name": {
+    "en": "Poison",
+    "pt": "Veneno"
+   },
+   "text": {
+    "en": "An effect with this trait delivers a poison or deals poison damage. An item with this trait is poisonous and might cause an affliction.",
+    "pt": "Um efeito com este traço transmite um veneno ou causa dano de veneno. Um item com este traço é venenoso e pode causar uma aflição."
+   }
+  },
+  "polymorph": {
+   "name": {
+    "en": "Polymorph",
+    "pt": "Polimorfia"
+   },
+   "text": {
+    "en": "These effects completely transform the target into a new form. A target can't be under the effect of more than one polymorph at a time. If it comes under the effect of another, the second effect attempts to counteract the first. If it succeeds, it takes effect, and if it fails, the spell has no effect on that target. Any Strikes granted by a polymorph effect are magical. Unless otherwise stated, polymorph spells don't allow the target to take on the appearance of a specific individual creature. If you take on a battle form with a polymorph spell, the special statistics can be adjusted only by circumstance bonuses, status bonuses, and penalties. Unless otherwise noted, the battle form prevents you from casting spells, speaking, and using most manipulate actions that require hands. (If there's doubt about whether you can use an action, the GM decides.) Your gear is absorbed into you; the constant abilities of your gear still function, but you can't activate any items. You lose your Speeds and gain those of the battle form. If a polymorph effect causes you to increase in size, you must have space to expand into or the effect is disrupted.",
+    "pt": "Estes efeitos transformam o alvo em uma nova forma. Um alvo não pode estar sob o efeito de mais de um efeito de polimorfia por vez. Se ficar sob o efeito de um segundo efeito de polimorfia, o segundo efeito de polimorfia tenta neutralizar o primeiro. Se for bem-sucedido, ele surte efeito; se falhar, a magia não surte efeito no alvo. Quaisquer Golpes especificamente concedidos por um efeito de polimorfia são mágicos. Exceto se especificado o contrário, magias de polimorfia não permitem que o alvo assuma a aparência de um indivíduo específico, somente uma criatura genérica de um tipo ou ancestralidade em geral. Você pode assumir uma forma de batalha com uma magia de polimorfia, e suas estatísticas especiais pode ser ajustadas somente por bônus de circunstância, bônus de estado e penalidades. Exceto se especificado o contrário, a forma de batalha impede que você conjure magias, fale e use a maioria das ações de manuseio que requerem mãos. (Se houver dúvidas se você pode usar uma ação, a decisão cabe ao mestre.) Seus equipamentos são absorvidos pelo seu corpo; as habilidades constantes de seus equipamentos ainda funcionam, mas você não pode ativar quaisquer itens."
+   }
+  },
+  "possession": {
+   "name": {
+    "en": "Possession",
+    "pt": "Possessão"
+   },
+   "text": {
+    "en": "Effects with this trait allow a creature to project its mind and spirit into a target. A creature immune to mental effects can't use a possession effect. While possessing a target, a possessor's true body is unconscious (and can't wake up normally), unless the possession effect allows the creature to physically enter the target. Whenever the target takes damage, the possessor takes half that amount of damage as mental damage. A possessor loses the benefits of any of its active spells or abilities that affect its physical body, though it gains the benefits of the target's active spells and abilities that affect their body. A possessor can use any of the target's abilities that are purely physical, and it can't use any of its own abilities except spells and purely mental abilities. The GM decides whether an ability is purely physical or purely mental. A possessor uses the target's attack modifier, AC, Fortitude save, Reflex save, Perception, and physical skills, and its own Will save, mental skills, spell attack roll, and spell DC; benefits of invested items apply where relevant (the possessor's invested items apply when using its own values, and the target's invested items apply when using the target's values). A possessor gains no benefit from casting spells that normally affect only the caster, since it isn't in its own body. The possessor must use its own actions to make the possessed creature act. If a possessor reaches 0 Hit Points through any combination of damage to its true body and mental damage from the possession, it is knocked out as normal and the possession immediately ends. If the target reaches 0 Hit Points first, the possessor can either fall unconscious with the body and continue the possession or end the effect as a free action and return to its body. If the target dies, the possession ends immediately and the possessor is stunned for 1 minute.",
+    "pt": "Efeitos com este traço permitem uma criatura projetar a mente e espírito dela em um alvo. Uma criatura imune a efeitos mentais não pode usar um efeito de possessão. Enquanto possuir um alvo, o corpo verdadeiro do possuidor fica inconsciente (e não pode ser despertado normalmente), a menos que o efeito de possessão permita a criatura entrar fisicamente no alvo. Sempre que o alvo sofrer dano, o possuidor sofre metade dessa quantidade de dano como dano mental. Um possuidor perde os benefícios de quaisquer magias ou habilidades ativas que estiverem afetando o corpo físico dele, mas recebe os benefícios das magias e habilidades ativas do alvo que estiverem afetando seu corpo. Um possuidor pode usar quaisquer das habilidades do alvo que sejam puramente físicas, mas não pode usar quaisquer de suas próprias habilidades exceto por magias e habilidades puramente mentais. O mestre decide se uma habilidade é puramente física ou puramente mental. Um possuidor utiliza o modificador de ataque, CA, salvamento de Fortitude, salvamento de Reflexos, Percepção e perícias físicas do alvo, enquanto utiliza seu próprio salvamento de Vontade, perícias mentais, ataque de magia e CD de magia; benefícios de itens investidos se aplicam quando relevantes (os itens investidos do possuidor se aplicam quando ele utilizar seus próprios valores, e os itens investidos do alvo se aplicam quando forem utilizados os valores do alvo). Um possuidor não recebe qualquer benefício por conjurar magias que normalmente afetam somente o conjurador, já que ele não está em seu próprio corpo. O possuidor deve usar suas próprias ações para fazer a criatura possuída agir. Se um possuidor chegar a 0 Pontos de Vida através de qualquer combinação de dano ao corpo verdadeiro dele e ao dano mental sofrido durante a possessão, ele é nocauteado normalmente e a possessão é imediatamente encerrada. Se o alvo alcançar 0 Pontos de Vida primeiro, o possuidor pode ficar inconsciente com o corpo e continuar a possessão ou encerrar o efeito como uma ação livre e retornar para seu próprio corpo. Se o alvo morrer, a possessão é encerrada imediatamente e o possuidor fica atordoado por 1 minuto."
+   }
+  },
+  "prediction": {
+   "name": {
+    "en": "Prediction",
+    "pt": "Predição"
+   },
+   "text": {
+    "en": "Effects with this trait determine what is likely to happen in the near future. Most predictions are divinations.",
+    "pt": "Efeitos com este traço terminam o que é provável de acontecer no futuro próximo. A maioria das predições são adivinhações."
+   }
+  },
+  "radiation": {
+   "name": {
+    "en": "Radiation",
+    "pt": "Radiação"
+   },
+   "text": {
+    "en": "A dangerous, typically poisonous emission typically originating from radioactive minerals.",
+    "pt": "Uma emissão perigosa, normalmente venenosa, que costuma vir de minerais radioativos."
+   }
+  },
+  "revelation": {
+   "name": {
+    "en": "Revelation",
+    "pt": "Revelação"
+   },
+   "text": {
+    "en": "Effects with this trait see things as they truly are.",
+    "pt": "Efeitos com este traço veem coisas como elas realmente são."
+   }
+  },
+  "sanctified": {
+   "name": {
+    "en": "Sanctified",
+    "pt": "Santificado"
+   },
+   "text": {
+    "en": "If you are holy or unholy, your sanctified actions and spells gain the same trait.",
+    "pt": "Se você for sagrado ou profano, suas ações e magias santificadas ganham o mesmo traço."
+   }
+  },
+  "scrying": {
+   "name": {
+    "en": "Scrying",
+    "pt": "Vidência"
+   },
+   "text": {
+    "en": "A scrying effect lets you see, hear, or otherwise get sensory information from a distance using a sensor or apparatus, rather than your own eyes and ears.",
+    "pt": "Um efeito de vidência lhe permite ver, ouvir ou de alguma forma obter informações sensoriais à distância utilizando um sensor ou aparato em vez de seus próprios olhos e orelhas."
+   }
+  },
+  "shadow": {
+   "name": {
+    "en": "Shadow",
+    "pt": "Sombras"
+   },
+   "text": {
+    "en": "This magic involves shadows or the energy of the Netherworld.",
+    "pt": "Esta magia envolve sombras ou a energia do Plano das Sombras."
+   }
+  },
+  "sleep": {
+   "name": {
+    "en": "Sleep",
+    "pt": "Sono"
+   },
+   "text": {
+    "en": "This effect can cause a creature to fall asleep or get drowsy.",
+    "pt": "Este efeito pode fazer uma criatura adormecer ou ficar sonolenta."
+   }
+  },
+  "sonic": {
+   "name": {
+    "en": "Sonic",
+    "pt": "Sônico"
+   },
+   "text": {
+    "en": "An effect with the sonic trait functions only if it makes sound, meaning it has no effect in an area of silence or in a vacuum. This is different from an auditory spell, which is effective only if the target can hear it. A sonic effect might deal sonic damage.",
+    "pt": "Um efeito com o traço sônico funciona somente se ele fizer som, o que significa que ele não possui efeito no vácuo ou em uma área de silêncio. Isto é diferente de uma magia auditiva, que é efetiva somente se o alvo puder ouvi-la. Um efeito sônico pode causar dano sônico."
+   }
+  },
+  "spirit": {
+   "name": {
+    "en": "Spirit",
+    "pt": "Espírito"
+   },
+   "text": {
+    "en": "Effects with this trait can affect creatures with spiritual essence and might deal spirit damage. A creature with this trait is defined by its spiritual essence. Spirit creatures often lack a material form.",
+    "pt": "Efeitos com este traço podem afetar criaturas com essência espiritual e causar dano espiritual. Uma criatura com este traço é definida pela sua essência espiritual. As criaturas espirituais muitas vezes carecem de forma material."
+   }
+  },
+  "station": {
+   "name": {
+    "en": "Station",
+    "pt": "Posto"
+   },
+   "text": {
+    "en": "Actions with the station trait can only be performed while helming a battle station. Most are granted by a specific battle station.",
+    "pt": "Ações com o traço posto só podem ser usadas enquanto você comanda um posto de batalha da nave. A maioria é concedida por um posto de batalha específico."
+   }
+  },
+  "subtle": {
+   "name": {
+    "en": "Subtle",
+    "pt": "Sutil"
+   },
+   "text": {
+    "en": "A spell with the subtle trait can be cast without incantations and doesn't have obvious manifestations.",
+    "pt": "Uma magia com o traço sutil pode ser conjurada sem encantamentos e não tem manifestações óbvias."
+   }
+  },
+  "summon": {
+   "name": {
+    "en": "Summon",
+    "pt": "Convocação"
+   },
+   "text": {
+    "en": "Spells with the summon trait can conjure creatures, typically ones with a particular trait. Such creatures can be found in Monster Core and similar books. Unless noted otherwise, the creature must be common, it gains the summoned trait, and it must appear in an unoccupied space in range large enough to contain it. The highest level of creature the spell can summon depends on the rank of the spell, as listed below. The spell can still summon a creature of a lower level if you so choose. These rules apply only to spells that have the summon trait; other spells that call or conjure items or beings but that don't have the trait, like summon instrument, work as explained in the spell.\nRank 1: level -1 · Rank 2: level 1 · Rank 3: level 2 · Rank 4: level 3 · Rank 5: level 5 · Rank 6: level 7 · Rank 7: level 9 · Rank 8: level 11 · Rank 9: level 13 · Rank 10: level 15.",
+    "pt": "Magias com o traço convocação podem conjurar criaturas, normalmente com um traço específico. Essas criaturas estão no Monster Core e livros parecidos (no VTT, no bestiário). A menos que se diga o contrário, a criatura precisa ser comum, ganha o traço convocado e precisa aparecer em um espaço desocupado dentro do alcance grande o bastante para ela. O nível máximo da criatura depende do grau da magia, como na tabela abaixo; a magia pode convocar uma criatura de nível menor se você quiser. Estas regras valem só para magias com o traço convocação; outras magias que chamam ou conjuram itens ou seres sem o traço, como convocar instrumento, funcionam como explicado na magia.\nGrau 1: nível -1 · Grau 2: nível 1 · Grau 3: nível 2 · Grau 4: nível 3 · Grau 5: nível 5 · Grau 6: nível 7 · Grau 7: nível 9 · Grau 8: nível 11 · Grau 9: nível 13 · Grau 10: nível 15."
+   }
+  },
+  "technomancer": {
+   "name": {
+    "en": "Technomancer",
+    "pt": "Tecnomante"
+   },
+   "text": {
+    "en": "This indicates abilities from the technomancer class.",
+    "pt": "Indica habilidades da classe tecnomante."
+   }
+  },
+  "teleportation": {
+   "name": {
+    "en": "Teleportation",
+    "pt": "Teleportação"
+   },
+   "text": {
+    "en": "Teleportation effects allow you to instantaneously move from one point in space to another. Teleportation does not usually trigger reactions based on movement.",
+    "pt": "Efeitos de teleportação permitem você se mover instantaneamente de um local para outro. Teleportação normalmente não aciona reações baseadas em movimento."
+   }
+  },
+  "traversal": {
+   "name": {
+    "en": "Traversal",
+    "pt": "Travessia"
+   },
+   "text": {
+    "en": "These abilities can easily be adapted for other forms of movement. An action with this trait includes one or more Stride actions but can be easily adapted to other modes of movement. You can substitute a Burrow, Climb, Fly, or Swim action in place of any Stride actions if you have the corresponding movement type. (Any adjustments to the Stride, such as gaining a bonus or penalty to your Speed, still apply to the substituted movement type.)",
+    "pt": "Estas habilidades se adaptam facilmente a outras formas de movimento. Uma ação com este traço inclui uma ou mais ações de Andar, mas pode ser adaptada a outros tipos de movimento. Você pode trocar qualquer ação de Andar por Escavar, Escalar, Voar ou Nadar se tiver o tipo de movimento correspondente. (Ajustes no Andar, como bônus ou penalidade na Velocidade, continuam valendo no tipo de movimento trocado.)"
+   }
+  },
+  "uncommon": {
+   "name": {
+    "en": "Uncommon",
+    "pt": "Incomum"
+   },
+   "text": {
+    "en": "Something of uncommon rarity requires special training or comes from a particular culture or part of the world. Some character choices give access to uncommon options, and the GM can choose to allow access for anyone. Less is known about uncommon creatures than common creatures. They typically can't be summoned. The DC of Recall Knowledge checks related to these creature is increased by 2.",
+    "pt": "Algo de raridade incomum exige treinamento especial ou vem de uma cultura ou parte do mundo específica. Algumas escolhas de personagem dão acesso a opções incomuns, e o Mestre pode permitir o acesso a qualquer um. Sabe-se menos sobre criaturas incomuns do que sobre as comuns. Normalmente elas não podem ser convocadas. A CD dos testes de Recordar Conhecimento sobre essas criaturas aumenta em 2."
+   }
+  },
+  "unholy": {
+   "name": {
+    "en": "Unholy",
+    "pt": "Profano"
+   },
+   "text": {
+    "en": "Effects with the unholy trait are tied to powerful magical forces of cruelty and sin. They often have stronger effects on holy creatures. Creatures with this trait are strongly devoted to unholy causes, and often have weakness to holy. If a creature with weakness to unholy uses an unholy item or effect, it takes damage from its weakness.",
+    "pt": "Os efeitos com o traço profano estão ligados a poderosas forças mágicas de crueldade e pecado. Frequentemente, eles têm efeitos mais fortes em criaturas sagradas. Criaturas com este traço são fortemente devotadas a causas profanas e muitas vezes têm fraqueza para sagrado. Se uma criatura com fraqueza para profano usar um item ou efeito profano, ela sofre dano por sua fraqueza."
+   }
+  },
+  "visual": {
+   "name": {
+    "en": "Visual",
+    "pt": "Visual"
+   },
+   "text": {
+    "en": "A visual effect can affect only creatures that can see it. This applies only to visible parts of the effect, as determined by the GM.",
+    "pt": "Um efeito visual pode afetar somente criaturas capazes de vê-lo. Isto se aplica somente a partes visíveis do efeitos, conforme determinado pelo mestre."
+   }
+  },
+  "vitality": {
+   "name": {
+    "en": "Vitality",
+    "pt": "Vitalidade"
+   },
+   "text": {
+    "en": "Effects with this trait heal living creatures with energy from the Forge of Creation, deal vitality energy damage to undead, or manipulate vitality energy.",
+    "pt": "Efeitos com este traço curam criaturas vivas com energia da Forja da Criação, causam dano de energia vital a mortos-vivos ou manipulam energia vital."
+   }
+  },
+  "void": {
+   "name": {
+    "en": "Void",
+    "pt": "Vazio"
+   },
+   "text": {
+    "en": "Effects with this trait heal undead creatures with void energy, deal void damage to living creatures, or manipulate void energy.",
+    "pt": "Efeitos com este traço curam criaturas mortas-vivas com energia do vazio, causam dano de vazio a criaturas vivas ou manipulam energia do vazio."
+   }
+  },
+  "water": {
+   "name": {
+    "en": "Water",
+    "pt": "Água"
+   },
+   "text": {
+    "en": "Effects with the water trait either manipulate or conjure water. Those that manipulate water have no effect in an area without water. Creatures with this trait consist primarily of water or have a connection to magical water.",
+    "pt": "Efeitos com o traço água conjuram ou manipulam água. Efeitos que manipulam água não possuem efeito em uma área sem água. Criaturas com este traço consistem principalmente de água ou possuem uma conexão com água mágica."
+   }
+  },
+  "witchwarper": {
+   "name": {
+    "en": "Witchwarper",
+    "pt": "Distorcedor"
+   },
+   "text": {
+    "en": "This indicates abilities from the witchwarper class.",
+    "pt": "Indica habilidades da classe distorcedor."
+   }
+  },
+  "wood": {
+   "name": {
+    "en": "Wood",
+    "pt": "Madeira"
+   },
+   "text": {
+    "en": "Effects with the wood trait conjure or manipulate wood. Those that manipulate wood have no effect in an area without wood. Creatures with this trait consist primarily of wood or have a connection to magical wood.",
+    "pt": "Efeitos com o traço madeira conjuram ou manipulam madeira. Efeitos que manipulam madeira não possuem efeito em uma área sem madeira. Criaturas com este traço consistem principalmente de madeira ou têm uma conexão com madeira mágica."
+   }
+  }
+ }
+}

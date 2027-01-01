@@ -12,6 +12,7 @@ import 'package:hub_augusto_vtt/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'catalog_wizard_driver.dart' show pickClassTile;
 import 'game_data.dart';
 
 /// Demonstração pela interface: o assistente do SF2e monta o cenário 1
@@ -99,7 +100,7 @@ void main() {
     await next();
 
     // 4. Classe: Technomancer, linguagem Viper.
-    await tap(inDialog(find.widgetWithText(ListTile, 'Technomancer')).first);
+    await pickClassTile(inDialog, 'technomancer', tap);
     final viper = inDialog(find.widgetWithText(ChoiceChip, 'Viper'));
     if (viper.evaluate().isNotEmpty) await tap(viper.first);
     await next();

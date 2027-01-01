@@ -146,19 +146,74 @@ extension _CatalogSteps on _NewCharacterDialogState {
         ),
       );
 
-  Widget _searchList(AppStrings s, List<Map<String, dynamic>> items, String? selected, ValueChanged<String> on, String queryKey) {
+  /// Lista com busca por nome. Com [attrsOf] (antecedentes, José, 31/12):
+  /// chips de atributo para filtrar pelos aumentos fixos que o item dá
+  /// (qualquer um dos marcados) e os atributos embaixo de cada nome.
+  Widget _searchList(AppStrings s, List<Map<String, dynamic>> items, String? selected, ValueChanged<String> on, String queryKey,
+      {Set<String> Function(Map<String, dynamic>)? attrsOf, Set<String> Function(Map<String, dynamic>)? skillsOf, bool summaries = false}) {
     final q = (_queries[queryKey] ?? '').toLowerCase();
+    final fKey = '$queryKey:attrs';
+    final want = {for (final a in (_queries[fKey] ?? '').split(',')) if (a.isNotEmpty) a};
+    // Perícia treinada (José, 31/12): uma só, pelo seletor.
+    final kKey = '$queryKey:skill';
+    final skill = (_queries[kKey] ?? '').isEmpty ? null : _queries[kKey];
     final list = [
       for (final i in items)
-        if (q.isEmpty || originalText(i['name']).toLowerCase().contains(q) || s.pick(i['name']).toLowerCase().contains(q)) i,
+        if ((q.isEmpty || originalText(i['name']).toLowerCase().contains(q) || s.pick(i['name']).toLowerCase().contains(q)) &&
+            (want.isEmpty || attrsOf == null || attrsOf(i).any(want.contains)) &&
+            (skill == null || skillsOf == null || skillsOf(i).contains(skill)))
+          i,
     ];
+    // A busca e os filtros ficam sempre à vista: a lista rola sozinha.
+    final listHeight = phoneLayout ? 470.0 : _contentHeight - (attrsOf == null ? 56 : 104) - (skillsOf == null ? 0 : 52);
     return Column(children: [
       TextField(
+        key: ValueKey('wiz-search-$queryKey'),
         decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: s.t('build.search'), isDense: true),
         onChanged: (v) => _set(() => _queries[queryKey] = v),
       ),
+      if (attrsOf != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Tooltip(
+            message: s.t('build.attrFilterHint'),
+            child: Wrap(spacing: 4, runSpacing: 4, children: [
+              for (final id in _attrIds)
+                FilterChip(
+                  key: ValueKey('wiz-attr-$queryKey-$id'),
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  label: Text(_attrName(s, id), style: const TextStyle(fontSize: 11)),
+                  selected: want.contains(id),
+                  onSelected: (v) => _set(() => _queries[fKey] = ({...want}..remove(id)..addAll([if (v) id])).join(',')),
+                ),
+            ]),
+          ),
+        ),
+      if (skillsOf != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          // Filtro, não campo da ficha: DropdownButton simples dentro do rótulo.
+          child: InputDecorator(
+            decoration: InputDecoration(isDense: true, labelText: s.t('build.skillFilter'), prefixIcon: const Icon(Icons.school_outlined, size: 18)),
+            child: DropdownButton<String?>(
+            key: ValueKey('wiz-skill-$queryKey'),
+            value: skill,
+            isDense: true,
+            isExpanded: true,
+            underline: const SizedBox.shrink(),
+            items: [
+              DropdownMenuItem<String?>(value: null, child: Text(s.t('build.skillFilterAny'))),
+              for (final sk in e.system.skills.where((x) => x['id'] != 'lore'))
+                DropdownMenuItem<String?>(value: '${sk['id']}', child: Text(s.pick(sk['name']))),
+              DropdownMenuItem<String?>(value: 'lore', child: Text(s.t('build.skillFilterLore'))),
+            ],
+            onChanged: (v) => _set(() => _queries[kKey] = v ?? ''),
+          ),
+          ),
+        ),
       SizedBox(
-        height: 470,
+        height: listHeight.clamp(200.0, 470.0),
         child: ListView.builder(
           itemCount: list.length,
           itemBuilder: (_, k) {
@@ -169,8 +224,19 @@ extension _CatalogSteps on _NewCharacterDialogState {
               selected: i['id'] == selected,
               selectedTileColor: context.palette.accent.withValues(alpha: 0.15),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              title: Text(s.pick(i['name'])),
-              subtitle: rare ? Text('${i['rarity']}', style: TextStyle(fontSize: 10, color: context.palette.danger)) : null,
+              // Com resumo (antecedentes, José, 31/12): nome em destaque e a
+              // frase curta embaixo, apagada.
+              title: Text(s.pick(i['name']),
+                  style: summaries ? TextStyle(fontWeight: FontWeight.w700, color: i['id'] == selected ? context.palette.accent : null) : null),
+              subtitle: rare || attrsOf != null || summaries
+                  ? Text.rich(TextSpan(children: [
+                      if (summaries && '${i['summary'] ?? ''}'.isNotEmpty)
+                        TextSpan(text: '${_short(s.pick(i['summary']))}\n', style: TextStyle(fontSize: 11, color: context.palette.inkMuted, fontStyle: FontStyle.italic)),
+                      if (attrsOf != null && attrsOf(i).isNotEmpty)
+                        TextSpan(text: [for (final a in attrsOf(i)) _attrName(s, a)].join(s.t('wiz.class.or')), style: TextStyle(fontSize: 10, color: context.palette.inkMuted)),
+                      if (rare) TextSpan(text: '${attrsOf != null && attrsOf(i).isNotEmpty ? ' · ' : ''}${i['rarity']}', style: TextStyle(fontSize: 10, color: context.palette.danger)),
+                    ]))
+                  : null,
               onTap: () => on('${i['id']}'),
             );
           },
@@ -179,8 +245,39 @@ extension _CatalogSteps on _NewCharacterDialogState {
     ]);
   }
 
+  /// Frase curta da lista (até ~140 letras, cortada numa palavra).
+  static String _short(String v) {
+    if (v.length <= 140) return v;
+    final cut = v.lastIndexOf(' ', 140);
+    return '${v.substring(0, cut > 80 ? cut : 140)}…';
+  }
+
+  /// Atributos dos aumentos fixos de um antecedente (os slots que não são
+  /// livres), para o filtro e a legenda da lista.
+  Set<String> _bgFixedAttrs(Map<String, dynamic> bg) => {
+        for (final slot in ((bg['boostSlots'] as List?) ?? const []))
+          if (slot is List && slot.length < _attrIds.length) ...slot.map((a) => '$a'),
+      };
+
+  /// Perícias que o antecedente treina ('lore' para qualquer Conhecimento).
+  Set<String> _bgSkills(Map<String, dynamic> bg) => {
+        for (final g in ((bg['grants'] as List?) ?? const []).whereType<Map>())
+          if (g['type'] == 'skill' && g['skill'] != null) '${g['skill']}' else if (g['type'] == 'lore') 'lore',
+      };
+
   Widget _grantChips(AppStrings s, List grants) => Wrap(spacing: 4, runSpacing: 4, children: [
         for (final g in grants.whereType<Map>())
+          // Ação concedida: nome e, segurando/passando o mouse, o que ela faz.
+          if (g['type'] == 'action')
+            Tooltip(
+              message: s.pick(actionGrantAbility(g)['text']),
+              child: Chip(
+                visualDensity: VisualDensity.compact,
+                avatar: const Icon(Icons.flash_on, size: 14),
+                label: Text(s.t('grant.action', {'name': s.pick(g['name'])}), style: const TextStyle(fontSize: 11)),
+              ),
+            )
+          else
           Chip(
             visualDensity: VisualDensity.compact,
             label: Text(switch (g['type']) {

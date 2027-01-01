@@ -17,14 +17,18 @@ import '../../combat/feature_effects.dart';
 import '../../combat/movement_modes.dart';
 import '../../core/dice.dart';
 import '../../core/l10n.dart';
+import '../../core/platform.dart' show phoneLayout;
 import '../../core/settings.dart' show AppSettingsScope;
 import '../../games/creature_terms.dart';
 import '../../games/bestiary.dart';
+import '../../rules/spell_heightening.dart';
 import '../../rules/ancestry_rules.dart';
 import '../../rules/character.dart';
+import '../../rules/creature_art.dart';
 import '../../games/translations.dart' show originalText, translatedText;
 import '../../rules/ammo.dart';
 import '../../rules/rules_engine.dart';
+import '../../rules/vitality_network.dart' show vitalityLeft;
 import '../../table/jump.dart' show leapReach, leapHeight;
 import '../../table/table_map.dart';
 import '../bestiary_panel.dart' show creatureAbilityText, showCreatureSheet;
@@ -87,6 +91,11 @@ class GameHotbar extends StatefulWidget {
     this.canChangeMove,
     this.onCancelSelection,
     this.onJump,
+    this.onEndForm,
+    this.onCompanion,
+    this.onChangeShape,
+    this.onVitality,
+    this.master,
     this.skin,
   });
 
@@ -138,6 +147,22 @@ class GameHotbar extends StatefulWidget {
   /// Saltar na mesa: escolhe a casa de chegada (alcance em casas, altura
   /// do arco em níveis). False = sem token no mapa (vale o deslocamento).
   final bool Function(String label, int reach, int height, VoidCallback refund)? onJump;
+
+  /// Fim da forma temporária (disfarce ou transformação).
+  final VoidCallback? onEndForm;
+
+  /// Ação especial "Invocar familiar/companheiro/drone".
+  final void Function(Map<String, dynamic> companion)? onCompanion;
+
+  /// Mudar de Forma da ancestralidade (kitsune...): escolher a forma.
+  final void Function(VoidCallback refund)? onChangeShape;
+
+  /// Transferir Vitalidade do Místico: escolher quem cura e quanto.
+  final void Function(VoidCallback refund)? onVitality;
+
+  /// Invocação ou companheiro: quem comanda. Cada ação da criatura gasta
+  /// também uma ação dele (ações compartilhadas; José, 30/12).
+  final Character? master;
 
   @override
   State<GameHotbar> createState() => _GameHotbarState();
@@ -448,6 +473,12 @@ class _GameHotbarState extends State<GameHotbar> {
       _say(cost == 'reaction' ? 'cap.reason.noReaction' : 'bar.noActions');
       return false;
     }
+    final m = widget.master;
+    if (m != null && cost != 'free' && cost != 'reaction' && widget.mode != TableMode.exploration && !pay(e, m.actionsUsed, cost)) {
+      point(); // a criatura não gasta se quem comanda não tem a ação
+      _say('summon.noMasterActions');
+      return false;
+    }
     _history.add(point);
     return true;
   }
@@ -540,6 +571,23 @@ class _GameHotbarState extends State<GameHotbar> {
         _item(cap, choices[SubTabKind.form]?.id ?? 'consume');
       case 'reaction':
         _useReaction(cap);
+      case 'formEnd':
+        if (!_spend(cap.cost)) return;
+        widget.onEndForm?.call();
+        widget.onChanged();
+      case 'companion':
+        widget.onCompanion?.call(Map<String, dynamic>.from(cap.data['companion'] as Map));
+      case 'shape':
+        final refund = _undoPoint();
+        if (!_spend(cap.cost, undo: refund)) return;
+        widget.onChangeShape?.call(refund);
+        widget.onChanged();
+      case 'vitality':
+        if (vitalityLeft(c!) <= 0) return;
+        final refund = _undoPoint();
+        if (!_spend(cap.cost, undo: refund)) return;
+        widget.onVitality?.call(refund);
+        widget.onChanged();
     }
     setState(() {});
   }
@@ -623,6 +671,24 @@ class _GameHotbarState extends State<GameHotbar> {
     return true;
   }
 
+  /// Roda dos modos de movimento (celular): botões redondos no centro.
+  Future<void> _modeWheel(AppStrings s, bool turn) async {
+    final modes = [for (final m in const ['walk', ...moveModes]) if (_moveSquares.containsKey(m)) m];
+    final picked = await showMoveModeWheel(
+      context,
+      modes: modes,
+      current: _moveMode,
+      spent: (m) {
+        if (!turn) return 0;
+        final got = ((_used[moveGotKey(m)] as num?) ?? 0).toInt();
+        final left = moveLeftIn(_used, mode: m, current: _moveMode);
+        return got <= 0 ? (left > 0 ? 0 : 1) : (1 - left / got).clamp(0.0, 1.0);
+      },
+      tip: (m) => s.t('nw.move.$m'),
+    );
+    if (picked != null && mounted) _pickMode(picked);
+  }
+
   /// Botão do modo na hotbar: troca na hora (ação livre).
   void _pickMode(String mode) {
     if (!_switchMode(mode)) {
@@ -674,6 +740,8 @@ class _GameHotbarState extends State<GameHotbar> {
       used['disengaged'] = 1;
     }
     if (id == 'crawl') used['moveLeft'] = 1;
+    // Esgueirar-se: metade do Deslocamento (mínimo 1 casa), sem sair do modo escondido.
+    if (id == 'sneak') _addMove(max(1, _walkSquares ~/ 2));
     // Saltar: arco pela FOR e distância pelo Deslocamento, escolhido na mesa.
     if (id == 'leap') {
       final str = _creature ? ((((cr['attrs'] as Map?) ?? const {})['str'] as num?)?.toInt() ?? 0) : e.modifier(c!, 'str');
@@ -923,7 +991,8 @@ class _GameHotbarState extends State<GameHotbar> {
       used = level;
     } else if (focus) {
       ch.slotsUsed['focus'] = (ch.slotsUsed['focus'] ?? 0) + 1;
-      used = level;
+      // Habilidade de foco: grau = metade do nível, arredondado para cima.
+      used = max(level, (ch.level + 1) ~/ 2);
     } else if (fromItem == null && level > 0) {
       used = e.useSlot(ch, choices[SubTabKind.rank]?.value ?? level);
       if (used == null) {
@@ -940,7 +1009,9 @@ class _GameHotbarState extends State<GameHotbar> {
       final k = '${sp['innateKey']}';
       ch.slotsUsed[k] = (ch.slotsUsed[k] ?? 0) + 1;
     }
-    final cast = choices[SubTabKind.variableCost] == null ? sp : {...sp, 'castActions': cost};
+    // Grau maior (José, 30/12): dano/cura do grau em que foi conjurada.
+    final ranked = used != null && used > level ? SpellHeightening.apply(e.system.id, sp, used) : sp;
+    final cast = choices[SubTabKind.variableCost] == null ? ranked : {...ranked, 'castActions': cost};
     if (widget.onCastSpell?.call(cast, used, refund) == true) {
       widget.onChanged();
       return;
@@ -953,6 +1024,7 @@ class _GameHotbarState extends State<GameHotbar> {
       'total': '✦',
       'detail': [
         s.pick(sp['description']),
+        if (!identical(ranked, sp) && (ranked['damage'] as Map?)?['dice'] != null) '(${(ranked['damage'] as Map)['dice']})',
         if (choices[SubTabKind.variableCost] != null) s.t('cap.actions', {'n': '$cost'}),
         if (fromItem != null) '(${fromItem['name']})',
       ].join(' '),
@@ -983,6 +1055,7 @@ class _GameHotbarState extends State<GameHotbar> {
     // com a arma equipada e o dano extra da ação.
     final sa = widget.onAttack == null ? null : strikeActionOf(ga.ability, a, ch.level);
     if (sa != null) return _strikeAction(ga, sa);
+
     if (ga.targeted) {
       final refund = _undoPoint();
       if (!_spend(ga.cost, undo: refund)) return;
@@ -1337,7 +1410,7 @@ class _GameHotbarState extends State<GameHotbar> {
     }
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => AlertDialog(scrollable: true,
         title: Row(children: [
           _icon(cap, 40),
           const SizedBox(width: 8),
@@ -1397,9 +1470,21 @@ class _GameHotbarState extends State<GameHotbar> {
         return const ActionIconSpec('actions/realizar_ataque_de_oportunidade_ou_reacao');
       case 'toggle':
         return const ActionIconSpec('actions/encerrar_postura_ou_modo_ou_transformacao');
+      // Invocar companheiro, Dispensar forma e Mudar de Forma não têm ação
+      // nos dados (José, 30/12: o ícone quebrava a hotbar toda ao invocar).
+      case 'companion':
+        return const ActionIconSpec('actions/invocar_criatura');
+      case 'formEnd':
+        return const ActionIconSpec('actions/encerrar_postura_ou_modo_ou_transformacao');
+      case 'shape':
+        return const ActionIconSpec('spells/alterar_forma_e_aparencia');
+      case 'vitality':
+        return const ActionIconSpec('spells/curar_ferimentos_e_doencas');
     }
     if (cap.id == 'basic:reveal') return const ActionIconSpec('actions/perceber_ou_observar', aux: 'actions/ocultar_se_ou_esconder_se');
-    return iconFor(Map<String, dynamic>.from(cap.data['action'] as Map), kind: ActionKind.basic);
+    final action = cap.data['action'];
+    if (action is! Map) return const ActionIconSpec('actions/entrar_em_postura_ou_modo_ou_transformacao');
+    return iconFor(Map<String, dynamic>.from(action), kind: ActionKind.basic);
   }
 
   Widget _icon(Capability cap, double size) {
@@ -1784,6 +1869,32 @@ class _GameHotbarState extends State<GameHotbar> {
     ]);
   }
 
+  /// Seção própria das magias (José, 30/12): truques, magias por grau, foco
+  /// e inatas juntos, sem trocar de grupo. Na exploração é como as magias
+  /// aparecem (o modo esconde o resto das ações de turno).
+  Widget _spellSection(AppStrings s, List<Capability> caps) {
+    int order(Capability x) => switch (x.group) {
+          'cantrip' => 0,
+          'focus' => 20,
+          'innate' => 30,
+          'item' => 40,
+          final g? when g.startsWith('rank:') => int.tryParse(g.substring(5)) ?? 10,
+          _ => 50,
+        };
+    final sorted = [...caps]..sort((a, b) => order(a).compareTo(order(b)));
+    return Column(key: const ValueKey('spell-section'), mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.only(left: 2, bottom: 2),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.auto_fix_high, size: 12, color: _k.muted),
+          const SizedBox(width: 3),
+          Text(s.t('cap.nav.spells'), style: _k.text(10, color: _k.muted, weight: FontWeight.w700)),
+        ]),
+      ),
+      _rows(sorted),
+    ]);
+  }
+
   Widget _resourceBar(AppStrings s, List<HotbarResource> res) {
     Widget chip(String id, Widget child, String tip) {
       final on = _filter == id;
@@ -1972,7 +2083,7 @@ class _GameHotbarState extends State<GameHotbar> {
     final double ratio;
     final String tip;
     File? file;
-    String? fallback;
+    String? fallback, art;
     if (_creature) {
       final hp = (cr['hpNow'] as num?) ?? (cr['hp'] as num?) ?? 1;
       final max = (cr['hp'] as num?) ?? 1;
@@ -1980,6 +2091,8 @@ class _GameHotbarState extends State<GameHotbar> {
       tip = '$_name\n$hp/$max';
       final img = widget.token!.image;
       file = img != null && File(img).existsSync() ? File(img) : null;
+      // Sem imagem própria: a arte do bestiário, a mesma do token (José, 31/12).
+      if (file == null) art = creatureArtFor(e.system.id, cr);
       fallback = Bestiary.levelLabel(cr);
     } else {
       final ch = c!;
@@ -2018,10 +2131,14 @@ class _GameHotbarState extends State<GameHotbar> {
                 shape: BoxShape.circle,
                 color: _creature ? Color(widget.token!.color) : HubColors.goldDeep,
                 border: Border.all(color: HubColors.gold.withValues(alpha: 0.6)),
-                image: file != null ? DecorationImage(image: FileImage(file), fit: BoxFit.cover, alignment: Alignment.topCenter) : null,
+                image: file != null
+                    ? DecorationImage(image: FileImage(file), fit: BoxFit.cover, alignment: Alignment.topCenter)
+                    : art != null
+                    ? DecorationImage(image: AssetImage(art), fit: BoxFit.cover, alignment: Alignment.topCenter)
+                    : null,
               ),
               alignment: Alignment.center,
-              child: file == null
+              child: file == null && art == null
                   ? Text(fallback, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800, fontSize: 20))
                   : null,
             ),
@@ -2049,6 +2166,8 @@ class _GameHotbarState extends State<GameHotbar> {
           child: GestureDetector(
             key: const ValueKey('hotbar-clock'),
             onTap: strideOk ? _stride : null,
+            // Celular: segurar abre os modos de movimento no meio da tela.
+            onLongPress: phoneLayout && _moveSquares.length > 1 ? () => _modeWheel(s, turn) : null,
             child: Stack(alignment: Alignment.center, children: [
               TurnClock(mode: widget.mode, combat: widget.combat, characterName: _name, size: 84),
               if (hot && _clockHover)
@@ -2070,7 +2189,22 @@ class _GameHotbarState extends State<GameHotbar> {
           ),
         ),
       ),
-      if (_moveSquares.length > 1)
+      // Celular: só o modo atual; tocar ou segurar abre a roda de modos.
+      if (_moveSquares.length > 1 && phoneLayout)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: MoveModeButton(
+            key: ValueKey('hotbar-mode-$_moveMode'),
+            mode: _moveMode,
+            selected: true,
+            spent: 0,
+            size: 34,
+            tip: s.t('nw.move.$_moveMode'),
+            onTap: () => _modeWheel(s, turn),
+            onLongPress: () => _modeWheel(s, turn),
+          ),
+        )
+      else if (_moveSquares.length > 1)
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: SizedBox(
@@ -2259,8 +2393,14 @@ class _GameHotbarState extends State<GameHotbar> {
     // O que o mestre pôs na hotbar aparece em qualquer modo.
     final dmShow = _dmSet('dmShow');
     final all = [...filtered, for (final x in every) if (dmShow.contains(x.id) && !filtered.contains(x)) x];
-    final hidden = modeAll ? 0 : every.length - all.length;
-    if (_nav == 'spells' && !all.any((x) => x.kind == 'spell')) _nav = 'all';
+    // Exploração: as magias (com os truques) que o modo esconde ganham uma
+    // seção separada em vez de sumir (José, 30/12).
+    final exploreSpells = widget.mode == TableMode.exploration && !modeAll
+        ? [for (final x in every) if (x.kind == 'spell' && x.region == HotbarRegion.classTab && !all.contains(x)) x]
+        : const <Capability>[];
+    final hidden = modeAll ? 0 : every.length - all.length - exploreSpells.length;
+    final anySpell = exploreSpells.isNotEmpty || all.any((x) => x.kind == 'spell');
+    if (_nav == 'spells' && !anySpell) _nav = 'all';
     final shown = filterByResource(all, _filter);
     final byRegion = <HotbarRegion, List<Capability>>{};
     for (final x in shown) {
@@ -2281,17 +2421,19 @@ class _GameHotbarState extends State<GameHotbar> {
             : _rows(list),
       ];
     } else if (_nav == 'spells') {
-      final spells = [for (final x in shown) if (x.kind == 'spell') x];
+      final spells = [for (final x in shown) if (x.kind == 'spell') x, ...filterByResource(exploreSpells, _filter)];
       sections = [
-        if (spells.isNotEmpty) _region(s, HotbarRegion.classTab, spells) else Padding(
+        if (spells.isNotEmpty) _spellSection(s, spells) else Padding(
           padding: const EdgeInsets.all(16),
           child: Text(s.t('bar.noneHere'), style: _k.text(12, color: _k.muted)),
         ),
       ];
     } else {
+      final exploreShown = filterByResource(exploreSpells, _filter);
       sections = [
         for (final r in HotbarRegion.values)
           if ((_nav == 'all' || _nav == r.name) && (byRegion[r]?.isNotEmpty ?? false)) _region(s, r, byRegion[r]!),
+        if (_nav == 'all' && exploreShown.isNotEmpty) _spellSection(s, exploreShown),
       ];
       if (sections.isEmpty) {
         sections.add(Padding(
@@ -2310,9 +2452,12 @@ class _GameHotbarState extends State<GameHotbar> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Wrap(spacing: 8, runSpacing: 10, children: sections),
               )
-            : Scrollbar(
+            : RawScrollbar(
             controller: _scroll,
             thumbVisibility: _desktop,
+            thumbColor: _k.scrollThumb ?? _k.muted.withValues(alpha: 0.6),
+            radius: const Radius.circular(4),
+            thickness: 6,
             child: SingleChildScrollView(
               controller: _scroll,
               scrollDirection: Axis.horizontal,
@@ -2381,7 +2526,7 @@ class _GameHotbarState extends State<GameHotbar> {
           ]),
           const SizedBox(height: 4),
           Expanded(child: panel),
-          _nav2(s, {for (final x in all) x.region}, spells: all.any((x) => x.kind == 'spell'), hidden: hidden),
+          _nav2(s, {for (final x in all) x.region}, spells: anySpell, hidden: hidden),
         ]),
       );
     }
@@ -2394,7 +2539,7 @@ class _GameHotbarState extends State<GameHotbar> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             ?effects,
             panel,
-            _nav2(s, {for (final x in all) x.region}, spells: all.any((x) => x.kind == 'spell'), hidden: hidden),
+            _nav2(s, {for (final x in all) x.region}, spells: anySpell, hidden: hidden),
           ]),
         ),
         const SizedBox(width: 6),

@@ -31,9 +31,12 @@ class SheetTitle extends StatelessWidget {
       case SheetTitleStyle.rule:
         return Padding(
           padding: const EdgeInsets.only(top: 16, bottom: 8),
+          // Título longo quebra linha no celular em vez de estourar.
           child: Row(children: [
-            Text(label,
-                style: TextStyle(fontFamily: skin.titleFont, fontWeight: FontWeight.w700, letterSpacing: 1.2, fontSize: 16, color: p.headerInk)),
+            Flexible(
+              child: Text(label,
+                  style: TextStyle(fontFamily: skin.titleFont, fontWeight: FontWeight.w700, letterSpacing: 1.2, fontSize: 16, color: p.headerInk)),
+            ),
             const SizedBox(width: 6),
             Expanded(child: Container(height: 3, color: p.header)),
           ]),

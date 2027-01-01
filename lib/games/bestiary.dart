@@ -17,7 +17,7 @@ class Bestiary {
   static final Map<String, Bestiary> _cache = {};
 
   static Future<Bestiary> load(String systemId, {AssetBundle? bundle}) async {
-    final key = '$systemId|${GameTranslations.language}';
+    final key = '$systemId|${GameTranslations.dataLanguage}';
     final cached = _cache[key];
     if (cached != null) return cached;
     try {
@@ -65,7 +65,7 @@ class Bestiary {
   /// Nome no idioma (o compêndio só tem inglês por enquanto).
   static String nameOf(Map<String, dynamic> c) {
     final n = c['name'];
-    if (n is Map) return '${n['tr'] ?? n['pt'] ?? n['en'] ?? '?'}';
+    if (n is Map) return shownText(n, '?');
     return '${n ?? '?'}';
   }
 

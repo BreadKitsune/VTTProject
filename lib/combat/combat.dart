@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../core/dice.dart';
 import '../games/bestiary.dart';
+import '../games/translations.dart' show shownText;
 import '../rules/ancestry_rules.dart';
 import '../rules/character.dart';
 import '../rules/house_rules.dart';
@@ -49,8 +50,11 @@ class CharacterCombatant extends Combatant {
   @override
   int get ac {
     final def = engine.derivedDefs.where((d) => d['affectedAs'] == 'ac').firstOrNull;
-    if (def == null) return 10;
-    return engine.derivedLine(character, def, engine.derived(character)).total;
+    final own = def == null ? 10 : engine.derivedLine(character, def, engine.derived(character)).total;
+    // Forma de batalha: a CA da forma, ou a própria se for maior (PF2e).
+    final f = character.form;
+    final formAc = f?['kind'] == 'transform' ? ((f!['creature'] as Map?)?['ac'] as num?)?.toInt() : null;
+    return formAc == null ? own : max(own, formAc);
   }
 
   @override
@@ -89,7 +93,7 @@ class CreatureCombatant extends Combatant {
   @override
   String get id => tokenId;
   @override
-  String get name => '${creature['name'] is Map ? (creature['name'] as Map)['tr'] ?? (creature['name'] as Map)['en'] : creature['name']}';
+  String get name => creature['name'] is Map ? shownText(creature['name']) : '${creature['name']}';
   @override
   int get ac {
     final base = (creature['ac'] as num?)?.toInt() ?? 10;

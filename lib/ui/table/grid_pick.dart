@@ -249,7 +249,7 @@ Future<bool> askFreeScale(BuildContext context, TableMap m) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, set) => AlertDialog(
+      builder: (ctx, set) => AlertDialog(scrollable: true,
         title: Text(s.t('bg.freeScale')),
         content: SizedBox(
           width: 360,

@@ -9,6 +9,10 @@ import 'package:hub_augusto_vtt/rules/character.dart';
 import 'package:hub_augusto_vtt/rules/house_rules.dart';
 import 'package:hub_augusto_vtt/rules/rest_rules.dart';
 import 'package:hub_augusto_vtt/rules/rules_engine.dart';
+import 'package:hub_augusto_vtt/core/settings.dart';
+import 'package:hub_augusto_vtt/ui/house_rules_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'game_data.dart';
 
 /// Regras de Casa do PF2e/SF2e (José, 24/12).
@@ -246,6 +250,36 @@ void main() {
     final b = {'ancestry': 'human', 'heritage': ((e.ancestryById('human')!['heritages'] as List).first as Map)['id']};
     expect(e.buildIssues(b, 'ancestry', allowRestricted: false).map((i) => i.code), contains('banned'));
     expect(e.buildIssues(b, 'ancestry').map((i) => i.code), isNot(contains('banned')));
+  });
+
+  testWidgets('membros aparecem como um corpo, com cor por PV e detalhes ao tocar', (tester) async {
+    SharedPreferences.setMockInitialValues({'language': 'pt'});
+    final settings = await AppSettings.load();
+    setHouseRule(campaign, 'limbs', on: true, config: {'threshold': 15, 'fade': 6, 'dodge': 25});
+    limbOf(c, 'armL')['status'] = 'broken';
+    limbOf(c, 'armL')['dmg'] = limbMax(e, c, 'armL');
+    var changed = 0;
+    await tester.pumpWidget(AppSettingsScope(
+      settings: settings,
+      child: MaterialApp(home: Scaffold(body: BodyView(engine: e, character: c, isDm: true, onChanged: () => changed++))),
+    ));
+    expect(find.byType(Image), findsNWidgets(7)); // 6 membros + o contorno do braço quebrado
+    expect(BodyView.hpColor(1).g, greaterThan(BodyView.hpColor(1).r));
+    expect(BodyView.hpColor(0).r, greaterThan(BodyView.hpColor(0).g));
+    await tester.tap(find.byKey(const ValueKey('hr-limb-head')));
+    await tester.pumpAndSettle();
+    expect(find.text('Cabeça'), findsWidgets);
+    expect(find.text('Chance de ser acertado: 10%'), findsOneWidget);
+    expect(find.text('Dano mínimo para chegar ao membro: ${limbThreshold(e, c) + 1}'), findsOneWidget);
+    await tester.tap(find.text('Fechar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('hr-limb-armL')));
+    await tester.pumpAndSettle();
+    expect(find.text('Braço esquerdo · quebrado'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('hr-restore-armL')));
+    await tester.pumpAndSettle();
+    expect(changed, 1);
+    expect(limbDisabled(c, 'armL'), isFalse);
   });
 }
 

@@ -1,9 +1,11 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hub_augusto_vtt/core/identity.dart';
 import 'package:hub_augusto_vtt/net/net_session.dart';
 import 'package:hub_augusto_vtt/net/relay.dart';
+import 'package:hub_augusto_vtt/net/stun.dart';
 
 /// Caminho reserva (servidor público): passa quando nada direto passa.
 /// ID público de quem entra sem perfil carregado (testes): sai do nome.
@@ -64,6 +66,57 @@ void main() {
     final st = await client.states.first.timeout(const Duration(seconds: 15));
     expect(st['notes'], 'w' * 100000);
   }, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('dois servidores ao mesmo tempo: a queda de um não derruba a conexão (José, 31/12)', () async {
+    final a = MemoryBroker(), b = MemoryBroker();
+    final campaign = <String, dynamic>{'maps': [], 'notes': 'um'};
+    final host = HostSession(
+      openRouter: false,
+      p2p: false,
+      relayEndpoints: [a.endpoint, b.endpoint],
+      code: 'ABCD2345',
+      password: 'segredo',
+      welcome: () => {'system': {'id': 'pf2e'}, 'campaign': campaign, 'campaignName': 'T'},
+      onAction: (_, _) {},
+    );
+    await host.start();
+    addTearDown(host.stop);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final client = await ClientSession.connectInternet(
+        name: 'Ana', code: 'ABCD2345', password: 'segredo', relayEndpoints: [a.endpoint, b.endpoint], dht: false, ipv6: false);
+    addTearDown(client.close);
+    expect(client.route, 'relay');
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await a.dropAll();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    campaign['notes'] = 'dois';
+    host.broadcastState(campaign);
+    final st = await client.states.first.timeout(const Duration(seconds: 5));
+    expect(st['notes'], 'dois');
+    expect(host.players.value, [idOf('Ana')]);
+  });
+
+  test('STUN: lê o endereço público da resposta', () {
+    final tid = Uint8List.fromList(List.generate(12, (i) => i + 1));
+    final r = Uint8List(32);
+    final bd = ByteData.sublistView(r)
+      ..setUint16(0, 0x0101)
+      ..setUint16(2, 12)
+      ..setUint32(4, 0x2112A442)
+      ..setUint16(20, 0x0020)
+      ..setUint16(22, 8)
+      ..setUint16(26, 50000 ^ 0x2112);
+    r.setRange(8, 20, tid);
+    r[25] = 0x01;
+    final ip = [177, 71, 206, 233];
+    final mask = [0x21, 0x12, 0xA4, 0x42];
+    for (var k = 0; k < 4; k++) {
+      bd.setUint8(28 + k, ip[k] ^ mask[k]);
+    }
+    expect(parseStunResponse(r, tid), ('177.71.206.233', 50000));
+    expect(parseStunResponse(r, Uint8List(12)), isNull, reason: 'outra pergunta');
+    expect(parseUdpCandidates(['177.71.206.233:50000', 'lixo', '::1:3']).single.$2, 50000);
+  });
 
   test('senha errada não entra (o mestre nem responde)', () async {
     final broker = MemoryBroker();

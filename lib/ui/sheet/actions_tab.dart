@@ -137,11 +137,26 @@ class _ActionsTabState extends State<ActionsTab> {
     );
   }
 
+  static IconData? _kindIcon(String kind) => switch (kind) {
+        'spell' => Icons.auto_fix_high,
+        'ability' || 'grant' || 'shape' || 'creatureAbility' || 'vitality' || 'reaction' => Icons.auto_awesome,
+        _ => null,
+      };
+
   Widget _capTile(AppStrings s, Capability cap, TextStyle muted) => ListTile(
         dense: true,
         contentPadding: EdgeInsets.zero,
         leading: SizedBox(width: 40, child: Align(alignment: Alignment.centerLeft, child: CostIcons(cap.cost, size: 14))),
-        title: Text(_name(s, cap)),
+        // Ícone na frente do nome (José, 31/12): varinha nas magias e
+        // estrela nas habilidades (de classe, ancestralidade, talento...).
+        title: switch (_kindIcon(cap.kind)) {
+          final icon? => Row(children: [
+              Icon(icon, key: ValueKey('acts-${cap.kind}-${cap.id}'), size: 16, color: context.palette.accent),
+              const SizedBox(width: 6),
+              Flexible(child: Text(_name(s, cap))),
+            ]),
+          null => Text(_name(s, cap)),
+        },
         subtitle: cap.description == null
             ? null
             : Text(s.pick(cap.description), maxLines: 2, overflow: TextOverflow.ellipsis, style: muted),
